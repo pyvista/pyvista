@@ -302,6 +302,8 @@ sphinx_examples_as_code_conf = {
     # Start each download with its dependencies and a uv command that runs it
     'script_metadata': True,
 }
+# Copy each gallery download to gallery/<format>/examples/<section>/ for MyBinder
+sphinx_examples_as_code_conf['export_dir'] = '../_build/examples-as-code'
 
 # Disable checking if vtk links resolve correctly, web checks can be unstable
 vtk_xref_nitpicky = False
