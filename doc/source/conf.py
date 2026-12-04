@@ -296,9 +296,11 @@ numpydoc_xref_ignore = {'optional'}
 numpydoc_xref_aliases = {name: f'pyvista.typing.{name}' for name in _DOCUMENTED_TYPES}
 
 sphinx_examples_as_code_conf = {
-    # Replace sphinx-gallery's own per-example download footer/note with
-    # this extension's nicer, cross-reference-aware .py/.ipynb downloads.
+    'dependencies': {'jupyter': ['pyvista[jupyter]'], 'marimo': ['pyvista[marimo]']},
+    # Replace sphinx-gallery's own per-example downloads with Python, Jupyter and marimo ones
     'gallery_downloads': True,
+    # Start each download with its dependencies and a uv command that runs it
+    'script_metadata': True,
 }
 # Copy each gallery download to gallery/<format>/examples/<section>/ for MyBinder
 sphinx_examples_as_code_conf['export_dir'] = '../_build/examples-as-code'
