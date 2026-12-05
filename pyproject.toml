@@ -103,7 +103,7 @@ test = [
   'pytest-cases<3.11.0',
   'pytest-codspeed<5.1.0',
   'pytest-cov<7.2.0',
-  'pytest-mock<3.17.0',
+  'pytest-mock<3.18.0',
   'pytest-pyvista==0.3.3',
   'pytest-timeout<2.5.0',
   'pytest-xdist<3.9.0',
