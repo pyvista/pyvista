@@ -724,6 +724,108 @@ def test_element_picking(mode):
         assert tracker.last_picked.n_points == 1
 
 
+@pytest.mark.parametrize('point', [(0.0, 0.0, 0.0), (100.0, 100.0, 100.0)])
+@pytest.mark.parametrize('picker_type', [_vtk.vtkCellPicker, _vtk.vtkHardwarePicker])
+def test_element_picking_prefers_native_cell_id(mocker: MockerFixture, picker_type, point):
+    """The picked cell ID wins even if coordinates select another cell or miss."""
+    mesh = pv.Plane(i_resolution=1, j_resolution=1)
+    mesh = mesh.merge(mesh.copy().translate((0, 0, 0.1)), merge_points=False)
+    picker = picker_type()
+    mocker.patch.object(picker, 'GetCellId', return_value=1)
+    mocker.patch.object(PointPickingElementHandler, 'get_mesh', return_value=mesh)
+    handler = PointPickingElementHandler(mode='cell')
+    handler.picker = picker
+
+    picked = handler.get_cell(point)
+
+    assert picked is not None
+    assert picked.cell_data['vtkOriginalCellIds'].tolist() == [1]
+
+
+def test_element_picking_uses_geometric_fallback_without_native_id(mocker: MockerFixture):
+    """Point pickers still have no native cell ID, so use geometric lookup."""
+    mesh = pv.Plane(i_resolution=1, j_resolution=1)
+    mocker.patch.object(PointPickingElementHandler, 'get_mesh', return_value=mesh)
+    handler = PointPickingElementHandler(mode='cell')
+    picker = _vtk.vtkPointPicker()
+    handler.picker = picker
+
+    picked = handler.get_cell((0.0, 0.0, 0.0))
+
+    assert picked is not None
+    assert picked.cell_data['vtkOriginalCellIds'].tolist() == [0]
+
+
+def test_element_picking_falls_back_when_native_id_is_out_of_range(mocker: MockerFixture):
+    mesh = pv.Plane(i_resolution=1, j_resolution=1)
+    picker = _vtk.vtkCellPicker()
+    mocker.patch.object(picker, 'GetCellId', return_value=100)
+    mocker.patch.object(PointPickingElementHandler, 'get_mesh', return_value=mesh)
+    handler = PointPickingElementHandler(mode='cell')
+    handler.picker = picker
+
+    picked = handler.get_cell((0.0, 0.0, 0.0))
+
+    assert picked is not None
+    assert picked.cell_data['vtkOriginalCellIds'].tolist() == [0]
+
+
+def test_element_picking_cell_id_survives_actor_transform():
+    """Use the picked dataset's native cell id, not a world-space point lookup."""
+    mesh = pv.Plane(i_resolution=1, j_resolution=1)
+    mapper = _vtk.vtkPolyDataMapper()
+    mapper.SetInputData(mesh)
+    actor = _vtk.vtkActor()
+    actor.SetMapper(mapper)
+    actor.SetPosition(0.0, 0.0, 1.0)
+
+    renderer = _vtk.vtkRenderer()
+    renderer.AddActor(actor)
+    window = _vtk.vtkRenderWindow()
+    window.SetOffScreenRendering(True)
+    window.SetSize(200, 200)
+    window.AddRenderer(renderer)
+    camera = renderer.GetActiveCamera()
+    camera.SetPosition(0.0, 0.0, 5.0)
+    camera.SetFocalPoint(0.0, 0.0, 0.0)
+    camera.ParallelProjectionOn()
+    camera.SetParallelScale(1.0)
+    renderer.ResetCameraClippingRange()
+
+    try:
+        window.Render()
+        picker = _vtk.vtkCellPicker()
+        assert picker.Pick(100, 100, 0, renderer) == 1
+        assert picker.GetCellId() == 0
+        assert mesh.find_containing_cell(picker.GetPickPosition()) == -1
+
+        handler = PointPickingElementHandler(mode='cell')
+        handler.picker = picker
+        picked = handler.get_cell(picker.GetPickPosition())
+
+        assert picked is not None
+        assert picked.cell_data['vtkOriginalCellIds'].tolist() == [0]
+    finally:
+        window.Finalize()
+
+
+@pytest.mark.parametrize('mode', ['face', 'edge'])
+def test_element_picking_other_modes_keep_geometric_lookup(mocker: MockerFixture, mode):
+    """The cell-mode fix must not silently change face/edge selection semantics."""
+    mesh = pv.Plane(i_resolution=1, j_resolution=1)
+    mesh = mesh.merge(mesh.copy().translate((0, 0, 1.0)), merge_points=False)
+    picker = _vtk.vtkCellPicker()
+    mocker.patch.object(picker, 'GetCellId', return_value=1)
+    mocker.patch.object(PointPickingElementHandler, 'get_mesh', return_value=mesh)
+    handler = PointPickingElementHandler(mode=mode)
+    handler.picker = picker
+
+    picked_cell = handler.get_cell((0.0, 0.0, 0.0))
+
+    assert picked_cell is not None
+    assert picked_cell.cell_data['vtkOriginalCellIds'].tolist() == [0]
+
+
 def test_element_picking_face_records_the_matched_face(mocker: MockerFixture):
     mesh = pv.ImageData(dimensions=(2, 2, 2)).cast_to_unstructured_grid()
     handler = PointPickingElementHandler(mode='face')
