@@ -19,7 +19,6 @@
 
 ARG PY_VERSION=3.13
 
-
 # ---------------------------------------------------------------------------
 # Stage 1: build the PyVista wheel from the source tree in the build context.
 # Produces /build/dist/pyvista-*.whl, which the runtime stages install. This
@@ -36,7 +35,6 @@ RUN --mount=type=cache,target=/root/.cache/pip \
 COPY . /build
 
 RUN python -m build --wheel --outdir /build/dist
-
 
 # ---------------------------------------------------------------------------
 # Stage 2: slim runtime. PyVista only, no Jupyter, off-screen by default.
@@ -72,7 +70,6 @@ RUN pip install /tmp/pyvista-*.whl \
     && rm /tmp/pyvista-*.whl
 
 WORKDIR /work
-
 
 # ---------------------------------------------------------------------------
 # Stage 3: jupyter runtime. PyVista with Jupyter/Trame extras, built on the
