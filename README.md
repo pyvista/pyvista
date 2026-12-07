@@ -121,8 +121,7 @@ set of commands and options.
 
 For general questions, ideas, or to share what you've built with PyVista,
 start a thread in
-[GitHub Discussions](https://github.com/pyvista/pyvista/discussions) or join
-the [Slack community](https://communityinviter.com/apps/pyvista/pyvista).
+[GitHub Discussions](https://github.com/pyvista/pyvista/discussions).
 
 ## Connections
 
@@ -234,7 +233,6 @@ If you use PyVista in scientific research, please cite the
 [![Zenodo](https://zenodo.org/badge/DOI/10.5281/zenodo.8415866.svg)](https://zenodo.org/records/8415866)
 
 **Community:**
-[![Slack](https://img.shields.io/badge/Slack-pyvista-green.svg?logo=slack)](https://communityinviter.com/apps/pyvista/pyvista)
 [![Discussions](https://img.shields.io/badge/GitHub-Discussions-green?logo=github)](https://github.com/pyvista/pyvista/discussions)
 
 **Affiliations & mentions:**
