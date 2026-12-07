@@ -193,7 +193,17 @@ class PointPickingElementHandler(_NoNewAttrMixin):
 
         """
         mesh = self._get_mesh_not_none()
-        cell_id = mesh.find_containing_cell(picked_point)  # more accurate
+        picker = None if self._picker_ is None else self._picker_()
+        if self.mode == ElementType.CELL and isinstance(
+            picker, (_vtk.vtkCellPicker, _vtk.vtkHardwarePicker)
+        ):
+            # Re-locating the picked point can return a different cell or no cell,
+            # especially for nearby surfaces and due to floating-point rounding.
+            cell_id = picker.GetCellId()
+        else:
+            cell_id = -1
+        if not 0 <= cell_id < mesh.n_cells:
+            cell_id = mesh.find_containing_cell(picked_point)
         if cell_id < 0:
             return None  # TODO: this happens but shouldn't  # pragma: no cover
         cell = mesh.extract_cells(cell_id)
