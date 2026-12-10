@@ -2257,9 +2257,9 @@ class WidgetComponent(_NoNewAttrMixin):
         >>> import pyvista as pv
         >>> points = [(-1, 0, 0), (0, 1, 0), (1, 0, 0)]
         >>> pl = pv.Plotter()
-        >>> actor = pl.add_mesh(pv.Spline(points).tube(radius=0.05), color='lightblue')
+        >>> actor = pl.add_mesh(pv.Spline(points).tube(radius=0.01), color='lightblue')
         >>> def update_tube(spline):
-        ...     actor.mapper.dataset = spline.tube(radius=0.05)
+        ...     actor.mapper.dataset = spline.tube(radius=0.01)
         >>> _ = pl.add_spline_widget(
         ...     update_tube, n_handles=len(points), initial_points=points
         ... )
