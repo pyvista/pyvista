@@ -1506,13 +1506,18 @@ def test_add_point_labels():
 
 @pytest.mark.parametrize('always_visible', [False, True])
 def test_add_point_labels_always_visible(always_visible):
-    # just make sure it runs without exception
+    """Only show the occluded label when always_visible is enabled."""
     pl = pv.Plotter()
+    pl.add_mesh(pv.Cube())
     pl.add_point_labels(
-        np.array([[0.0, 0.0, 0.0]]),
-        ['hello world'],
+        [(-0.25, 0.2, -0.6), (-0.25, -0.2, 0.6)],
+        ['Behind', 'Front'],
+        font_size=36,
+        shape_color='black',
         always_visible=always_visible,
+        show_points=False,
     )
+    pl.view_xy()
     pl.show()
 
 
