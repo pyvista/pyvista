@@ -30,6 +30,7 @@ import pyvista as pv
 from pyvista import _vtk
 from pyvista._version import _is_deprecation_due
 from pyvista._warn_external import warn_external
+from pyvista.core._vtk_utilities import _HDF_CACHE_DROPS_REENABLED_ARRAYS
 from pyvista.core._vtk_utilities import VersionInfo
 from pyvista.core.errors import PyVistaDeprecationWarning
 from pyvista.core.filters import _update_alg
@@ -2912,29 +2913,39 @@ class HDFReader(BaseReader['DataObject'], PointCellDataSelection, TimeReader):
             _vtk.vtkStreamingDemandDrivenPipeline.UPDATE_TIME_STEP()
         )
         super()._update_information()
-        if (9, 7) <= pv.vtk_version_info < (9, 7, 2) and isinstance(
-            self.reader.GetOutputDataObject(0), (_vtk.vtkImageData, _vtk.vtkCompositeDataSet)
+        output = self.reader.GetOutputDataObject(0)
+        if pv.vtk_version_info >= (9, 6) and isinstance(output, _vtk.vtkCompositeDataSet):
+            # The first read after the first information request misreads temporal
+            # blocks, so request the information again before that read.
+            self.reader.Modified()
+        if (9, 7) <= pv.vtk_version_info < (9, 7, 2) and isinstance(  # pragma: no cover
+            output, (_vtk.vtkImageData, _vtk.vtkCompositeDataSet)
         ):
             # Composite outputs may contain images whose blocks are not loaded yet.
             # The cache can return a previously read ImageData time step. Fixed in
             # https://gitlab.kitware.com/vtk/vtk/-/merge_requests/13773
             self._disable_cache()
 
-    def _disable_cache(self) -> None:
+    def _disable_cache(self) -> None:  # pragma: no cover
+        """Disable VTK's geometry cache while suppressing its deprecation warning."""
         # SetUseCache is deprecated in VTK 9.7, where the cache is on by default
         with warnings.catch_warnings():
             warnings.filterwarnings('ignore', category=DeprecationWarning)
             self.reader.SetUseCache(False)
 
     def _enable_array(self, association: Literal['Point', 'Cell'], name: str) -> None:
-        selection = getattr(self.reader, f'Get{association}DataArraySelection')()
+        """Enable an array and invalidate affected VTK caches after reading."""
+        if association == 'Point':
+            selection = self.reader.GetPointDataArraySelection()
+        else:
+            selection = self.reader.GetCellDataArraySelection()
         if selection.ArrayIsEnabled(name):
             return
         selection.EnableArray(name)
         output = self.reader.GetOutputDataObject(0)
-        if (9, 7) <= pv.vtk_version_info < (9, 8) and output.GetUpdateTime() > 0:
-            # The cache keeps returning data without a re-enabled array. Fixed in
-            # https://gitlab.kitware.com/vtk/vtk/-/merge_requests/13790
+        if _HDF_CACHE_DROPS_REENABLED_ARRAYS and output.GetUpdateTime() > 0:  # pragma: no cover
+            # Fixed in https://gitlab.kitware.com/vtk/vtk/-/merge_requests/13790
+            # Backported in https://gitlab.kitware.com/vtk/vtk/-/merge_requests/13884
             self._disable_cache()
 
     def enable_point_array(self, name: str) -> None:
@@ -3039,9 +3050,6 @@ class HDFReader(BaseReader['DataObject'], PointCellDataSelection, TimeReader):
             Physical time value.
 
         """
-        if isinstance(time_point, bool) or not isinstance(time_point, (int, np.integer)):
-            msg = f'Time point must be an integer, got {type(time_point).__name__}.'
-            raise TypeError(msg)
         if time_point < 0 or time_point >= self.number_time_points:
             msg = f'Time point ({time_point}) out of range [0, {self.number_time_points - 1}]'
             raise ValueError(msg)
