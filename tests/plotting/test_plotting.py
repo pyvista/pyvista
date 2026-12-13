@@ -8250,6 +8250,10 @@ def test_actor_force_opaque(
         culling='front',
         opacity=0.5,
     )
+    # A translucent backdrop is visible through the spheres only in the translucent pass.
+    backdrop = pv.Plane(center=(pl.center[0], 0, -0.6), i_size=3 if multi_block else 1)
+    pl.add_mesh(backdrop, color='red', opacity=0.5)
+    pl.view_xy()
     pl.show()
     assert actor.force_opaque == force_opaque
 
