@@ -888,16 +888,16 @@ The top-level ``Makefile`` also wraps the most common invocations—see
 
             .. code-block:: bash
 
-                tox run -e py3.11-vtk_9.4.2 # run tests for vtk==9.4.2
-                tox run -e py3.11-vtk_9.4.2-numpy_nightly # run tests for vtk==9.4.2 with nightly numpy
+                tox run -e py3.11-vtk_9.4 # run tests for the latest vtk 9.4.x
+                TOX_VTK_REQUIREMENT=vtk==9.4.2 tox run -e py3.11 # run tests for vtk==9.4.2
+                tox run -e py3.11-vtk_9.4-numpy_nightly # run tests for the latest vtk 9.4.x with nightly numpy
 
             If you need to tests dependencies that are not predefined in the configuration, you can always override them such
             that:
 
             .. code-block:: bash
 
-                tox run -e py3.11 --override testenv.deps+=vtk==9.4.2 # run tests for vtk==9.4.2
-                tox run -e py3.11 --override testenv.deps+=vtk==9.4.2 --override testenv.deps+=numpy==2.0 # run tests for vtk==9.4.2 and numpy==2.0
+                tox run -e py3.11-vtk_9.4 --override testenv.deps+=numpy==2.0 # run tests for the latest vtk 9.4.x and numpy==2.0
 
             By default, all tests (that is, plotting and core modules) are executed if nothing is specified.
             To only run core or plotting tests, add ``core`` or ``plotting`` factors to the environment name such that:
@@ -982,7 +982,7 @@ such that:
 
             .. code-block:: bash
 
-                tox run -e py3.10-numpy_1.23-vtk_9.4.2-cov
+                tox run -e py3.11-vtk_9.4-cov
                 tox run -e py3.13-vtk_dev-cov # to test with coverage against the wheels produced by the VTK CI on the main branch
 
     .. tab-item:: make

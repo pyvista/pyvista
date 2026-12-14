@@ -16,6 +16,14 @@ if TYPE_CHECKING:
     from tox.session.state import State
 
 
+def _vtk_requirement(env_name: str) -> str | None:
+    """Return the vtk requirement that a `vtk_<version>` factor of the env asks for."""
+    for factor in env_name.split('-'):
+        if m := re.fullmatch(r'vtk_(\d+\.\d+)(\.\d+)?', factor):
+            return f'vtk=={m.group(1)}{m.group(2) or ".*"}'
+    return None
+
+
 def _get_ci_xdist_auto_workers() -> str:
     """Return a resource-aware worker count for heavy CI xdist jobs."""
     cpu_count = os.cpu_count() or 1
@@ -42,6 +50,9 @@ def tox_add_core_config(core_conf: CoreConfigSet, state: State) -> None:  # noqa
 
 @impl
 def tox_add_env_config(env_conf: EnvConfigSet, state: State) -> None:  # noqa: ARG001, D103
+    if requirement := _vtk_requirement(env_conf.env_name):
+        env_conf['set_env'].update({'TOX_VTK_REQUIREMENT': requirement})
+
     if os.environ.get('CI', 'false').lower() != 'true':
         return
 

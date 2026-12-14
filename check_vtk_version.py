@@ -14,6 +14,7 @@ from pathlib import Path
 import sys
 from urllib.request import urlopen
 
+from packaging.requirements import Requirement
 from packaging.utils import parse_wheel_filename
 from packaging.version import Version
 
@@ -63,10 +64,12 @@ def check_latest(installed: Version | None) -> None:
 
 
 def check_pinned(installed: Version | None) -> None:
-    """Require the exact version given as the second argument."""
-    expected = Version(sys.argv[2])
-    if installed != expected:
-        msg = f'Expected VTK {expected} to be installed, but found {installed} instead.'
+    """Require the version that the env's `vtk_<version>` factor asked for, if it has one."""
+    if not (requirement := os.environ.get('TOX_VTK_REQUIREMENT')):
+        return
+    specifier = Requirement(requirement).specifier
+    if installed is None or installed not in specifier:
+        msg = f'Expected VTK {specifier} to be installed, but found {installed} instead.'
         raise SystemExit(msg)
 
 
