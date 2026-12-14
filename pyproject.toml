@@ -197,6 +197,9 @@ docs-test = [
   { include-group = 'pinned' },
 ]
 
+# Exact pins: an upstream release shifts every benchmark baseline at once
+benchmarks = ['numpy==2.4.6', 'vtk==9.7.2', { include-group = 'test' }]
+
 # Exact pins: CI installs this group, so a new tox, tox-uv or uv reaches it through a pull request
 tox = ['tox-uv==1.39.0', 'tox==4.68.4', 'uv==0.13.15']
 
