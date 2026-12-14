@@ -11,6 +11,7 @@ from importlib.metadata import version as installed_version
 import json
 import os
 from pathlib import Path
+import re
 import sys
 from urllib.request import urlopen
 
@@ -63,12 +64,20 @@ def check_latest(installed: Version | None) -> None:
         raise SystemExit(msg)
 
 
+def pinned_requirement(env_name: str) -> str | None:
+    """Return the vtk requirement from the env's series factor, else TOX_VTK_REQUIREMENT."""
+    for factor in env_name.split('-'):
+        if re.fullmatch(r'vtk_\d+\.\d+', factor):
+            return f'vtk=={factor.removeprefix("vtk_")}.*'
+    return os.environ.get('TOX_VTK_REQUIREMENT') or None
+
+
 def check_pinned(installed: Version | None) -> None:
-    """Require the version that the env's `vtk_<version>` factor asked for, if it has one."""
-    if not (requirement := os.environ.get('TOX_VTK_REQUIREMENT')):
+    """Require the version that the env named by the second argument asked for, if any."""
+    if (requirement := pinned_requirement(sys.argv[2])) is None:
         return
     specifier = Requirement(requirement).specifier
-    if installed is None or installed not in specifier:
+    if installed is None or not specifier.contains(installed, prereleases=True):
         msg = f'Expected VTK {specifier} to be installed, but found {installed} instead.'
         raise SystemExit(msg)
 

@@ -1,5 +1,6 @@
 from __future__ import annotations  # noqa: D100
 
+from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as installed_version
 import os
 import re
@@ -7,7 +8,6 @@ import tomllib
 from typing import TYPE_CHECKING
 
 from packaging.requirements import Requirement
-from packaging.version import Version
 from tox.plugin import impl
 
 if TYPE_CHECKING:
@@ -17,10 +17,10 @@ if TYPE_CHECKING:
 
 
 def _vtk_requirement(env_name: str) -> str | None:
-    """Return the vtk requirement that a `vtk_<version>` factor of the env asks for."""
+    """Return the vtk requirement that a `vtk_<major>.<minor>` factor of the env asks for."""
     for factor in env_name.split('-'):
-        if m := re.fullmatch(r'vtk_(\d+\.\d+)(\.\d+)?', factor):
-            return f'vtk=={m.group(1)}{m.group(2) or ".*"}'
+        if m := re.fullmatch(r'vtk_(\d+\.\d+)', factor):
+            return f'vtk=={m.group(1)}.*'
     return None
 
 
@@ -40,11 +40,15 @@ def tox_add_core_config(core_conf: CoreConfigSet, state: State) -> None:  # noqa
     pinned = tomllib.loads(pyproject.read_text(encoding='utf-8'))['dependency-groups']['tox']
     for entry in pinned:
         req = Requirement(entry)
-        if (installed := installed_version(req.name)) not in req.specifier:
-            msg = (
-                f'{req.name} {installed} is installed, but CI must run {req}.'
-                ' Install the toolchain with `pip install --group tox`.'
+        try:
+            installed = installed_version(req.name)
+        except PackageNotFoundError:
+            installed = None
+        if installed is None or installed not in req.specifier:
+            found = (
+                f'{req.name} {installed} is installed' if installed else f'{req.name} is missing'
             )
+            msg = f'{found}, but CI must run {req}. Install it with `pip install --group tox`.'
             raise SystemExit(msg)
 
 
@@ -66,22 +70,3 @@ def tox_add_env_config(env_conf: EnvConfigSet, state: State) -> None:  # noqa: A
                 {'PYTEST_XDIST_AUTO_NUM_WORKERS': _get_ci_xdist_auto_workers()},
             )
         return
-
-    # For plotting tests on Linux with vtk < 9.4, some segfaults have been spotted
-    # See https://github.com/pyvista/pyvista/pull/7885#issuecomment-3263323390
-    # Therefore, the "PARALLEL" env variable is updated
-    if ('plotting' in env_conf.name) and os.environ['RUNNER_OS'] == 'Linux':
-        # Test the vtk version from TOX_FACTOR env variable
-        reg = re.compile('.*-vtk_(.*)$')
-        if not (factor := os.environ.get('TOX_FACTOR')):
-            return
-
-        if not (m := re.match(reg, factor)):
-            msg = 'The `TOX_FACTOR` env variable is malformed. Could not get the vtk version.'
-            raise ValueError(msg)
-
-        vtk_version = m.group(1)
-        val = '-n4' if vtk_version == 'latest' or Version(vtk_version) >= Version('9.4.0') else ''
-
-        updated = {'PARALLEL': val}
-        env_conf['set_env'].update(updated)
