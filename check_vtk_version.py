@@ -1,4 +1,4 @@
-"""Fail unless the installed vtk is the one a `vtk_local`, `vtk_dev` or `vtk_latest` env asked for.
+"""Fail unless the installed vtk is the one the env's `vtk_*` factor asked for.
 
 Standalone rather than part of toxfile.py (a tox plugin -- tox/tox_uv aren't installed
 inside a testenv) so this can run as a commands_pre step, after the install that step makes.
@@ -62,7 +62,20 @@ def check_latest(installed: Version | None) -> None:
         raise SystemExit(msg)
 
 
-CHECKS = {'local': check_local, 'dev': check_dev, 'latest': check_latest}
+def check_pinned(installed: Version | None) -> None:
+    """Require the exact version given as the second argument."""
+    expected = Version(sys.argv[2])
+    if installed != expected:
+        msg = f'Expected VTK {expected} to be installed, but found {installed} instead.'
+        raise SystemExit(msg)
+
+
+CHECKS = {
+    'local': check_local,
+    'dev': check_dev,
+    'latest': check_latest,
+    'pinned': check_pinned,
+}
 
 
 def main() -> None:
