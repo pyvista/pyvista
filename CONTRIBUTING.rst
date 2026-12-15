@@ -861,6 +861,10 @@ The top-level ``Makefile`` also wraps the most common invocations—see
     .. tab-item:: tox
         :sync: tox
 
+        PyVista pins the versions of ``tox`` and its plugins in a ``tox`` dependency group in
+        ``pyproject.toml``. Install that group from the repository root to run the same versions
+        as CI:
+
         .. code-block:: bash
 
             pip install --group tox
