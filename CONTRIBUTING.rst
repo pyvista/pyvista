@@ -863,7 +863,7 @@ The top-level ``Makefile`` also wraps the most common invocations—see
 
         .. code-block:: bash
 
-            pip install tox
+            pip install --group tox
             tox run -e py3.11 # change to the python version targeted
 
         .. admonition:: tox usage
