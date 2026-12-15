@@ -30,8 +30,8 @@ jobs:
           python-version: 3.15
           cache: "pip"
 
-      - name: Install tox-uv
-        run: pip install tox-uv
+      - name: Install tox
+        run: pip install --group tox
 
       - name: Run Mypy
         run: tox run -e mypy
