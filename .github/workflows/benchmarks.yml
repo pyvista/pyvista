@@ -28,7 +28,7 @@ jobs:
       - name: Install
         run: |
           pip install uv
-          uv pip install --system . --group benchmarks
+          uv pip install --system . --group test
       - uses: CodSpeedHQ/action@b1f28b5eccf7cb5bfe6a2a89cb3053eb67f1150c # v5.8.0
         env:
           # NumPy's OpenBLAS reads this at import, before any conftest runs.
