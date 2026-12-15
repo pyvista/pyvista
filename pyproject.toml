@@ -197,11 +197,13 @@ docs-test = [
   { include-group = 'pinned' },
 ]
 
+# Exact pins: CI installs this group, so a new tox, tox-uv or uv reaches it through a pull request
+tox = ['tox-uv==1.38.1', 'tox==4.68.3', 'uv==0.13.15']
+
 dev = [
   'pre-commit',
-  'tox',
-  'tox-uv',
   { include-group = 'test' },
+  { include-group = 'tox' },
   { include-group = 'typing' },
 ]
 
