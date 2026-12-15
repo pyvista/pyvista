@@ -588,3 +588,12 @@ a frame before modifying its geometry.
 Use :class:`PointCellDataSelection` to disable unused point or cell arrays before
 reading. Disabled arrays are not loaded from disk; each frame still includes its
 geometry and connectivity.
+
+When a volume mesh keeps the same points and cells, its boundary surface can be
+reused while its values change. See :ref:`fixed_mesh_playback` for an executable
+example.
+
+.. toctree::
+    :hidden:
+
+    fixed_mesh
