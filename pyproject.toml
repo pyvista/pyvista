@@ -201,7 +201,7 @@ docs-test = [
 tox = ['tox-uv==1.38.1', 'tox==4.68.3', 'uv==0.13.15']
 
 # Exact pins: an upstream release shifts every benchmark baseline at once
-benchmarks = ['numpy==2.4.6', 'vtk==9.7.0', { include-group = 'test' }]
+benchmarks = ['numpy==2.4.6', 'vtk==9.7.2', { include-group = 'test' }]
 
 dev = [
   'pre-commit',
