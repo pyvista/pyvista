@@ -2608,6 +2608,62 @@ def test_remove_generated_actors(sphere):
 
 
 @pytest.mark.usefixtures('no_images_to_verify')
+def test_remove_actor_during_render(sphere):
+    """A callback can remove the new actor before add_mesh returns."""
+    pl = pv.Plotter()
+    pl.add_on_render_callback(lambda view: view.remove_actor('mesh', render=False))
+    pl.add_mesh(sphere, name='mesh', show_vertices=True)
+    assert not pl.actors
+    assert not pl.renderer._actor_parents
+
+
+@pytest.mark.usefixtures('no_images_to_verify')
+@pytest.mark.parametrize('kind', ['labels', 'volume', 'slices'])
+@pytest.mark.parametrize('render', [True, False])
+def test_remove_actor_group_during_render(uniform, kind, render):
+    """Render callbacks can remove all members of a named group."""
+    pl = pv.Plotter()
+    pl.add_on_render_callback(lambda view: view.remove_actor('group', render=False))
+    if kind == 'labels':
+        pl.add_point_labels(uniform.points[:2], ['A', 'B'], name='group', render=render)
+    elif kind == 'volume':
+        blocks = pv.MultiBlock([uniform, uniform])
+        pl.add_volume(blocks, name='group', show_scalar_bar=False, render=render)
+    else:
+        pl.add_mesh_slice_orthogonal(uniform, name='group', show_scalar_bar=False, render=render)
+        pl.clear_plane_widgets()
+    if not render:
+        assert pl.actors
+        pl.render()
+    assert not pl.actors
+
+
+@pytest.mark.usefixtures('no_images_to_verify')
+def test_change_renderer_during_render(sphere):
+    """Generated vertices belong to the renderer that added the mesh."""
+    pl = pv.Plotter(shape=(1, 2), border=False)
+    renderer = pl.renderer
+    pl.add_on_render_callback(lambda view: view.subplot(0, 1))
+    pl.add_mesh(sphere, name='mesh', show_vertices=True, silhouette=True)
+    assert pl.renderer is not renderer
+    assert set(renderer.actors) == {'mesh', 'mesh-vertices', 'mesh-silhouette'}
+    renderer.remove_actor('mesh', render=False)
+    assert not renderer.actors
+
+
+@pytest.mark.usefixtures('no_images_to_verify')
+def test_silhouette_name_in_use(sphere):
+    """An existing actor stays accessible when a silhouette would reuse its name."""
+    pl = pv.Plotter()
+    other = pl.add_mesh(sphere, name='mesh-silhouette')
+    pl.add_mesh(sphere, name='mesh', silhouette=True)
+    assert len(pl.actors) == 3
+    assert pl.actors['mesh-silhouette'] is other
+    pl.remove_actor('mesh')
+    assert pl.actors == {'mesh-silhouette': other}
+
+
+@pytest.mark.usefixtures('no_images_to_verify')
 def test_remove_unhashable_actor(sphere):
     """An unrelated actor need not be hashable when a mesh has generated actors."""
 
@@ -2673,11 +2729,14 @@ def test_remove_multiblock_volume_by_name(uniform):
 
 
 @pytest.mark.usefixtures('no_images_to_verify')
-def test_remove_orthogonal_slices_by_name(uniform):
+@pytest.mark.parametrize('remove_existing_actor', [True, False])
+def test_remove_orthogonal_slices_by_name(uniform, remove_existing_actor):
     """Removing a slice group preserves unrelated actors with the same prefix."""
     pl = pv.Plotter()
     other = pl.add_mesh(uniform, name='slices-other', show_scalar_bar=False)
-    pl.add_mesh_slice_orthogonal(uniform, name='slices', show_scalar_bar=False)
+    pl.add_mesh_slice_orthogonal(
+        uniform, name='slices', show_scalar_bar=False, remove_existing_actor=remove_existing_actor
+    )
     assert {'slices-x', 'slices-y', 'slices-z'} <= set(pl.actors)
     pl.clear_plane_widgets()
     pl.remove_actor('slices')

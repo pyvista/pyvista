@@ -3007,6 +3007,16 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
         self.camera.parallel_scale = value
         self.Modified()
 
+    def _link_actor(self, child: _vtk.vtkProp, parent: _vtk.vtkProp | str) -> None:
+        """Register a generated actor with its parent or named group."""
+        # Render callbacks can remove either actor before the plotting method returns.
+        if not self.HasViewProp(child):
+            return
+        if not isinstance(parent, str) and not self.HasViewProp(parent):
+            self.remove_actor(child, reset_camera=False, render=False)
+            return
+        self._actor_parents[child] = parent
+
     def remove_actor(
         self,
         actor: str | _vtk.vtkProp | Sequence[str | _vtk.vtkProp] | None,
