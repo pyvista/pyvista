@@ -2581,6 +2581,92 @@ def test_orthographic_slicer(uniform):
     pl.show()
 
 
+@pytest.mark.usefixtures('no_images_to_verify')
+def test_hyphenated_actor_names(sphere):
+    """Adding, replacing, and removing an actor preserves independently named actors."""
+    pl = pv.Plotter()
+    names = ('Cube-1', 'Cube-2', 'Cube-3', 'Cube-other', 'Cube-1-extra')
+    independent = {name: pl.add_mesh(sphere, name=name) for name in names}
+    first = pl.add_mesh(sphere, name='Cube')
+    assert pl.actors == {**independent, 'Cube': first}
+
+    second = pl.add_mesh(sphere, name='Cube')
+    assert pl.actors == {**independent, 'Cube': second}
+    pl.remove_actor('Cube')
+    assert pl.actors == independent
+
+
+@pytest.mark.usefixtures('no_images_to_verify')
+def test_remove_generated_actors(sphere):
+    """Only generated actors still belonging to the mesh are removed with it."""
+    pl = pv.Plotter()
+    pl.add_mesh(sphere, name='mesh', show_vertices=True, silhouette=True)
+    assert set(pl.actors) == {'mesh', 'mesh-vertices', 'mesh-silhouette'}
+    replacement = pl.add_mesh(sphere, name='mesh-vertices')
+    pl.remove_actor('mesh')
+    assert pl.actors == {'mesh-vertices': replacement}
+
+
+@pytest.mark.usefixtures('no_images_to_verify')
+def test_remove_renamed_actor_children(sphere):
+    """Reusing a generated name does not transfer ownership to another actor."""
+    pl = pv.Plotter()
+    other = pl.add_mesh(sphere, name='other')
+    mesh = pl.add_mesh(sphere, name='mesh', show_vertices=True)
+    pl.actors['mesh-vertices'].name = 'renamed-vertices'
+    other.name = 'mesh-vertices'
+    mesh.name = 'renamed'
+    pl.remove_actor('renamed')
+    assert pl.actors == {'mesh-vertices': other}
+
+
+@pytest.mark.usefixtures('no_images_to_verify')
+def test_remove_actor_children_across_renderers(sphere):
+    """Removing an actor by identity leaves same-named children in other views linked."""
+    pl = pv.Plotter(shape=(1, 2), border=False)
+    other = pl.add_mesh(sphere, name='mesh-vertices')
+    pl.subplot(0, 1)
+    mesh = pl.add_mesh(sphere, name='mesh', show_vertices=True)
+    pl.remove_actor(other)
+    assert set(pl.actors) == {'mesh', 'mesh-vertices'}
+    pl.remove_actor(mesh)
+    assert not pl.actors
+
+
+@pytest.mark.usefixtures('no_images_to_verify')
+def test_remove_point_labels_by_name(sphere):
+    """A label group can be removed without a top-level actor of the same name."""
+    pl = pv.Plotter()
+    other = pl.add_mesh(sphere, name='sample-other')
+    pl.add_point_labels(sphere.points[:2], ['A', 'B'], name='sample')
+    assert set(pl.actors) == {'sample-other', 'sample-points', 'sample-labels'}
+    pl.remove_actor('sample')
+    assert pl.actors == {'sample-other': other}
+
+
+@pytest.mark.usefixtures('no_images_to_verify')
+def test_remove_multiblock_volume_by_name(uniform):
+    """Numeric suffixes can belong to both volume blocks and independent actors."""
+    pl = pv.Plotter()
+    other = pl.add_mesh(uniform, name='data-2', show_scalar_bar=False)
+    pl.add_volume(pv.MultiBlock([uniform, uniform]), name='data', show_scalar_bar=False)
+    assert set(pl.actors) == {'data-0', 'data-1', 'data-2'}
+    pl.remove_actor('data')
+    assert pl.actors == {'data-2': other}
+
+
+@pytest.mark.usefixtures('no_images_to_verify')
+def test_remove_orthogonal_slices_by_name(uniform):
+    """Removing a slice group preserves unrelated actors with the same prefix."""
+    pl = pv.Plotter()
+    other = pl.add_mesh(uniform, name='slices-other', show_scalar_bar=False)
+    pl.add_mesh_slice_orthogonal(uniform, name='slices', show_scalar_bar=False)
+    assert {'slices-x', 'slices-y', 'slices-z'} <= set(pl.actors)
+    pl.clear_plane_widgets()
+    pl.remove_actor('slices')
+    assert pl.actors == {'slices-other': other}
+
+
 def test_remove_actor(uniform):
     pl = pv.Plotter()
     pl.add_mesh(uniform.copy(), name='data')

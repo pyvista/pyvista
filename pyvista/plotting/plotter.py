@@ -3779,8 +3779,9 @@ class BasePlotter(_BoundsSizeMixin):
 
         # add this immediately prior to adding the actor to ensure vertices
         # are rendered
+        vertex_actor = None
         if show_vertices and style not in ['points', 'points_gaussian']:
-            self.add_composite(
+            vertex_actor, _ = self.add_composite(
                 dataset,
                 style=vertex_style,
                 point_size=point_size,
@@ -3802,6 +3803,8 @@ class BasePlotter(_BoundsSizeMixin):
             render=render,
             remove_existing_actor=remove_existing_actor,
         )
+        if vertex_actor is not None:
+            self.renderer._actor_parents[vertex_actor] = actor
 
         return actor, mapper
 
@@ -4931,8 +4934,9 @@ class BasePlotter(_BoundsSizeMixin):
 
         # add this immediately prior to adding the actor to ensure vertices
         # are rendered
+        vertex_actor = None
         if show_vertices and style not in ['points', 'points_gaussian']:
-            self.add_mesh(
+            vertex_actor = self.add_mesh(
                 extract_surface_algorithm(algo or mesh),
                 style=vertex_style,
                 point_size=point_size,
@@ -4957,11 +4961,14 @@ class BasePlotter(_BoundsSizeMixin):
             render=render,
             remove_existing_actor=remove_existing_actor,
         )
+        if vertex_actor is not None:
+            self.renderer._actor_parents[vertex_actor] = actor
 
         if silhouette:
             # Give the silhouette actor a name to avoid duplicate
             # silhouettes for the same actor
             silhouette_actor.name = f'{name}-silhouette'
+            self.renderer._actor_parents[silhouette_actor] = actor
 
         # hide scalar bar if using special scalars
         if scalar_bar_args.get('title') == '__custom_rgba':
@@ -5435,6 +5442,7 @@ class BasePlotter(_BoundsSizeMixin):
                     render=render,
                     show_scalar_bar=show_scalar_bar,
                 )
+                self.renderer._actor_parents[a] = name
                 actors.append(a)
             return actors
 
@@ -7033,7 +7041,7 @@ class BasePlotter(_BoundsSizeMixin):
         # add points
         if show_points:
             # Explicitly set render=False to defer rendering to the final add_actor call
-            self.add_mesh(
+            point_actor = self.add_mesh(
                 algo or points,
                 color=point_color,
                 point_size=point_size,
@@ -7043,6 +7051,7 @@ class BasePlotter(_BoundsSizeMixin):
                 reset_camera=reset_camera,
                 render=False,
             )
+            self.renderer._actor_parents[point_actor] = name
 
         label_actor = _vtk.vtkActor2D()
         label_actor.SetMapper(label_mapper)
@@ -7053,6 +7062,7 @@ class BasePlotter(_BoundsSizeMixin):
             pickable=False,
             render=render,
         )
+        self.renderer._actor_parents[label_actor] = name
         return label_actor
 
     def add_point_scalar_labels(

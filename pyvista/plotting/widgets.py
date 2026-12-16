@@ -63,6 +63,7 @@ if TYPE_CHECKING:
     from .actor import Actor
     from .plotter import BasePlotter
     from .text import Text
+    from .utilities.algorithms import _AlgorithmInput
     from .volume import Volume
 
     _PlaneWidget: TypeAlias = _vtk.vtkImplicitPlaneWidget | _vtk.vtkPlaneWidget
@@ -355,6 +356,13 @@ class WidgetComponent(_NoNewAttrMixin):
             box_widget.Off()
         self.box_widgets.clear()
 
+    def _add_outline(self, source: _AlgorithmInput, name: str) -> None:
+        """Add an invisible outline belonging to the widget mesh."""
+        outline = self._plotter.add_mesh(
+            outline_algorithm(source), name=f'{name}-outline', opacity=0.0
+        )
+        self._plotter.renderer._actor_parents[outline] = name
+
     def add_mesh_clip_box(
         self,
         /,
@@ -453,7 +461,7 @@ class WidgetComponent(_NoNewAttrMixin):
         kwargs.setdefault('clim', kwargs.pop('rng', rng))
         mesh.set_active_scalars(kwargs.get('scalars', mesh.active_scalars_name))
 
-        self._plotter.add_mesh(outline_algorithm(algo), name=f'{name}-outline', opacity=0.0)
+        self._add_outline(algo, name)
 
         port = 1 if invert else 0
 
@@ -901,7 +909,7 @@ class WidgetComponent(_NoNewAttrMixin):
         if origin is None:
             origin = mesh.center
 
-        self._plotter.add_mesh(outline_algorithm(algo), name=f'{name}-outline', opacity=0.0)
+        self._add_outline(algo, name)
 
         if isinstance(mesh, _vtk.vtkPolyData):
             clipper = _vtk.vtkClipPolyData()
@@ -1227,9 +1235,7 @@ class WidgetComponent(_NoNewAttrMixin):
         if origin is None:
             origin = mesh.center
 
-        self._plotter.add_mesh(
-            outline_algorithm(algo or mesh), name=f'{name}-outline', opacity=0.0
-        )
+        self._add_outline(algo or mesh, name)
 
         alg = _vtk.vtkCutter()  # Construct the cutter object
         set_algorithm_input(alg, algo or mesh)
@@ -1348,6 +1354,8 @@ class WidgetComponent(_NoNewAttrMixin):
                 interaction_event=_parse_interaction_event(interaction_event),
                 **axkwargs,
             )
+            if name:
+                self._plotter.renderer._actor_parents[a] = name
             actors.append(a)
 
         return actors
@@ -1952,9 +1960,7 @@ class WidgetComponent(_NoNewAttrMixin):
             title = scalars
         mesh.set_active_scalars(scalars)
 
-        self._plotter.add_mesh(
-            outline_algorithm(algo or mesh), name=f'{name}-outline', opacity=0.0
-        )
+        self._add_outline(algo or mesh, name)
 
         alg = _vtk.vtkThreshold()
         set_algorithm_input(alg, algo or mesh)
@@ -2135,9 +2141,7 @@ class WidgetComponent(_NoNewAttrMixin):
         alg.SetInputArrayToProcess(0, 0, 0, field.value, scalars)
         alg.SetNumberOfContours(1)  # Only one contour level
 
-        self._plotter.add_mesh(
-            outline_algorithm(algo or mesh), name=f'{name}-outline', opacity=0.0
-        )
+        self._add_outline(algo or mesh, name)
 
         isovalue_mesh = pv.wrap(alg.GetOutput())
         self.isovalue_meshes.append(isovalue_mesh)
@@ -2403,9 +2407,7 @@ class WidgetComponent(_NoNewAttrMixin):
         kwargs.setdefault('clim', kwargs.pop('rng', rng))
         mesh.set_active_scalars(kwargs.get('scalars', mesh.active_scalars_name))
 
-        self._plotter.add_mesh(
-            outline_algorithm(algo or mesh), name=f'{name}-outline', opacity=0.0
-        )
+        self._add_outline(algo or mesh, name)
 
         alg = _vtk.vtkCutter()  # Construct the cutter object
         # Use the grid as the data we desire to cut
