@@ -93,6 +93,12 @@ def _active_vectors_name(attributes: _vtk.vtkDataSetAttributes) -> str | None:
     return None if vectors is None else str(vectors.GetName())
 
 
+def _active_tensors_name(attributes: _vtk.vtkDataSetAttributes) -> str | None:
+    """Return the active tensors name of a VTK attributes object."""
+    tensors = attributes.GetTensors()
+    return None if tensors is None else str(tensors.GetName())
+
+
 class DataSetAttributes(_NoNewAttrMixin, DisableVtkSnakeCase, VTKObjectWrapperCheckSnakeCase):
     """Python friendly wrapper of :vtk:`vtkDataSetAttributes`.
 

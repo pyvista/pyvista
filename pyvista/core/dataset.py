@@ -28,6 +28,7 @@ from ._typing_core import BoundsTuple
 from .dataobject import DataObject
 from .datasetattributes import DataSetAttributes
 from .datasetattributes import _active_scalars_name
+from .datasetattributes import _active_tensors_name
 from .datasetattributes import _active_vectors_name
 from .datasetattributes import _array_names
 from .errors import PyVistaDeprecationWarning
@@ -299,6 +300,28 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
             Active tensor's field and name: [field, name].
 
         """
+        field, name = self._active_tensors_info
+
+        # verify this field is still valid
+        # Optimization: read the VTK attributes directly, as in active_scalars_info
+        if name is not None:
+            attributes = (
+                self.GetPointData() if field is FieldAssociation.POINT else self.GetCellData()
+            )
+            if _active_tensors_name(attributes) != name:
+                name = None
+
+        if name is None:
+            # Search on every read so an array activated later is seen
+            for association, attributes in (
+                (FieldAssociation.POINT, self.GetPointData()),
+                (FieldAssociation.CELL, self.GetCellData()),
+            ):
+                name = _active_tensors_name(attributes)
+                if name is not None:
+                    return ActiveArrayInfoTuple(association, name)
+            return ActiveArrayInfoTuple(field, None)
+
         return self._active_tensors_info
 
     @property

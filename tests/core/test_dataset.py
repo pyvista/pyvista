@@ -692,6 +692,25 @@ def test_set_active_tensors(hexbeam):
     active_component_consistency_check(hexbeam, 'tensors', 'point')
 
 
+@pytest.mark.parametrize(
+    ('preference', 'association'),
+    [('point', pv.FieldAssociation.POINT), ('cell', pv.FieldAssociation.CELL)],
+)
+def test_active_tensors_info_is_not_stale(hexbeam, preference, association):
+    # Regression test for issue #8749
+    data = getattr(hexbeam, f'{preference}_data')
+    n = hexbeam.n_points if preference == 'point' else hexbeam.n_cells
+    data['tensors'] = np.zeros((n, 9))
+    hexbeam.active_tensors_name = 'tensors'
+
+    hexbeam.rename_array('tensors', 'renamed', preference=preference)
+    assert hexbeam.active_tensors_info == (association, 'renamed')
+
+    data.remove('renamed')
+    assert hexbeam.active_tensors_name is None
+    assert hexbeam.active_tensors is None
+
+
 @pytest.mark.parametrize('association', [pv.FieldAssociation.POINT, pv.FieldAssociation.CELL])
 @pytest.mark.parametrize(
     ('setter', 'info', 'n_components'),
@@ -882,18 +901,11 @@ def test_rename_array_preserves_active_attributes():
     # renaming must not add any.
     point_data.active_scalars_name = None
 
-    def active_tensors_name():
-        # There is no attributes-level tensors accessor, and the dataset-level
-        # `active_tensors_name` reports stale state after a rename (see issue #8749),
-        # so read the actual state from VTK directly.
-        tensors = point_data.VTKObject.GetTensors()
-        return None if tensors is None else tensors.GetName()
-
     # Sanity check the setup before renaming.
     assert point_data.active_normals_name == 'my_normals'
     assert point_data.active_texture_coordinates_name == 'my_tcoords'
     assert point_data.active_vectors_name == 'my_vectors'
-    assert active_tensors_name() == 'my_tensors'
+    assert mesh.active_tensors_name == 'my_tensors'
     assert point_data.active_scalars_name is None
     assert mesh.active_scalars_name is None
 
@@ -908,7 +920,7 @@ def test_rename_array_preserves_active_attributes():
     assert point_data.active_texture_coordinates is not None
     assert point_data.active_vectors_name == 'renamed_vectors'
     assert point_data.active_vectors is not None
-    assert active_tensors_name() == 'renamed_tensors'
+    assert mesh.active_tensors_name == 'renamed_tensors'
     assert point_data.active_scalars_name is None
     assert mesh.active_scalars_name is None
 
