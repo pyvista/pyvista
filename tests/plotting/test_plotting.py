@@ -2608,6 +2608,23 @@ def test_remove_generated_actors(sphere):
 
 
 @pytest.mark.usefixtures('no_images_to_verify')
+def test_remove_unhashable_actor(sphere):
+    """An unrelated actor need not be hashable when a mesh has generated actors."""
+
+    class CustomActor(pv.Actor):
+        __hash__ = None
+
+    pl = pv.Plotter()
+    pl.add_mesh(sphere, name='mesh', show_vertices=True)
+    other = CustomActor(mapper=pv.DataSetMapper(sphere))
+    pl.add_actor(other, name='other')
+    pl.remove_actor('other')
+    assert set(pl.actors) == {'mesh', 'mesh-vertices'}
+    pl.remove_actor('mesh')
+    assert not pl.actors
+
+
+@pytest.mark.usefixtures('no_images_to_verify')
 def test_remove_renamed_actor_children(sphere):
     """Reusing a generated name does not transfer ownership to another actor."""
     pl = pv.Plotter()

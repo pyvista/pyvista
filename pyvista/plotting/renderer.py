@@ -3071,7 +3071,9 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
             prop = actor
 
         if self._actor_parents:
-            self._actor_parents.pop(prop, None)
+            # User-provided props can be unhashable or define their own equality.
+            if any(child is prop for child in self._actor_parents):
+                del self._actor_parents[prop]
             children = [child for child, parent in self._actor_parents.items() if parent is prop]
             if children:
                 self.remove_actor(children, reset_camera=reset_camera, render=render)
