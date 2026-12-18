@@ -1,10 +1,8 @@
 from __future__ import annotations  # noqa: D100
 
 import os
-import re
 from typing import TYPE_CHECKING
 
-from packaging.version import Version
 from tox.plugin import impl
 
 if TYPE_CHECKING:
@@ -33,22 +31,3 @@ def tox_add_env_config(env_conf: EnvConfigSet, state: State) -> None:  # noqa: A
                 {'PYTEST_XDIST_AUTO_NUM_WORKERS': _get_ci_xdist_auto_workers()},
             )
         return
-
-    # For plotting tests on Linux with vtk < 9.4, some segfaults have been spotted
-    # See https://github.com/pyvista/pyvista/pull/7885#issuecomment-3263323390
-    # Therefore, the "PARALLEL" env variable is updated
-    if ('plotting' in env_conf.name) and os.environ['RUNNER_OS'] == 'Linux':
-        # Test the vtk version from TOX_FACTOR env variable
-        reg = re.compile('.*-vtk_(.*)$')
-        if not (factor := os.environ.get('TOX_FACTOR')):
-            return
-
-        if not (m := re.match(reg, factor)):
-            msg = 'The `TOX_FACTOR` env variable is malformed. Could not get the vtk version.'
-            raise ValueError(msg)
-
-        vtk_version = m.group(1)
-        val = '-n4' if vtk_version == 'latest' or Version(vtk_version) >= Version('9.4.0') else ''
-
-        updated = {'PARALLEL': val}
-        env_conf['set_env'].update(updated)
