@@ -892,8 +892,8 @@ The top-level ``Makefile`` also wraps the most common invocations—see
 
             .. code-block:: bash
 
-                tox run -e py3.11-vtk_9.4.2 # run tests for vtk==9.4.2
-                tox run -e py3.11-vtk_9.4.2-numpy_nightly # run tests for vtk==9.4.2 with nightly numpy
+                tox run -e py3.11-vtk_9.4 # run tests for the newest vtk 9.4 release
+                tox run -e py3.11-vtk_9.4-numpy_nightly # run tests for the newest vtk 9.4 release with nightly numpy
 
             If you need to tests dependencies that are not predefined in the configuration, you can always override them such
             that:
@@ -989,7 +989,7 @@ such that:
 
             .. code-block:: bash
 
-                tox run -e py3.10-numpy_1.23-vtk_9.4.2-cov
+                tox run -e py3.10-numpy_1.23-vtk_9.4-cov
                 tox run -e py3.13-vtk_dev-cov # to test with coverage against the wheels produced by the VTK CI on the main branch
 
     .. tab-item:: make
