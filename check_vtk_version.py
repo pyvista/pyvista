@@ -73,12 +73,16 @@ def pinned_release(env_name: str) -> tuple[int, ...] | None:
 
 def check_pinned(installed: Version | None) -> None:
     """Require the version in the name of the env given as the second argument."""
-    expected = pinned_release(sys.argv[2])
+    env_name = sys.argv[2]
+    expected = pinned_release(env_name)
     if expected is None:
         return
     if installed is None or installed.release[: len(expected)] != expected:
-        name = '.'.join(map(str, expected))
-        msg = f'Expected VTK {name} to be installed, but found {installed} instead.'
+        version = '.'.join(map(str, expected))
+        msg = (
+            f'Expected VTK {version} to be installed, as the env name {env_name!r} asks for,'
+            f' but found {installed} instead.'
+        )
         raise SystemExit(msg)
 
 
