@@ -85,20 +85,13 @@ PLOTTING_VTKMODULES = CORE_VTKMODULES | {
     'vtkmodules.vtkRenderingVolume',
     'vtkmodules.vtkRenderingVolumeOpenGL2',
 }
-# VTK master imports these with vtkCommonCore, vtkRenderingCore and vtkChartsCore.
+# VTK master imports these with vtkCommonCore and vtkRenderingCore.
 if pv.vtk_version_info >= (9, 7, 99):  # >= (9, 8, 0)
     CORE_VTKMODULES |= {'vtkmodules.util.colors', 'vtkmodules.util.lookup_table'}
     PLOTTING_VTKMODULES |= CORE_VTKMODULES | {
         'vtkmodules.util.camera',
         'vtkmodules.util.color_transfer_function',
         'vtkmodules.util.rendering_colors',
-        'vtkmodules.vtkFiltersExtraction',
-        'vtkmodules.vtkFiltersGeometry',
-        'vtkmodules.vtkFiltersHybrid',
-        'vtkmodules.vtkFiltersHyperTree',
-        'vtkmodules.vtkFiltersModeling',
-        'vtkmodules.vtkFiltersParallel',
-        'vtkmodules.vtkFiltersTexture',
     }
 
 
