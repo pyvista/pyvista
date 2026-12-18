@@ -11,7 +11,7 @@ Uses :class:`~pyvista.PolyData`.
 For additional details, please reference the following:
 
 - `Moeller-Trumbore intersection algorithm <https://en.wikipedia.org/wiki/M%C3%B6ller%E2%80%93Trumbore_intersection_algorithm>`_
-- `Fast Minimum Storage Ray Triangle Intersection <https://my.eng.utah.edu/~cs6958/papers/MT97.pdf>`_
+- `Fast Minimum Storage Ray Triangle Intersection <https://dl.acm.org/doi/10.1145/1198555.1198746>`_
 
 First, define the ray triangle intersection method.
 
