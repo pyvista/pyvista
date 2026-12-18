@@ -9,6 +9,7 @@ from . import _rendering_imports as _rendering_imports
 
 # isort: on
 
+import importlib
 from typing import TYPE_CHECKING
 from typing import Any
 
@@ -139,21 +140,21 @@ global_theme: _GlobalTheme = _GlobalTheme()
 
 
 if TYPE_CHECKING:
+    from . import charts as charts
     from .charts import Chart2D as Chart2D
     from .charts import ChartBox as ChartBox
     from .charts import ChartMPL as ChartMPL
     from .charts import ChartPie as ChartPie
 
-_LAZY_CHARTS = frozenset({'Chart2D', 'ChartBox', 'ChartMPL', 'ChartPie'})
+_LAZY_CHARTS = frozenset({'Chart2D', 'ChartBox', 'ChartMPL', 'ChartPie', 'charts'})
 
 
 def __getattr__(name: str) -> Any:
-    """Import the chart classes on first access and forward deprecated attributes."""
+    """Import the charts module on first access and forward deprecated attributes."""
     if name in _LAZY_CHARTS:
-        from . import charts  # noqa: PLC0415
-
-        globals()[name] = chart = getattr(charts, name)
-        return chart
+        charts = importlib.import_module(f'{__name__}.charts')
+        globals()[name] = obj = charts if name == 'charts' else getattr(charts, name)
+        return obj
     if name in _MOVED_TO_TYPING_NAMESPACE[__name__]:
         return _get_deprecated_alias(__name__, name)
     return _colors_getattr(name)
