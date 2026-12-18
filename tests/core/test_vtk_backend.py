@@ -204,7 +204,14 @@ def test_special_loaders_resolve_through_the_active_backend(fake_flat_backend):
 
 @pytest.mark.parametrize('module', ['vtkRenderingCore', 'vtkRenderingOpenGL2'])
 @pytest.mark.parametrize(
-    'name', ['vtkCameraPass', 'vtkRenderPassCollection', 'vtkRenderStepsPass', 'vtkSequencePass']
+    'name',
+    [
+        'vtkCameraPass',
+        'vtkRenderPassCollection',
+        'vtkRenderStepsPass',
+        'vtkSSAAPass',
+        'vtkSequencePass',
+    ],
 )
 def test_render_passes_resolve_from_either_module(monkeypatch, module, name):
     """Render passes VTK 10 moved to RenderingCore resolve before and after the move."""
