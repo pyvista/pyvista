@@ -861,9 +861,13 @@ The top-level ``Makefile`` also wraps the most common invocations—see
     .. tab-item:: tox
         :sync: tox
 
+        PyVista pins the versions of ``tox`` and its plugins in a ``tox`` dependency group in
+        ``pyproject.toml``. Install that group from the repository root to run the same versions
+        as CI:
+
         .. code-block:: bash
 
-            pip install tox
+            pip install --group tox
             tox run -e py3.11 # change to the python version targeted
 
         .. admonition:: tox usage
@@ -888,16 +892,19 @@ The top-level ``Makefile`` also wraps the most common invocations—see
 
             .. code-block:: bash
 
-                tox run -e py3.11-vtk_9.4.2 # run tests for vtk==9.4.2
-                tox run -e py3.11-vtk_9.4.2-numpy_nightly # run tests for vtk==9.4.2 with nightly numpy
+                tox run -e py3.11-vtk_9.4 # run tests for the newest vtk 9.4 release
+                tox run -e py3.11-vtk_9.4-numpy_nightly # run tests for the newest vtk 9.4 release with nightly numpy
 
             If you need to tests dependencies that are not predefined in the configuration, you can always override them such
             that:
 
             .. code-block:: bash
 
-                tox run -e py3.11 --override testenv.deps+=vtk==9.4.2 # run tests for vtk==9.4.2
-                tox run -e py3.11 --override testenv.deps+=vtk==9.4.2 --override testenv.deps+=numpy==2.0 # run tests for vtk==9.4.2 and numpy==2.0
+                tox run -r -e py3.11 --override testenv.pins+=vtk==9.4.2 # run tests for vtk==9.4.2
+                tox run -r -e py3.11 --override testenv.pins+=vtk==9.4.2 --override testenv.pins+=numpy==2.0 # run tests for vtk==9.4.2 and numpy==2.0
+
+            The ``-r`` flag recreates the environment. Use it whenever an override is added or
+            dropped, because an existing environment keeps the versions it already has.
 
             By default, all tests (that is, plotting and core modules) are executed if nothing is specified.
             To only run core or plotting tests, add ``core`` or ``plotting`` factors to the environment name such that:
@@ -982,7 +989,7 @@ such that:
 
             .. code-block:: bash
 
-                tox run -e py3.10-numpy_1.23-vtk_9.4.2-cov
+                tox run -e py3.10-numpy_1.23-vtk_9.4-cov
                 tox run -e py3.13-vtk_dev-cov # to test with coverage against the wheels produced by the VTK CI on the main branch
 
     .. tab-item:: make
@@ -1217,6 +1224,13 @@ Run all code examples in the docstrings with:
     Additional testing is also performed on any images generated
     by the docstring. See `Documentation Image Regression Testing`_.
 
+.. note::
+
+    The macOS docstring job sets ``_PYVISTA_DOCTEST_SKIP_SHOW=true``, so
+    ``Plotter.show()`` closes the plotter instead of rendering. GitHub's macOS
+    runners have no GPU, and rendering on their software renderer takes the job
+    from about 2 to 25 minutes. Set the same variable to skip rendering locally.
+
 
 Type Checking
 ~~~~~~~~~~~~~
@@ -1300,7 +1314,7 @@ the type it should have.
     assert_types(pv.wrap(None), None)
     assert_types(list(multi().recursive_iterator('names')), list[str])
 
-``assert_types`` comes from `type-assert <https://github.com/user27182/type-assert>`_
+``assert_types`` comes from `type-assert <https://github.com/pyvista/type-assert>`_
 and is two things at once. To Mypy it is
 `typing_extensions.assert_type <https://typing-extensions.readthedocs.io/en/latest/#typing_extensions.assert_type>`_,
 which requires the expression's inferred type to match the second argument
@@ -1365,7 +1379,7 @@ test, so a skip cannot quietly outlive the case it was written for.
 
 The Framework
 """""""""""""
-The machinery lives in `type-assert <https://github.com/user27182/type-assert>`_,
+The machinery lives in `type-assert <https://github.com/pyvista/type-assert>`_,
 a standalone package that knows nothing about PyVista. It registers itself as a
 pytest plugin and takes one setting in ``pyproject.toml``:
 
