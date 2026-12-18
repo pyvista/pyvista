@@ -25,7 +25,7 @@ dependencies = [
   'pooch',
   'pyobjc-framework-Cocoa; sys_platform == "darwin"', # see pyvista/pulls/7828, 8423, and 8832
   'pyvista-validation==0.5.4', # Exact pin: the validation API is still unstable
-  'scooby>=0.5.1',
+  'scooby>=0.12.1',
   'typing-extensions>=4.10',
   'vtk!=9.4.0',
   'vtk!=9.4.1',
@@ -53,6 +53,7 @@ io = [
 ]
 io-override = ['pyvista-miniply>=0.5.2', 'pyvista-stl>=0.5.3']
 jupyter = ['trame-pyvista[jupyter]']
+marimo = ['trame-pyvista[marimo]>=0.3.6']
 
 [dependency-groups]
 pinned = [ # Pinned versions of core dependencies
@@ -63,7 +64,7 @@ pinned = [ # Pinned versions of core dependencies
   'pillow>=13.0.0,<13.1.0', # GHSA-pchr-8j38-3x4p, GHSA-58r4-6rv3-gfh8, GHSA-p4wg-p73j-c528, GHSA-q45j-58j2-45rg, GHSA-8g5g-8vmr-9782: <13.0.0 vulnerable, patched in 13.0.0
   'pooch<1.10.0',
   'pyobjc-framework-Cocoa<13.2.0; sys_platform == "darwin"',
-  'scooby>=0.11.2,<0.13.0',
+  'scooby>=0.12.1,<0.13.0',
   'typing-extensions<4.17.0',
   'vtk<9.7.3',
 ]
@@ -146,6 +147,7 @@ docs = [
   'jupyter-sphinx==0.5.3',
   'jupyterlab==4.6.6',
   'lxml==6.2.0',
+  'marimo==0.25.2',
   'matplotlib>=3.11; python_version >= "3.11"',
   'meshio==5.3.5',
   'mypy-extensions==1.2.0',
