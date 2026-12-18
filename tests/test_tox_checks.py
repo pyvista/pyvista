@@ -1,0 +1,89 @@
+"""Test :mod:`check_vtk_version`, which tox runs before the tests."""
+
+from __future__ import annotations
+
+import sys
+
+from packaging.version import Version
+import pytest
+
+import check_vtk_version
+
+
+@pytest.mark.parametrize(
+    ('env_name', 'expected'),
+    [
+        pytest.param('a-vtk_1.2.3-b', (1, 2, 3), id='patch'),
+        pytest.param('a-vtk_1.2', (1, 2), id='series'),
+        pytest.param('vtk_10.20', (10, 20), id='two-digits'),
+        pytest.param('a-b', None, id='no-vtk-factor'),
+        pytest.param('a-vtk_word', None, id='not-a-version'),
+        pytest.param('a-notvtk_1.2', None, id='other-factor'),
+    ],
+)
+def test_pinned_release(env_name, expected):
+    """Only a ``vtk_<version>`` factor names a release."""
+    assert check_vtk_version.pinned_release(env_name) == expected
+
+
+@pytest.mark.parametrize(
+    ('env_name', 'installed'),
+    [
+        pytest.param('a-vtk_1.2.3', '1.2.3', id='patch'),
+        pytest.param('a-vtk_1.2', '1.2.3', id='series'),
+        pytest.param('a-vtk_1.2', '1.2.0rc1', id='series-prerelease'),
+        pytest.param('a-vtk_word', '1.2.3', id='names-no-version'),
+        pytest.param('a', None, id='names-no-version-not-installed'),
+    ],
+)
+def test_check_pinned_passes(monkeypatch, env_name, installed):
+    """The check accepts the named version, and anything when the env names none."""
+    monkeypatch.setattr(sys, 'argv', ['check_vtk_version.py', 'pinned', env_name])
+    check_vtk_version.check_pinned(None if installed is None else Version(installed))
+
+
+@pytest.mark.parametrize(
+    ('env_name', 'installed'),
+    [
+        pytest.param('a-vtk_1.2.3', '1.2.4', id='other-patch'),
+        pytest.param('a-vtk_1.2', '1.3.0', id='other-series'),
+        pytest.param('a-vtk_1.2', '1.20.0', id='prefix-of-other-series'),
+        pytest.param('a-vtk_1.2', None, id='not-installed'),
+    ],
+)
+def test_check_pinned_fails(monkeypatch, env_name, installed):
+    """The check fails when the installed VTK is not the one the env names."""
+    monkeypatch.setattr(sys, 'argv', ['check_vtk_version.py', 'pinned', env_name])
+    with pytest.raises(SystemExit, match=r'Expected VTK 1\.2'):
+        check_vtk_version.check_pinned(None if installed is None else Version(installed))
+
+
+@pytest.fixture
+def wheel_dir(tmp_path, monkeypatch):
+    """Point ``VTK_WHEEL_DIR`` at a directory holding a wheel built by an earlier job."""
+    (tmp_path / 'vtk-1.2.3.dev0-cp39-abi3-any.whl').touch()
+    monkeypatch.setenv('VTK_WHEEL_DIR', str(tmp_path))
+    return tmp_path
+
+
+@pytest.mark.usefixtures('wheel_dir')
+def test_check_local_passes():
+    """The check accepts the version of the wheel in ``VTK_WHEEL_DIR``."""
+    check_vtk_version.check_local(Version('1.2.3.dev0'))
+
+
+@pytest.mark.usefixtures('wheel_dir')
+@pytest.mark.parametrize(
+    'installed', ['1.2.3', '1.2.2', None], ids=['release', 'older', 'missing']
+)
+def test_check_local_fails(installed):
+    """The check fails when the installed VTK is not the wheel in ``VTK_WHEEL_DIR``."""
+    with pytest.raises(SystemExit, match=r'Expected the local VTK wheel \(1\.2\.3\.dev0\)'):
+        check_vtk_version.check_local(None if installed is None else Version(installed))
+
+
+def test_check_local_no_wheel(wheel_dir):
+    """The check fails when ``VTK_WHEEL_DIR`` holds no VTK wheel."""
+    next(wheel_dir.iterdir()).unlink()
+    with pytest.raises(SystemExit, match='No VTK wheel found'):
+        check_vtk_version.check_local(Version('1.2.3.dev0'))

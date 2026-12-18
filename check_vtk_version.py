@@ -1,4 +1,4 @@
-"""Fail unless the installed vtk is the one a `vtk_local`, `vtk_dev` or `vtk_latest` env asked for.
+"""Fail unless the installed vtk is the one the tox env asked for.
 
 Standalone rather than part of toxfile.py (a tox plugin -- tox/tox_uv aren't installed
 inside a testenv) so this can run as a commands_pre step, after the install that step makes.
@@ -11,6 +11,7 @@ from importlib.metadata import version as installed_version
 import json
 import os
 from pathlib import Path
+import re
 import sys
 from urllib.request import urlopen
 
@@ -62,7 +63,31 @@ def check_latest(installed: Version | None) -> None:
         raise SystemExit(msg)
 
 
-CHECKS = {'local': check_local, 'dev': check_dev, 'latest': check_latest}
+def pinned_release(env_name: str) -> tuple[int, ...] | None:
+    """Return the release that a `vtk_<version>` factor of the env names, if it has one."""
+    for factor in env_name.split('-'):
+        if match := re.fullmatch(r'vtk_(\d+(?:\.\d+)+)', factor):
+            return Version(match.group(1)).release
+    return None
+
+
+def check_pinned(installed: Version | None) -> None:
+    """Require the version in the name of the env given as the second argument."""
+    expected = pinned_release(sys.argv[2])
+    if expected is None:
+        return
+    if installed is None or installed.release[: len(expected)] != expected:
+        name = '.'.join(map(str, expected))
+        msg = f'Expected VTK {name} to be installed, but found {installed} instead.'
+        raise SystemExit(msg)
+
+
+CHECKS = {
+    'local': check_local,
+    'dev': check_dev,
+    'latest': check_latest,
+    'pinned': check_pinned,
+}
 
 
 def main() -> None:
