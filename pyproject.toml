@@ -84,7 +84,6 @@ typing = [
 ]
 
 test = [
-  'anywidget<0.12.0',
   'cmcrameri<1.11.0',
   'cmocean<4.0.4',
   'colorcet<3.3.0',
@@ -135,7 +134,6 @@ test = [
 test-playwright = ['playwright<1.66.0', { include-group = 'test' }]
 
 docs = [
-  'anywidget==0.11.0',
   'cmcrameri==1.10',
   'cmocean==4.0.3',
   'colorcet==3.2.1',
