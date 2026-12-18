@@ -107,8 +107,8 @@ jobs:
         with:
           key: ${{ needs.cache-pyvista-data.outputs.key }}
 
-      - name: Install tox-uv
-        run: pip install tox-uv
+      - name: Install tox
+        run: pip install --group tox
 
       - name: Build Documentation
         run: timeout 3600 tox run -e docs-build
@@ -250,8 +250,8 @@ jobs:
           python-version: 3.15
           cache: "pip"
 
-      - name: Install tox-uv
-        run: pip install tox-uv
+      - name: Install tox
+        run: pip install --group tox
 
       - uses: actions/download-artifact@v8
         with:

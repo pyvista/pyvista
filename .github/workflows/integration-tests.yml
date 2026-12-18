@@ -107,8 +107,8 @@ jobs:
           key: mne-data-${{ env.MNE_DATA_KEY }}
           path: ~/mne_data
 
-      - name: Install tox-uv
-        run: pip install tox-uv
+      - name: Install tox
+        run: pip install --group tox
 
       - name: Run tests (${{ matrix.project }})
         uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60
