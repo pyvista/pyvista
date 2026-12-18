@@ -62,7 +62,6 @@ CORE_VTKMODULES = {
 }
 PLOTTING_VTKMODULES = CORE_VTKMODULES | {
     'vtkmodules.util.vtkAlgorithm',
-    'vtkmodules.vtkChartsCore',
     'vtkmodules.vtkCommonColor',
     'vtkmodules.vtkFiltersGeneral',
     'vtkmodules.vtkFiltersPython',
@@ -71,7 +70,6 @@ PLOTTING_VTKMODULES = CORE_VTKMODULES | {
     'vtkmodules.vtkImagingCore',
     'vtkmodules.vtkImagingMath',
     'vtkmodules.vtkInteractionStyle',
-    'vtkmodules.vtkPythonContext2D',
     'vtkmodules.vtkRenderingAnnotation',
     'vtkmodules.vtkRenderingContext2D',
     'vtkmodules.vtkRenderingContextOpenGL2',
@@ -218,6 +216,25 @@ def test_plotting_import_loads_context_opengl2():
         "assert 'vtkmodules.vtkRenderingContextOpenGL2' in sys.modules"
     )
     assert exec_success(code)
+
+
+@pytest.mark.skip_vtk_backend('cvista', reason=CVISTA_NAMESPACE)
+@pytest.mark.parametrize('name', ['Chart2D', 'ChartBox', 'ChartMPL', 'ChartPie', 'charts'])
+@pytest.mark.parametrize('namespace', ['pv', 'pv.plotting'])
+def test_charts_imported_on_first_access(name, namespace):
+    exe_str = (
+        'import pyvista as pv\n'
+        'import sys\n'
+        '_ = pv.Plotter\n'
+        "assert 'pyvista.plotting.charts' not in sys.modules\n"
+        "assert 'vtkmodules.vtkChartsCore' not in sys.modules\n"
+        f'obj = {namespace}.{name}\n'
+        "charts = sys.modules['pyvista.plotting.charts']\n"
+        f"assert obj is (charts if '{name}' == 'charts' else getattr(charts, '{name}'))\n"
+        f"assert '{name}' in pv.plotting.__dict__\n"
+        "assert 'vtkmodules.vtkChartsCore' in sys.modules"
+    )
+    assert exec_success(exe_str)
 
 
 def test_plotting_attribute_cached():
