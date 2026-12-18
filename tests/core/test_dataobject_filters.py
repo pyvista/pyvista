@@ -4413,7 +4413,11 @@ def test_cell_validator():
 @pytest.mark.skip_vtk_backend('cvista', reason=CELL_STATUS_ENUM)
 def test_cell_status():
     expected_pyvista_values = list(pv.CellStatus)
-    expected_vtk_values = list(vars(_vtk.vtkCellStatus).values())
+    expected_vtk_values = [
+        value
+        for value in vars(_vtk.vtkCellStatus).values()
+        if isinstance(value, _vtk.vtkCellStatus)
+    ]
 
     # Map VTK enum members PyVista enum members
     VTK_TO_CELL_STATUS = {
