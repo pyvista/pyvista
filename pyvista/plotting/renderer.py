@@ -33,13 +33,11 @@ from pyvista.core.formatting_html import _metadata_html
 from pyvista.core.utilities.helpers import wrap
 from pyvista.core.utilities.misc import _BoundsSizeMixin
 from pyvista.core.utilities.misc import _NoNewAttrMixin
-from pyvista.core.utilities.misc import _wraps
 from pyvista.core.utilities.misc import assert_empty_kwargs
 from pyvista.core.utilities.misc import try_callback
 
 from .actor import Actor
 from .camera import Camera
-from .charts import Charts
 from .colors import Color
 from .colors import get_cycler
 from .errors import InvalidCameraError
@@ -69,6 +67,7 @@ if TYPE_CHECKING:
     from ._typing import CameraPositionOptions
     from ._typing import Chart
     from ._typing import ColorLike
+    from .charts import Charts
     from .cube_axes_actor import CubeAxesActor
     from .lights import Light
     from .plotter import BasePlotter
@@ -1066,6 +1065,8 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
         """
         # lazy instantiation here to avoid creating the charts object unless needed.
         if self._charts is None:
+            from .charts import Charts  # noqa: PLC0415
+
             self._charts = Charts(self)
             self.AddObserver(
                 _vtk.vtkCommand.StartEvent,
@@ -1097,19 +1098,43 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
         """
         return [*self._charts] if self._charts else []
 
-    @_wraps(Charts.set_interaction)
-    def set_chart_interaction(  # numpydoc ignore=PR01,RT01
+    def set_chart_interaction(
         self,
         interactive: bool | Chart | int | Sequence[Chart] | Sequence[int],  # noqa: FBT001
         *,
         toggle: bool = False,
     ) -> list[Chart]:
-        """Wrap ``Charts.set_interaction``."""
+        """Set or toggle interaction with charts for this renderer.
+
+        Interaction with other charts in this renderer is disabled when ``toggle``
+        is ``False``.
+
+        Parameters
+        ----------
+        interactive : bool | Chart | int | sequence[Chart] | sequence[int]
+            Following parameter values are accepted:
+
+            * A boolean to enable (``True``) or disable (``False``) interaction
+              with all charts.
+            * The chart or its index to enable interaction with. Interaction
+              with multiple charts can be enabled by passing a sequence of charts
+              or indices.
+
+        toggle : bool, default: False
+            Instead of enabling interaction with the provided charts, interaction
+            with the provided charts is toggled. Only applicable when ``interactive``
+            is not a boolean.
+
+        Returns
+        -------
+        list[Chart]
+            The list of all interactive charts for this renderer.
+
+        """
         return self._charts.set_interaction(interactive, toggle=toggle) if self._charts else []
 
-    @_wraps(Charts.get_charts_by_pos)
     def _get_charts_by_pos(self, pos: tuple[float, float]) -> list[Chart]:
-        """Wrap ``Charts.get_charts_by_pos``."""
+        """Return the visible charts at the mouse position ``pos``."""
         return self._charts.get_charts_by_pos(pos) if self._charts else []
 
     def remove_chart(self, chart_or_index: Chart | int) -> None:

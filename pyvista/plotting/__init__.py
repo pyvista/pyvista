@@ -9,6 +9,8 @@ from . import _rendering_imports as _rendering_imports
 
 # isort: on
 
+import importlib
+from typing import TYPE_CHECKING
 from typing import Any
 
 from pyvista import MAX_N_COLOR_BARS as MAX_N_COLOR_BARS
@@ -28,10 +30,6 @@ from .axes_assembly import AxesAssembly as AxesAssembly
 from .axes_assembly import AxesAssemblySymmetric as AxesAssemblySymmetric
 from .axes_assembly import PlanesAssembly as PlanesAssembly
 from .camera import Camera as Camera
-from .charts import Chart2D as Chart2D
-from .charts import ChartBox as ChartBox
-from .charts import ChartMPL as ChartMPL
-from .charts import ChartPie as ChartPie
 from .colors import PARAVIEW_BACKGROUND as PARAVIEW_BACKGROUND
 from .colors import Color as Color
 from .colors import __getattr__ as _colors_getattr
@@ -141,8 +139,22 @@ class QtInteractor:  # numpydoc ignore=PR01
 global_theme: _GlobalTheme = _GlobalTheme()
 
 
+if TYPE_CHECKING:
+    from . import charts as charts
+    from .charts import Chart2D as Chart2D
+    from .charts import ChartBox as ChartBox
+    from .charts import ChartMPL as ChartMPL
+    from .charts import ChartPie as ChartPie
+
+_LAZY_CHARTS = frozenset({'Chart2D', 'ChartBox', 'ChartMPL', 'ChartPie', 'charts'})
+
+
 def __getattr__(name: str) -> Any:
-    """Forward the deprecated attributes of this module with a warning."""
+    """Import the charts module on first access and forward deprecated attributes."""
+    if name in _LAZY_CHARTS:
+        charts = importlib.import_module(f'{__name__}.charts')
+        globals()[name] = obj = charts if name == 'charts' else getattr(charts, name)
+        return obj
     if name in _MOVED_TO_TYPING_NAMESPACE[__name__]:
         return _get_deprecated_alias(__name__, name)
     return _colors_getattr(name)
