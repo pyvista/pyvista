@@ -2248,6 +2248,24 @@ class WidgetComponent(_NoNewAttrMixin):
         This widget has trouble displaying certain colors. Use only simple
         colors (white, black, yellow).
 
+        Examples
+        --------
+        Create a spline with three handles and display a tube along it.
+        Drag a handle to reshape the spline. The callback updates the tube
+        when the handle is released.
+
+        >>> import pyvista as pv
+        >>> points = [(-1, 0, 0), (0, 1, 0), (1, 0, 0)]
+        >>> pl = pv.Plotter()
+        >>> actor = pl.add_mesh(pv.Spline(points).tube(radius=0.01), color='lightblue')
+        >>> def update_tube(spline):
+        ...     actor.mapper.dataset = spline.tube(radius=0.01)
+        >>> _ = pl.add_spline_widget(
+        ...     update_tube, n_handles=len(points), initial_points=points
+        ... )
+        >>> pl.view_xy()
+        >>> pl.show()
+
         """
         if initial_points is not None and len(initial_points) != n_handles:
             msg = '`initial_points` must be length `n_handles`.'
