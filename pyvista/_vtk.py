@@ -825,7 +825,6 @@ _OPENGL_MODULES: dict[str, tuple[str, ...]] = {
         'vtkPBRIrradianceTexture',
         'vtkPBRLUTTexture',
         'vtkPBRPrefilterTexture',
-        'vtkSSAAPass',
         'vtkSSAOPass',
         'vtkShader',
         'vtkShadowMapPass',
@@ -1006,6 +1005,7 @@ _MOVED_TO_RENDERING_CORE = (
     'vtkCameraPass',
     'vtkRenderPassCollection',
     'vtkRenderStepsPass',
+    'vtkSSAAPass',
     'vtkSequencePass',
 )
 
