@@ -93,10 +93,8 @@ test = [
   'imageio-ffmpeg<0.9.0',
   'imageio<2.39.0',
   'ipython<10.0.0',
-  'ipywidgets<9.0.0',
   'libcst<1.9.1',
   'meshio<5.4.0',
-  'nest-asyncio2<1.8.0',
   'numpydoc<1.12.0',
   'pandas<=3.1.1',
   'polars<=2.2.0',
@@ -125,7 +123,7 @@ test = [
   'sphinxext-opengraph<0.14.0',
   'sympy<1.15.0',
   'tqdm<4.71.0',
-  'trame-pyvista<0.3.0',
+  'trame-pyvista[jupyter]<0.4.0',
   'trimesh<5.3.0',
   'type-assert==0.6.0',
   'typing-extensions<4.17.0',
@@ -152,7 +150,6 @@ docs = [
   'meshio==5.3.5',
   'mypy-extensions==1.2.0',
   'mypy==2.4.1',
-  'nest-asyncio2==1.7.4',
   'numpydoc==1.11.0',
   'pandas==3.1.1',
   'pyarrow==26.0.1',
@@ -184,7 +181,7 @@ docs = [
   'sphinxcontrib-websupport==2.0.0',
   'sphinxext-opengraph==0.13.0',
   'sympy==1.14.0',
-  'trame-pyvista==0.2.3',
+  'trame-pyvista[jupyter]==0.3.7',
   'trimesh==5.2.2',
   { include-group = 'pinned' },
 ]
@@ -193,7 +190,7 @@ docs-test = [
   'pytest-pyvista[vtksz]==0.3.3',
   'pytest-xdist<3.9.0',
   'refleak>=0.2.2,<0.3.0', # tests/conftest.py imports it for the leak check
-  'trame-pyvista==0.2.3',
+  'trame-pyvista==0.3.7',
   'type-assert==0.6.0', # registers the type_assert_cases option
   { include-group = 'pinned' },
 ]
