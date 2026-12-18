@@ -16,8 +16,8 @@ that noise.
 
 """
 
-import colorcet  # colorcet colormaps
-import imageio  # image and animation I/O
+import colorcet
+import imageio
 import numpy as np
 import pyvista as pv
 

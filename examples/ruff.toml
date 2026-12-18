@@ -10,14 +10,14 @@ line-length = 90
 required-imports = []
 
 [lint.pyflakes]
-allowed-unused-imports = [
+allowed-unused-imports = [ # Allow imports that are implicitly required for some examples
   "colorcet",
   "imageio",
   "imageio_ffmpeg",
   "meshio",
   "pandas",
   "sympy",
-] # name a download's dependencies
+]
 
 [lint.flake8-tidy-imports.banned-api]
 "__future__" = { msg = "`__future__` imports are omitted from examples for cleaner sphinx-gallery output." }

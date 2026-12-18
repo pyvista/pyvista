@@ -19,7 +19,7 @@ pandas idioms.
 """
 
 import numpy as np
-import pandas  # for to_pandas
+import pandas
 from pyvista import examples
 
 # %%

@@ -1151,7 +1151,7 @@ class DataSetAttributes(_NoNewAttrMixin, DisableVtkSnakeCase, VTKObjectWrapperCh
 
         Examples
         --------
-        >>> import pyarrow  # for to_arrow
+        >>> import pyarrow
         >>> import pyvista as pv
         >>> mesh = pv.Cube()
         >>> mesh.clear_data()
@@ -1199,7 +1199,7 @@ class DataSetAttributes(_NoNewAttrMixin, DisableVtkSnakeCase, VTKObjectWrapperCh
 
         Examples
         --------
-        >>> import pandas  # for to_pandas
+        >>> import pandas
         >>> import pyvista as pv
         >>> mesh = pv.Cube()
         >>> mesh.clear_data()

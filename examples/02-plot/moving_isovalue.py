@@ -12,7 +12,7 @@ create the animation.
 
 """
 
-import imageio  # image and animation I/O
+import imageio
 import numpy as np
 import pyvista as pv
 from pyvista import examples
