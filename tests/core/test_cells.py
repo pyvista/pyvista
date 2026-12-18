@@ -17,6 +17,7 @@ from pyvista import CellType
 from pyvista import _vtk
 from pyvista.core._vtk_utilities import _SETDATA_TAKES_OWNERSHIP
 from pyvista.core._vtk_utilities import _SUPPORTS_FIXED_SIZE_STORAGE
+from pyvista.core._vtk_utilities import _SUPPORTS_ORIENTED_POLYHEDRON_FACES
 from pyvista.core._vtk_utilities import _SUPPORTS_POLYHEDRON_FACE_CELL_ARRAYS
 from pyvista.core.cell import _invalid_polyhedron_face_streams
 from pyvista.core.cell import _set_cell_array_data
@@ -1031,10 +1032,10 @@ def test_documented_zero_copy_cell_array_edit(offsets_meshes, name):
 
 
 POLYHEDRON_ARRAY_NAMES = [
-    'polyhedron_face_offsets',
-    'polyhedron_face_connectivity',
-    'polyhedron_face_location_offsets',
-    'polyhedron_face_location_connectivity',
+    'oriented_polyhedron_face_offsets',
+    'oriented_polyhedron_face_connectivity',
+    'oriented_polyhedron_face_location_offsets',
+    'oriented_polyhedron_face_location_connectivity',
 ]
 
 requires_polyhedron_face_cell_arrays = pytest.mark.skipif(
@@ -1059,11 +1060,68 @@ def polyhedron_grid():
     return pv.UnstructuredGrid(cells, celltypes, points)
 
 
+@pytest.mark.parametrize(
+    'name',
+    [
+        'polyhedron_faces',
+        'polyhedron_face_locations',
+        *(
+            pytest.param(
+                name.removeprefix('oriented_'), marks=requires_polyhedron_face_cell_arrays
+            )
+            for name in POLYHEDRON_ARRAY_NAMES
+        ),
+    ],
+)
+def test_polyhedron_properties_deprecated(polyhedron_grid, name):
+    match = f'`{name}` is deprecated. Use `oriented_{name}` instead'
+    with pytest.warns(pv.PyVistaDeprecationWarning, match=match):
+        actual = getattr(polyhedron_grid, name)
+    assert np.array_equal(actual, getattr(polyhedron_grid, f'oriented_{name}'))
+
+
+@pytest.mark.skipif(
+    not _SUPPORTS_ORIENTED_POLYHEDRON_FACES, reason='VTK < 9.8 stores each face once per cell'
+)
+def test_oriented_polyhedron_shared_face():
+    # Two tetrahedra that share face 3, which the second cell traverses in reverse
+    faces = _vtk.vtkCellArray()
+    for face in [(0, 2, 1), (0, 1, 3), (0, 3, 2), (1, 2, 3), (1, 4, 2), (2, 4, 3), (1, 3, 4)]:
+        faces.InsertNextCell(3, face)
+    locations = _vtk.vtkCellArray()
+    locations.InsertNextCell(4, (0, 1, 2, 3))
+    locations.InsertNextCell(4, (-4, 4, 5, 6))
+    cells = _vtk.vtkCellArray()
+    cells.InsertNextCell(4, (0, 1, 2, 3))
+    cells.InsertNextCell(4, (1, 2, 3, 4))
+    celltypes = _vtk.vtkUnsignedCharArray()
+    for _ in range(2):
+        celltypes.InsertNextValue(pv.CellType.POLYHEDRON)
+    grid = pv.UnstructuredGrid()
+    grid.points = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1], [1, 1, 1]]
+    grid.SetPolyhedralCells(celltypes, cells, locations, faces)
+
+    assert len(grid.oriented_polyhedron_face_offsets) - 1 == 7
+    assert grid.oriented_polyhedron_face_location_connectivity.tolist() == [
+        0,
+        1,
+        2,
+        3,
+        -4,
+        4,
+        5,
+        6,
+    ]
+    assert grid.oriented_polyhedron_face_locations.tolist() == [4, 0, 1, 2, 3, 4, -4, 4, 5, 6]
+    second_cell = pv.to_meshio(grid).cells[0].data[1]
+    assert [face.tolist() for face in second_cell] == [[3, 2, 1], [1, 4, 2], [2, 4, 3], [1, 3, 4]]
+
+
 @requires_polyhedron_face_cell_arrays
 def test_polyhedron_face_offsets_connectivity(polyhedron_grid):
     # The polyhedron is a tetrahedron, so it contributes four triangular faces
-    offsets = polyhedron_grid.polyhedron_face_offsets
-    connectivity = polyhedron_grid.polyhedron_face_connectivity
+    offsets = polyhedron_grid.oriented_polyhedron_face_offsets
+    connectivity = polyhedron_grid.oriented_polyhedron_face_connectivity
     assert np.array_equal(offsets, [0, 3, 6, 9, 12])
     assert np.array_equal(connectivity, [0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3])
     assert len(offsets) - 1 == 4
@@ -1074,8 +1132,8 @@ def test_polyhedron_face_offsets_connectivity(polyhedron_grid):
 @requires_polyhedron_face_cell_arrays
 def test_polyhedron_face_location_offsets_connectivity(polyhedron_grid):
     # Every cell gets an entry, so the cell that is not a polyhedron has an empty slice
-    offsets = polyhedron_grid.polyhedron_face_location_offsets
-    connectivity = polyhedron_grid.polyhedron_face_location_connectivity
+    offsets = polyhedron_grid.oriented_polyhedron_face_location_offsets
+    connectivity = polyhedron_grid.oriented_polyhedron_face_location_connectivity
     assert len(offsets) - 1 == polyhedron_grid.n_cells == 2
     assert np.array_equal(offsets, [0, 4, 4])
     assert np.array_equal(connectivity, [0, 1, 2, 3])
@@ -1084,21 +1142,23 @@ def test_polyhedron_face_location_offsets_connectivity(polyhedron_grid):
     padded = [
         [stop - start, *connectivity[start:stop]] for start, stop in itertools.pairwise(offsets)
     ]
-    assert np.array_equal(polyhedron_grid.polyhedron_face_locations, np.concatenate(padded))
+    assert np.array_equal(
+        polyhedron_grid.oriented_polyhedron_face_locations, np.concatenate(padded)
+    )
 
 
 @requires_polyhedron_face_cell_arrays
 def test_polyhedron_face_locations_index_the_faces(polyhedron_grid):
-    offsets = polyhedron_grid.polyhedron_face_offsets
-    connectivity = polyhedron_grid.polyhedron_face_connectivity
+    offsets = polyhedron_grid.oriented_polyhedron_face_offsets
+    connectivity = polyhedron_grid.oriented_polyhedron_face_connectivity
     faces = [
         connectivity[offsets[face] : offsets[face + 1]].tolist()
-        for face in polyhedron_grid.polyhedron_face_location_connectivity
+        for face in polyhedron_grid.oriented_polyhedron_face_location_connectivity
     ]
     assert faces == [[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]]
     # The same faces the pre-existing padded-stream property reports
     padded = np.concatenate([[len(face), *face] for face in faces])
-    assert np.array_equal(polyhedron_grid.polyhedron_faces, padded)
+    assert np.array_equal(polyhedron_grid.oriented_polyhedron_faces, padded)
 
 
 @requires_polyhedron_face_cell_arrays

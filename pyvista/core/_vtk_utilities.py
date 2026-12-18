@@ -176,6 +176,13 @@ _MATRIX_GET_DATA_RETURNS_ELEMENTS = vtk_version_info >= (9, 4)
 # properties built on those cell arrays have nothing to read.
 _SUPPORTS_POLYHEDRON_FACE_CELL_ARRAYS = vtk_version_info >= (9, 4)
 
+# VTK 9.8 may store a face shared by two polyhedra once and list it as -(n+1) for the
+# cell that traverses it in reverse. `GetOrientedPolyhedronFaces` and
+# `GetOrientedPolyhedronFaceLocations` return the arrays as stored; the older getters
+# return a per-cell copy and are deprecated.
+# https://gitlab.kitware.com/vtk/vtk/-/merge_requests/13933
+_SUPPORTS_ORIENTED_POLYHEDRON_FACES = vtk_version_info >= (9, 7, 99)  # >= (9, 8, 0)
+
 # From VTK 9.7, `vtkGenericCell.DeepCopy/ShallowCopy` unwrap a `vtkGenericCell` source
 # to its representative cell. Before that the caller has to, or a polyhedron loses its faces.
 _GENERIC_CELL_COPY_UNWRAPS = vtk_version_info >= (9, 7)
