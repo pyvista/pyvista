@@ -900,8 +900,11 @@ The top-level ``Makefile`` also wraps the most common invocations—see
 
             .. code-block:: bash
 
-                tox run -e py3.11 --override testenv.deps+=vtk==9.4.2 # run tests for vtk==9.4.2
-                tox run -e py3.11 --override testenv.deps+=vtk==9.4.2 --override testenv.deps+=numpy==2.0 # run tests for vtk==9.4.2 and numpy==2.0
+                tox run -r -e py3.11 --override testenv.pins+=vtk==9.4.2 # run tests for vtk==9.4.2
+                tox run -r -e py3.11 --override testenv.pins+=vtk==9.4.2 --override testenv.pins+=numpy==2.0 # run tests for vtk==9.4.2 and numpy==2.0
+
+            The ``-r`` flag recreates the environment. Use it whenever an override is added or
+            dropped, because an existing environment keeps the versions it already has.
 
             By default, all tests (that is, plotting and core modules) are executed if nothing is specified.
             To only run core or plotting tests, add ``core`` or ``plotting`` factors to the environment name such that:
