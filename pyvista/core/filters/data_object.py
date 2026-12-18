@@ -47,6 +47,7 @@ from pyvista.core.filters import _match_points_dtype
 from pyvista.core.filters import _points_dtype
 from pyvista.core.filters import _update_alg
 from pyvista.core.utilities._cell_lengths import _cell_length_percentile
+from pyvista.core.utilities._reflection import _mirror_cells
 from pyvista.core.utilities.helpers import _NormalsLiteral
 from pyvista.core.utilities.helpers import _validate_plane_origin_and_normal
 from pyvista.core.utilities.helpers import generate_plane
@@ -2323,6 +2324,11 @@ class DataObjectFilters:
 
                 _update_alg(alg, progress_bar=progress_bar, message='Transforming')
                 vtk_filter_output = _get_output(alg, output_type=pv.DataSet)
+                # A matrix with non-finite values has no orientation
+                with np.errstate(invalid='ignore'):
+                    reflects = np.linalg.det(t.matrix[:3, :3]) < 0
+                if reflects:
+                    vtk_filter_output = _mirror_cells(vtk_filter_output)
             else:
                 vtk_filter_output = self
 

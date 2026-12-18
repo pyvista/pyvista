@@ -3065,6 +3065,71 @@ def test_reflect_inplace(dataset):
     assert np.allclose(dataset.points[:, 1:], orig.points[:, 1:])
 
 
+def _quad_sphere():
+    """Return a closed surface of quads that face every direction."""
+    sphere = pv.Box(level=6, quads=True)
+    sphere.points = sphere.points / np.linalg.norm(sphere.points, axis=1, keepdims=True)
+    return sphere
+
+
+def _quad_sphere_grid():
+    """Return the quad sphere as an unstructured grid."""
+    return _quad_sphere().cast_to_unstructured_grid()
+
+
+def _n_outward_faces(mesh):
+    """Return how many faces of a mesh's surface point away from its center."""
+    surface = mesh.extract_surface(algorithm=None).triangulate()
+    outward = surface.cell_centers().points - surface.center
+    return np.count_nonzero(np.sum(surface.face_normals * outward, axis=1) > 0)
+
+
+@pytest.mark.parametrize('normal', [(1, 0, 0), (0, 0, 1), (1, 2, 3)])
+@pytest.mark.parametrize(
+    'load',
+    [pv.Sphere, _quad_sphere, _quad_sphere_grid, examples.load_hexbeam, examples.load_tetbeam],
+)
+def test_reflect_keeps_surface_outward(load, normal):
+    mesh = load()
+    n_faces = mesh.extract_surface(algorithm=None).triangulate().n_cells
+    assert _n_outward_faces(mesh) == n_faces
+    assert _n_outward_faces(mesh.reflect(normal)) == n_faces
+
+
+@pytest.mark.parametrize('inplace', [True, False])
+@pytest.mark.parametrize('normal', [(1, 0, 0), (1, 2, 3)])
+@pytest.mark.parametrize(
+    'cell_example',
+    [
+        examples.cells.Triangle,
+        examples.cells.Quadrilateral,
+        examples.cells.Polygon,
+        examples.cells.Tetrahedron,
+        examples.cells.Hexahedron,
+        examples.cells.Wedge,
+        examples.cells.Pyramid,
+        examples.cells.PentagonalPrism,
+        examples.cells.HexagonalPrism,
+        examples.cells.Polyhedron,
+        examples.cells.QuadraticTetrahedron,
+        examples.cells.QuadraticHexahedron,
+        examples.cells.QuadraticWedge,
+        examples.cells.QuadraticPyramid,
+    ],
+)
+def test_reflect_keeps_cells_valid(cell_example, normal, inplace):
+    mesh = cell_example()
+    original = mesh.copy()
+    reflected = mesh.reflect(normal, inplace=inplace)
+    reflected.validate_mesh(action='error')
+    if not inplace:
+        assert np.array_equal(mesh.cell_connectivity, original.cell_connectivity)
+
+    restored = reflected.reflect(normal)
+    assert np.array_equal(restored.cell_connectivity, original.cell_connectivity)
+    assert np.allclose(restored.points, original.points)
+
+
 @settings(suppress_health_check=[HealthCheck.function_scoped_fixture], deadline=None)
 @given(rotate_amounts=n_numbers(4), translate_amounts=n_numbers(3))
 def test_transform_should_match_vtk_transformation(rotate_amounts, translate_amounts, hexbeam):
