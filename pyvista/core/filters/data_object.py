@@ -2181,8 +2181,7 @@ class DataObjectFilters:
             Transforming :attr:`~pyvista.CellType.VOXEL` or :attr:`~pyvista.CellType.PIXEL`
             cells off the axes emits an :class:`~pyvista.InvalidMeshWarning`.
             Downstream computations assume these cells are axis-aligned and return
-            incorrect results for them, e.g. a wrong
-            :attr:`~pyvista.DataSet.volume`.
+            incorrect results for them, e.g. a wrong :attr:`~pyvista.DataSet.volume`.
 
         .. versionchanged:: 0.48.0
             The parameter ``inplace`` must be specified whereas it previously
