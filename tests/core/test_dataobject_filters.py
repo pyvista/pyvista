@@ -3300,6 +3300,22 @@ def test_reflect_voxels_along_axes(dimensions, reflect):
 
 
 @pytest.mark.needs_vtk_version((9, 7), reason='Older VTK flags every voxel as invalid')
+@pytest.mark.parametrize('normal', [(1, 0, 0), (0, 0, 1), (1, -1, 0)])
+def test_reflect_voxels_and_pixels_with_other_cells(normal):
+    voxels = pv.ImageData(dimensions=(2, 3, 4)).cast_to_unstructured_grid()
+    pixels = pv.ImageData(dimensions=(2, 3, 1), origin=(5, 0, 0)).cast_to_unstructured_grid()
+    hexahedra = pv.ImageData(dimensions=(2, 3, 4), origin=(0, 5, 0)).to_hexahedra()
+    grid = pv.merge([voxels, pixels, hexahedra], merge_points=False)
+
+    reflected = grid.reflect(normal)
+
+    reflected.validate_mesh(action='error')
+    _assert_corners_ascend(reflected.extract_cells_by_type([pv.CellType.VOXEL, pv.CellType.PIXEL]))
+    assert reflected.volume == pytest.approx(grid.volume)
+    assert reflected.area == pytest.approx(grid.area)
+
+
+@pytest.mark.needs_vtk_version((9, 7), reason='Older VTK flags every voxel as invalid')
 @pytest.mark.parametrize('axis', ['x', 'y', 'z'])
 def test_rotate_voxels_and_pixels_in_one_grid(axis):
     # Voxels, and pixels in each of the three planes
