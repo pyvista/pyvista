@@ -2324,7 +2324,7 @@ class DataObjectFilters:
 
                 _update_alg(alg, progress_bar=progress_bar, message='Transforming')
                 vtk_filter_output = _get_output(alg, output_type=pv.DataSet)
-                # The determinant of a finite matrix can overflow
+                # A non-finite matrix, or a determinant that overflows, is not a reflection
                 with np.errstate(invalid='ignore', over='ignore'):
                     reflects = np.linalg.det(t.matrix[:3, :3]) < 0
                 if reflects:
