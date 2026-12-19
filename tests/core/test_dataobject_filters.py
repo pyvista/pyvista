@@ -3295,6 +3295,27 @@ def test_reflect_voxels_along_axes(dimensions, reflect):
     assert reflected.area == pytest.approx(grid.area)
 
 
+@pytest.mark.needs_vtk_version((9, 7), reason='Older VTK flags every voxel as invalid')
+@pytest.mark.parametrize('axis', ['x', 'y', 'z'])
+def test_rotate_voxels_and_pixels_in_one_grid(axis):
+    # Voxels, and pixels in each of the three planes
+    images = [
+        pv.ImageData(dimensions=(2, 3, 4)),
+        pv.ImageData(dimensions=(2, 3, 1), origin=(5, 0, 0)),
+        pv.ImageData(dimensions=(2, 1, 4), origin=(0, 5, 0)),
+        pv.ImageData(dimensions=(1, 3, 4), origin=(0, 0, 5)),
+    ]
+    grid = pv.merge([image.cast_to_unstructured_grid() for image in images], merge_points=False)
+    assert grid.distinct_cell_types == {pv.CellType.VOXEL, pv.CellType.PIXEL}
+
+    rotated = getattr(grid, f'rotate_{axis}')(90)
+
+    rotated.validate_mesh(action='error')
+    _assert_corners_ascend(rotated)
+    assert rotated.volume == pytest.approx(grid.volume)
+    assert rotated.area == pytest.approx(grid.area)
+
+
 def test_transform_voxels_axis_tolerance():
     grid = pv.ImageData(dimensions=(2, 3, 4)).cast_to_unstructured_grid()
     # A quarter turn with the rounding error of single precision

@@ -119,6 +119,19 @@ def _corner_order(
     return order
 
 
+def _reorder_corners(
+    connectivity: NDArray[np.integer], starts: NDArray[np.integer], order: NDArray[np.integer]
+) -> None:
+    """Reorder in place the corners of the cells that start at the given offsets."""
+    n_corners = order.shape[-1]
+    if order.ndim == 1 and len(starts) * n_corners == len(connectivity):
+        # Every cell is one of these, so the connectivity is one row per cell
+        connectivity[:] = connectivity.reshape(-1, n_corners)[:, order].ravel()
+    elif len(starts):
+        starts = starts[:, np.newaxis]
+        connectivity[starts + np.arange(n_corners)] = connectivity[starts + order]
+
+
 def _align_voxels_and_pixels(mesh: UnstructuredGrid, matrix: NDArray[np.float64]) -> None:
     """Reorder the corners of voxels and pixels whose axes a transformation swaps or reverses."""
     images = _axis_images(matrix)
@@ -133,19 +146,24 @@ def _align_voxels_and_pixels(mesh: UnstructuredGrid, matrix: NDArray[np.float64]
     offsets = mesh.cell_offsets
     connectivity = mesh.cell_connectivity.copy()
 
-    voxels = offsets[np.flatnonzero(celltypes == CellType.VOXEL), np.newaxis] + np.arange(8)
-    order = _corner_order(targets, positive, [0, 1, 2])
-    connectivity[voxels] = connectivity[voxels[:, order]]
+    voxels = offsets[np.flatnonzero(celltypes == CellType.VOXEL)]
+    _reorder_corners(connectivity, voxels, _corner_order(targets, positive, [0, 1, 2]))
 
-    pixels = offsets[np.flatnonzero(celltypes == CellType.PIXEL), np.newaxis] + np.arange(4)
-    point_ids = connectivity[pixels]
-    # A pixel is flat along the axis that its diagonal does not span
-    diagonal = mesh.points[point_ids[:, 3]] - mesh.points[point_ids[:, 0]]
-    flat_axis = np.argsort(targets)[np.argmin(np.abs(diagonal), axis=1)]
-    orders = np.array(
-        [_corner_order(targets, positive, axes) for axes in ([1, 2], [0, 2], [0, 1])]
-    )
-    connectivity[pixels] = np.take_along_axis(point_ids, orders[flat_axis], axis=1)
+    pixels = offsets[np.flatnonzero(celltypes == CellType.PIXEL)]
+    if len(pixels):
+        extent = np.ptp(np.reshape(mesh.bounds, (3, 2)), axis=1)
+        if np.any(extent == 0):
+            # Every pixel of a flat mesh is flat along the same axis
+            flat_axis = np.argmin(extent)
+        else:
+            # A pixel is flat along the axis that its diagonal does not span
+            points = mesh.points
+            diagonal = points[connectivity[pixels + 3]] - points[connectivity[pixels]]
+            flat_axis = np.argmin(np.abs(diagonal), axis=1)
+        orders = np.array(
+            [_corner_order(targets, positive, axes) for axes in ([1, 2], [0, 2], [0, 1])]
+        )
+        _reorder_corners(connectivity, pixels, orders[np.argsort(targets)[flat_axis]])
 
     _unshare_cells(mesh)
     # The cell array is replaced in place, which keeps the faces of polyhedra
@@ -159,6 +177,9 @@ def _mirror_cells(mesh: DataSet) -> DataSet:
             reverse_cells=True, reverse_normals=False, inplace=False, progress_bar=False
         )
     if isinstance(mesh, pv.UnstructuredGrid):
+        if mesh.distinct_cell_types.issubset(_AXIS_ALIGNED_TYPES):
+            # Voxels and pixels are reordered by the matrix, not by the VTK filter
+            return mesh
         # Only the cells the VTK filter reorders are used, not the points it moves
         structure = pv.UnstructuredGrid()
         structure.copy_structure(mesh)
