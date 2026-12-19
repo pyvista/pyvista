@@ -9,7 +9,6 @@ import numpy as np
 import pyvista as pv
 from pyvista import _vtk
 from pyvista.core.celltype import CellType
-from pyvista.core.filters import _get_output
 from pyvista.core.filters import _update_alg
 
 if TYPE_CHECKING:
@@ -18,7 +17,7 @@ if TYPE_CHECKING:
     from pyvista import DataSet
     from pyvista import UnstructuredGrid
 
-# Cells that vtkReflectionFilter reorders into invalid cells
+# Cells that the VTK reflection filters reorder into invalid cells
 _UNORDERED_TYPES = (
     CellType.TRIANGLE_STRIP,
     CellType.BIQUADRATIC_TRIANGLE,
@@ -66,16 +65,27 @@ def _mirror_cells(mesh: DataSet) -> DataSet:
             reverse_cells=True, reverse_normals=False, inplace=False, progress_bar=False
         )
     if isinstance(mesh, pv.UnstructuredGrid):
-        # Only the cells vtkReflectionFilter reorders are used, not the points it moves
+        # Only the cells the VTK filter reorders are used, not the points it moves
         structure = pv.UnstructuredGrid()
         structure.copy_structure(mesh)
-        alg = _vtk.vtkReflectionFilter()
+        # vtkReflectionFilter is deprecated
+        axis_aligned = pv.vtk_version_info >= (9, 5)
+        alg: _vtk.vtkAxisAlignedReflectionFilter | _vtk.vtkReflectionFilter
+        if axis_aligned:
+            alg = aligned = _vtk.vtkAxisAlignedReflectionFilter()
+            # Any plane gives the same cells, since the reflected points are not used
+            aligned.SetPlaneModeToXMin()
+        else:
+            alg = _vtk.vtkReflectionFilter()
         alg.SetInputData(structure)
         alg.SetCopyInput(False)
         # It warns about the unordered cells
         with pv.vtk_verbosity('off'), pv.VtkErrorCatcher(send_to_logging=False):
             _update_alg(alg)
-        reordered = _get_output(alg, output_type=pv.UnstructuredGrid)
+        output = alg.GetOutput()
+        reordered = pv.UnstructuredGrid(
+            output.GetPartitionAsDataObject(0, 0) if axis_aligned else output
+        )
         _restore_cells(reordered, mesh)
         points = mesh.GetPoints()
         mesh.copy_structure(reordered)

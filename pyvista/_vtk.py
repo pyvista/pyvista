@@ -397,6 +397,7 @@ _CORE_MODULES: dict[str, tuple[str, ...]] = {
     ),
     'vtkFiltersGeneral': (
         'vtkAxes',
+        'vtkAxisAlignedReflectionFilter',
         'vtkBooleanOperationPolyDataFilter',
         'vtkBoxClipDataSet',
         'vtkCellValidator',
