@@ -63,7 +63,7 @@ def _restore_cells(
 
 # Cells that are only valid with their edges along the axes, and their number of corners
 _AXIS_ALIGNED_TYPES = {CellType.VOXEL: 8, CellType.PIXEL: 4}
-_OFF_AXIS_TYPES = (*_UNORDERED_TYPES, *_AXIS_ALIGNED_TYPES)
+_TURNED_TYPES = (*_UNORDERED_TYPES, *_AXIS_ALIGNED_TYPES)
 
 # Size of a matrix component, relative to the largest of its axis, below which it is rounding
 _AXIS_RTOL = float(np.finfo(np.float32).eps)
@@ -105,44 +105,49 @@ def _unshare_cells(mesh: UnstructuredGrid) -> None:
     mesh.SetPoints(points)
 
 
+def _corner_order(
+    targets: NDArray[np.intp], positive: NDArray[np.bool_], axes: list[int]
+) -> NDArray[np.intp]:
+    """Return the order that lists a cell's corners along x first once its axes are moved."""
+    n_corners = 1 << len(axes)
+    # A corner's index holds one bit for each axis, set at the upper end of that axis
+    upper = (np.arange(n_corners)[:, np.newaxis] >> np.arange(len(axes))) & 1
+    upper = np.where(positive[axes], upper, 1 - upper)
+    moved = upper @ (1 << np.argsort(np.argsort(targets[axes])))
+    order = np.empty(n_corners, dtype=int)
+    order[moved] = np.arange(n_corners)
+    return order
+
+
 def _align_voxels_and_pixels(mesh: UnstructuredGrid, matrix: NDArray[np.float64]) -> None:
     """Reorder the corners of voxels and pixels whose axes a transformation swapped."""
-    swaps_axes = np.any(_axis_images(matrix) & ~np.eye(3, dtype=bool))
-    if not (swaps_axes and _keeps_axes(matrix)):
+    images = _axis_images(matrix)
+    targets = np.argmax(images, axis=0)
+    # Each axis maps onto an axis of its own, and not every one onto itself
+    one_to_one = np.count_nonzero(images) == 3 and len(set(targets.tolist())) == 3
+    if not one_to_one or np.array_equal(targets, range(3)):
         return
     if mesh.distinct_cell_types.isdisjoint(_AXIS_ALIGNED_TYPES):
         return
+    positive = matrix[targets, range(3)] > 0
     celltypes = mesh.celltypes
     offsets = mesh.cell_offsets
     connectivity = mesh.cell_connectivity.copy()
-    points = mesh.points
-    rounding = 8 * np.finfo(points.dtype).eps * np.abs(points).max()
-    for cell_type, n_corners in _AXIS_ALIGNED_TYPES.items():
-        rows = offsets[np.flatnonzero(celltypes == cell_type), np.newaxis] + np.arange(n_corners)
-        point_ids = connectivity[rows]
-        corners = points[point_ids]
-        lower_end = corners.min(axis=1, keepdims=True)
-        upper_end = corners.max(axis=1, keepdims=True)
-        extent = (upper_end - lower_end)[:, 0]
-        above = corners - lower_end
-        below = upper_end - corners
-        # A corner is at the upper end of each axis along which it is nearer the cell's maximum
-        upper = above > below
-        # A cell off the axes has corners between its ends, and keeps its order
-        tolerance = _AXIS_RTOL * extent.max(axis=1) + rounding
-        aligned = np.minimum(above, below).max(axis=(1, 2)) <= tolerance
-        if cell_type == CellType.PIXEL:
-            # A pixel's corners vary along the two axes its plane spans, in order
-            spanned = np.array([[1, 2], [0, 2], [0, 1]])[np.argmin(extent, axis=1)]
-            upper = np.take_along_axis(upper, spanned[:, np.newaxis], axis=2)
-        # Voxels and pixels list their corners along x first, then y, then z
-        index = upper @ (1 << np.arange(upper.shape[2]))
-        ordered = np.empty_like(point_ids)
-        np.put_along_axis(ordered, index, point_ids, axis=1)
-        # A collapsed cell has no corner order to restore
-        distinct = (np.sort(index, axis=1) == np.arange(n_corners)).all(axis=1)
-        sortable = aligned & distinct
-        connectivity[rows[sortable]] = ordered[sortable]
+
+    voxels = offsets[np.flatnonzero(celltypes == CellType.VOXEL), np.newaxis] + np.arange(8)
+    order = _corner_order(targets, positive, [0, 1, 2])
+    connectivity[voxels] = connectivity[voxels[:, order]]
+
+    pixels = offsets[np.flatnonzero(celltypes == CellType.PIXEL), np.newaxis] + np.arange(4)
+    point_ids = connectivity[pixels]
+    # A pixel is flat along the axis that its diagonal does not span
+    diagonal = mesh.points[point_ids[:, 3]] - mesh.points[point_ids[:, 0]]
+    flat_axis = np.argsort(targets)[np.argmin(np.abs(diagonal), axis=1)]
+    orders = np.array(
+        [_corner_order(targets, positive, axes) for axes in ([1, 2], [0, 2], [0, 1])]
+    )
+    connectivity[pixels] = np.take_along_axis(point_ids, orders[flat_axis], axis=1)
+
     _unshare_cells(mesh)
     # The cell array is replaced in place, which keeps the faces of polyhedra
     mesh.GetCells().DeepCopy(pv.CellArray.from_arrays(offsets.copy(), connectivity))
@@ -176,8 +181,9 @@ def _mirror_cells(mesh: DataSet, matrix: NDArray[np.float64]) -> DataSet:
         reordered = pv.UnstructuredGrid(
             output.GetPartitionAsDataObject(0, 0) if axis_aligned else output
         )
-        # Voxels and pixels that the reflection puts off the axes keep their order
-        kept_types = _UNORDERED_TYPES if _keeps_axes(matrix) else _OFF_AXIS_TYPES
+        # Voxels and pixels keep their order unless the reflection only reverses axes
+        reverses = not np.any(_axis_images(matrix) & ~np.eye(3, dtype=bool))
+        kept_types = _UNORDERED_TYPES if reverses else _TURNED_TYPES
         _restore_cells(reordered, mesh, kept_types)
         points = mesh.GetPoints()
         mesh.copy_structure(reordered)

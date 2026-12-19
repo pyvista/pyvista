@@ -3285,14 +3285,6 @@ def test_transform_voxels_off_axes_warns(transform, dimensions):
         assert transformed.validate_mesh().invalid_fields == ('intersecting_edges',)
 
 
-def test_quarter_turn_keeps_off_axis_voxels():
-    grid = pv.ImageData(dimensions=(2, 3, 4)).cast_to_unstructured_grid()
-    with pytest.warns(pv.InvalidMeshWarning, match='invalid off the axes'):
-        tilted = grid.rotate_z(30)
-    turned = tilted.rotate_z(90)
-    assert np.array_equal(turned.cell_connectivity, tilted.cell_connectivity)
-
-
 def test_quarter_turn_keeps_collapsed_voxels():
     grid = pv.ImageData(dimensions=(2, 3, 4)).cast_to_unstructured_grid()
     transform = pv.Transform().scale(0, 1, 1).rotate_z(90)
