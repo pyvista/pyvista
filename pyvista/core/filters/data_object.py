@@ -2156,6 +2156,12 @@ class DataObjectFilters:
             is raised. To fully support these transformations, the input should be cast to
             :class:`~pyvista.StructuredGrid` `before` applying this filter.
 
+        .. warning::
+            A reflection does not always preserve the orientation of
+            :attr:`~pyvista.CellType.TRIANGLE_STRIP` cells. Use
+            :meth:`~pyvista.DataObjectFilters.triangulate` `before` applying this filter
+            to preserve it.
+
         .. note::
             Transforming :class:`~pyvista.ImageData` modifies its
             :class:`~pyvista.ImageData.origin`,
@@ -2379,6 +2385,12 @@ class DataObjectFilters:
         progress_bar: bool = False,
     ) -> _MeshType_co:
         """Reflect a dataset across a plane.
+
+        .. warning::
+            A reflection does not always preserve the orientation of
+            :attr:`~pyvista.CellType.TRIANGLE_STRIP` cells. Use
+            :meth:`~pyvista.DataObjectFilters.triangulate` `before` applying this filter
+            to preserve it.
 
         Parameters
         ----------

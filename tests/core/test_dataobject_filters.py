@@ -40,7 +40,6 @@ from pyvista.core.filters.data_object import _distinct_cell_types
 from pyvista.core.filters.data_object import _get_cell_quality_measures
 from pyvista.core.filters.data_object import _has_invalid_point_references
 from pyvista.core.utilities._cell_lengths import _cell_edge_lengths
-from pyvista.core.utilities._reflection import _UNORDERED_TYPES
 from pyvista.core.utilities.cell_quality import _CellQualityLiteral
 from pyvista.core.utilities.helpers import _NORMALS
 from pyvista.core.utilities.helpers import generate_plane
@@ -3124,7 +3123,9 @@ def test_reflect_keeps_cells_valid(cell_example, normal, inplace):
     # Voxels and pixels are only valid along the axes
     if normal == (1, 0, 0) or cell_type not in (pv.CellType.VOXEL, pv.CellType.PIXEL):
         reflected.validate_mesh(action='error')
-    if cell_type in _UNORDERED_TYPES:
+    if cell_type == pv.CellType.TRIANGLE_STRIP:
+        # A triangle strip keeps the order of its points, since it cannot be flipped reliably:
+        # one with an even number of points needs a repeated point, which cleaning removes
         assert np.array_equal(reflected.cell_connectivity, original.cell_connectivity)
     elif original.get_cell(0).dimension == 2 and cell_type != pv.CellType.PIXEL:
         # A cell that keeps its orientation has the reflection of its normal
