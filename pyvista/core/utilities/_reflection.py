@@ -36,7 +36,7 @@ def _reversed_order(cell_type: int, size: int) -> NDArray[np.intp]:
 
 
 def _restore_cells(reordered: UnstructuredGrid, mesh: UnstructuredGrid) -> None:
-    """Give the reordered cells of the unordered types the mesh's points, reversed if 2D."""
+    """Give the cells of the unordered types the mesh's points, reversed unless strips."""
     celltypes = mesh.celltypes
     unordered = np.isin(celltypes, _UNORDERED_TYPES)
     if not unordered.any():
@@ -48,8 +48,8 @@ def _restore_cells(reordered: UnstructuredGrid, mesh: UnstructuredGrid) -> None:
     kept = ~np.repeat(unordered, sizes)
     reordered_kept = ~np.repeat(unordered, np.diff(reordered.cell_offsets))
     connectivity[kept] = reordered.cell_connectivity[reordered_kept]
-    # Triangle strips keep the order of their points, since they cannot be flipped reliably:
-    # one with an even number of points needs a repeated point, which cleaning removes
+    # Triangle strips keep the order of their points: one with an even number of points
+    # cannot be flipped without a repeated point, so none are, to keep them all alike
     for cell_type in (CellType.BIQUADRATIC_TRIANGLE, CellType.QUADRATIC_POLYGON):
         ids = np.flatnonzero(celltypes == cell_type)
         for size in np.unique(sizes[ids]):
