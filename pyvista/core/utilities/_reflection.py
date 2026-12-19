@@ -73,6 +73,7 @@ def _mirror_cells(mesh: DataSet) -> DataSet:
         alg: _vtk.vtkAxisAlignedReflectionFilter | _vtk.vtkReflectionFilter
         if axis_aligned:
             alg = aligned = _vtk.vtkAxisAlignedReflectionFilter()
+            # Any plane gives the same cells, since the reflected points are not used
             aligned.SetPlaneModeToXMin()
         else:
             alg = _vtk.vtkReflectionFilter()
