@@ -3119,16 +3119,20 @@ def _warns_off_axis(*, expected):
     return contextlib.nullcontext()
 
 
+_AXIS_NORMAL = (1, 0, 0)
+_OFF_AXIS_NORMAL = (1, 2, 3)
+
+
 @pytest.mark.needs_vtk_version((9, 7), reason='Older VTK computes negative wedge volumes')
 @pytest.mark.parametrize('inplace', [True, False])
-@pytest.mark.parametrize('normal', [(1, 0, 0), (1, 2, 3)])
+@pytest.mark.parametrize('normal', [_AXIS_NORMAL, _OFF_AXIS_NORMAL])
 @pytest.mark.parametrize('cell_example', _CELL_EXAMPLES)
 def test_reflect_keeps_cells_valid(cell_example, normal, inplace):
     mesh = cell_example()
     original = mesh.copy()
     cell_type = original.celltypes[0]
     # Voxels and pixels are only valid along the axes
-    off_axis = normal != (1, 0, 0) and cell_type in (pv.CellType.VOXEL, pv.CellType.PIXEL)
+    off_axis = normal == _OFF_AXIS_NORMAL and cell_type in (pv.CellType.VOXEL, pv.CellType.PIXEL)
     with _warns_off_axis(expected=off_axis):
         reflected = mesh.reflect(normal, inplace=inplace)
     if not off_axis:
