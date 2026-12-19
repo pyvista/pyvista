@@ -3118,11 +3118,16 @@ _CELL_EXAMPLES = [
 def test_reflect_keeps_cells_valid(cell_example, normal, inplace):
     mesh = cell_example()
     original = mesh.copy()
-    reflected = mesh.reflect(normal, inplace=inplace)
     cell_type = original.celltypes[0]
-    # Voxels and pixels are only valid along the axes
-    if normal == (1, 0, 0) or cell_type not in (pv.CellType.VOXEL, pv.CellType.PIXEL):
-        reflected.validate_mesh(action='error')
+    if normal != (1, 0, 0) and cell_type in (pv.CellType.VOXEL, pv.CellType.PIXEL):
+        # Voxels and pixels are only valid along the axes
+        with pytest.warns(pv.InvalidMeshWarning, match='off the axes makes them invalid'):
+            reflected = mesh.reflect(normal, inplace=inplace)
+        assert reflected.celltypes[0] == cell_type
+        assert reflected.validate_mesh().invalid_fields == ('intersecting_edges',)
+        return
+    reflected = mesh.reflect(normal, inplace=inplace)
+    reflected.validate_mesh(action='error')
     if cell_type == pv.CellType.TRIANGLE_STRIP:
         # A triangle strip keeps the order of its points: one with an even number of points
         # cannot be flipped without a repeated point, so none are, to keep them all alike
@@ -3187,6 +3192,98 @@ def test_reflect_keeps_mixed_cells_valid(normal):
     restored = reflected.reflect(normal)
     assert np.array_equal(restored.cell_connectivity, mesh.cell_connectivity)
     assert np.array_equal(restored.polyhedron_faces, mesh.polyhedron_faces)
+
+
+def _cells_and_points(mesh):
+    """Return a mesh's cells and points with their ids, whatever order they are stored in."""
+    points = [tuple(point) for point in np.round(mesh.points, 6)]
+    cells = sorted(
+        (sorted(points[i] for i in cell.point_ids), int(cell_id))
+        for cell, cell_id in zip(mesh.cell, mesh.cell_data['ids'], strict=True)
+    )
+    return cells, sorted(zip(points, mesh.point_data['ids'].tolist(), strict=True))
+
+
+@pytest.mark.skipif(pv.vtk_version_info < (9, 7), reason='VTK flags every voxel as invalid')
+@pytest.mark.parametrize(
+    'rotate',
+    [
+        lambda mesh: mesh.rotate_x(90, point=(0.5, 1, 2)),
+        lambda mesh: mesh.rotate_z(180, point=(0.5, 1, 2)),
+    ],
+    ids=['quarter_turn', 'half_turn'],
+)
+@pytest.mark.parametrize('source', ['image', 'rectilinear'])
+@pytest.mark.parametrize('dimensions', [(2, 3, 4), (2, 3, 1), (2, 1, 4), (1, 3, 1), (1, 1, 1)])
+def test_rotate_commutes_with_cast_to_voxels(source, rotate, dimensions):
+    mesh = pv.ImageData(dimensions=dimensions, spacing=(1, 2, 3), origin=(1, 2, 3))
+    mesh.point_data['ids'] = np.arange(mesh.n_points)
+    mesh.cell_data['ids'] = np.arange(mesh.n_cells)
+    if source == 'rectilinear':
+        mesh = mesh.cast_to_rectilinear_grid()
+
+    rotated_then_cast = rotate(mesh).cast_to_unstructured_grid()
+    cast_then_rotated = rotate(mesh.cast_to_unstructured_grid())
+
+    rotated_then_cast.validate_mesh(action='error')
+    cast_then_rotated.validate_mesh(action='error')
+    assert _cells_and_points(rotated_then_cast) == _cells_and_points(cast_then_rotated)
+
+
+@pytest.mark.parametrize(
+    'transform', [lambda grid: grid.reflect((1, 1, 1)), lambda grid: grid.rotate_z(30)]
+)
+@pytest.mark.parametrize('dimensions', [(2, 3, 4), (2, 3, 1)])
+def test_transform_voxels_off_axes_warns(transform, dimensions):
+    grid = pv.ImageData(dimensions=dimensions).cast_to_unstructured_grid()
+    original = grid.copy()
+    with pytest.warns(pv.InvalidMeshWarning, match='off the axes makes them invalid'):
+        transformed = transform(grid)
+    assert np.array_equal(transformed.celltypes, original.celltypes)
+    # VTK before 9.7 flags every voxel and pixel as invalid
+    if pv.vtk_version_info >= (9, 7):
+        assert transformed.validate_mesh().invalid_fields == ('intersecting_edges',)
+    assert np.array_equal(
+        np.sort(transformed.cell_connectivity), np.sort(original.cell_connectivity)
+    )
+    assert grid == original
+
+
+def test_rotate_voxels_off_axes_keeps_cells():
+    grid = pv.ImageData(dimensions=(2, 3, 4)).cast_to_unstructured_grid()
+    with pytest.warns(pv.InvalidMeshWarning, match='off the axes makes them invalid'):
+        rotated = grid.rotate_z(30)
+    assert np.array_equal(rotated.cell_connectivity, grid.cell_connectivity)
+
+
+@pytest.mark.skipif(pv.vtk_version_info < (9, 7), reason='VTK flags every voxel as invalid')
+@pytest.mark.parametrize('angle', [90, 180, 270])
+@pytest.mark.parametrize('axis', ['x', 'y', 'z'])
+@pytest.mark.parametrize('dimensions', [(2, 3, 4), (2, 3, 1), (2, 1, 4), (1, 3, 4)])
+def test_rotate_voxels_quarter_turns(dimensions, axis, angle):
+    grid = pv.ImageData(dimensions=dimensions).cast_to_unstructured_grid()
+    sibling = grid.copy(deep=False)
+    before = grid.copy()
+    rotated = getattr(grid, f'rotate_{axis}')(angle)
+    rotated.validate_mesh(action='error')
+    assert rotated.volume == pytest.approx(grid.volume)
+    assert sibling == before
+
+
+@pytest.mark.skipif(pv.vtk_version_info < (9, 7), reason='VTK flags every voxel as invalid')
+def test_rotate_voxels_onto_other_axes():
+    grid = pv.ImageData(dimensions=(2, 3, 4)).cast_to_unstructured_grid()
+    # A turn about the diagonal swaps the axes, up to rounding
+    rotated = grid.rotate_vector((1, 1, 1), 120)
+    rotated.validate_mesh(action='error')
+    assert rotated.volume == pytest.approx(grid.volume)
+
+
+def test_scale_voxels_to_zero():
+    grid = pv.ImageData(dimensions=(2, 3, 4)).cast_to_unstructured_grid()
+    transform = pv.Transform().scale(0, 1, 1).rotate_z(90)
+    collapsed = grid.transform(transform, inplace=False)
+    assert np.array_equal(np.sort(collapsed.cell_connectivity), np.sort(grid.cell_connectivity))
 
 
 @pytest.mark.parametrize('inplace', [True, False])
