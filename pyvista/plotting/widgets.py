@@ -2473,6 +2473,19 @@ class WidgetComponent(_NoNewAttrMixin):
         :vtk:`vtkDistanceWidget`
             The newly created distance widget.
 
+        Examples
+        --------
+        Add a measurement widget to a cube. Click two points on the cube
+        to draw a line between them and print the distance.
+
+        >>> import pyvista as pv
+        >>> pl = pv.Plotter()
+        >>> _ = pl.add_mesh(pv.Cube(), show_edges=True)
+        >>> def print_distance(point_a, point_b, distance):
+        ...     print(f'Distance: {distance:.2f}')
+        >>> _ = pl.add_measurement_widget(callback=print_distance, color='red')
+        >>> pl.show()
+
         """
         iren = self._plotter._get_iren_not_none(_CLOSED_PLOTTER_MSG)
 
