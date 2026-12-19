@@ -3098,6 +3098,12 @@ def test_reflect_keeps_surface_outward(load, normal):
     assert _n_outward_faces(mesh.reflect(normal)) == n_faces
 
 
+def _mean_normal(mesh):
+    """Return the unit mean of the normals of a mesh's surface triangles."""
+    normals = mesh.extract_surface(algorithm=None).triangulate().face_normals
+    return normals.mean(axis=0) / np.linalg.norm(normals.mean(axis=0))
+
+
 # The empty cell and the convex point set are invalid before any reflection
 _CELL_EXAMPLES = [
     example
@@ -3120,12 +3126,53 @@ def test_reflect_keeps_cells_valid(cell_example, normal, inplace):
         reflected.validate_mesh(action='error')
     if cell_type in _UNORDERED_TYPES:
         assert np.array_equal(reflected.cell_connectivity, original.cell_connectivity)
+    elif original.get_cell(0).dimension == 2 and cell_type != pv.CellType.PIXEL:
+        # A cell that keeps its orientation has the reflection of its normal
+        expected = pv.Transform().reflect(normal).apply(_mean_normal(original), 'vectors')
+        assert np.allclose(_mean_normal(reflected), expected)
     if not inplace:
         assert np.array_equal(mesh.cell_connectivity, original.cell_connectivity)
 
     restored = reflected.reflect(normal)
     assert np.array_equal(restored.cell_connectivity, original.cell_connectivity)
+    assert np.array_equal(restored.polyhedron_faces, original.polyhedron_faces)
     assert np.allclose(restored.points, original.points)
+
+
+@pytest.mark.parametrize('inplace', [True, False])
+@pytest.mark.parametrize('load', [pv.Sphere, examples.load_hexbeam, examples.load_tetbeam])
+def test_reflect_keeps_data(load, inplace):
+    mesh = load()
+    mesh.clear_data()
+    mesh.point_data['point_ids'] = np.arange(mesh.n_points)
+    mesh.cell_data['cell_ids'] = np.arange(mesh.n_cells)
+    mesh.field_data['field'] = [1, 2, 3]
+    mesh.set_active_scalars('point_ids')
+    original = mesh.copy()
+
+    reflected = mesh.reflect((1, 0, 0), inplace=inplace)
+    assert (reflected is mesh) == inplace
+    if not inplace:
+        assert mesh == original
+    assert np.array_equal(reflected.point_data['point_ids'], original.point_data['point_ids'])
+    assert np.array_equal(reflected.cell_data['cell_ids'], original.cell_data['cell_ids'])
+    assert np.array_equal(reflected.field_data['field'], original.field_data['field'])
+    assert reflected.active_scalars_name == 'point_ids'
+    # Each point and cell stays where its data is
+    assert np.allclose(reflected.points, original.points * (-1, 1, 1))
+    assert np.allclose(
+        reflected.cell_centers().points, original.cell_centers().points * (-1, 1, 1)
+    )
+
+
+@pytest.mark.parametrize('load', [pv.Sphere, examples.load_hexbeam])
+def test_transform_without_reflection_keeps_cells(load):
+    mesh = load()
+    scaled = mesh.scale((-1, -1, 1))
+    assert np.array_equal(
+        scaled.cast_to_unstructured_grid().cell_connectivity,
+        mesh.cast_to_unstructured_grid().cell_connectivity,
+    )
 
 
 @settings(suppress_health_check=[HealthCheck.function_scoped_fixture], deadline=None)
