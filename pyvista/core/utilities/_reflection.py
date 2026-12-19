@@ -152,6 +152,7 @@ def _align_voxels_and_pixels(mesh: UnstructuredGrid, matrix: NDArray[np.float64]
     pixels = offsets[np.flatnonzero(celltypes == CellType.PIXEL)]
     if len(pixels):
         extent = np.ptp(np.reshape(mesh.bounds, (3, 2)), axis=1)
+        flat_axis: np.intp | NDArray[np.intp]
         if np.any(extent == 0):
             # Every pixel of a flat mesh is flat along the same axis
             flat_axis = np.argmin(extent)
