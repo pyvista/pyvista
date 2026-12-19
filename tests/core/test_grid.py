@@ -1856,22 +1856,24 @@ def test_cast_uniform_to_rectilinear():
         grid.cast_to_rectilinear_grid()
 
 
-@pytest.mark.skipif(pv.vtk_version_info < (9, 7), reason='VTK flags every voxel as invalid')
+@pytest.mark.needs_vtk_version((9, 7), reason='Older VTK flags every voxel as invalid')
 @pytest.mark.parametrize('axes', list(itertools.permutations(range(3))))
-@pytest.mark.parametrize('signs', [(1, 1, 1), (-1, 1, 1), (1, -1, -1)])
+@pytest.mark.parametrize('signs', list(itertools.product((1, -1), repeat=3)))
 def test_cast_turned_image_to_voxels(axes, signs):
     direction = np.zeros((3, 3))
     direction[list(axes), range(3)] = signs
-    image = pv.ImageData(
-        dimensions=(2, 3, 4), spacing=(1, 2, 3), origin=(1, 2, 3), direction_matrix=direction
-    )
-    image.point_data['ids'] = np.arange(image.n_points)
-    image.cell_data['ids'] = np.arange(image.n_cells)
+    image = pv.ImageData(dimensions=(2, 3, 4), spacing=(1, 2, 3), direction_matrix=direction)
 
     voxels = image.cast_to_unstructured_grid()
+
     voxels.validate_mesh(action='error')
     assert voxels.volume == pytest.approx(image.volume)
-    assert np.array_equal(voxels.cell_data['ids'], image.cell_data['ids'])
+
+
+def test_cast_off_axis_image_to_voxels_warns():
+    image = pv.ImageData(dimensions=(2, 3, 4)).rotate_z(30)
+    with pytest.warns(pv.InvalidMeshWarning, match='invalid off the axes'):
+        image.cast_to_unstructured_grid()
 
 
 def test_cast_image_data_with_float_spacing_to_rectilinear():

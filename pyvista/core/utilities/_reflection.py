@@ -35,12 +35,14 @@ def _reversed_order(cell_type: int, size: int) -> NDArray[np.intp]:
     return np.concatenate((-np.arange(n_corners) % n_corners, size - 1 - np.arange(n_corners)))
 
 
-def _restore_cells(reordered: UnstructuredGrid, mesh: UnstructuredGrid) -> None:
-    """Give the cells of the unordered types the mesh's points, reversed unless strips."""
-    if mesh.distinct_cell_types.isdisjoint(_UNORDERED_TYPES):
+def _restore_cells(
+    reordered: UnstructuredGrid, mesh: UnstructuredGrid, kept_types: tuple[CellType, ...]
+) -> None:
+    """Give the cells of the kept types the mesh's points, reversed for the quadratic types."""
+    if mesh.distinct_cell_types.isdisjoint(kept_types):
         return
     celltypes = mesh.celltypes
-    unordered = np.isin(celltypes, _UNORDERED_TYPES)
+    unordered = np.isin(celltypes, kept_types)
     offsets = mesh.cell_offsets
     sizes = np.diff(offsets)
     connectivity = mesh.cell_connectivity.copy()
@@ -61,18 +63,17 @@ def _restore_cells(reordered: UnstructuredGrid, mesh: UnstructuredGrid) -> None:
 
 # Cells that are only valid with their edges along the axes, and their number of corners
 _AXIS_ALIGNED_TYPES = {CellType.VOXEL: 8, CellType.PIXEL: 4}
+_OFF_AXIS_TYPES = (*_UNORDERED_TYPES, *_AXIS_ALIGNED_TYPES)
 
-# Smallest component, relative to its length, for an axis to count as mapped onto another,
-# which is the default tolerance of vtkCellValidator
+# Size of a matrix component, relative to the largest of its axis, below which it is rounding
 _AXIS_RTOL = float(np.finfo(np.float32).eps)
 
 
 def _axis_images(matrix: NDArray[np.float64]) -> NDArray[np.bool_]:
     """Return which axes the transformation maps each axis onto, ignoring rounding error."""
-    linear = matrix[:3, :3]
-    with np.errstate(invalid='ignore'):
-        # An axis scaled to zero maps onto no axis
-        return np.abs(linear) > _AXIS_RTOL * np.sqrt((linear**2).sum(axis=0))
+    linear = np.abs(matrix[:3, :3])
+    # An axis scaled to zero maps onto no axis
+    return linear > _AXIS_RTOL * linear.max(axis=0)
 
 
 def _keeps_axes(matrix: NDArray[np.float64]) -> bool:
@@ -81,16 +82,15 @@ def _keeps_axes(matrix: NDArray[np.float64]) -> bool:
 
 
 def _warn_off_axis_cells(mesh: UnstructuredGrid, matrix: NDArray[np.float64]) -> None:
-    """Warn if a transformation turns voxels or pixels away from the axes."""
-    if not np.isfinite(matrix[:3, :3]).all() or _keeps_axes(matrix):
+    """Warn if a transformation puts voxels or pixels off the axes."""
+    if _keeps_axes(matrix) or mesh.distinct_cell_types.isdisjoint(_AXIS_ALIGNED_TYPES):
         return
-    if not mesh.distinct_cell_types.isdisjoint(_AXIS_ALIGNED_TYPES):
-        msg = (
-            'Transforming VOXEL or PIXEL cells off the axes makes them invalid, since these '
-            'cells must stay aligned with the axes. Downstream computations assume they are '
-            'axis-aligned and return incorrect results, e.g. a wrong volume.'
-        )
-        warn_external(msg, pv.InvalidMeshWarning)
+    msg = (
+        'VOXEL and PIXEL cells are invalid off the axes, since they must stay aligned with '
+        'them. Downstream computations assume they are axis-aligned and return incorrect '
+        'results, e.g. a wrong volume.'
+    )
+    warn_external(msg, pv.InvalidMeshWarning)
 
 
 def _unshare_cells(mesh: UnstructuredGrid) -> None:
@@ -106,28 +106,34 @@ def _unshare_cells(mesh: UnstructuredGrid) -> None:
 
 
 def _align_voxels_and_pixels(mesh: UnstructuredGrid, matrix: NDArray[np.float64]) -> None:
-    """Reorder the corners of voxels and pixels that a transformation turned or reversed."""
-    if not _keeps_axes(matrix):
-        return
-    if np.all(np.diagonal(_axis_images(matrix))) and np.all(np.diagonal(matrix[:3, :3]) > 0):
+    """Reorder the corners of voxels and pixels whose axes a transformation swapped."""
+    swaps_axes = np.any(_axis_images(matrix) & ~np.eye(3, dtype=bool))
+    if not (swaps_axes and _keeps_axes(matrix)):
         return
     if mesh.distinct_cell_types.isdisjoint(_AXIS_ALIGNED_TYPES):
         return
     celltypes = mesh.celltypes
-    _unshare_cells(mesh)
     offsets = mesh.cell_offsets
-    connectivity = mesh.cell_connectivity
+    connectivity = mesh.cell_connectivity.copy()
     points = mesh.points
+    rounding = 8 * np.finfo(points.dtype).eps * np.abs(points).max()
     for cell_type, n_corners in _AXIS_ALIGNED_TYPES.items():
         rows = offsets[np.flatnonzero(celltypes == cell_type), np.newaxis] + np.arange(n_corners)
         point_ids = connectivity[rows]
         corners = points[point_ids]
-        # A corner is at the upper end of each axis along which it lies past the center
-        upper = corners > corners.mean(axis=1, keepdims=True)
+        lower_end = corners.min(axis=1, keepdims=True)
+        upper_end = corners.max(axis=1, keepdims=True)
+        extent = (upper_end - lower_end)[:, 0]
+        above = corners - lower_end
+        below = upper_end - corners
+        # A corner is at the upper end of each axis along which it is nearer the cell's maximum
+        upper = above > below
+        # A cell off the axes has corners between its ends, and keeps its order
+        tolerance = _AXIS_RTOL * extent.max(axis=1) + rounding
+        aligned = np.minimum(above, below).max(axis=(1, 2)) <= tolerance
         if cell_type == CellType.PIXEL:
             # A pixel's corners vary along the two axes its plane spans, in order
-            flat_axis = np.argmin(np.ptp(corners, axis=1), axis=1)
-            spanned = np.array([[1, 2], [0, 2], [0, 1]])[flat_axis]
+            spanned = np.array([[1, 2], [0, 2], [0, 1]])[np.argmin(extent, axis=1)]
             upper = np.take_along_axis(upper, spanned[:, np.newaxis], axis=2)
         # Voxels and pixels list their corners along x first, then y, then z
         index = upper @ (1 << np.arange(upper.shape[2]))
@@ -135,11 +141,14 @@ def _align_voxels_and_pixels(mesh: UnstructuredGrid, matrix: NDArray[np.float64]
         np.put_along_axis(ordered, index, point_ids, axis=1)
         # A collapsed cell has no corner order to restore
         distinct = (np.sort(index, axis=1) == np.arange(n_corners)).all(axis=1)
-        connectivity[rows[distinct]] = ordered[distinct]
-    mesh.GetCells().Modified()
+        sortable = aligned & distinct
+        connectivity[rows[sortable]] = ordered[sortable]
+    _unshare_cells(mesh)
+    # The cell array is replaced in place, which keeps the faces of polyhedra
+    mesh.GetCells().DeepCopy(pv.CellArray.from_arrays(offsets.copy(), connectivity))
 
 
-def _mirror_cells(mesh: DataSet) -> DataSet:
+def _mirror_cells(mesh: DataSet, matrix: NDArray[np.float64]) -> DataSet:
     """Return a reflected mesh with its cells reordered so they keep their orientation."""
     if isinstance(mesh, pv.PolyData):
         return mesh._reverse_sense(
@@ -167,7 +176,9 @@ def _mirror_cells(mesh: DataSet) -> DataSet:
         reordered = pv.UnstructuredGrid(
             output.GetPartitionAsDataObject(0, 0) if axis_aligned else output
         )
-        _restore_cells(reordered, mesh)
+        # Voxels and pixels that the reflection puts off the axes keep their order
+        kept_types = _UNORDERED_TYPES if _keeps_axes(matrix) else _OFF_AXIS_TYPES
+        _restore_cells(reordered, mesh, kept_types)
         points = mesh.GetPoints()
         mesh.copy_structure(reordered)
         mesh.SetPoints(points)
