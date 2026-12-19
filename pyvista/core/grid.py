@@ -1083,9 +1083,7 @@ class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):
         """Cast this uniform grid to a rectilinear grid.
 
         .. versionchanged:: 0.50
-            An axis with a negative direction is reversed so its coordinates ascend, and
-            index axes that lie along other axes are swapped, with the offset and arrays
-            reordered to match.
+            Index axes that lie along other axes are supported.
 
         Returns
         -------
