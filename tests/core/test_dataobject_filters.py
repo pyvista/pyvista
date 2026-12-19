@@ -3118,11 +3118,15 @@ _CELL_EXAMPLES = [
 def test_reflect_keeps_cells_valid(cell_example, normal, inplace):
     mesh = cell_example()
     original = mesh.copy()
-    reflected = mesh.reflect(normal, inplace=inplace)
     cell_type = original.celltypes[0]
-    # Voxels and pixels are only valid along the axes
-    if normal == (1, 0, 0) or cell_type not in (pv.CellType.VOXEL, pv.CellType.PIXEL):
-        reflected.validate_mesh(action='error')
+    if normal != (1, 0, 0) and cell_type in (pv.CellType.VOXEL, pv.CellType.PIXEL):
+        # Voxels and pixels are only valid along the axes
+        with pytest.raises(ValueError, match='Cannot transform VOXEL or PIXEL cells off the axes'):
+            mesh.reflect(normal, inplace=inplace)
+        assert mesh == original
+        return
+    reflected = mesh.reflect(normal, inplace=inplace)
+    reflected.validate_mesh(action='error')
     if cell_type == pv.CellType.TRIANGLE_STRIP:
         # A triangle strip keeps the order of its points: one with an even number of points
         # cannot be flipped without a repeated point, so none are, to keep them all alike
@@ -3187,6 +3191,133 @@ def test_reflect_keeps_mixed_cells_valid(normal):
     restored = reflected.reflect(normal)
     assert np.array_equal(restored.cell_connectivity, mesh.cell_connectivity)
     assert np.array_equal(restored.polyhedron_faces, mesh.polyhedron_faces)
+
+
+def _to_hexahedra(mesh):
+    """Return a grid as hexahedra or quads, or as other cells when it is flatter."""
+    if mesh.dimensionality == 3:
+        return mesh.to_hexahedra()
+    if mesh.dimensionality == 2:
+        return mesh.to_quads()
+    return mesh.cast_to_unstructured_grid()
+
+
+_CASTS = {
+    'rectilinear': lambda mesh: mesh.cast_to_rectilinear_grid(),
+    'structured': lambda mesh: mesh.cast_to_structured_grid(),
+    'unstructured': lambda mesh: mesh.cast_to_unstructured_grid(),
+    'hexahedra': _to_hexahedra,
+}
+
+_CAST_TRANSFORMS = {
+    'rotate_quarter_turn': lambda mesh: mesh.rotate_x(90, point=(0.5, 1, 2)),
+    'rotate_half_turn': lambda mesh: mesh.rotate_z(180, point=(0.5, 1, 2)),
+    'rotate_oblique': lambda mesh: mesh.rotate_vector((1, 2, 3), 30, point=(0.5, 1, 2)),
+}
+_OBLIQUE = ('rotate_oblique',)
+
+
+def _canonical_cells(mesh, *, ordered=True):
+    """Return a mesh's cells and arrays independent of how its points and cells are numbered."""
+    points = [tuple(point) for point in np.round(mesh.points, 6)]
+    order = tuple if ordered else sorted
+    cells = sorted(
+        (int(cell.type), tuple(order(points[i] for i in cell.point_ids)), int(cell_id))
+        for cell, cell_id in zip(mesh.cell, mesh.cell_data['ids'], strict=True)
+    )
+    return cells, sorted(zip(points, mesh.point_data['ids'].tolist(), strict=True))
+
+
+@pytest.mark.parametrize(
+    ('source', 'cast', 'transform'),
+    [
+        (source, cast, transform)
+        for source, casts in {
+            'image': ['rectilinear', 'structured', 'unstructured', 'hexahedra'],
+            'rectilinear': ['structured', 'unstructured', 'hexahedra'],
+            'structured': ['unstructured'],
+        }.items()
+        for cast in casts
+        for transform in _CAST_TRANSFORMS
+        # A rectilinear grid only takes axis-aligned transformations
+        if 'rectilinear' not in (source, cast) or transform not in _OBLIQUE
+    ],
+)
+@pytest.mark.parametrize('dimensions', [(2, 3, 4), (2, 3, 1), (2, 1, 4), (1, 3, 1), (1, 1, 1)])
+def test_transform_commutes_with_cast(source, cast, transform, dimensions):
+    image = pv.ImageData(dimensions=dimensions, spacing=(1, 2, 3), origin=(1, 2, 3))
+    image.point_data['ids'] = np.arange(image.n_points)
+    image.cell_data['ids'] = np.arange(image.n_cells)
+    mesh = image if source == 'image' else _CASTS[source](image)
+    before = _CASTS[cast](_CAST_TRANSFORMS[transform](mesh))
+
+    cast_mesh = _CASTS[cast](mesh)
+    voxels = source != 'structured' and cast == 'unstructured' and image.dimensionality > 1
+    if transform in _OBLIQUE and voxels:
+        # Voxels and pixels cannot be turned off the axes
+        with pytest.raises(ValueError, match='to_hexahedra'):
+            _CAST_TRANSFORMS[transform](cast_mesh)
+        return
+    after = _CAST_TRANSFORMS[transform](cast_mesh)
+
+    # VTK before 9.7 flags every voxel and pixel as invalid
+    if not voxels or pv.vtk_version_info >= (9, 7):
+        before.validate_mesh(action='error')
+        after.validate_mesh(action='error')
+
+    if source == 'rectilinear':
+        # A rectilinear grid reverses or swaps axes to keep them along the global axes
+        assert _canonical_cells(before, ordered=False) == _canonical_cells(after, ordered=False)
+    elif isinstance(before, pv.UnstructuredGrid):
+        assert _canonical_cells(before) == _canonical_cells(after)
+    else:
+        assert before.dimensions == after.dimensions
+        assert before.offset == after.offset
+        assert np.allclose(before.points, after.points)
+        assert np.array_equal(before.point_data['ids'], after.point_data['ids'])
+        assert np.array_equal(before.cell_data['ids'], after.cell_data['ids'])
+
+
+@pytest.mark.parametrize(
+    'transform', [lambda grid: grid.reflect((1, 1, 1)), lambda grid: grid.rotate_z(30)]
+)
+@pytest.mark.parametrize('dimensions', [(2, 3, 4), (2, 3, 1)])
+def test_transform_voxels_off_axes_raises(transform, dimensions):
+    grid = pv.ImageData(dimensions=dimensions).cast_to_unstructured_grid()
+    original = grid.copy()
+    with pytest.raises(ValueError, match='Convert them to HEXAHEDRON or QUAD cells first'):
+        transform(grid)
+    assert grid == original
+
+
+@pytest.mark.skipif(pv.vtk_version_info < (9, 7), reason='VTK flags every voxel as invalid')
+@pytest.mark.parametrize('angle', [90, 180, 270])
+@pytest.mark.parametrize('axis', ['x', 'y', 'z'])
+@pytest.mark.parametrize('dimensions', [(2, 3, 4), (2, 3, 1), (2, 1, 4), (1, 3, 4)])
+def test_rotate_voxels_quarter_turns(dimensions, axis, angle):
+    grid = pv.ImageData(dimensions=dimensions).cast_to_unstructured_grid()
+    sibling = grid.copy(deep=False)
+    before = grid.copy()
+    rotated = getattr(grid, f'rotate_{axis}')(angle)
+    rotated.validate_mesh(action='error')
+    assert rotated.volume == pytest.approx(grid.volume)
+    assert sibling == before
+
+
+@pytest.mark.skipif(pv.vtk_version_info < (9, 7), reason='VTK flags every voxel as invalid')
+def test_rotate_voxels_onto_other_axes():
+    grid = pv.ImageData(dimensions=(2, 3, 4)).cast_to_unstructured_grid()
+    # A turn about the diagonal swaps the axes, up to rounding
+    rotated = grid.rotate_vector((1, 1, 1), 120)
+    rotated.validate_mesh(action='error')
+    assert rotated.volume == pytest.approx(grid.volume)
+
+
+def test_scale_voxels_to_zero():
+    grid = pv.ImageData(dimensions=(2, 3, 4)).cast_to_unstructured_grid()
+    transform = pv.Transform().scale(0, 1, 1).rotate_z(90)
+    collapsed = grid.transform(transform, inplace=False)
+    assert np.array_equal(np.sort(collapsed.cell_connectivity), np.sort(grid.cell_connectivity))
 
 
 @pytest.mark.parametrize('inplace', [True, False])
