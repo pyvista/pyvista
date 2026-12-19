@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Sized
+import inspect
 import itertools
 import re
 import sys
@@ -39,6 +40,7 @@ from pyvista.core.filters.data_object import _distinct_cell_types
 from pyvista.core.filters.data_object import _get_cell_quality_measures
 from pyvista.core.filters.data_object import _has_invalid_point_references
 from pyvista.core.utilities._cell_lengths import _cell_edge_lengths
+from pyvista.core.utilities._reflection import _UNORDERED_TYPES
 from pyvista.core.utilities.cell_quality import _CellQualityLiteral
 from pyvista.core.utilities.helpers import _NORMALS
 from pyvista.core.utilities.helpers import generate_plane
@@ -3063,6 +3065,114 @@ def test_reflect_inplace(dataset):
     assert dataset.n_points == orig.n_points
     assert np.allclose(dataset.points[:, 0], -orig.points[:, 0])
     assert np.allclose(dataset.points[:, 1:], orig.points[:, 1:])
+
+
+def _quad_sphere():
+    """Return a closed surface of quads that face every direction."""
+    sphere = pv.Box(level=6, quads=True)
+    sphere.points = sphere.points / np.linalg.norm(sphere.points, axis=1, keepdims=True)
+    return sphere
+
+
+def _quad_sphere_grid():
+    """Return the quad sphere as an unstructured grid."""
+    return _quad_sphere().cast_to_unstructured_grid()
+
+
+def _n_outward_faces(mesh):
+    """Return how many faces of a mesh's surface point away from its center."""
+    surface = mesh.extract_surface(algorithm=None).triangulate()
+    outward = surface.cell_centers().points - surface.center
+    return np.count_nonzero(np.sum(surface.face_normals * outward, axis=1) > 0)
+
+
+@pytest.mark.parametrize('normal', [(1, 0, 0), (0, 0, 1), (1, 2, 3)])
+@pytest.mark.parametrize(
+    'load',
+    [pv.Sphere, _quad_sphere, _quad_sphere_grid, examples.load_hexbeam, examples.load_tetbeam],
+)
+def test_reflect_keeps_surface_outward(load, normal):
+    mesh = load()
+    n_faces = mesh.extract_surface(algorithm=None).triangulate().n_cells
+    assert _n_outward_faces(mesh) == n_faces
+    assert _n_outward_faces(mesh.reflect(normal)) == n_faces
+
+
+def _mean_normal(mesh):
+    """Return the unit mean of the normals of a mesh's surface triangles."""
+    normals = mesh.extract_surface(algorithm=None).triangulate().face_normals
+    return normals.mean(axis=0) / np.linalg.norm(normals.mean(axis=0))
+
+
+# The empty cell and the convex point set are invalid before any reflection
+_CELL_EXAMPLES = [
+    example
+    for name, example in inspect.getmembers(examples.cells, inspect.isfunction)
+    if name[0].isupper() and name not in ('Empty', 'ConvexPointSet')
+]
+
+
+@pytest.mark.needs_vtk_version((9, 7), reason='Older VTK computes negative wedge volumes')
+@pytest.mark.parametrize('inplace', [True, False])
+@pytest.mark.parametrize('normal', [(1, 0, 0), (1, 2, 3)])
+@pytest.mark.parametrize('cell_example', _CELL_EXAMPLES)
+def test_reflect_keeps_cells_valid(cell_example, normal, inplace):
+    mesh = cell_example()
+    original = mesh.copy()
+    reflected = mesh.reflect(normal, inplace=inplace)
+    cell_type = original.celltypes[0]
+    # Voxels and pixels are only valid along the axes
+    if normal == (1, 0, 0) or cell_type not in (pv.CellType.VOXEL, pv.CellType.PIXEL):
+        reflected.validate_mesh(action='error')
+    if cell_type in _UNORDERED_TYPES:
+        assert np.array_equal(reflected.cell_connectivity, original.cell_connectivity)
+    elif original.get_cell(0).dimension == 2 and cell_type != pv.CellType.PIXEL:
+        # A cell that keeps its orientation has the reflection of its normal
+        expected = pv.Transform().reflect(normal).apply(_mean_normal(original), 'vectors')
+        assert np.allclose(_mean_normal(reflected), expected)
+    if not inplace:
+        assert np.array_equal(mesh.cell_connectivity, original.cell_connectivity)
+
+    restored = reflected.reflect(normal)
+    assert np.array_equal(restored.cell_connectivity, original.cell_connectivity)
+    assert np.array_equal(restored.polyhedron_faces, original.polyhedron_faces)
+    assert np.allclose(restored.points, original.points)
+
+
+@pytest.mark.parametrize('inplace', [True, False])
+@pytest.mark.parametrize('load', [pv.Sphere, examples.load_hexbeam, examples.load_tetbeam])
+def test_reflect_keeps_data(load, inplace):
+    mesh = load()
+    mesh.clear_data()
+    mesh.point_data['point_ids'] = np.arange(mesh.n_points)
+    mesh.cell_data['cell_ids'] = np.arange(mesh.n_cells)
+    mesh.field_data['field'] = [1, 2, 3]
+    mesh.set_active_scalars('point_ids')
+    original = mesh.copy()
+
+    reflected = mesh.reflect((1, 0, 0), inplace=inplace)
+    assert (reflected is mesh) == inplace
+    if not inplace:
+        assert mesh == original
+    assert np.array_equal(reflected.point_data['point_ids'], original.point_data['point_ids'])
+    assert np.array_equal(reflected.cell_data['cell_ids'], original.cell_data['cell_ids'])
+    assert np.array_equal(reflected.field_data['field'], original.field_data['field'])
+    assert reflected.active_scalars_name == 'point_ids'
+    # Each point and cell stays where its data is
+    assert np.allclose(reflected.points, original.points * (-1, 1, 1))
+    assert np.allclose(
+        reflected.cell_centers().points, original.cell_centers().points * (-1, 1, 1)
+    )
+
+
+@pytest.mark.parametrize('load', [pv.Sphere, examples.load_hexbeam])
+def test_transform_without_reflection_keeps_cells(load):
+    mesh = load()
+    scaled = mesh.scale((-1, -1, 1))
+    assert np.array_equal(
+        scaled.cast_to_unstructured_grid().cell_connectivity,
+        mesh.cast_to_unstructured_grid().cell_connectivity,
+    )
 
 
 @settings(suppress_health_check=[HealthCheck.function_scoped_fixture], deadline=None)
