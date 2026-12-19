@@ -47,7 +47,9 @@ from pyvista.core.filters import _match_points_dtype
 from pyvista.core.filters import _points_dtype
 from pyvista.core.filters import _update_alg
 from pyvista.core.utilities._cell_lengths import _cell_length_percentile
+from pyvista.core.utilities._reflection import _align_voxels_and_pixels
 from pyvista.core.utilities._reflection import _mirror_cells
+from pyvista.core.utilities._reflection import _warn_off_axis_cells
 from pyvista.core.utilities.helpers import _NormalsLiteral
 from pyvista.core.utilities.helpers import _validate_plane_origin_and_normal
 from pyvista.core.utilities.helpers import generate_plane
@@ -2175,6 +2177,12 @@ class DataObjectFilters:
             :attr:`~pyvista.core._structured_data._StructuredDataMixin.offset`, points and
             arrays are ordered to match.
 
+        .. versionchanged:: 0.50
+            Transforming :attr:`~pyvista.CellType.VOXEL` or :attr:`~pyvista.CellType.PIXEL`
+            cells off the axes emits an :class:`~pyvista.InvalidMeshWarning`.
+            Downstream computations assume these cells are axis-aligned and return
+            incorrect results for them, e.g. a wrong :attr:`~pyvista.DataSet.volume`.
+
         .. versionchanged:: 0.48.0
             The parameter ``inplace`` must be specified whereas it previously
             defaulted to ``True``.
@@ -2317,6 +2325,9 @@ class DataObjectFilters:
             point_vectors, cell_vectors
         )
 
+        if isinstance(self, pv.UnstructuredGrid):
+            _warn_off_axis_cells(self, t.matrix)
+
         # vtkTransformFilter sometimes doesn't transform all vector arrays
         # when there are active point/cell scalars. Use this workaround
         self.set_active_scalars(None)
@@ -2335,6 +2346,8 @@ class DataObjectFilters:
                     reflects = np.linalg.det(t.matrix[:3, :3]) < 0
                 if reflects:
                     vtk_filter_output = _mirror_cells(vtk_filter_output)
+                if isinstance(vtk_filter_output, pv.UnstructuredGrid):
+                    _align_voxels_and_pixels(vtk_filter_output, t.matrix)
             else:
                 vtk_filter_output = self
 
