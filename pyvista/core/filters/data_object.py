@@ -2345,7 +2345,7 @@ class DataObjectFilters:
                 with np.errstate(invalid='ignore', over='ignore'):
                     reflects = np.linalg.det(t.matrix[:3, :3]) < 0
                 if reflects:
-                    vtk_filter_output = _mirror_cells(vtk_filter_output, t.matrix)
+                    vtk_filter_output = _mirror_cells(vtk_filter_output)
                 if isinstance(vtk_filter_output, pv.UnstructuredGrid):
                     _align_voxels_and_pixels(vtk_filter_output, t.matrix)
             else:

@@ -3115,7 +3115,7 @@ _CELL_EXAMPLES = [
 def _warns_off_axis(*, expected):
     """Expect the warning for voxels and pixels off the axes, or no warning."""
     if expected:
-        return pytest.warns(pv.InvalidMeshWarning, match='invalid off the axes')
+        return pytest.warns(pv.InvalidMeshWarning, match='off the coordinate axes')
     return contextlib.nullcontext()
 
 
@@ -3237,18 +3237,17 @@ def test_rotate_commutes_with_cast_to_voxels(source, rotate, dimensions):
 
 
 def _assert_corners_ascend(mesh):
-    """Assert every voxel and pixel lists its corners along x first, then y, then z."""
+    """Assert every cell lists its corners along x first, then y, then z."""
     for cell in mesh.cell:
-        if cell.type in (pv.CellType.VOXEL, pv.CellType.PIXEL):
-            x, y, z = np.round(cell.points, 6).T
-            assert np.array_equal(np.lexsort((x, y, z)), np.arange(cell.n_points))
+        x, y, z = np.round(cell.points, 6).T
+        assert np.array_equal(np.lexsort((x, y, z)), np.arange(cell.n_points))
 
 
 @pytest.mark.needs_vtk_version((9, 7), reason='Older VTK flags every voxel as invalid')
-@pytest.mark.parametrize('angle', [90, 270])
+@pytest.mark.parametrize('angle', [90, 180, 270])
 @pytest.mark.parametrize('axis', ['x', 'y', 'z'])
 @pytest.mark.parametrize('dimensions', [(2, 3, 4), (2, 3, 1), (2, 1, 4), (1, 3, 4)])
-def test_rotate_voxels_quarter_turns(dimensions, axis, angle):
+def test_rotate_voxels_by_quarter_turns(dimensions, axis, angle):
     grid = pv.ImageData(dimensions=dimensions).cast_to_unstructured_grid()
     shallow_copy = grid.copy(deep=False)
     original = grid.copy()
@@ -3272,6 +3271,41 @@ def test_rotate_voxels_onto_other_axes():
     assert rotated.volume == pytest.approx(grid.volume)
 
 
+@pytest.mark.needs_vtk_version((9, 7), reason='Older VTK flags every voxel as invalid')
+@pytest.mark.parametrize(
+    'reflect',
+    [
+        lambda grid: grid.flip_x(),
+        lambda grid: grid.flip_y(),
+        lambda grid: grid.flip_z(),
+        lambda grid: grid.reflect((1, -1, 0)),
+        lambda grid: grid.reflect((0, 1, 1)),
+    ],
+    ids=['flip_x', 'flip_y', 'flip_z', 'swap_xy', 'swap_yz'],
+)
+@pytest.mark.parametrize('dimensions', [(2, 3, 4), (2, 3, 1), (2, 1, 4), (1, 3, 4)])
+def test_reflect_voxels_along_axes(dimensions, reflect):
+    grid = pv.ImageData(dimensions=dimensions).cast_to_unstructured_grid()
+
+    reflected = reflect(grid)
+
+    reflected.validate_mesh(action='error')
+    _assert_corners_ascend(reflected)
+    assert reflected.volume == pytest.approx(grid.volume)
+    assert reflected.area == pytest.approx(grid.area)
+
+
+def test_transform_voxels_axis_tolerance():
+    grid = pv.ImageData(dimensions=(2, 3, 4)).cast_to_unstructured_grid()
+    # A quarter turn with the rounding error of single precision
+    quarter_turn = np.eye(4)
+    quarter_turn[:2, :2] = [[4e-8, -1], [1, 4e-8]]
+    _assert_corners_ascend(grid.transform(quarter_turn, inplace=False))
+
+    with pytest.warns(pv.InvalidMeshWarning, match='off the coordinate axes'):
+        grid.rotate_z(90.001)
+
+
 def test_rotate_float32_voxels_far_from_origin():
     grid = pv.ImageData(dimensions=(2, 2, 2), origin=(1e7, 1e7, 1e7)).cast_to_unstructured_grid()
     grid.points = grid.points.astype(np.float32)
@@ -3286,7 +3320,7 @@ def test_rotate_float32_voxels_far_from_origin():
 @pytest.mark.parametrize('dimensions', [(2, 3, 4), (2, 3, 1)])
 def test_transform_voxels_off_axes_warns(transform, dimensions):
     grid = pv.ImageData(dimensions=dimensions).cast_to_unstructured_grid()
-    with pytest.warns(pv.InvalidMeshWarning, match='invalid off the axes'):
+    with pytest.warns(pv.InvalidMeshWarning, match='off the coordinate axes'):
         transformed = transform(grid)
     assert np.array_equal(transformed.celltypes, grid.celltypes)
     assert np.array_equal(transformed.cell_connectivity, grid.cell_connectivity)
