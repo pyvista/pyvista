@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import functools
+import itertools
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -207,3 +209,39 @@ def _mirror_cells(mesh: DataSet) -> DataSet:
         mesh.copy_structure(reordered)
         mesh.SetPoints(points)
     return mesh
+
+
+@functools.cache
+def _mirror_reorders() -> tuple[NDArray[np.intp], NDArray[np.float64]]:
+    """Return the source axes and signs of each reorder of three axes that mirrors them."""
+    axes, signs = [], []
+    for sources in itertools.permutations(range(3)):
+        for sign in itertools.product((1.0, -1.0), repeat=3):
+            reorder = np.zeros((3, 3))
+            reorder[sources, range(3)] = sign
+            # A reorder that undoes itself lets a second reflection restore the mesh
+            if np.array_equal(reorder, reorder.T) and np.linalg.det(reorder) < 0:
+                axes.append(sources)
+                signs.append(sign)
+    return np.array(axes), np.array(signs)
+
+
+def _mirror_reorder(
+    frame: NDArray[np.float64], matrix: NDArray[np.float64]
+) -> tuple[NDArray[np.intp], NDArray[np.float64]]:
+    """Return the source and sign of each index axis that keep a reflected mesh right-handed.
+
+    The columns of ``frame`` are the directions of the reflected index axes. New axis ``i``
+    is axis ``axes[i]`` times ``signs[i]``, chosen to stay closest to the original axes.
+    """
+    original = np.linalg.inv(matrix[:3, :3]) @ frame
+    with np.errstate(invalid='ignore'):
+        # An axis without length has no direction
+        units = [np.nan_to_num(axes / np.linalg.norm(axes, axis=0)) for axes in (original, frame)]
+    # Entry (i, j) is how far reflected axis j points along original axis i
+    alignment = units[0].T @ units[1]
+    axes, signs = _mirror_reorders()
+    scores = (signs * alignment[np.arange(3), axes]).sum(axis=1)
+    # Scores within rounding error of the best tie, and the first of them is chosen
+    choice = np.argmax(scores >= scores.max() - 1e-8)
+    return axes[choice], signs[choice]
