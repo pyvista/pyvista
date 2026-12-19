@@ -2169,6 +2169,17 @@ class BasePlotter(_BoundsSizeMixin):
         dict
             Dictionary of active actors.
 
+        Examples
+        --------
+        Check whether a named actor is present in the active renderer.
+
+        >>> import pyvista as pv
+        >>> pl = pv.Plotter()
+        >>> _ = pl.add_mesh(pv.Sphere(), name='sphere')
+        >>> 'sphere' in pl.actors
+        True
+        >>> pl.close()
+
         """
         return self.renderer.actors
 
