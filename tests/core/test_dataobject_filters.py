@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Sized
+import inspect
 import itertools
 import re
 import sys
@@ -39,6 +40,7 @@ from pyvista.core.filters.data_object import _distinct_cell_types
 from pyvista.core.filters.data_object import _get_cell_quality_measures
 from pyvista.core.filters.data_object import _has_invalid_point_references
 from pyvista.core.utilities._cell_lengths import _cell_edge_lengths
+from pyvista.core.utilities._reflection import _UNORDERED_TYPES
 from pyvista.core.utilities.cell_quality import _CellQualityLiteral
 from pyvista.core.utilities.helpers import _NORMALS
 from pyvista.core.utilities.helpers import generate_plane
@@ -3096,32 +3098,28 @@ def test_reflect_keeps_surface_outward(load, normal):
     assert _n_outward_faces(mesh.reflect(normal)) == n_faces
 
 
+# The empty cell and the convex point set are invalid before any reflection
+_CELL_EXAMPLES = [
+    example
+    for name, example in inspect.getmembers(examples.cells, inspect.isfunction)
+    if name[0].isupper() and name not in ('Empty', 'ConvexPointSet')
+]
+
+
+@pytest.mark.needs_vtk_version((9, 7), reason='Older VTK computes negative wedge volumes')
 @pytest.mark.parametrize('inplace', [True, False])
 @pytest.mark.parametrize('normal', [(1, 0, 0), (1, 2, 3)])
-@pytest.mark.parametrize(
-    'cell_example',
-    [
-        examples.cells.Triangle,
-        examples.cells.Quadrilateral,
-        examples.cells.Polygon,
-        examples.cells.Tetrahedron,
-        examples.cells.Hexahedron,
-        examples.cells.Wedge,
-        examples.cells.Pyramid,
-        examples.cells.PentagonalPrism,
-        examples.cells.HexagonalPrism,
-        examples.cells.Polyhedron,
-        examples.cells.QuadraticTetrahedron,
-        examples.cells.QuadraticHexahedron,
-        examples.cells.QuadraticWedge,
-        examples.cells.QuadraticPyramid,
-    ],
-)
+@pytest.mark.parametrize('cell_example', _CELL_EXAMPLES)
 def test_reflect_keeps_cells_valid(cell_example, normal, inplace):
     mesh = cell_example()
     original = mesh.copy()
     reflected = mesh.reflect(normal, inplace=inplace)
-    reflected.validate_mesh(action='error')
+    cell_type = original.celltypes[0]
+    # Voxels and pixels are only valid along the axes
+    if normal == (1, 0, 0) or cell_type not in (pv.CellType.VOXEL, pv.CellType.PIXEL):
+        reflected.validate_mesh(action='error')
+    if cell_type in _UNORDERED_TYPES:
+        assert np.array_equal(reflected.cell_connectivity, original.cell_connectivity)
     if not inplace:
         assert np.array_equal(mesh.cell_connectivity, original.cell_connectivity)
 

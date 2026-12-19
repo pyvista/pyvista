@@ -2324,8 +2324,8 @@ class DataObjectFilters:
 
                 _update_alg(alg, progress_bar=progress_bar, message='Transforming')
                 vtk_filter_output = _get_output(alg, output_type=pv.DataSet)
-                # A matrix with non-finite values has no orientation
-                with np.errstate(invalid='ignore'):
+                # The determinant of a finite matrix can overflow
+                with np.errstate(invalid='ignore', over='ignore'):
                     reflects = np.linalg.det(t.matrix[:3, :3]) < 0
                 if reflects:
                     vtk_filter_output = _mirror_cells(vtk_filter_output)
