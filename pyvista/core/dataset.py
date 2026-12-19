@@ -1847,7 +1847,8 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
 
         .. versionchanged:: 0.50
             Casting an :class:`~pyvista.ImageData` whose direction matrix is off the axes
-            emits an :class:`~pyvista.InvalidMeshWarning`.
+            emits an :class:`~pyvista.InvalidMeshWarning`. Use ``to_quads`` or
+            ``to_hexahedra`` instead, as in the note above.
 
         Returns
         -------
