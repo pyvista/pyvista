@@ -13,6 +13,8 @@ from pyvista.core.filters import _get_output
 from pyvista.core.filters import _update_alg
 
 if TYPE_CHECKING:
+    from numpy.typing import NDArray
+
     from pyvista import DataSet
     from pyvista import UnstructuredGrid
 
@@ -24,24 +26,37 @@ _UNORDERED_TYPES = (
 )
 
 
+def _reversed_order(cell_type: int, size: int) -> NDArray[np.intp]:
+    """Return the order of a cell's points that reverses a biquadratic triangle or polygon."""
+    if cell_type == CellType.BIQUADRATIC_TRIANGLE:
+        return np.array([0, 2, 1, 5, 4, 3, 6])
+    # Reverse the corners from the first, then the edge midpoints between them
+    n_corners = size // 2
+    return np.concatenate((-np.arange(n_corners) % n_corners, size - 1 - np.arange(n_corners)))
+
+
 def _restore_cells(reordered: UnstructuredGrid, mesh: UnstructuredGrid) -> None:
-    """Give the reordered cells of the unordered types the points the mesh lists for them."""
-    unordered = np.isin(mesh.celltypes, _UNORDERED_TYPES)
+    """Give the cells of the unordered types the mesh's points, reversed unless strips."""
+    celltypes = mesh.celltypes
+    unordered = np.isin(celltypes, _UNORDERED_TYPES)
     if not unordered.any():
         return
-    cells = mesh.GetCells()
-    reordered_cells = reordered.GetCells()
-    offsets = cells.GetOffsetsArray()
-    connectivity = cells.GetConnectivityArray().NewInstance()
-    connectivity.DeepCopy(cells.GetConnectivityArray())
+    offsets = mesh.cell_offsets
+    sizes = np.diff(offsets)
+    connectivity = mesh.cell_connectivity.copy()
     # Cells of every other type keep their size, so they fill the same places
-    kept = ~np.repeat(unordered, np.diff(_vtk.vtk_to_numpy(offsets)))
-    reordered_kept = ~np.repeat(
-        unordered, np.diff(_vtk.vtk_to_numpy(reordered_cells.GetOffsetsArray()))
-    )
-    reordered_connectivity = _vtk.vtk_to_numpy(reordered_cells.GetConnectivityArray())
-    _vtk.vtk_to_numpy(connectivity)[kept] = reordered_connectivity[reordered_kept]
-    reordered_cells.SetData(offsets, connectivity)
+    kept = ~np.repeat(unordered, sizes)
+    reordered_kept = ~np.repeat(unordered, np.diff(reordered.cell_offsets))
+    connectivity[kept] = reordered.cell_connectivity[reordered_kept]
+    # Triangle strips keep the order of their points: one with an even number of points
+    # cannot be flipped without a repeated point, so none are, to keep them all alike
+    for cell_type in (CellType.BIQUADRATIC_TRIANGLE, CellType.QUADRATIC_POLYGON):
+        ids = np.flatnonzero(celltypes == cell_type)
+        for size in np.unique(sizes[ids]):
+            rows = offsets[ids[sizes[ids] == size], np.newaxis] + np.arange(size)
+            connectivity[rows] = connectivity[rows[:, _reversed_order(cell_type, int(size))]]
+    # The cell array is replaced in place, which keeps the faces of polyhedra
+    reordered.GetCells().DeepCopy(pv.CellArray.from_arrays(offsets, connectivity))
 
 
 def _mirror_cells(mesh: DataSet) -> DataSet:

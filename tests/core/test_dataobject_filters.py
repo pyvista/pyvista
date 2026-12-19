@@ -40,7 +40,6 @@ from pyvista.core.filters.data_object import _distinct_cell_types
 from pyvista.core.filters.data_object import _get_cell_quality_measures
 from pyvista.core.filters.data_object import _has_invalid_point_references
 from pyvista.core.utilities._cell_lengths import _cell_edge_lengths
-from pyvista.core.utilities._reflection import _UNORDERED_TYPES
 from pyvista.core.utilities.cell_quality import _CellQualityLiteral
 from pyvista.core.utilities.helpers import _NORMALS
 from pyvista.core.utilities.helpers import generate_plane
@@ -3124,7 +3123,9 @@ def test_reflect_keeps_cells_valid(cell_example, normal, inplace):
     # Voxels and pixels are only valid along the axes
     if normal == (1, 0, 0) or cell_type not in (pv.CellType.VOXEL, pv.CellType.PIXEL):
         reflected.validate_mesh(action='error')
-    if cell_type in _UNORDERED_TYPES:
+    if cell_type == pv.CellType.TRIANGLE_STRIP:
+        # A triangle strip keeps the order of its points: one with an even number of points
+        # cannot be flipped without a repeated point, so none are, to keep them all alike
         assert np.array_equal(reflected.cell_connectivity, original.cell_connectivity)
     elif original.get_cell(0).dimension == 2 and cell_type != pv.CellType.PIXEL:
         # A cell that keeps its orientation has the reflection of its normal
@@ -3137,6 +3138,55 @@ def test_reflect_keeps_cells_valid(cell_example, normal, inplace):
     assert np.array_equal(restored.cell_connectivity, original.cell_connectivity)
     assert np.array_equal(restored.polyhedron_faces, original.polyhedron_faces)
     assert np.allclose(restored.points, original.points)
+
+
+def _quadratic_polygon(n_corners):
+    """Return a quadratic polygon with curved edges."""
+    angles = np.linspace(0, 2 * np.pi, 2 * n_corners, endpoint=False)
+    points = np.column_stack((np.cos(angles), np.sin(angles), np.zeros(2 * n_corners)))
+    # Corners come first, then the midpoint of the edge after each corner
+    order = [*range(0, 2 * n_corners, 2), *range(1, 2 * n_corners, 2)]
+    cells = [2 * n_corners, *range(2 * n_corners)]
+    return pv.UnstructuredGrid(cells, [pv.CellType.QUADRATIC_POLYGON], points[order])
+
+
+def _strip(n_points):
+    """Return a triangle strip as an unstructured grid."""
+    points = [[i // 2, i % 2, 0.0] for i in range(n_points)]
+    return pv.PolyData(points, strips=[n_points, *range(n_points)]).cast_to_unstructured_grid()
+
+
+@pytest.mark.needs_vtk_version((9, 7), reason='Older VTK reports inverted polyhedron faces')
+@pytest.mark.parametrize('normal', [(1, 0, 0), (1, 2, 3)])
+def test_reflect_keeps_mixed_cells_valid(normal):
+    cells = [
+        examples.cells.Hexahedron(),
+        _strip(4),
+        _quadratic_polygon(3),
+        examples.cells.Polyhedron(),
+        _strip(5),
+        examples.cells.BiQuadraticTriangle(),
+        _quadratic_polygon(5),
+        examples.cells.BiQuadraticTriangle(),
+        examples.cells.Tetrahedron(),
+    ]
+    cells = [cell.translate((3 * i, 0, 0)) for i, cell in enumerate(cells)]
+    mesh = pv.merge(cells, merge_points=False)
+    assert mesh.n_cells == len(cells)
+
+    reflected = mesh.reflect(normal)
+    reflected.validate_mesh(action='error')
+    assert np.array_equal(reflected.cell_offsets, mesh.cell_offsets)
+    # A polyhedron is reordered by its faces, not its points
+    unchanged = np.isin(mesh.celltypes, [pv.CellType.TRIANGLE_STRIP, pv.CellType.POLYHEDRON])
+    for index in range(mesh.n_cells):
+        same = reflected.get_cell(index).point_ids == mesh.get_cell(index).point_ids
+        assert same == unchanged[index]
+    assert not np.array_equal(reflected.polyhedron_faces, mesh.polyhedron_faces)
+
+    restored = reflected.reflect(normal)
+    assert np.array_equal(restored.cell_connectivity, mesh.cell_connectivity)
+    assert np.array_equal(restored.polyhedron_faces, mesh.polyhedron_faces)
 
 
 @pytest.mark.parametrize('inplace', [True, False])
