@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Sized
+import contextlib
 import inspect
 import itertools
 import re
@@ -3111,18 +3112,26 @@ _CELL_EXAMPLES = [
 ]
 
 
+def _warns_off_axis(*, expected):
+    """Expect the warning for voxels and pixels off the axes, or no warning."""
+    if expected:
+        return pytest.warns(pv.InvalidMeshWarning, match='invalid off the axes')
+    return contextlib.nullcontext()
+
+
 @pytest.mark.needs_vtk_version((9, 7), reason='Older VTK computes negative wedge volumes')
 @pytest.mark.parametrize('inplace', [True, False])
 @pytest.mark.parametrize('normal', [(1, 0, 0), (1, 2, 3)])
 @pytest.mark.parametrize('cell_example', _CELL_EXAMPLES)
-@pytest.mark.filterwarnings('ignore:VOXEL and PIXEL cells:pyvista.InvalidMeshWarning')
 def test_reflect_keeps_cells_valid(cell_example, normal, inplace):
     mesh = cell_example()
     original = mesh.copy()
-    reflected = mesh.reflect(normal, inplace=inplace)
     cell_type = original.celltypes[0]
     # Voxels and pixels are only valid along the axes
-    if normal == (1, 0, 0) or cell_type not in (pv.CellType.VOXEL, pv.CellType.PIXEL):
+    off_axis = normal != (1, 0, 0) and cell_type in (pv.CellType.VOXEL, pv.CellType.PIXEL)
+    with _warns_off_axis(expected=off_axis):
+        reflected = mesh.reflect(normal, inplace=inplace)
+    if not off_axis:
         reflected.validate_mesh(action='error')
     if cell_type == pv.CellType.TRIANGLE_STRIP:
         # A triangle strip keeps the order of its points: one with an even number of points
@@ -3135,7 +3144,8 @@ def test_reflect_keeps_cells_valid(cell_example, normal, inplace):
     if not inplace:
         assert np.array_equal(mesh.cell_connectivity, original.cell_connectivity)
 
-    restored = reflected.reflect(normal)
+    with _warns_off_axis(expected=off_axis):
+        restored = reflected.reflect(normal)
     assert np.array_equal(restored.cell_connectivity, original.cell_connectivity)
     assert np.array_equal(restored.polyhedron_faces, original.polyhedron_faces)
     assert np.allclose(restored.points, original.points)
