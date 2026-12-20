@@ -3314,6 +3314,16 @@ def _structured_grid_with_offset():
     return _sheared(_image_with_offset())
 
 
+def _explicit_structured_grid():
+    """Return a sheared explicit structured grid with point and cell ids."""
+    return _structured_grid_3d().cast_to_explicit_structured_grid()
+
+
+def _explicit_structured_grid_with_offset():
+    """Return a sheared explicit structured grid with an offset, and with point and cell ids."""
+    return _structured_grid_with_offset().cast_to_explicit_structured_grid()
+
+
 _STRUCTURED_MESHES = [
     _image_3d,
     _image_2d,
@@ -3323,12 +3333,14 @@ _STRUCTURED_MESHES = [
     _structured_grid_3d,
     _structured_grid_2d,
     _structured_grid_with_offset,
+    _explicit_structured_grid,
+    _explicit_structured_grid_with_offset,
 ]
 
 
 def _to_quads_or_hexahedra(mesh):
     """Return a structured mesh as an unstructured grid of quads or hexahedra."""
-    if isinstance(mesh, pv.StructuredGrid):
+    if isinstance(mesh, (pv.StructuredGrid, pv.ExplicitStructuredGrid)):
         return mesh.cast_to_unstructured_grid()
     return mesh.to_hexahedra() if mesh.dimensionality == 3 else mesh.to_quads()
 
@@ -3475,7 +3487,10 @@ def test_reflect_structured_grid_keeps_cells_hidden(reflection):
 
 
 @pytest.mark.parametrize('reflection', _REFLECTIONS)
-@pytest.mark.parametrize('load', [_image_with_offset, _structured_grid_with_offset])
+@pytest.mark.parametrize(
+    'load',
+    [_image_with_offset, _structured_grid_with_offset, _explicit_structured_grid_with_offset],
+)
 def test_reflect_structured_keeps_offset(load, reflection):
     mesh = load()
 
@@ -3484,12 +3499,15 @@ def test_reflect_structured_keeps_offset(load, reflection):
     assert reflected.offset == mesh.offset
 
 
+@pytest.mark.parametrize('grid_type', [pv.StructuredGrid, pv.ExplicitStructuredGrid])
 @pytest.mark.parametrize('reflection', _REFLECTIONS)
-def test_reflect_closed_structured_grid_keeps_cells_valid(reflection):
+def test_reflect_closed_structured_grid_keeps_cells_valid(reflection, grid_type):
     # The grid closes on itself, so its first and last points around the axis coincide
     cylinder = pv.CylinderStructured(radius=[1, 2])
     cylinder.point_data['ids'] = np.arange(cylinder.n_points)
     cylinder.cell_data['ids'] = np.arange(cylinder.n_cells)
+    if grid_type is pv.ExplicitStructuredGrid:
+        cylinder = cylinder.cast_to_explicit_structured_grid()
     cast_then_reflected = cylinder.cast_to_unstructured_grid().transform(
         _REFLECTIONS[reflection], inplace=False
     )
@@ -3563,6 +3581,54 @@ def test_reflect_image_with_tiny_spacing():
 def test_reflect_structured_empty():
     assert pv.StructuredGrid().flip_x().n_points == 0
     assert pv.ImageData().flip_x().n_points == 0
+    assert pv.ExplicitStructuredGrid().flip_x().n_points == 0
+
+
+def test_reflect_explicit_structured_without_cells():
+    grid = pv.ExplicitStructuredGrid()
+    grid.points = pv.ImageData(dimensions=(2, 2, 2)).points
+
+    reflected = grid.transform(_REFLECTIONS['flip_x'], inplace=False)
+
+    assert np.allclose(reflected.points, grid.points * (-1, 1, 1))
+
+
+@pytest.mark.parametrize('reflection', _REFLECTIONS)
+def test_reflect_explicit_structured_reorders_like_structured_grid(reflection):
+    structured = _structured_grid_with_offset()
+    grid = structured.cast_to_explicit_structured_grid().compute_connectivity()
+
+    reflected = grid.transform(_REFLECTIONS[reflection], inplace=False)
+
+    reflected_structured = structured.transform(_REFLECTIONS[reflection], inplace=False)
+    assert reflected.dimensions == reflected_structured.dimensions
+    assert np.allclose(reflected.cell_centers().points, reflected_structured.cell_centers().points)
+    assert np.array_equal(reflected.cell_data['ids'], reflected_structured.cell_data['ids'])
+    flags = reflected.cell_data['ConnectivityFlags']
+    assert np.array_equal(flags, reflected.compute_connectivity().cell_data['ConnectivityFlags'])
+
+
+def test_reflect_left_handed_explicit_structured_keeps_cell_order():
+    image = _image_3d()
+    image.direction_matrix = np.diag([1.0, 1.0, -1.0])
+    grid = image.cast_to_structured_grid().cast_to_explicit_structured_grid()
+
+    reflected = grid.transform(_REFLECTIONS['flip_z'], inplace=False)
+
+    reflected_cells = reflected.cast_to_unstructured_grid().cell_connectivity
+    assert np.array_equal(reflected_cells, grid.cast_to_unstructured_grid().cell_connectivity)
+    assert reflected.compute_cell_sizes()['Volume'].min() > 0
+
+
+@pytest.mark.parametrize('reflection', _REFLECTIONS)
+def test_reflect_explicit_structured_keeps_cells_hidden(reflection):
+    hidden_ids = [0, 4]
+    grid = _explicit_structured_grid().hide_cells(hidden_ids)
+
+    reflected = grid.transform(_REFLECTIONS[reflection], inplace=False)
+
+    hidden = reflected.cell_data['vtkGhostType'] != 0
+    assert sorted(reflected.cell_data['ids'][hidden]) == hidden_ids
 
 
 @pytest.mark.parametrize('reflection', _REFLECTIONS)

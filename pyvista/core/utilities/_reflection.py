@@ -18,6 +18,7 @@ if TYPE_CHECKING:
     from numpy.typing import NDArray
 
     from pyvista import DataSet
+    from pyvista import ExplicitStructuredGrid
     from pyvista import ImageData
     from pyvista import RectilinearGrid
     from pyvista import StructuredGrid
@@ -336,6 +337,13 @@ def _has_right_handed_cells(block: NDArray[np.float64]) -> bool:
     i_edge = np.stack([block[np.ix_(k, j, i + 1)] - first, last - block[np.ix_(k + 1, j + 1, i)]])
     j_edge = np.stack([block[np.ix_(k, j + 1, i)] - first, last - block[np.ix_(k + 1, j, i + 1)]])
     k_edge = np.stack([block[np.ix_(k + 1, j, i)] - first, last - block[np.ix_(k, j + 1, i + 1)]])
+    return _are_right_handed(i_edge, j_edge, k_edge)
+
+
+def _are_right_handed(
+    i_edge: NDArray[np.float64], j_edge: NDArray[np.float64], k_edge: NDArray[np.float64]
+) -> bool:
+    """Return whether edges along the three index axes of cells are right-handed as a whole."""
     # Scaling by the longest edge keeps the volumes within range
     longest = max(np.abs(i_edge).max(), np.abs(j_edge).max(), np.abs(k_edge).max()) or 1.0
     volumes = np.einsum(
@@ -344,9 +352,14 @@ def _has_right_handed_cells(block: NDArray[np.float64]) -> bool:
     return bool(volumes.sum() > 0)
 
 
-def _mirror_structured(output: ImageData | StructuredGrid, matrix: NDArray[np.float64]) -> None:
-    """Reorder the index axes of a reflected image or structured grid to keep its cells valid."""
+def _mirror_structured(
+    output: ImageData | StructuredGrid | ExplicitStructuredGrid, matrix: NDArray[np.float64]
+) -> None:
+    """Reorder the index axes of a reflected structured mesh to keep its cells valid."""
     if output.n_points == 0:
+        return
+    if isinstance(output, pv.ExplicitStructuredGrid):
+        _mirror_explicit_cells(output, matrix)
         return
     dimensions = output.dimensions
     if isinstance(output, pv.ImageData):
@@ -385,3 +398,49 @@ def _mirror_structured(output: ImageData | StructuredGrid, matrix: NDArray[np.fl
         output.extent = extent
         output.points = points
     _reorder_structured_arrays(output, dimensions, axes=axes, signs=signs)
+
+
+# The place of each corner of a hexahedron along its three axes
+_HEXAHEDRON_CORNERS = np.array(
+    [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0), (0, 0, 1), (1, 0, 1), (1, 1, 1), (0, 1, 1)]
+)
+
+
+def _mirror_explicit_cells(output: ExplicitStructuredGrid, matrix: NDArray[np.float64]) -> None:
+    """Reorder the cells of a reflected explicit structured grid to keep them valid."""
+    if output.n_cells == 0:
+        return
+    from pyvista.core.cell import _get_connectivity_array  # noqa: PLC0415
+
+    hexahedra = _get_connectivity_array(output.GetCells()).reshape(-1, 8)
+    points = np.asarray(output.points)
+    # A sample of the cells, as the edges along each index axis at two opposite corners
+    sample = points[hexahedra[np.unique(np.linspace(0, output.n_cells - 1, 512).astype(int))]]
+    first, last = sample[:, 0], sample[:, 6]
+    right_handed = _are_right_handed(
+        np.stack([sample[:, 1] - first, last - sample[:, 7]]),
+        np.stack([sample[:, 3] - first, last - sample[:, 5]]),
+        np.stack([sample[:, 4] - first, last - sample[:, 2]]),
+    )
+    # The mean edge of the cells along each of their axes
+    frame = points[hexahedra].mean(axis=0).T @ np.where(_HEXAHEDRON_CORNERS == 1, 1, -1)
+    dimensions = output.dimensions
+    reorder = _mirrored_axes(frame, matrix, dimensions, right_handed=right_handed)
+    if reorder is None:
+        return
+    axes, signs = reorder
+
+    # Each new corner of a cell is the old corner at the same place along the old axes
+    old_corners = np.empty_like(_HEXAHEDRON_CORNERS)
+    old_corners[:, axes] = np.where(signs > 0, _HEXAHEDRON_CORNERS, 1 - _HEXAHEDRON_CORNERS)
+    corner_order = [_HEXAHEDRON_CORNERS.tolist().index(corner) for corner in old_corners.tolist()]
+    # The cells are reordered like a block, then the corners of each cell
+    cell_dimensions = np.array(dimensions) - 1
+    cell_ids = _reorder_block(np.arange(output.n_cells), cell_dimensions, axes=axes, signs=signs)
+    # The extent property keeps the dimensions, which the new cells change
+    output.SetExtent(*_extent_from(output.offset, np.array(dimensions)[axes]))
+    output.SetCells(pv.CellArray.from_regular_cells(hexahedra[cell_ids][:, corner_order]))
+    for name in output.cell_data.keys():
+        output.cell_data[name] = output.cell_data[name][cell_ids]
+    if 'ConnectivityFlags' in output.cell_data:
+        output.compute_connectivity(inplace=True)
