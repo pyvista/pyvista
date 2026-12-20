@@ -423,8 +423,8 @@ def _mirror_explicit_cells(output: ExplicitStructuredGrid, matrix: NDArray[np.fl
         np.stack([sample[:, 3] - first, last - sample[:, 5]]),
         np.stack([sample[:, 4] - first, last - sample[:, 2]]),
     )
-    # The mean edge of the cells along each of their axes
-    frame = points[hexahedra].mean(axis=0).T @ np.where(_HEXAHEDRON_CORNERS == 1, 1, -1)
+    # The mean edge of the sampled cells along each of their axes
+    frame = sample.mean(axis=0).T @ np.where(_HEXAHEDRON_CORNERS == 1, 1, -1)
     dimensions = output.dimensions
     reorder = _mirrored_axes(frame, matrix, dimensions, right_handed=right_handed)
     if reorder is None:
