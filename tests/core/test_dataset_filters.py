@@ -81,7 +81,7 @@ class GetOutput:
 
     def __call__(self, algorithm, *args, **kwargs):
         self._mock(algorithm, *args, **kwargs)
-        return _get_output(algorithm)
+        return _get_output(algorithm, *args, **kwargs)
 
     def reset(self, *args, **kwargs):
         self._mock.reset_mock(*args, **kwargs)
@@ -147,8 +147,27 @@ def test_get_output_restores_field_data(sphere):
     vtk_output.GetFieldData().Initialize()
     assert 'data' in sphere.field_data
     assert vtk_output.GetFieldData().GetNumberOfArrays() == 0
-    output = _get_output(alg)
+    output = _get_output(alg, output_type=pv.PolyData)
     assert np.array_equal(output.field_data['data'], np.arange(3))
+
+
+def test_get_output_checks_output_type(sphere):
+    alg = _vtk.vtkTriangleFilter()
+    alg.SetInputDataObject(sphere)
+    alg.Update()
+    match = 'vtkTriangleFilter output is PolyData, not UnstructuredGrid | ImageData.'
+    with pytest.raises(TypeError, match=re.escape(match)):
+        _get_output(alg, output_type=(pv.UnstructuredGrid, pv.ImageData))
+
+
+def test_get_output_accepts_subclass(sphere):
+    class Foo(pv.PolyData):
+        """A user defined subclass of pv.PolyData."""
+
+    alg = _vtk.vtkTriangleFilter()
+    alg.SetInputDataObject(Foo(sphere))
+    alg.Update()
+    assert type(_get_output(alg, output_type=Foo)) is pv.PolyData
 
 
 def test_datasetfilters_init():
@@ -4469,6 +4488,12 @@ def test_tessellate():
         tessellated = pdata.tessellate(progress_bar=True)
 
 
+# VTK master no longer repeats the first ring of points to close a full sweep.
+# https://gitlab.kitware.com/vtk/vtk/-/issues/20231
+# https://gitlab.kitware.com/vtk/vtk/-/merge_requests/13987
+FULL_SWEEP_RINGS = 0 if pv.vtk_version_info >= (9, 7, 99) else 1  # >= (9, 8, 0)
+
+
 def test_extrude_rotate():
     resolution = 4
     line = pv.Line(pointa=(0, 0, 0), pointb=(1, 0, 0))
@@ -4478,7 +4503,8 @@ def test_extrude_rotate():
 
     poly = line.extrude_rotate(resolution=resolution, progress_bar=True, capping=True)
     assert poly.n_cells == line.n_points - 1
-    assert poly.n_points == (resolution + 1) * line.n_points
+    assert poly.n_points == (resolution + FULL_SWEEP_RINGS) * line.n_points
+    assert poly.strips[1:].max() < poly.n_points
 
     translation = 10.0
     dradius = 1.0
@@ -4511,7 +4537,7 @@ def test_extrude_rotate():
         capping=True,
     )
     assert poly.n_cells == line.n_points - 1
-    assert poly.n_points == (resolution + 1) * line.n_points
+    assert poly.n_points == (resolution + FULL_SWEEP_RINGS) * line.n_points
 
     with pytest.raises(ValueError):  # noqa: PT011
         line.extrude_rotate(rotation_axis=[1, 2], capping=True)
@@ -4523,7 +4549,7 @@ def test_extrude_rotate_inplace():
     old_line = poly.copy()
     poly.extrude_rotate(resolution=resolution, inplace=True, progress_bar=True, capping=True)
     assert poly.n_cells == old_line.n_points - 1
-    assert poly.n_points == (resolution + 1) * old_line.n_points
+    assert poly.n_points == (resolution + FULL_SWEEP_RINGS) * old_line.n_points
 
 
 def test_extrude_trim():

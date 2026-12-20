@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 import platform
 import re
+import sys
 from types import FunctionType
 from types import ModuleType
 
@@ -108,6 +109,11 @@ HAS_IO_HDF = _has_vtk_module('vtkIOHDF')  # HDFReader, .vtkhdf save
 HAS_IO_ENSIGHT = _has_vtk_module('vtkIOEnSight')  # EnSightReader (.case)
 HAS_IO_CHEMISTRY = _has_vtk_module('vtkIOChemistry')  # PDB / XYZ / GaussianCube
 HAS_IO_EXTRA = HAS_IO_HDF and HAS_IO_ENSIGHT and HAS_IO_CHEMISTRY
+
+# Import eagerly to avoid false positive leak-checks from module-level vtk instances
+# defined upstream.
+if importlib.util.find_spec('trame_pyvista') is not None:
+    importlib.import_module('trame_pyvista')
 
 pv.OFF_SCREEN = True
 
@@ -252,6 +258,8 @@ def reset_global_state():
 
     pv._PICKLE_FORMAT = 'vtk'
     pv.global_config.points_dtype = None
+    # constructing a sphinx-gallery Scraper sets this for the rest of the process
+    pv._GALLERY_STATIC_SCRAPER = False
 
 
 @pytest.fixture
@@ -589,6 +597,7 @@ _RENDERING_MODULES = frozenset(
         'test_cli.py',
         'examples/test_gltf.py',
         'typing/test_return_type.py',
+        'typing/cases/examples/download_loaders.py',
         'typing/cases/plotting/add_actor.py',
         'typing/cases/plotting/add_axes.py',
         'typing/cases/plotting/add_axes_at_origin.py',
@@ -600,11 +609,14 @@ _RENDERING_MODULES = frozenset(
         'typing/cases/plotting/add_mesh.py',
         'typing/cases/plotting/add_north_arrow_widget.py',
         'typing/cases/plotting/add_orientation_widget.py',
+        'typing/cases/plotting/add_plane_widget.py',
         'typing/cases/plotting/add_ruler.py',
         'typing/cases/plotting/add_scalar_bar.py',
+        'typing/cases/plotting/add_sphere_widget.py',
         'typing/cases/plotting/add_text.py',
         'typing/cases/plotting/add_title.py',
         'typing/cases/plotting/add_volume.py',
+        'typing/cases/plotting/add_volume_clip_plane.py',
         'typing/cases/plotting/compute_bounds.py',
         'typing/cases/plotting/enable_depth_peeling.py',
         'typing/cases/plotting/get_default_cam_pos.py',
@@ -612,6 +624,7 @@ _RENDERING_MODULES = frozenset(
         'typing/cases/plotting/image.py',
         'typing/cases/plotting/image_from_window.py',
         'typing/cases/plotting/map_value.py',
+        'typing/cases/plotting/plot_logo.py',
         'typing/cases/plotting/plotter_set_chart_interaction.py',
         'typing/cases/plotting/property_culling.py',
         'typing/cases/plotting/remove_actor.py',
@@ -631,6 +644,13 @@ _RENDERING_MODULES = frozenset(
         'core/test_utilities.py',
     }
 )
+
+# Typing case files whose runtime halves read downloaded example files, mapped to the
+# text naming those cases (empty matches every case in the file).
+_DOWNLOAD_CASES = {
+    'typing/cases/examples/download_loaders.py': '',
+    'typing/cases/examples/get_example.py': "'electronics_cooling'",
+}
 
 # Subset of ``_RENDERING_MODULES`` importing rendering at module scope, so on a
 # rendering-free backend they must be skipped at collection time (a marker is too late).
@@ -679,10 +699,10 @@ def pytest_ignore_collect(collection_path, config):  # noqa: ARG001
 
 
 def pytest_collection_modifyitems(config, items):  # noqa: ARG001
-    """Auto-apply the ``needs_rendering`` / ``needs_io_extra`` markers.
+    """Auto-apply the ``needs_rendering`` / ``needs_io_extra`` / ``needs_download`` markers.
 
-    See ``_RENDERING_*`` and ``_IO_EXTRA_*`` above. The ``needs_io_extra``
-    marking only fires when the relevant ``HAS_IO_*`` probe reports the module
+    See ``_RENDERING_*``, ``_IO_EXTRA_*`` and ``_DOWNLOAD_CASES`` above. The
+    ``needs_io_extra`` marking only fires when the relevant ``HAS_IO_*`` probe reports the module
     absent, so it is a no-op on a full VTK build.
     """
     tests_root = Path(__file__).parent
@@ -707,6 +727,14 @@ def pytest_collection_modifyitems(config, items):  # noqa: ARG001
             item.add_marker(mark)
         if _name_needs_io_extra(item):
             item.add_marker(io_extra_mark)
+        # Only the runtime half reads files; the static half checks without them
+        download_text = _DOWNLOAD_CASES.get(rel)
+        if (
+            download_text is not None
+            and download_text in item.name
+            and item.name.endswith('[runtime]')
+        ):
+            item.add_marker(pytest.mark.needs_download)
 
 
 def _check_args_kwargs_marker(item_mark: pytest.Mark, sig: inspect.Signature):
@@ -795,6 +823,10 @@ def pytest_runtest_setup(item: pytest.Item):
         backend = bounds.arguments[b]
         if pv.vtk_backend() == backend:
             pytest.skip(f'{backend} backend: {bounds.arguments[r]}')
+
+    for item_mark in item.iter_markers('skip_python'):
+        if sys.version_info >= item_mark.args[0]:
+            pytest.skip(f'Python {platform.python_version()}: {item_mark.kwargs["reason"]}')
 
     needs_vtk_version = 'needs_vtk_version'
     # this test needs a given VTK version

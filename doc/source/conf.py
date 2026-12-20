@@ -147,6 +147,7 @@ extensions = [
     'jupyter_sphinx',
     'notfound.extension',
     'numpydoc',
+    'pyvista.ext._autoclassproperty',
     'pyvista.ext._autoenum',
     'pyvista.ext._autoinherit',
     'pyvista.ext._embed_py_file',
@@ -299,6 +300,8 @@ sphinx_examples_as_code_conf = {
     # this extension's nicer, cross-reference-aware .py/.ipynb downloads.
     'gallery_downloads': True,
 }
+# Copy each gallery download to gallery/<format>/examples/<section>/ for MyBinder
+sphinx_examples_as_code_conf['export_dir'] = '../_build/examples-as-code'
 
 # Disable checking if vtk links resolve correctly, web checks can be unstable
 vtk_xref_nitpicky = False
@@ -458,7 +461,8 @@ todo_include_todos = False
 from sphinx_gallery.sorting import FileNameSortKey
 
 
-def _filter_sphinx_gallery_warnings():
+def _filter_warnings():
+    """Treat every warning except the known-noisy ones as an error."""
     import warnings
 
     # Ignore specific warnings
@@ -479,6 +483,10 @@ def _filter_sphinx_gallery_warnings():
     warnings.simplefilter('error', append=True)
 
 
+# Install the filter in the Sphinx process so forked read workers inherit it.
+_filter_warnings()
+
+
 # Examples whose VTK warnings are noise: VTK 9.7 intermittently logs Jacobi
 # eigenvalue warnings while importing this VRML scene.
 _VTK_OUTPUT_TOLERATED = frozenset({'load_vrml.py'})
@@ -497,7 +505,7 @@ class ResetPyVista:
         """
         if when == 'after':
             self._raise_for_vtk_output(fname)
-        _filter_sphinx_gallery_warnings()
+        _filter_warnings()
         import matplotlib as mpl  # must import before pyvista
 
         # clear all mpl figures, force non-interactive backend, and reset defaults
@@ -550,8 +558,6 @@ reset_pyvista = ResetPyVista()
 
 sphinx_gallery_conf = {
     'abort_on_example_error': True,  # Fail early
-    # convert rst to md for ipynb
-    'pypandoc': True,
     # path to your examples scripts
     'examples_dirs': ['../../examples/'],
     # path where to save gallery generated examples
@@ -570,7 +576,6 @@ sphinx_gallery_conf = {
     'doc_module': 'pyvista',
     # AutoCodeLinkScraper adds hyperlinks inside code blocks to pyvista methods.
     'image_scrapers': (DynamicScraper(), AutoCodeLinkScraper(), 'matplotlib'),
-    'first_notebook_cell': '%matplotlib inline',
     'reset_modules': (reset_pyvista,),
     'reset_modules_order': 'both',
     'junit': str(Path('sphinx-gallery') / 'junit-results.xml'),
@@ -1303,6 +1308,7 @@ _REFERENCE_PREFIXES = {
 # Objects that references name without their module
 _REFERENCE_NAMES = {
     'BytesIO': 'io.BytesIO',
+    'Figure': 'matplotlib.figure.Figure',
     'NDArray': 'numpy.typing.NDArray',
     'Path': 'pathlib.Path',
     'Rotation': 'scipy.spatial.transform.Rotation',

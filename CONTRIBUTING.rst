@@ -62,7 +62,7 @@ comes with the repository code checked out on a branch of your choice
 and all pyvista dependencies including test dependencies pre-installed.
 In addition, it uses the
 `desktop-lite feature <https://github.com/devcontainers/features/tree/main/src/desktop-lite>`_
-to provide live interaction windows.  Follow directions
+to provide live interaction windows. Follow directions
 `Connecting to the desktop <https://github.com/devcontainers/features/tree/main/src/desktop-lite#connecting-to-the-desktop>`_
 to use the live interaction.
 
@@ -188,7 +188,7 @@ can be installed via package managers like ``scoop`` or ``chocolatey``.
     make docs              # build the full documentation via tox (matches CI)
     make docs-test-build   # sanity-check the built documentation via tox (matches CI)
     make docs-test-images  # compare documentation images against cached baselines via tox (matches CI)
-    make integration PROJECT=<name>  # run integration tests for trame/geovista/mne/pyvistaqt/playwright/cvista/numpy-nightly
+    make integration PROJECT=<name>  # run integration tests for trame/geovista/mne/pyvistaqt/playwright
 
 ``make test``, ``make test-core``, and ``make test-plotting`` all
 invoke tox environments defined in ``tox.ini`` so they run with the
@@ -220,7 +220,7 @@ Continuous Integration Etiquette
 Opening a pull request, and every push to it afterwards, starts the full
 continuous integration suite: unit tests on Linux, macOS, and Windows across
 every supported Python version, a separate VTK version matrix, the
-documentation build, the integration tests, type checking, and the style and
+documentation build, type checking, and the style and
 docstring jobs. Every one of those runs costs runner time. Push when the
 change is ready, and use the local gates rather than CI to find out whether it
 works.
@@ -230,6 +230,11 @@ runs on GitHub-hosted runners. Applying the ``blacksmith`` label moves the
 documentation cache, build and test jobs to the Blacksmith runners the merge
 queue uses, which finish sooner but are paid for by the project. The label
 takes effect on the next push to the pull request.
+
+The ``vtk-dev-testing``, ``vtk-master-testing``, ``integration-testing`` and
+``docker`` labels each start a job a pull request does not otherwise run, as
+soon as the label is added. Apply one only when the change touches what it
+covers; `Testing Against VTK Master`_ describes the two VTK labels.
 
 Before you push:
 
@@ -479,6 +484,9 @@ GitHub Actions, and you can run Vale locally with:
    python3 doc/run_vale.py
 
 If you are on Linux or macOS, ``make docstyle`` runs the same script.
+
+Double spaces between sentences are caught by the ``sentence-spacing``
+pre-commit hook rather than by Vale.
 
 ``doc/run_vale.py`` extracts the ``.rst`` files described below, runs Vale over
 every path CI checks, and then confirms that the rules still reject the
@@ -853,9 +861,13 @@ The top-level ``Makefile`` also wraps the most common invocations—see
     .. tab-item:: tox
         :sync: tox
 
+        PyVista pins the versions of ``tox`` and its plugins in a ``tox`` dependency group in
+        ``pyproject.toml``. Install that group from the repository root to run the same versions
+        as CI:
+
         .. code-block:: bash
 
-            pip install tox
+            pip install --group tox
             tox run -e py3.11 # change to the python version targeted
 
         .. admonition:: tox usage
@@ -880,16 +892,19 @@ The top-level ``Makefile`` also wraps the most common invocations—see
 
             .. code-block:: bash
 
-                tox run -e py3.11-vtk_9.4.2 # run tests for vtk==9.4.2
-                tox run -e py3.11-vtk_9.4.2-numpy_nightly # run tests for vtk==9.4.2 with nightly numpy
+                tox run -e py3.11-vtk_9.4 # run tests for the newest vtk 9.4 release
+                tox run -e py3.11-vtk_9.4-numpy_nightly # run tests for the newest vtk 9.4 release with nightly numpy
 
             If you need to tests dependencies that are not predefined in the configuration, you can always override them such
             that:
 
             .. code-block:: bash
 
-                tox run -e py3.11 --override testenv.deps+=vtk==9.4.2 # run tests for vtk==9.4.2
-                tox run -e py3.11 --override testenv.deps+=vtk==9.4.2 --override testenv.deps+=numpy==2.0 # run tests for vtk==9.4.2 and numpy==2.0
+                tox run -r -e py3.11 --override testenv.pins+=vtk==9.4.2 # run tests for vtk==9.4.2
+                tox run -r -e py3.11 --override testenv.pins+=vtk==9.4.2 --override testenv.pins+=numpy==2.0 # run tests for vtk==9.4.2 and numpy==2.0
+
+            The ``-r`` flag recreates the environment. Use it whenever an override is added or
+            dropped, because an existing environment keeps the versions it already has.
 
             By default, all tests (that is, plotting and core modules) are executed if nothing is specified.
             To only run core or plotting tests, add ``core`` or ``plotting`` factors to the environment name such that:
@@ -974,7 +989,7 @@ such that:
 
             .. code-block:: bash
 
-                tox run -e py3.10-numpy_1.23-vtk_9.4.2-cov
+                tox run -e py3.10-numpy_1.23-vtk_9.4-cov
                 tox run -e py3.13-vtk_dev-cov # to test with coverage against the wheels produced by the VTK CI on the main branch
 
     .. tab-item:: make
@@ -1091,10 +1106,9 @@ development.
 
 The ``vtk-dev-testing`` and ``vtk-master-testing`` labels are independent and may be applied separately or together.
 
-.. note::
-
-    The PR either needs a new commit, for example updating the branch from ``main``, or to be
-    closed/re-opened to rerun the CI with the label applied.
+The same build is available locally with `pyvista-build <https://pyvista.github.io/pyvista-build/>`_:
+``pyvista-build vtk --ref master`` clones VTK, configures it as CI does, and writes a wheel. Run it again after
+editing the checkout under ``vtk-build/src`` for an incremental rebuild. See :ref:`building_vtk`.
 
 Testing Against the ``cvista`` Backend
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1104,7 +1118,7 @@ default and is tested on every pull request; cvista is tested at **integration c
 
 .. code-block:: shell
 
-    make integration PROJECT=cvista
+    tox run -e py3.13-vtk_cvista
 
 It is not on the per-PR fast path because it is a full extra run of the suite against a second VTK build, and because a
 failure there is rarely a reason to block an unrelated PR.
@@ -1210,6 +1224,13 @@ Run all code examples in the docstrings with:
     Additional testing is also performed on any images generated
     by the docstring. See `Documentation Image Regression Testing`_.
 
+.. note::
+
+    The macOS docstring job sets ``_PYVISTA_DOCTEST_SKIP_SHOW=true``, so
+    ``Plotter.show()`` closes the plotter instead of rendering. GitHub's macOS
+    runners have no GPU, and rendering on their software renderer takes the job
+    from about 2 to 25 minutes. Set the same variable to skip rendering locally.
+
 
 Type Checking
 ~~~~~~~~~~~~~
@@ -1283,8 +1304,8 @@ The tests can be executed with:
 
 Writing a Case
 """"""""""""""
-Cases live in ``tests/typing/cases``, under ``core`` or ``plotting`` after the
-subpackage of the callable they exercise. A case is one line: an expression, and
+Cases live in ``tests/typing/cases``, under ``core``, ``plotting`` or ``examples``
+after the subpackage of the callable they exercise. A case is one line: an expression, and
 the type it should have.
 
 .. code-block:: python
@@ -1293,7 +1314,7 @@ the type it should have.
     assert_types(pv.wrap(None), None)
     assert_types(list(multi().recursive_iterator('names')), list[str])
 
-``assert_types`` comes from `type-assert <https://github.com/user27182/type-assert>`_
+``assert_types`` comes from `type-assert <https://github.com/pyvista/type-assert>`_
 and is two things at once. To Mypy it is
 `typing_extensions.assert_type <https://typing-extensions.readthedocs.io/en/latest/#typing_extensions.assert_type>`_,
 which requires the expression's inferred type to match the second argument
@@ -1311,6 +1332,8 @@ Each file holds the cases of one callable and is named after it: ``clip_scalar.p
 the bare name would not identify it, as for dunders (``multiblock_getitem.py``,
 ``multiblock_setitem.py``) and names that several classes share (``transform_apply.py``).
 A file carries all the setup it needs, even when another file has the same helper.
+The dataset download functions share one overload pattern, so
+``examples/download_loaders.py`` covers them together.
 
 The directory carries its own ``ruff.toml`` raising the line length, so a case stays
 on one line however long it gets.
@@ -1356,7 +1379,7 @@ test, so a skip cannot quietly outlive the case it was written for.
 
 The Framework
 """""""""""""
-The machinery lives in `type-assert <https://github.com/user27182/type-assert>`_,
+The machinery lives in `type-assert <https://github.com/pyvista/type-assert>`_,
 a standalone package that knows nothing about PyVista. It registers itself as a
 pytest plugin and takes one setting in ``pyproject.toml``:
 
@@ -2209,7 +2232,7 @@ Any PyVista self-hosted runner must:
 - Be as compatible as possible with a GitHub hosted runner.
 - Use labels to denote the OS of a runner that are the same as GitHub's labels
   appended with ``self-hosted`` to ensure that there isn't overlap with GitHub
-  labels.  For example, ``macos-15-self-hosted``. Additional labels may be
+  labels. For example, ``macos-15-self-hosted``. Additional labels may be
   specified (e.g. ``GPU``), but there must always be an OS label. Do not use a
   label that overlaps with GitHub's labels.
 - Be secure against intrusion and follow best cybersecurity practices (for example, no

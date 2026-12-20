@@ -84,6 +84,10 @@ OFF_SCREEN = os.environ.get('PYVISTA_OFF_SCREEN', 'false').lower() == 'true'
 
 # flag for when building the sphinx_gallery
 BUILDING_GALLERY = os.environ.get('PYVISTA_BUILDING_GALLERY', 'false').lower() == 'true'
+# Set by the pyvista-plot directive while it runs code, overriding the gallery scraper
+_GALLERY_FORCE_STATIC: bool | None = None
+# Set while the sphinx-gallery scraper last created is the static Scraper
+_GALLERY_STATIC_SCRAPER = False
 
 # Set where figures are saved
 FIGURE_PATH = os.environ.get('PYVISTA_FIGURE_PATH', None)
@@ -211,8 +215,14 @@ def __getattr__(name: str) -> Any:
     if 'pyvista.plotting' not in sys.modules:
         import pyvista.plotting  # noqa: F401, PLC0415
 
+    plotting = sys.modules['pyvista.plotting']
     try:
-        feature = inspect.getattr_static(sys.modules['pyvista.plotting'], name)
+        if name == 'plotting':
+            feature = plotting
+        elif name in plotting._LAZY_CHARTS:
+            feature = getattr(plotting, name)
+        else:
+            feature = inspect.getattr_static(plotting, name)
     except AttributeError:
         msg = f"module 'pyvista' has no attribute '{name}'"
         raise AttributeError(msg) from None

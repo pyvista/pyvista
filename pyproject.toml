@@ -14,6 +14,7 @@ classifiers = [
   'Programming Language :: Python :: 3.12',
   'Programming Language :: Python :: 3.13',
   'Programming Language :: Python :: 3.14',
+  'Programming Language :: Python :: 3.15',
   'Topic :: Scientific/Engineering :: Information Analysis',
 ]
 dependencies = [
@@ -55,15 +56,16 @@ jupyter = ['trame-pyvista[jupyter]']
 
 [dependency-groups]
 pinned = [ # Pinned versions of core dependencies
-  'cyclopts<4.25.4',
-  'filelock<4.1.0', # not a core dep; serializes parallel example downloads
-  'matplotlib<3.11.2',
+  'cyclopts<5.5.4',
+  'filelock<4.4.0', # not a core dep; serializes parallel example downloads
+  'matplotlib<3.11.3',
   'numpy<2.5.4',
-  'pillow<12.4.0',
+  'pillow>=13.0.0,<13.1.0', # GHSA-pchr-8j38-3x4p, GHSA-58r4-6rv3-gfh8, GHSA-p4wg-p73j-c528, GHSA-q45j-58j2-45rg, GHSA-8g5g-8vmr-9782: <13.0.0 vulnerable, patched in 13.0.0
   'pooch<1.10.0',
-  'pyobjc-framework-Cocoa<12.3.0; sys_platform == "darwin"',
+  'pyobjc-framework-Cocoa<13.2.0; sys_platform == "darwin"',
   'scooby>=0.11.2,<0.13.0',
   'typing-extensions<4.17.0',
+  'vtk<9.7.3',
 ]
 
 # Deliberately empty: integration envs use the target project's test deps, not ours (see tox.ini)
@@ -73,9 +75,9 @@ typing = [
   'meshio<5.4.0',
   'mypy<2.5.0',
   'numpy>=2.0.0',
-  'scipy-stubs<1.17.0',
+  'scipy-stubs<1.18.0',
   'sphinx<9.2.0',
-  'trimesh<5.2.0',
+  'trimesh<5.3.0',
   'types-docutils<0.24.0',
   { include-group = 'pinned' },
 ]
@@ -84,52 +86,51 @@ test = [
   'cmcrameri<1.11.0',
   'cmocean<4.0.4',
   'colorcet<3.3.0',
-  'embreex<4.4.1',
+  'embreex<4.4.1; python_version < "3.15"', # no cp315 wheel
   'fsspec<2026.10.0',
-  'hypothesis<6.168.4',
-  'imageio-ffmpeg<0.7.0',
+  'h5py<3.17.0; python_version < "3.15"', # no cp315 wheel
+  'hypothesis<6.170.23',
+  'imageio-ffmpeg<0.9.0',
   'imageio<2.39.0',
   'ipython<10.0.0',
-  'ipywidgets<9.0.0',
   'libcst<1.9.1',
   'meshio<5.4.0',
-  'nest-asyncio2<1.8.0',
   'numpydoc<1.12.0',
-  'pandas<=2.4.0',
-  'polars<=1.44.2',
-  'pyarrow<26.0.0',
+  'pandas<=3.1.1',
+  'polars<=2.2.0',
+  'pyarrow<27.0.0',
   'pytest-cases<3.11.0',
   'pytest-codspeed<5.1.0',
   'pytest-cov<7.2.0',
-  'pytest-mock<3.16.0',
+  'pytest-mock<3.18.0',
   'pytest-pyvista==0.3.3',
   'pytest-timeout<2.5.0',
   'pytest-xdist<3.9.0',
-  'pytest<9.1.0',
+  'pytest<9.1.0', # pytest-cases 3.10.1 uses pytest's internal IdMaker, whose signature changed in pytest 9.1
   'pyvista-frd-reader>=0.2.1,<0.4.0',
   'pyvista-miniply>=0.5.2,<0.6.0',
   'pyvista-stl>=0.5.3,<0.6.0',
-  'pyvista-zstd>=0.3.1,<0.5.0',
+  'pyvista-zstd>=0.3.1,<0.9.0',
   'refleak>=0.2.2,<0.3.0',
-  'scipy<1.17.0',
+  'scipy<1.19.0',
   'sphinx-autocodelink[gallery]==0.12.0',
   'sphinx-autoopengraph<0.3',
   'sphinx-book-theme<1.5.0',
   'sphinx-design<0.8.0',
-  'sphinx-examples-as-code[gallery]==0.6.1',
+  'sphinx-examples-as-code[gallery]==0.13.0',
   'sphinx-gallery<0.23.0',
   'sphinx<9.2.0',
   'sphinxext-opengraph<0.14.0',
   'sympy<1.15.0',
   'tqdm<4.71.0',
-  'trame-pyvista<0.2.0',
-  'trimesh<5.2.0',
-  'type-assert==0.5.0',
+  'trame-pyvista[jupyter]<0.4.0',
+  'trimesh<5.3.0',
+  'type-assert==0.6.0',
   'typing-extensions<4.17.0',
   { include-group = 'typing' },
 ]
 
-test-playwright = ['playwright<1.64.0', { include-group = 'test' }]
+test-playwright = ['playwright<1.66.0', { include-group = 'test' }]
 
 docs = [
   'cmcrameri==1.10',
@@ -139,36 +140,34 @@ docs = [
   'colour-science==0.4.7; python_version >= "3.14"',
   'erbsland-sphinx-ansi==1.2.4',
   'fsspec==2026.9.0',
-  'imageio-ffmpeg==0.6.0',
-  'imageio==2.38.0',
+  'imageio-ffmpeg==0.8.2',
+  'imageio==2.38.2',
   'joblib==1.6.0',
   'jupyter-sphinx==0.5.3',
-  'jupyterlab==4.6.4',
-  'lxml==6.1.3',
+  'jupyterlab==4.6.6',
+  'lxml==6.2.0',
   'matplotlib>=3.11; python_version >= "3.11"',
   'meshio==5.3.5',
-  'mypy-extensions==1.1.0',
-  'mypy==2.4.0',
-  'nest-asyncio2==1.7.3',
+  'mypy-extensions==1.2.0',
+  'mypy==2.4.1',
   'numpydoc==1.11.0',
-  'pandas==2.3.3',
-  'pyarrow==25.0.1',
+  'pandas==3.1.1',
+  'pyarrow==26.0.1',
   'pydata-sphinx-theme==0.20.0; python_version >= "3.11"',
-  'pypandoc==1.17',
   'pytest-sphinx==0.7.1',
   'pyvista-frd-reader==0.3.1',
   'pyvista-miniply==0.5.2',
   'pyvista-stl==0.5.3',
-  'pyvista-zstd==0.4.2',
+  'pyvista-zstd==0.8.0',
   'ruamel-yaml<0.20.0',
-  'scipy==1.16.3; python_version >= "3.11"',
+  'scipy==1.18.1; python_version >= "3.12"',
   'sphinx-autobuild==2025.8.25; python_version >= "3.11"',
   'sphinx-autocodelink[gallery]==0.12.0',
   'sphinx-autoopengraph==0.2.1',
   'sphinx-book-theme==1.4.0; python_version >= "3.11"',
   'sphinx-copybutton==0.5.2',
   'sphinx-design==0.7.0; python_version >= "3.11"',
-  'sphinx-examples-as-code[gallery]==0.6.1',
+  'sphinx-examples-as-code[gallery]==0.13.0',
   'sphinx-gallery==0.22.1',
   'sphinx-notfound-page==1.1.0',
   'sphinx-sitemap==2.9.0',
@@ -182,8 +181,8 @@ docs = [
   'sphinxcontrib-websupport==2.0.0',
   'sphinxext-opengraph==0.13.0',
   'sympy==1.14.0',
-  'trame-pyvista==0.1.7',
-  'trimesh==5.1.0',
+  'trame-pyvista[jupyter]==0.3.7',
+  'trimesh==5.2.2',
   { include-group = 'pinned' },
 ]
 
@@ -191,16 +190,21 @@ docs-test = [
   'pytest-pyvista[vtksz]==0.3.3',
   'pytest-xdist<3.9.0',
   'refleak>=0.2.2,<0.3.0', # tests/conftest.py imports it for the leak check
-  'trame-pyvista==0.1.7',
-  'type-assert==0.5.0', # registers the type_assert_cases option
+  'trame-pyvista==0.3.7',
+  'type-assert==0.6.0', # registers the type_assert_cases option
   { include-group = 'pinned' },
+]
+
+tox = [ # Exact pins: CI installs this group, so a new tox, tox-uv or uv reaches it through a pull request
+  'tox-uv==1.39.0',
+  'tox==4.68.4',
+  'uv==0.13.15',
 ]
 
 dev = [
   'pre-commit',
-  'tox',
-  'tox-uv',
   { include-group = 'test' },
+  { include-group = 'tox' },
   { include-group = 'typing' },
 ]
 
@@ -307,6 +311,7 @@ filterwarnings = [
   'ignore:The .*interactive_bk.* attribute was deprecated in Matplotlib 3\.9.*:matplotlib.MatplotlibDeprecationWarning', # https://github.com/microsoft/debugpy/issues/1623
   'ignore:pyvista test \w+ image dir.* does not yet exist.  Creating dir.:UserWarning',
   'ignore:pyvista\.trame.*is deprecated:pyvista.core.errors.PyVistaDeprecationWarning', # shim re-exports to trame-pyvista
+  'ignore:unclosed iterparse iterator:ResourceWarning', # meshio's dolfin reader never closes its iterparse; Python 3.15 warns
 
   'always:(?s).*PYVISTA_VTK_DATA is not a valid directory.*:UserWarning',
   'always:(?s).*This test has multiple cached images.*:UserWarning',
@@ -327,6 +332,7 @@ markers = [
   'skip_check_gc: Disable the autouse check_gc fixture for this test.',
   'skip_egl(reason="Test fails when using OSMesa/EGL VTK build"): skip test for OSMesa/EGL.',
   'skip_mac(reason="Test fails on MacOS", machine=None, processor=None): skip test for MacOS and specific architectures if needed',
+  'skip_python(at_least, reason="..."): skip this test on Python `at_least` (a version tuple) and newer, e.g. while a test dependency has no wheel for it.',
   'skip_vtk_backend(backend, reason="..."): skip test when `pyvista.vtk_backend()` is `backend` (e.g. `cvista`). Use for behaviour that genuinely differs on an alternative VTK build -- attach it to the test itself, with a reason naming what diverges.',
   'skip_vtk_output_check(reason="..."): disable the autouse fail_on_vtk_output fixture for this test, for a test whose point is unreadable input, where the messages depend on which readers the VTK build ships. `reason` is required and says why.',
   'skip_windows(reason="Test fails on Windows"): skip test for windows.',
@@ -596,6 +602,19 @@ pyvista = "pv"
 # A command-line script bundled with an agent skill, not an importable package.
 '.claude/skills/*/scripts/*.py' = ['INP', 'T20']
 '.github/scripts/*.py' = ['INP', 'T20'] # CI script, not a package
+'.github/scripts/test_*.py' = [
+  'ANN',
+  'D',
+  'FBT',
+  'INP',
+  'PLC0415',
+  'PLR0917',
+  'S101',
+  'S311',
+  'S603',
+  'S607',
+  'T20',
+] # a test, like tests/*
 '__init__.py' = ['PLC0414']
 'benchmarks/*' = ['ANN', 'S101']
 'doc/*' = ['ANN', 'INP', 'PLC0415']
@@ -650,6 +669,7 @@ pyvista = "pv"
 'pyvista/core/utilities/geometric_objects.py' = ['N802']
 'pyvista/core/utilities/parametric_objects.py' = ['N802']
 'pyvista/core/utilities/reader.py' = ['N802', 'S314'] # .pvd is trusted
+'pyvista/examples/_dataset_loader.py' = ['S314'] # .vtm is trusted
 'pyvista/examples/_get_example.py' = [
   'E501',
 ] # generated one-line overloads, unformatted
@@ -668,7 +688,6 @@ pyvista = "pv"
 'pyvista/plotting/_typing.py' = ['PLC0414']
 'pyvista/plotting/actor_properties.py' = ['ANN']
 'pyvista/plotting/camera.py' = ['S314'] # .pvcc is trusted
-'pyvista/plotting/charts.py' = ['ANN']
 'pyvista/plotting/themes.py' = ['ICN001']
 'pyvista/plotting/tools.py' = ['S607'] # pgrep and xset come from PATH
 'pyvista/plotting/utilities/algorithms.py' = ['N802', 'N803']
@@ -677,6 +696,7 @@ pyvista = "pv"
 'tests/core/test_accessor_registry.py' = ['S301'] # unpickles its own objects
 'tests/core/test_dataobject.py' = ['S301'] # unpickles its own objects
 'tests/core/test_helpers.py' = ['S106'] # pass_data is not a password
+'tests/core/test_pyvista_ndarray.py' = ['S301'] # unpickles its own objects
 'tests/core/test_utilities.py' = ['S301'] # unpickles its own objects
 'tests/doc/doc_build/test_gallery_examples.py' = ['S314'] # gallery junit report
 'tests/doc/vale/check_expected_failures.py' = ['S607'] # vale comes from PATH
