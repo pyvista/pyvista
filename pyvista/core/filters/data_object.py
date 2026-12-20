@@ -2138,9 +2138,11 @@ class DataObjectFilters:
             :class:`~pyvista.RectilinearGrid`, whose coordinates always ascend. A
             reflection reverses or swaps index axes of an :class:`~pyvista.ImageData`,
             :class:`~pyvista.StructuredGrid` or :class:`~pyvista.ExplicitStructuredGrid` so
-            its cells stay valid. In both cases the
+            its cells stay valid. In each case the
             :attr:`~pyvista.core._structured_data._StructuredDataMixin.dimensions` may be
-            permuted, and the points, cells and arrays are ordered to match. The
+            permuted, and the points and arrays are ordered to match. An
+            :class:`~pyvista.ExplicitStructuredGrid` keeps the order of its points, and its
+            cells and cell arrays are ordered instead. The
             :attr:`~pyvista.core._structured_data._StructuredDataMixin.offset` is unchanged.
 
         .. versionchanged:: 0.50

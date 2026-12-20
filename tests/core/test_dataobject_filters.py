@@ -3621,6 +3621,50 @@ def test_reflect_left_handed_explicit_structured_keeps_cell_order():
 
 
 @pytest.mark.parametrize('reflection', _REFLECTIONS)
+def test_reflect_explicit_structured_with_cell_links(reflection):
+    grid = _explicit_structured_grid()
+    point_id = 0
+    # Looking up the cells of a point builds the links from points to cells
+    cell_ids = grid.cell_data['ids'][grid.point_cell_ids(point_id)]
+
+    reflected = grid.transform(_REFLECTIONS[reflection], inplace=False)
+
+    # The copy and the connectivity both read the links of the reflected grid
+    copied_cell_ids = reflected.cell_data['ids'][reflected.copy().point_cell_ids(point_id)]
+    assert sorted(copied_cell_ids) == sorted(cell_ids)
+    flags = reflected.compute_connectivity().cell_data['ConnectivityFlags']
+    expected = reflected.copy(deep=True).compute_connectivity().cell_data['ConnectivityFlags']
+    assert np.array_equal(flags, expected)
+
+
+@pytest.mark.parametrize('reflection', _REFLECTIONS)
+def test_reflect_explicit_structured_updates_block_indices(reflection):
+    # The cast back from an unstructured grid keeps the block index of each cell
+    unstructured = _explicit_structured_grid_with_offset().cast_to_unstructured_grid()
+    grid = unstructured.cast_to_explicit_structured_grid()
+
+    reflected = grid.transform(_REFLECTIONS[reflection], inplace=False)
+
+    round_trip = reflected.cast_to_unstructured_grid().cast_to_explicit_structured_grid()
+    assert round_trip.dimensions == reflected.dimensions
+    assert round_trip.offset == reflected.offset
+    assert np.array_equal(round_trip.cell_data['ids'], reflected.cell_data['ids'])
+    assert round_trip.compute_cell_sizes()['Volume'].min() > 0
+
+
+def test_reflect_closed_explicit_structured_twice_restores():
+    # The cells wind around the axis, so their mean edge around it is only rounding
+    cylinder = pv.CylinderStructured(radius=[1, 2]).cast_to_explicit_structured_grid()
+    cylinder.cell_data['ids'] = np.arange(cylinder.n_cells)
+    transform = _REFLECTIONS['oblique']
+
+    restored = cylinder.transform(transform, inplace=False).transform(transform, inplace=False)
+
+    assert restored.dimensions == cylinder.dimensions
+    assert np.array_equal(restored.cell_data['ids'], cylinder.cell_data['ids'])
+
+
+@pytest.mark.parametrize('reflection', _REFLECTIONS)
 def test_reflect_explicit_structured_keeps_cells_hidden(reflection):
     hidden_ids = [0, 4]
     grid = _explicit_structured_grid().hide_cells(hidden_ids)

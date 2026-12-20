@@ -77,6 +77,12 @@ _AXIS_RTOL = float(np.finfo(np.float32).eps)
 # Largest difference between the scores of two reorders that count as equally close
 _TIE_ATOL = 1e-8
 
+# Largest mean edge of an explicit grid's cells, relative to the longest, that counts as none
+_NO_EDGE_RTOL = 1e-6
+
+# The cell arrays that hold the index of each cell along the axes of an explicit grid
+_BLOCK_INDEX_NAMES = ('BLOCK_I', 'BLOCK_J', 'BLOCK_K')
+
 # The source axes and signs of each reorder of three axes that mirrors them and undoes itself
 _MIRROR_AXES = np.array([(0, 1, 2)] * 4 + [(0, 2, 1)] * 2 + [(1, 0, 2)] * 2 + [(2, 1, 0)] * 2)
 _MIRROR_SIGNS = np.array(
@@ -424,7 +430,10 @@ def _mirror_explicit_cells(output: ExplicitStructuredGrid, matrix: NDArray[np.fl
         np.stack([sample[:, 4] - first, last - sample[:, 2]]),
     )
     # The mean edge of the sampled cells along each of their axes
-    frame = sample.mean(axis=0).T @ np.where(_HEXAHEDRON_CORNERS == 1, 1, -1)
+    frame = sample.mean(axis=0).T @ np.where(_HEXAHEDRON_CORNERS == 1, 1.0, -1.0)
+    # The cells have no mean edge along an axis they wind around
+    lengths = np.abs(frame).max(axis=0)
+    frame[:, lengths <= _NO_EDGE_RTOL * lengths.max()] = 0.0
     dimensions = output.dimensions
     reorder = _mirrored_axes(frame, matrix, dimensions, right_handed=right_handed)
     if reorder is None:
@@ -438,10 +447,17 @@ def _mirror_explicit_cells(output: ExplicitStructuredGrid, matrix: NDArray[np.fl
     # The cells are reordered like a block, then the corners of each cell
     cell_dimensions = np.array(dimensions) - 1
     cell_ids = _reorder_block(np.arange(n_cells), cell_dimensions, axes=axes, signs=signs)
-    # The extent property keeps the dimensions, which the new cells change
+    # The links describe the old cells, and setting the extent resets them in place
+    output.SetLinks(None)  # type: ignore[arg-type]
+    # The extent setter rejects a change of dimensions
     output.SetExtent(*_extent_from(output.offset, np.array(dimensions)[axes]))
     output.SetCells(pv.CellArray.from_regular_cells(hexahedra[cell_ids][:, corner_order]))
     for name in output.cell_data.keys():
         output.cell_data[name] = output.cell_data[name][cell_ids]
+    if set(_BLOCK_INDEX_NAMES).issubset(output.cell_data.keys()):
+        # Each cell's index along the axes, which starts at the offset
+        indices = np.unravel_index(np.arange(n_cells), cell_dimensions[axes], order='F')
+        for name, index, start in zip(_BLOCK_INDEX_NAMES, indices, output.offset, strict=True):
+            output.cell_data[name] = (index + start).astype(output.cell_data[name].dtype)
     if 'ConnectivityFlags' in output.cell_data:
         output.compute_connectivity(inplace=True)
