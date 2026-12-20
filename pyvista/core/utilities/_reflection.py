@@ -332,7 +332,7 @@ def _mirrored_axes(
 def _has_right_handed_cells(block: NDArray[np.float64]) -> bool:
     """Return whether the cells of a block of points ordered ``(k, j, i)`` are right-handed."""
     # The first corner of a sample of the cells, and the edges from it along each index axis
-    k, j, i = (np.unique(np.linspace(0, size - 2, 16).astype(int)) for size in block.shape[:3])
+    k, j, i = (np.unique(np.linspace(0, size - 2, 8).astype(int)) for size in block.shape[:3])
     corner = block[np.ix_(k, j, i)]
     i_edge = block[np.ix_(k, j, i + 1)] - corner
     j_edge = block[np.ix_(k, j + 1, i)] - corner
