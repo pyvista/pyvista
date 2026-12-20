@@ -408,14 +408,15 @@ _HEXAHEDRON_CORNERS = np.array(
 
 def _mirror_explicit_cells(output: ExplicitStructuredGrid, matrix: NDArray[np.float64]) -> None:
     """Reorder the cells of a reflected explicit structured grid to keep them valid."""
-    if output.n_cells == 0:
-        return
     from pyvista.core.cell import _get_connectivity_array  # noqa: PLC0415
 
     hexahedra = _get_connectivity_array(output.GetCells()).reshape(-1, 8)
+    n_cells = len(hexahedra)
+    if n_cells == 0:
+        return
     points = np.asarray(output.points)
     # A sample of the cells, as the edges along each index axis at two opposite corners
-    sample = points[hexahedra[np.unique(np.linspace(0, output.n_cells - 1, 512).astype(int))]]
+    sample = points[hexahedra[np.unique(np.linspace(0, n_cells - 1, 512).astype(int))]]
     first, last = sample[:, 0], sample[:, 6]
     right_handed = _are_right_handed(
         np.stack([sample[:, 1] - first, last - sample[:, 7]]),
@@ -436,7 +437,7 @@ def _mirror_explicit_cells(output: ExplicitStructuredGrid, matrix: NDArray[np.fl
     corner_order = [_HEXAHEDRON_CORNERS.tolist().index(corner) for corner in old_corners.tolist()]
     # The cells are reordered like a block, then the corners of each cell
     cell_dimensions = np.array(dimensions) - 1
-    cell_ids = _reorder_block(np.arange(output.n_cells), cell_dimensions, axes=axes, signs=signs)
+    cell_ids = _reorder_block(np.arange(n_cells), cell_dimensions, axes=axes, signs=signs)
     # The extent property keeps the dimensions, which the new cells change
     output.SetExtent(*_extent_from(output.offset, np.array(dimensions)[axes]))
     output.SetCells(pv.CellArray.from_regular_cells(hexahedra[cell_ids][:, corner_order]))
