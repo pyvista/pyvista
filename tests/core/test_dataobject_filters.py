@@ -3515,6 +3515,42 @@ def test_reflect_coiled_structured_grid_keeps_cells_valid():
     assert reflected.compute_cell_sizes()['Volume'].min() > 0
 
 
+def test_reflect_structured_grid_with_collapsed_axis():
+    # Every cell is a wedge whose first corner lies on the axis the grid is wound around
+    angle, radius, height = np.meshgrid(
+        np.linspace(0, 2 * np.pi, 9), [0.0, 1.0], [0.0, 1.0, 2.0], indexing='ij'
+    )
+    left_handed = pv.StructuredGrid(radius * np.cos(angle), radius * np.sin(angle), height)
+    assert left_handed.compute_cell_sizes()['Volume'].max() < 0
+
+    reflected = left_handed.flip_x()
+
+    assert reflected.compute_cell_sizes()['Volume'].min() > 0
+
+
+@pytest.mark.parametrize('scale', [1e-200, 1e200])
+def test_reflect_left_handed_structured_grid_with_extreme_scale(scale):
+    image = _image_3d()
+    image.direction_matrix = np.diag([1.0, 1.0, -1.0])
+    grid = image.cast_to_structured_grid()
+    grid.points *= scale
+
+    reflected = grid.transform(_REFLECTIONS['flip_z'], inplace=False)
+
+    assert np.allclose(reflected.points / scale, grid.points / scale * (1, 1, -1))
+
+
+def test_reflect_left_handed_image_with_tiny_spacing():
+    image = _image_3d()
+    image.spacing = (1e-200, 1e-200, 1e-200)
+    image.direction_matrix = np.diag([1.0, 1.0, -1.0])
+
+    reflected = image.transform(_REFLECTIONS['flip_z'], inplace=False)
+
+    assert np.allclose(reflected.direction_matrix, np.eye(3))
+    assert np.array_equal(reflected.point_data['ids'], image.point_data['ids'])
+
+
 def test_reflect_image_with_tiny_spacing():
     image = pv.ImageData(dimensions=(2, 3, 4), spacing=(1e-200, 1e-200, 1e-200))
 

@@ -76,6 +76,23 @@ _AXIS_RTOL = float(np.finfo(np.float32).eps)
 # Largest difference between the scores of two reorders that count as equally close
 _TIE_ATOL = 1e-8
 
+# The source axes and signs of each reorder of three axes that mirrors them and undoes itself
+_MIRROR_AXES = np.array([(0, 1, 2)] * 4 + [(0, 2, 1)] * 2 + [(1, 0, 2)] * 2 + [(2, 1, 0)] * 2)
+_MIRROR_SIGNS = np.array(
+    [
+        (1.0, 1.0, -1.0),
+        (1.0, -1.0, 1.0),
+        (-1.0, 1.0, 1.0),
+        (-1.0, -1.0, -1.0),
+        (1.0, 1.0, 1.0),
+        (1.0, -1.0, -1.0),
+        (1.0, 1.0, 1.0),
+        (-1.0, -1.0, 1.0),
+        (1.0, 1.0, 1.0),
+        (-1.0, 1.0, -1.0),
+    ]
+)
+
 
 def _axis_images(matrix: NDArray[np.float64]) -> NDArray[np.bool_]:
     """Return which axes the transformation maps each axis onto, ignoring rounding error."""
@@ -217,24 +234,6 @@ def _mirror_cells(mesh: DataSet) -> DataSet:
     return mesh
 
 
-# The source axes and signs of each reorder of three axes that mirrors them and undoes itself
-_MIRROR_AXES = np.array([(0, 1, 2)] * 4 + [(0, 2, 1)] * 2 + [(1, 0, 2)] * 2 + [(2, 1, 0)] * 2)
-_MIRROR_SIGNS = np.array(
-    [
-        (1.0, 1.0, -1.0),
-        (1.0, -1.0, 1.0),
-        (-1.0, 1.0, 1.0),
-        (-1.0, -1.0, -1.0),
-        (1.0, 1.0, 1.0),
-        (1.0, -1.0, -1.0),
-        (1.0, 1.0, 1.0),
-        (-1.0, -1.0, 1.0),
-        (1.0, 1.0, 1.0),
-        (-1.0, 1.0, -1.0),
-    ]
-)
-
-
 def _unit_columns(vectors: NDArray[np.float64]) -> NDArray[np.float64]:
     """Return the columns of an array as unit vectors, or zero for a column without length."""
     with np.errstate(invalid='ignore', divide='ignore', over='ignore'):
@@ -331,13 +330,18 @@ def _mirrored_axes(
 
 def _has_right_handed_cells(block: NDArray[np.float64]) -> bool:
     """Return whether the cells of a block of points ordered ``(k, j, i)`` are right-handed."""
-    # The first corner of a sample of the cells, and the edges from it along each index axis
+    # A sample of the cells, as the edges along each index axis at two opposite corners
     k, j, i = (np.unique(np.linspace(0, size - 2, 8).astype(int)) for size in block.shape[:3])
-    corner = block[np.ix_(k, j, i)]
-    i_edge = block[np.ix_(k, j, i + 1)] - corner
-    j_edge = block[np.ix_(k, j + 1, i)] - corner
-    k_edge = block[np.ix_(k + 1, j, i)] - corner
-    return bool(np.einsum('...i,...i', np.cross(i_edge, j_edge), k_edge).sum() > 0)
+    first, last = block[np.ix_(k, j, i)], block[np.ix_(k + 1, j + 1, i + 1)]
+    i_edge = np.stack([block[np.ix_(k, j, i + 1)] - first, last - block[np.ix_(k + 1, j + 1, i)]])
+    j_edge = np.stack([block[np.ix_(k, j + 1, i)] - first, last - block[np.ix_(k + 1, j, i + 1)]])
+    k_edge = np.stack([block[np.ix_(k + 1, j, i)] - first, last - block[np.ix_(k, j + 1, i + 1)]])
+    # Scaling by the longest edge keeps the volumes within range
+    longest = max(np.abs(i_edge).max(), np.abs(j_edge).max(), np.abs(k_edge).max()) or 1.0
+    volumes = np.einsum(
+        '...i,...i', np.cross(i_edge / longest, j_edge / longest), k_edge / longest
+    )
+    return bool(volumes.sum() > 0)
 
 
 def _mirror_structured(output: ImageData | StructuredGrid, matrix: NDArray[np.float64]) -> None:
