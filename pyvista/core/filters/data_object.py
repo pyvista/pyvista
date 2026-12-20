@@ -35,7 +35,6 @@ from pyvista import _vtk
 from pyvista._version import _is_deprecation_due
 from pyvista._version import version_info
 from pyvista._warn_external import warn_external
-from pyvista.core._structured_data import _extent_from
 from pyvista.core._typing_core import _DataSetOrMultiBlockType
 from pyvista.core.celltype import CellType
 from pyvista.core.errors import AmbiguousDataError
@@ -50,7 +49,9 @@ from pyvista.core.filters import _update_alg
 from pyvista.core.utilities._cell_lengths import _cell_length_percentile
 from pyvista.core.utilities._reflection import _align_voxels_and_pixels
 from pyvista.core.utilities._reflection import _mirror_cells
-from pyvista.core.utilities._reflection import _mirror_reorder
+from pyvista.core.utilities._reflection import _mirror_structured
+from pyvista.core.utilities._reflection import _reorder_offset
+from pyvista.core.utilities._reflection import _reorder_structured_arrays
 from pyvista.core.utilities._reflection import _warn_off_axis_cells
 from pyvista.core.utilities.helpers import _NormalsLiteral
 from pyvista.core.utilities.helpers import _validate_plane_origin_and_normal
@@ -71,7 +72,6 @@ if TYPE_CHECKING:
 
     from pyvista import DataSet
     from pyvista import DataSetAttributes
-    from pyvista import ExplicitStructuredGrid
     from pyvista import Grid
     from pyvista import ImageData
     from pyvista import MultiBlock
@@ -79,7 +79,6 @@ if TYPE_CHECKING:
     from pyvista import PointSet
     from pyvista import PolyData
     from pyvista import RectilinearGrid
-    from pyvista import StructuredGrid
     from pyvista import UnstructuredGrid
     from pyvista import pyvista_ndarray
     from pyvista.core._typing_core import RotationLike
@@ -219,160 +218,6 @@ def _transform_rectilinear_axes(
         array[::-1] if factor < 0 else array
         for array, factor in zip(transformed, scale, strict=True)
     )
-
-
-def _reorder_offset(
-    offset: tuple[int, int, int],
-    dimensions: tuple[int, int, int],
-    *,
-    axes: NDArray[np.intp],
-    signs: NDArray[np.float64],
-) -> list[int]:
-    """Return the offset of a structured mesh whose index axes are permuted and reversed.
-
-    New axis ``i`` is old axis ``axes[i]``, reversed if ``signs[i]`` is negative.
-    """
-    # A reversed axis mirrors its extent about index zero
-    return [
-        offset[axis] if sign > 0 else -(offset[axis] + dimensions[axis] - 1)
-        for axis, sign in zip(axes, signs, strict=True)
-    ]
-
-
-def _reorder_block(
-    array: NDArray[Any],
-    dimensions: NDArray[np.integer],
-    *,
-    axes: NDArray[np.intp],
-    signs: NDArray[np.float64],
-) -> NDArray[Any]:
-    """Return the array of a block of points or cells, reordered like the block's axes."""
-    # Arrays are ordered with the first axis varying fastest, so the array's axes are reversed
-    order = (*(2 - axes[::-1]), 3)
-    flip = tuple(int(axis) for axis in 2 - np.flatnonzero(signs < 0))
-    block = array.reshape(*dimensions[::-1], -1).transpose(order)
-    return np.flip(block, axis=flip).reshape(array.shape)
-
-
-def _reorder_structured_arrays(
-    output: ImageData | RectilinearGrid | StructuredGrid,
-    dimensions: tuple[int, int, int],
-    *,
-    axes: NDArray[np.intp],
-    signs: NDArray[np.float64],
-) -> None:
-    """Reorder a structured mesh's arrays to match the reorder of its index axes."""
-    if np.array_equal(axes, [0, 1, 2]) and np.all(signs > 0):
-        return
-
-    point_dimensions = np.array(dimensions)
-    cell_dimensions = np.maximum(point_dimensions - 1, 1)
-    for attributes, dims in (
-        (output.point_data, point_dimensions),
-        (output.cell_data, cell_dimensions),
-    ):
-        for name, array in attributes.items():
-            attributes[name] = _reorder_block(array, dims, axes=axes, signs=signs)
-
-
-def _mirrored_axes(
-    output: ImageData | StructuredGrid | ExplicitStructuredGrid,
-    frame: NDArray[np.float64],
-    matrix: NDArray[np.float64],
-) -> tuple[NDArray[np.intp], NDArray[np.float64], list[int]] | None:
-    """Return the reorder of a reflected mesh's index axes that keeps it valid, and its extent.
-
-    The columns of ``frame`` are the directions of the reflected index axes. Nothing is
-    returned for a mesh that needs no reorder.
-    """
-    dimensions = np.array(output.dimensions)
-    flat = dimensions == 1
-    with np.errstate(over='ignore', invalid='ignore'):
-        right_handed = np.linalg.det(frame) > 1e-8 * np.linalg.norm(frame, axis=0).prod()
-    # A line has no orientation, and a mesh that was left-handed is right-handed once reflected
-    if np.count_nonzero(flat) > 1 or (right_handed and not flat.any()):
-        return None
-    axes, signs = _mirror_reorder(frame, matrix, flat)
-    if flat.any() and np.linalg.det(frame[:, axes] * signs) < 0:
-        # Reversing the flat axis of an image makes its direction matrix right-handed
-        signs = np.where(flat, -1.0, signs)
-    offset = _reorder_offset(output.offset, output.dimensions, axes=axes, signs=signs)
-    return axes, signs, _extent_from(offset, dimensions[axes])
-
-
-def _mirror_structured(
-    output: ImageData | StructuredGrid | ExplicitStructuredGrid, matrix: NDArray[np.float64]
-) -> None:
-    """Reorder the index axes of a reflected structured mesh to keep its cells valid."""
-    if output.n_points == 0:
-        return
-    if isinstance(output, pv.ExplicitStructuredGrid):
-        _mirror_explicit_cells(output, matrix)
-        return
-    dimensions = output.dimensions
-    if isinstance(output, pv.ImageData):
-        frame = output.index_to_physical_matrix[:3, :3]
-    else:
-        # The mean direction from the first to the last points along each index axis
-        block = np.asarray(output.points).reshape(*dimensions[::-1], 3)
-        frame = np.zeros((3, 3))
-        for axis in range(3):
-            span = np.take(block, -1, axis=2 - axis) - np.take(block, 0, axis=2 - axis)
-            frame[:, axis] = span.reshape(-1, 3).mean(axis=0)
-    reorder = _mirrored_axes(output, frame, matrix)
-    if reorder is None:
-        return
-    axes, signs, extent = reorder
-    if isinstance(output, pv.ImageData):
-        # Each index axis takes the spacing and direction of its source, which keeps the origin
-        spacing = np.array(output.spacing)[axes]
-        # Adding zero turns a negative zero into zero
-        direction = output.direction_matrix[:, axes] * signs + 0.0
-        output.extent = extent
-        output.spacing = spacing
-        output.direction_matrix = direction
-    else:
-        points = _reorder_block(block.reshape(-1, 3), np.array(dimensions), axes=axes, signs=signs)
-        output.extent = extent
-        output.points = points
-    _reorder_structured_arrays(output, dimensions, axes=axes, signs=signs)
-
-
-# The local index of each corner of a hexahedron along its three axes
-_HEXAHEDRON_CORNERS = np.array(
-    [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0), (0, 0, 1), (1, 0, 1), (1, 1, 1), (0, 1, 1)]
-)
-
-
-def _mirror_explicit_cells(output: ExplicitStructuredGrid, matrix: NDArray[np.float64]) -> None:
-    """Reorder the cells of a reflected explicit structured grid to keep them valid."""
-    if output.n_cells == 0:
-        return
-    from pyvista.core.cell import _get_connectivity_array  # noqa: PLC0415
-
-    hexahedra = _get_connectivity_array(output.GetCells()).reshape(-1, 8)
-    # The mean edge of the cells along each of their axes
-    corners = np.asarray(output.points)[hexahedra].mean(axis=0)
-    frame = corners.T @ np.where(_HEXAHEDRON_CORNERS == 1, 1, -1)
-    cell_dimensions = np.maximum(np.array(output.dimensions) - 1, 1)
-    reorder = _mirrored_axes(output, frame, matrix)
-    if reorder is None:
-        return
-    axes, signs, extent = reorder
-
-    # Each new corner of a cell is the old corner at the same place along the old axes
-    old_corners = np.empty_like(_HEXAHEDRON_CORNERS)
-    old_corners[:, axes] = np.where(signs > 0, _HEXAHEDRON_CORNERS, 1 - _HEXAHEDRON_CORNERS)
-    corner_order = [_HEXAHEDRON_CORNERS.tolist().index(corner) for corner in old_corners.tolist()]
-    # The cells are reordered like a block, then the corners of each cell
-    cell_ids = _reorder_block(np.arange(output.n_cells), cell_dimensions, axes=axes, signs=signs)
-    # The extent property keeps the dimensions, which the new cells change
-    output.SetExtent(*extent)
-    output.SetCells(pv.CellArray.from_regular_cells(hexahedra[cell_ids][:, corner_order]))
-    for name in output.cell_data.keys():
-        output.cell_data[name] = output.cell_data[name][cell_ids]
-    if 'ConnectivityFlags' in output.cell_data:
-        output.compute_connectivity(inplace=True)
 
 
 class _CellStatusTuple(NamedTuple):
