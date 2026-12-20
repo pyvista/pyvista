@@ -2535,11 +2535,8 @@ def test_transform_mesh(datasets, num_cell_arrays, num_point_data):
 
 def _keeps_point_order(mesh):
     """Return whether a reflection leaves the order of a mesh's points unchanged."""
-    # A structured mesh reorders its points with its index axes, except an explicit
-    # structured grid, which stores its cells and reorders those instead
-    return isinstance(mesh, pv.ExplicitStructuredGrid) or not isinstance(
-        mesh, _StructuredDataMixin
-    )
+    # A structured mesh reorders its points with its index axes
+    return not isinstance(mesh, _StructuredDataMixin)
 
 
 def _matching_orders(actual_points, expected_points):
@@ -2551,10 +2548,10 @@ def _matching_orders(actual_points, expected_points):
     ('num_cell_arrays', 'num_point_data'),
     itertools.product([0, 1, 2], [0, 1, 2]),
 )
-def test_transform_mesh_and_vectors(datasets, datasets_vtk9, num_cell_arrays, num_point_data):
+def test_transform_mesh_and_vectors(datasets, num_cell_arrays, num_point_data):
     sx, sy, sz = -1.1, 2.2, 3.3
     tf = pv.Transform().scale((sx, sy, sz))
-    for dataset in [*datasets, *datasets_vtk9]:
+    for dataset in datasets:
         if not isinstance(dataset, pv.PointSet):
             for i in range(num_cell_arrays):
                 dataset.cell_data[f'C{i}'] = np.random.default_rng().random((dataset.n_cells, 3))
@@ -2989,8 +2986,8 @@ def test_transform_filter_inplace_default_raises(cube):
         _ = cube.transform(np.eye(4))
 
 
-def test_reflect_mesh_about_point(datasets, datasets_vtk9):
-    for dataset in [*datasets, *datasets_vtk9]:
+def test_reflect_mesh_about_point(datasets):
+    for dataset in datasets:
         x_plane = 500
         reflected = dataset.reflect((1, 0, 0), point=(x_plane, 0, 0), progress_bar=True)
         assert reflected.n_cells == dataset.n_cells
@@ -3002,8 +2999,8 @@ def test_reflect_mesh_about_point(datasets, datasets_vtk9):
         assert np.allclose(reflected.points[order], expected_points[expected_order])
 
 
-def test_reflect_mesh_with_vectors(datasets, datasets_vtk9):
-    for dataset in [*datasets, *datasets_vtk9]:
+def test_reflect_mesh_with_vectors(datasets):
+    for dataset in datasets:
         if hasattr(dataset, 'compute_normals'):
             dataset.compute_normals(inplace=True, progress_bar=True)
 
@@ -3067,7 +3064,6 @@ def test_reflect_mesh_with_vectors(datasets, datasets_vtk9):
         examples.load_hexbeam(),  # UnstructuredGrid
         examples.load_airplane(),  # PolyData
         examples.load_structured(),  # StructuredGrid
-        examples.load_explicit_structured(),  # ExplicitStructuredGrid
     ],
 )
 def test_reflect_inplace(dataset):
@@ -3291,23 +3287,12 @@ def _structured_grid_2d():
     return _sheared(_image_2d())
 
 
-def _explicit_structured_grid():
-    """Return a sheared explicit structured grid with point and cell ids."""
-    return _structured_grid_3d().cast_to_explicit_structured_grid()
-
-
-_STRUCTURED_MESHES = [
-    _image_3d,
-    _image_2d,
-    _structured_grid_3d,
-    _structured_grid_2d,
-    _explicit_structured_grid,
-]
+_STRUCTURED_MESHES = [_image_3d, _image_2d, _structured_grid_3d, _structured_grid_2d]
 
 
 def _to_quads_or_hexahedra(mesh):
     """Return a structured mesh as an unstructured grid of quads or hexahedra."""
-    if isinstance(mesh, (pv.StructuredGrid, pv.ExplicitStructuredGrid)):
+    if isinstance(mesh, pv.StructuredGrid):
         return mesh.cast_to_unstructured_grid()
     return mesh.to_hexahedra() if mesh.dimensionality == 3 else mesh.to_quads()
 
@@ -3430,40 +3415,9 @@ def test_reflect_left_handed_image_gives_right_handed(cast):
     getattr(reflected, cast)().validate_mesh(action='error')
 
 
-@pytest.mark.parametrize('reflection', _REFLECTIONS)
-def test_reflect_explicit_structured_keeps_cells_in_a_block(reflection):
-    structured = pv.ImageData(dimensions=(3, 4, 5), spacing=(1, 2, 3)).cast_to_structured_grid()
-    grid = structured.cast_to_explicit_structured_grid().compute_connectivity()
-
-    reflected = grid.transform(_REFLECTIONS[reflection], inplace=False)
-
-    # The index axes are reordered like those of the structured grid
-    reflected_structured = structured.transform(_REFLECTIONS[reflection], inplace=False)
-    assert reflected.dimensions == reflected_structured.dimensions
-    assert reflected.offset == reflected_structured.offset
-    cell_dimensions = np.array(reflected.dimensions) - 1
-    centers = reflected.cell_centers().points.reshape(*cell_dimensions[::-1], 3)
-    for axis in range(3):
-        # Every step from a cell to the next along an index axis points the same way
-        steps = np.diff(centers, axis=axis).reshape(-1, 3)
-        assert np.all(steps @ steps[0] > 0)
-    flags = reflected.cell_data['ConnectivityFlags']
-    assert np.array_equal(flags, reflected.compute_connectivity().cell_data['ConnectivityFlags'])
-
-
 def test_reflect_structured_empty():
     assert pv.StructuredGrid().flip_x().n_points == 0
-    assert pv.ExplicitStructuredGrid().flip_x().n_points == 0
     assert pv.ImageData().flip_x().n_points == 0
-
-
-def test_reflect_explicit_structured_without_cells():
-    grid = pv.ExplicitStructuredGrid()
-    grid.points = pv.ImageData(dimensions=(2, 2, 2)).points
-
-    reflected = grid.transform(_REFLECTIONS['flip_x'], inplace=False)
-
-    assert np.allclose(reflected.points, grid.points * (-1, 1, 1))
 
 
 @pytest.mark.parametrize('reflection', _REFLECTIONS)

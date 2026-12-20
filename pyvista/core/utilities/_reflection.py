@@ -20,7 +20,6 @@ if TYPE_CHECKING:
     from numpy.typing import NDArray
 
     from pyvista import DataSet
-    from pyvista import ExplicitStructuredGrid
     from pyvista import ImageData
     from pyvista import RectilinearGrid
     from pyvista import StructuredGrid
@@ -318,7 +317,7 @@ def _reorder_structured_arrays(
 
 
 def _mirrored_axes(
-    output: ImageData | StructuredGrid | ExplicitStructuredGrid,
+    output: ImageData | StructuredGrid,
     frame: NDArray[np.float64],
     matrix: NDArray[np.float64],
 ) -> tuple[NDArray[np.intp], NDArray[np.float64], list[int]] | None:
@@ -342,14 +341,9 @@ def _mirrored_axes(
     return axes, signs, _extent_from(offset, dimensions[axes])
 
 
-def _mirror_structured(
-    output: ImageData | StructuredGrid | ExplicitStructuredGrid, matrix: NDArray[np.float64]
-) -> None:
-    """Reorder the index axes of a reflected structured mesh to keep its cells valid."""
+def _mirror_structured(output: ImageData | StructuredGrid, matrix: NDArray[np.float64]) -> None:
+    """Reorder the index axes of a reflected image or structured grid to keep its cells valid."""
     if output.n_points == 0:
-        return
-    if isinstance(output, pv.ExplicitStructuredGrid):
-        _mirror_explicit_cells(output, matrix)
         return
     dimensions = output.dimensions
     if isinstance(output, pv.ImageData):
@@ -378,40 +372,3 @@ def _mirror_structured(
         output.extent = extent
         output.points = points
     _reorder_structured_arrays(output, dimensions, axes=axes, signs=signs)
-
-
-# The local index of each corner of a hexahedron along its three axes
-_HEXAHEDRON_CORNERS = np.array(
-    [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0), (0, 0, 1), (1, 0, 1), (1, 1, 1), (0, 1, 1)]
-)
-
-
-def _mirror_explicit_cells(output: ExplicitStructuredGrid, matrix: NDArray[np.float64]) -> None:
-    """Reorder the cells of a reflected explicit structured grid to keep them valid."""
-    if output.n_cells == 0:
-        return
-    from pyvista.core.cell import _get_connectivity_array  # noqa: PLC0415
-
-    hexahedra = _get_connectivity_array(output.GetCells()).reshape(-1, 8)
-    # The mean edge of the cells along each of their axes
-    corners = np.asarray(output.points)[hexahedra].mean(axis=0)
-    frame = corners.T @ np.where(_HEXAHEDRON_CORNERS == 1, 1, -1)
-    cell_dimensions = np.maximum(np.array(output.dimensions) - 1, 1)
-    reorder = _mirrored_axes(output, frame, matrix)
-    if reorder is None:
-        return
-    axes, signs, extent = reorder
-
-    # Each new corner of a cell is the old corner at the same place along the old axes
-    old_corners = np.empty_like(_HEXAHEDRON_CORNERS)
-    old_corners[:, axes] = np.where(signs > 0, _HEXAHEDRON_CORNERS, 1 - _HEXAHEDRON_CORNERS)
-    corner_order = [_HEXAHEDRON_CORNERS.tolist().index(corner) for corner in old_corners.tolist()]
-    # The cells are reordered like a block, then the corners of each cell
-    cell_ids = _reorder_block(np.arange(output.n_cells), cell_dimensions, axes=axes, signs=signs)
-    # The extent property keeps the dimensions, which the new cells change
-    output.SetExtent(*extent)
-    output.SetCells(pv.CellArray.from_regular_cells(hexahedra[cell_ids][:, corner_order]))
-    for name in output.cell_data.keys():
-        output.cell_data[name] = output.cell_data[name][cell_ids]
-    if 'ConnectivityFlags' in output.cell_data:
-        output.compute_connectivity(inplace=True)
