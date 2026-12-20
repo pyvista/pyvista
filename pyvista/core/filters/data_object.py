@@ -279,15 +279,25 @@ def _mirrored_axes(
     output: ImageData | StructuredGrid | ExplicitStructuredGrid,
     frame: NDArray[np.float64],
     matrix: NDArray[np.float64],
-) -> tuple[NDArray[np.intp], NDArray[np.float64], list[int]]:
+) -> tuple[NDArray[np.intp], NDArray[np.float64], list[int]] | None:
     """Return the reorder of a reflected mesh's index axes that keeps it valid, and its extent.
 
-    The columns of ``frame`` are the directions of the reflected index axes.
+    The columns of ``frame`` are the directions of the reflected index axes. Nothing is
+    returned for a mesh that needs no reorder.
     """
-    axes, signs = _mirror_reorder(frame, matrix)
-    dimensions = output.dimensions
-    offset = _reorder_offset(output.offset, dimensions, axes=axes, signs=signs)
-    return axes, signs, _extent_from(offset, np.array(dimensions)[axes])
+    dimensions = np.array(output.dimensions)
+    flat = dimensions == 1
+    with np.errstate(over='ignore', invalid='ignore'):
+        right_handed = np.linalg.det(frame) > 1e-8 * np.linalg.norm(frame, axis=0).prod()
+    # A line has no orientation, and a mesh that was left-handed is right-handed once reflected
+    if np.count_nonzero(flat) > 1 or (right_handed and not flat.any()):
+        return None
+    axes, signs = _mirror_reorder(frame, matrix, flat)
+    if flat.any() and np.linalg.det(frame[:, axes] * signs) < 0:
+        # Reversing the flat axis of an image makes its direction matrix right-handed
+        signs = np.where(flat, -1.0, signs)
+    offset = _reorder_offset(output.offset, output.dimensions, axes=axes, signs=signs)
+    return axes, signs, _extent_from(offset, dimensions[axes])
 
 
 def _mirror_structured(
@@ -301,15 +311,7 @@ def _mirror_structured(
         return
     dimensions = output.dimensions
     if isinstance(output, pv.ImageData):
-        axes, signs, extent = _mirrored_axes(
-            output, output.index_to_physical_matrix[:3, :3], matrix
-        )
-        # Each index axis takes the spacing and direction of its source, which keeps the origin
-        spacing = np.array(output.spacing)[axes]
-        direction = output.direction_matrix[:, axes] * signs
-        output.extent = extent
-        output.spacing = spacing
-        output.direction_matrix = direction
+        frame = output.index_to_physical_matrix[:3, :3]
     else:
         # The mean direction from the first to the last points along each index axis
         block = np.asarray(output.points).reshape(*dimensions[::-1], 3)
@@ -317,7 +319,18 @@ def _mirror_structured(
         for axis in range(3):
             span = np.take(block, -1, axis=2 - axis) - np.take(block, 0, axis=2 - axis)
             frame[:, axis] = span.reshape(-1, 3).mean(axis=0)
-        axes, signs, extent = _mirrored_axes(output, frame, matrix)
+    reorder = _mirrored_axes(output, frame, matrix)
+    if reorder is None:
+        return
+    axes, signs, extent = reorder
+    if isinstance(output, pv.ImageData):
+        # Each index axis takes the spacing and direction of its source, which keeps the origin
+        spacing = np.array(output.spacing)[axes]
+        direction = output.direction_matrix[:, axes] * signs
+        output.extent = extent
+        output.spacing = spacing
+        output.direction_matrix = direction
+    else:
         # A copy, since reversing every axis gives a view of the points it replaces
         points = _reorder_block(
             block.reshape(-1, 3), np.array(dimensions), axes=axes, signs=signs
@@ -344,7 +357,10 @@ def _mirror_explicit_cells(output: ExplicitStructuredGrid, matrix: NDArray[np.fl
     corners = np.asarray(output.points)[hexahedra].mean(axis=0)
     frame = corners.T @ np.where(_HEXAHEDRON_CORNERS == 1, 1, -1)
     cell_dimensions = np.maximum(np.array(output.dimensions) - 1, 1)
-    axes, signs, extent = _mirrored_axes(output, frame, matrix)
+    reorder = _mirrored_axes(output, frame, matrix)
+    if reorder is None:
+        return
+    axes, signs, extent = reorder
 
     # Each new corner of a cell is the old corner at the same place along the old axes
     old_corners = np.empty_like(_HEXAHEDRON_CORNERS)
@@ -2278,9 +2294,9 @@ class DataObjectFilters:
         .. versionchanged:: 0.50
             Rotations which map each axis onto a coordinate axis are supported for
             :class:`~pyvista.RectilinearGrid`, whose coordinates always ascend. A
-            reflection reverses one index axis of an :class:`~pyvista.ImageData`,
-            :class:`~pyvista.StructuredGrid` or :class:`~pyvista.ExplicitStructuredGrid`, or
-            swaps two of them, so its cells stay valid. In both cases the
+            reflection reverses or swaps index axes of an :class:`~pyvista.ImageData`,
+            :class:`~pyvista.StructuredGrid` or :class:`~pyvista.ExplicitStructuredGrid` so
+            its cells stay valid. In both cases the
             :attr:`~pyvista.core._structured_data._StructuredDataMixin.dimensions` may be
             permuted, and the
             :attr:`~pyvista.core._structured_data._StructuredDataMixin.offset`, points,

@@ -219,7 +219,7 @@ def _mirror_reorders() -> tuple[NDArray[np.intp], NDArray[np.float64]]:
         for sign in itertools.product((1.0, -1.0), repeat=3):
             reorder = np.zeros((3, 3))
             reorder[sources, range(3)] = sign
-            # A reorder that undoes itself lets a second reflection restore the mesh
+            # Only a reorder that undoes itself can be undone by a second reflection
             if np.array_equal(reorder, reorder.T) and np.linalg.det(reorder) < 0:
                 axes.append(sources)
                 signs.append(sign)
@@ -227,21 +227,31 @@ def _mirror_reorders() -> tuple[NDArray[np.intp], NDArray[np.float64]]:
 
 
 def _mirror_reorder(
-    frame: NDArray[np.float64], matrix: NDArray[np.float64]
+    frame: NDArray[np.float64], matrix: NDArray[np.float64], flat: NDArray[np.bool_]
 ) -> tuple[NDArray[np.intp], NDArray[np.float64]]:
-    """Return the source and sign of each index axis that keep a reflected mesh right-handed.
+    """Return the source and sign of each index axis that mirror a reflected mesh's axes.
 
-    The columns of ``frame`` are the directions of the reflected index axes. New axis ``i``
-    is axis ``axes[i]`` times ``signs[i]``, chosen to stay closest to the original axes.
+    The columns of ``frame`` are the directions of the reflected index axes, and ``flat``
+    marks those with a single point. New axis ``i`` is axis ``axes[i]`` times ``signs[i]``,
+    chosen to stay closest to the original axes.
     """
     original = np.linalg.inv(matrix[:3, :3]) @ frame
-    with np.errstate(invalid='ignore'):
+    with np.errstate(invalid='ignore', divide='ignore', over='ignore'):
         # An axis without length has no direction
-        units = [np.nan_to_num(axes / np.linalg.norm(axes, axis=0)) for axes in (original, frame)]
-    # Entry (i, j) is how far reflected axis j points along original axis i
-    alignment = units[0].T @ units[1]
+        original_units, units = (
+            np.nan_to_num(vectors / np.linalg.norm(vectors, axis=0))
+            for vectors in (original, frame)
+        )
     axes, signs = _mirror_reorders()
+    # Entry (i, j) is how far reflected axis j points along original axis i
+    alignment = original_units.T @ units
     scores = (signs * alignment[np.arange(3), axes]).sum(axis=1)
-    # Scores within rounding error of the best tie, and the first of them is chosen
+    # Reordering a flat axis changes no cell, so the other axes are the ones to mirror
+    kept = np.flatnonzero(flat)
+    scores[np.any((axes[:, kept] != kept) | (signs[:, kept] < 0), axis=1)] = -np.inf
+    # Scores within rounding error of the best tie
+    tied = scores >= scores.max() - 1e-8
+    # A tie goes to the reorder whose axes point furthest along the coordinate axes
+    scores = np.where(tied, (signs * units[np.arange(3), axes]).sum(axis=1), -np.inf)
     choice = np.argmax(scores >= scores.max() - 1e-8)
     return axes[choice], signs[choice]

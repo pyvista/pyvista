@@ -42,6 +42,7 @@ from pyvista.core.filters.data_object import _distinct_cell_types
 from pyvista.core.filters.data_object import _get_cell_quality_measures
 from pyvista.core.filters.data_object import _has_invalid_point_references
 from pyvista.core.utilities._cell_lengths import _cell_edge_lengths
+from pyvista.core.utilities._reflection import _mirror_reorders
 from pyvista.core.utilities.cell_quality import _CellQualityLiteral
 from pyvista.core.utilities.helpers import _NORMALS
 from pyvista.core.utilities.helpers import generate_plane
@@ -3311,10 +3312,20 @@ def _to_quads_or_hexahedra(mesh):
 
 _REFLECTIONS = {
     'flip_x': pv.Transform().reflect((1, 0, 0)),
+    'flip_z': pv.Transform().reflect((0, 0, 1)),
     'swap_xy': pv.Transform().reflect((1, -1, 0)),
+    'diagonal': pv.Transform().reflect((1, 1, 1)),
     'oblique': pv.Transform().reflect((1, 2, 3)),
+    # Two reorders of the index axes are equally close to the original axes
+    'tied': pv.Transform().reflect((2, 1, 1)),
     'through_origin': pv.Transform().scale(-1),
 }
+
+
+def _total_normal(quads):
+    """Return the sum of the normals of the quads of a flat mesh."""
+    corners = quads.points[quads.cell_connectivity.reshape(-1, 4)]
+    return np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 1]).sum(axis=0)
 
 
 @pytest.mark.parametrize('inplace', [True, False])
@@ -3333,6 +3344,9 @@ def test_reflect_structured_commutes_with_cast(load, reflection, inplace):
     reflected_then_cast.validate_mesh(action='error')
     cast_then_reflected.validate_mesh(action='error')
     assert _cells_and_points(reflected_then_cast) == _cells_and_points(cast_then_reflected)
+    if reflected_then_cast.celltypes[0] == pv.CellType.QUAD:
+        # Validation does not see which way a quad faces
+        assert np.allclose(_total_normal(reflected_then_cast), _total_normal(cast_then_reflected))
 
 
 @pytest.mark.parametrize('reflection', _REFLECTIONS)
@@ -3350,14 +3364,68 @@ def test_reflect_structured_twice_restores(load, reflection):
     assert np.array_equal(restored.cell_data['ids'], mesh.cell_data['ids'])
 
 
-@pytest.mark.parametrize('reflection', ['flip_x', 'swap_xy', 'through_origin'])
-@pytest.mark.parametrize('load', [_image_3d, _image_2d])
+@pytest.mark.parametrize(
+    ('load', 'reflection'),
+    [
+        (_image_3d, 'flip_x'),
+        (_image_3d, 'flip_z'),
+        (_image_3d, 'swap_xy'),
+        (_image_3d, 'through_origin'),
+        (_image_2d, 'flip_x'),
+        (_image_2d, 'swap_xy'),
+    ],
+)
 def test_reflect_image_along_axes_keeps_direction(load, reflection):
     image = load()
 
     reflected = image.transform(_REFLECTIONS[reflection], inplace=False)
 
     assert np.allclose(reflected.direction_matrix, np.eye(3))
+
+
+@pytest.mark.parametrize('flat_direction', [1.0, -1.0])
+@pytest.mark.parametrize('reflection', _REFLECTIONS)
+def test_reflect_flat_image_gives_right_handed_direction(reflection, flat_direction):
+    image = _image_2d()
+    image.direction_matrix = np.diag([1.0, 1.0, flat_direction])
+
+    reflected = image.transform(_REFLECTIONS[reflection], inplace=False)
+
+    assert np.linalg.det(reflected.direction_matrix) > 0
+    expected = image.to_quads().transform(_REFLECTIONS[reflection], inplace=False)
+    assert np.allclose(_total_normal(reflected.to_quads()), _total_normal(expected))
+
+
+def test_mirror_reorders_undo_themselves():
+    axes, signs = _mirror_reorders()
+    for sources, sign in zip(axes, signs, strict=True):
+        reorder = np.zeros((3, 3))
+        reorder[sources, range(3)] = sign
+        assert np.array_equal(reorder @ reorder, np.eye(3))
+        assert np.linalg.det(reorder) < 0
+
+
+@pytest.mark.parametrize('reflection', _REFLECTIONS)
+def test_reflect_line_keeps_point_order(reflection):
+    line = pv.ImageData(dimensions=(4, 1, 1)).cast_to_structured_grid()
+
+    reflected = line.transform(_REFLECTIONS[reflection], inplace=False)
+
+    expected = line.cast_to_unstructured_grid().transform(_REFLECTIONS[reflection], inplace=False)
+    assert np.allclose(reflected.points, expected.points)
+
+
+@pytest.mark.parametrize('cast', ['to_hexahedra', 'cast_to_structured_grid'])
+def test_reflect_left_handed_image_gives_right_handed(cast):
+    image = _image_3d()
+    image.direction_matrix = np.diag([1.0, 1.0, -1.0])
+
+    reflected = image.transform(_REFLECTIONS['flip_z'], inplace=False)
+
+    assert np.linalg.det(reflected.direction_matrix) > 0
+    assert np.allclose(reflected.points, image.points * (1, 1, -1))
+    assert np.array_equal(reflected.point_data['ids'], image.point_data['ids'])
+    getattr(reflected, cast)().validate_mesh(action='error')
 
 
 @pytest.mark.parametrize('reflection', _REFLECTIONS)
