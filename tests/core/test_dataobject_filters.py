@@ -3652,6 +3652,54 @@ def test_reflect_explicit_structured_updates_block_indices(reflection):
     assert round_trip.compute_cell_sizes()['Volume'].min() > 0
 
 
+def _bent_structured_grid():
+    """Return a structured grid of 640 cells whose cells differ in size and direction."""
+    x, y, z = np.meshgrid(np.arange(11.0), np.arange(9.0), np.arange(9.0), indexing='ij')
+    grid = pv.StructuredGrid(x, y + 0.05 * x**2, z + 0.08 * x**2 + 0.03 * y**2)
+    grid.cell_data['ids'] = np.arange(grid.n_cells)
+    return grid
+
+
+def _far_single_precision_structured_grid():
+    """Return a sheared structured grid far from the origin with single precision points."""
+    x, y, z = np.meshgrid(np.arange(30.0), np.arange(4.0), np.arange(4.0), indexing='ij')
+    grid = pv.StructuredGrid(x + 0.3 * y + 1e6, y - 1e6, z + 3e5)
+    grid.points = grid.points.astype(np.float32)
+    grid.cell_data['ids'] = np.arange(grid.n_cells)
+    return grid
+
+
+@pytest.mark.parametrize('load', [_bent_structured_grid, _far_single_precision_structured_grid])
+@pytest.mark.parametrize('reflection', _REFLECTIONS)
+def test_reflect_uneven_explicit_structured_reorders_like_structured_grid(load, reflection):
+    structured = load()
+    grid = structured.cast_to_explicit_structured_grid()
+
+    reflected = grid.transform(_REFLECTIONS[reflection], inplace=False)
+
+    reflected_structured = structured.transform(_REFLECTIONS[reflection], inplace=False)
+    assert reflected.dimensions == reflected_structured.dimensions
+    assert np.array_equal(reflected.cell_data['ids'], reflected_structured.cell_data['ids'])
+    assert reflected.compute_cell_sizes()['Volume'].min() > 0
+
+
+@pytest.mark.parametrize('kept', ['BLOCK_I', 'BLOCK_J', 'BLOCK_K'])
+def test_reflect_explicit_structured_updates_lone_block_index(kept):
+    unstructured = _explicit_structured_grid_with_offset().cast_to_unstructured_grid()
+    grid = unstructured.cast_to_explicit_structured_grid()
+    for name in {'BLOCK_I', 'BLOCK_J', 'BLOCK_K'} - {kept}:
+        del grid.cell_data[name]
+
+    reflected = grid.transform(_REFLECTIONS['swap_xy'], inplace=False)
+
+    # The cast adds the missing indices and keeps the one the grid has
+    round_trip = reflected.cast_to_unstructured_grid().cast_to_explicit_structured_grid()
+    assert round_trip.dimensions == reflected.dimensions
+    assert round_trip.offset == reflected.offset
+    assert np.array_equal(round_trip.cell_data['ids'], reflected.cell_data['ids'])
+    assert reflected.cell_data[kept].dtype == grid.cell_data[kept].dtype
+
+
 def test_reflect_closed_explicit_structured_twice_restores():
     # The cells wind around the axis, so their mean edge around it is only rounding
     cylinder = pv.CylinderStructured(radius=[1, 2]).cast_to_explicit_structured_grid()

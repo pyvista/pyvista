@@ -77,8 +77,11 @@ _AXIS_RTOL = float(np.finfo(np.float32).eps)
 # Largest difference between the scores of two reorders that count as equally close
 _TIE_ATOL = 1e-8
 
-# Largest mean edge of an explicit grid's cells, relative to the longest, that counts as none
+# Largest summed edge of an explicit grid's cells, relative to the longest, that counts as none
 _NO_EDGE_RTOL = 1e-6
+
+# The most cells of an explicit grid that are measured for its handedness
+_HANDEDNESS_SAMPLE_SIZE = 512
 
 # The cell arrays that hold the index of each cell along the axes of an explicit grid
 _BLOCK_INDEX_NAMES = ('BLOCK_I', 'BLOCK_J', 'BLOCK_K')
@@ -422,16 +425,18 @@ def _mirror_explicit_cells(output: ExplicitStructuredGrid, matrix: NDArray[np.fl
         return
     points = np.asarray(output.points)
     # A sample of the cells, as the edges along each index axis at two opposite corners
-    sample = points[hexahedra[np.unique(np.linspace(0, n_cells - 1, 512).astype(int))]]
+    sample_ids = np.unique(np.linspace(0, n_cells - 1, _HANDEDNESS_SAMPLE_SIZE).astype(int))
+    sample = points[hexahedra[sample_ids]].astype(float)
     first, last = sample[:, 0], sample[:, 6]
     right_handed = _are_right_handed(
         np.stack([sample[:, 1] - first, last - sample[:, 7]]),
         np.stack([sample[:, 3] - first, last - sample[:, 5]]),
         np.stack([sample[:, 4] - first, last - sample[:, 2]]),
     )
-    # The mean edge of the sampled cells along each of their axes
-    frame = sample.mean(axis=0).T @ np.where(_HEXAHEDRON_CORNERS == 1, 1.0, -1.0)
-    # The cells have no mean edge along an axis they wind around
+    # The summed edges of the cells along each axis, from how often each point is each corner
+    counts = np.stack([np.bincount(corner, minlength=len(points)) for corner in hexahedra.T])
+    frame = ((np.where(_HEXAHEDRON_CORNERS.T == 1, 1.0, -1.0) @ counts) @ points).T
+    # The edges cancel along an axis the cells wind around
     lengths = np.abs(frame).max(axis=0)
     frame[:, lengths <= _NO_EDGE_RTOL * lengths.max()] = 0.0
     dimensions = output.dimensions
@@ -454,10 +459,10 @@ def _mirror_explicit_cells(output: ExplicitStructuredGrid, matrix: NDArray[np.fl
     output.SetCells(pv.CellArray.from_regular_cells(hexahedra[cell_ids][:, corner_order]))
     for name in output.cell_data.keys():
         output.cell_data[name] = output.cell_data[name][cell_ids]
-    if set(_BLOCK_INDEX_NAMES).issubset(output.cell_data.keys()):
-        # Each cell's index along the axes, which starts at the offset
-        indices = np.unravel_index(np.arange(n_cells), cell_dimensions[axes], order='F')
-        for name, index, start in zip(_BLOCK_INDEX_NAMES, indices, output.offset, strict=True):
+    # Each cell's index along the axes, which starts at the offset
+    indices = np.unravel_index(np.arange(n_cells), cell_dimensions[axes], order='F')
+    for name, index, start in zip(_BLOCK_INDEX_NAMES, indices, output.offset, strict=True):
+        if name in output.cell_data:
             output.cell_data[name] = (index + start).astype(output.cell_data[name].dtype)
     if 'ConnectivityFlags' in output.cell_data:
         output.compute_connectivity(inplace=True)

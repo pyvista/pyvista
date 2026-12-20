@@ -2140,9 +2140,10 @@ class DataObjectFilters:
             :class:`~pyvista.StructuredGrid` or :class:`~pyvista.ExplicitStructuredGrid` so
             its cells stay valid. In each case the
             :attr:`~pyvista.core._structured_data._StructuredDataMixin.dimensions` may be
-            permuted, and the points and arrays are ordered to match. An
-            :class:`~pyvista.ExplicitStructuredGrid` keeps the order of its points, and its
-            cells and cell arrays are ordered instead. The
+            permuted. The points and arrays of an :class:`~pyvista.ImageData`,
+            :class:`~pyvista.RectilinearGrid` or :class:`~pyvista.StructuredGrid` are
+            ordered to match. An :class:`~pyvista.ExplicitStructuredGrid` keeps the order of
+            its points, and its cells and cell arrays are ordered instead. The
             :attr:`~pyvista.core._structured_data._StructuredDataMixin.offset` is unchanged.
 
         .. versionchanged:: 0.50
