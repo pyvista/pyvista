@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+from typing import Any
 
 import numpy as np
 
@@ -16,6 +17,9 @@ if TYPE_CHECKING:
     from numpy.typing import NDArray
 
     from pyvista import DataSet
+    from pyvista import ImageData
+    from pyvista import RectilinearGrid
+    from pyvista import StructuredGrid
     from pyvista import UnstructuredGrid
 
 # Cells that the VTK reflection filters reorder into invalid cells
@@ -207,3 +211,57 @@ def _mirror_cells(mesh: DataSet) -> DataSet:
         mesh.copy_structure(reordered)
         mesh.SetPoints(points)
     return mesh
+
+
+def _reorder_offset(
+    offset: tuple[int, int, int],
+    dimensions: tuple[int, int, int],
+    *,
+    axes: NDArray[np.intp],
+    signs: NDArray[np.float64],
+) -> list[int]:
+    """Return the offset of a structured mesh whose index axes are permuted and reversed.
+
+    New axis ``i`` is old axis ``axes[i]``, reversed if ``signs[i]`` is negative.
+    """
+    # A reversed axis mirrors its extent about index zero
+    return [
+        offset[axis] if sign > 0 else -(offset[axis] + dimensions[axis] - 1)
+        for axis, sign in zip(axes, signs, strict=True)
+    ]
+
+
+def _reorder_block(
+    array: NDArray[Any],
+    dimensions: NDArray[np.integer],
+    *,
+    axes: NDArray[np.intp],
+    signs: NDArray[np.float64],
+) -> NDArray[Any]:
+    """Return the array of a block of points or cells, reordered like the block's axes."""
+    # Arrays are ordered with the first axis varying fastest, so the array's axes are reversed
+    order = (*(2 - axes[::-1]), 3)
+    flip = tuple(int(axis) for axis in 2 - np.flatnonzero(signs < 0))
+    block = array.reshape(*dimensions[::-1], -1).transpose(order)
+    return np.flip(block, axis=flip).reshape(array.shape)
+
+
+def _reorder_structured_arrays(
+    output: ImageData | RectilinearGrid | StructuredGrid,
+    dimensions: tuple[int, int, int],
+    *,
+    axes: NDArray[np.intp],
+    signs: NDArray[np.float64],
+) -> None:
+    """Reorder a structured mesh's arrays to match the reorder of its index axes."""
+    if np.array_equal(axes, [0, 1, 2]) and np.all(signs > 0):
+        return
+
+    point_dimensions = np.array(dimensions)
+    cell_dimensions = np.maximum(point_dimensions - 1, 1)
+    for attributes, dims in (
+        (output.point_data, point_dimensions),
+        (output.cell_data, cell_dimensions),
+    ):
+        for name, array in attributes.items():
+            attributes[name] = _reorder_block(array, dims, axes=axes, signs=signs)

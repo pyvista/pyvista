@@ -49,6 +49,8 @@ from pyvista.core.filters import _update_alg
 from pyvista.core.utilities._cell_lengths import _cell_length_percentile
 from pyvista.core.utilities._reflection import _align_voxels_and_pixels
 from pyvista.core.utilities._reflection import _mirror_cells
+from pyvista.core.utilities._reflection import _reorder_offset
+from pyvista.core.utilities._reflection import _reorder_structured_arrays
 from pyvista.core.utilities._reflection import _warn_off_axis_cells
 from pyvista.core.utilities.helpers import _NormalsLiteral
 from pyvista.core.utilities.helpers import _validate_plane_origin_and_normal
@@ -215,45 +217,6 @@ def _transform_rectilinear_axes(
         array[::-1] if factor < 0 else array
         for array, factor in zip(transformed, scale, strict=True)
     )
-
-
-def _transform_rectilinear_offset(
-    offset: tuple[int, int, int],
-    dimensions: tuple[int, int, int],
-    components: _RectilinearComponents,
-) -> list[int]:
-    """Return a grid's offset permuted and reflected with its axes."""
-    _, scale, axes = components
-    # A reversed axis mirrors its extent about index zero
-    return [
-        offset[axis] if factor > 0 else -(offset[axis] + dimensions[axis] - 1)
-        for axis, factor in zip(axes, scale, strict=True)
-    ]
-
-
-def _permute_rectilinear_arrays(
-    output: RectilinearGrid,
-    dimensions: tuple[int, int, int],
-    components: _RectilinearComponents,
-) -> None:
-    """Reorder a grid's arrays to match the permutation and reversal of its axes."""
-    _, scale, axes = components
-    reversed_axes = np.flatnonzero(scale < 0)
-    if np.array_equal(axes, [0, 1, 2]) and reversed_axes.size == 0:
-        return
-
-    # Arrays are ordered with the first axis varying fastest, so the array's axes are reversed
-    order = (*(2 - axes[::-1]), 3)
-    flip = tuple(int(axis) for axis in 2 - reversed_axes)
-    point_dimensions = np.array(dimensions)
-    cell_dimensions = np.maximum(point_dimensions - 1, 1)
-    for attributes, dims in (
-        (output.point_data, point_dimensions),
-        (output.cell_data, cell_dimensions),
-    ):
-        for name, array in attributes.items():
-            permuted = np.flip(array.reshape(*dims[::-1], -1).transpose(order), axis=flip)
-            attributes[name] = permuted.reshape(array.shape)
 
 
 class _CellStatusTuple(NamedTuple):
@@ -2361,15 +2324,15 @@ class DataObjectFilters:
                 and isinstance(self, pv.RectilinearGrid)
                 and rectilinear_components is not None
             ):
-                components = rectilinear_components
+                _, scale, axes = rectilinear_components
                 # Captured before the axes are permuted, which is in place when inplace=True
                 dimensions = self.dimensions
                 offset = self.offset
-                _transform_rectilinear_axes(output, self, components)
-                output.offset = _transform_rectilinear_offset(offset, dimensions, components)
+                _transform_rectilinear_axes(output, self, rectilinear_components)
+                output.offset = _reorder_offset(offset, dimensions, axes=axes, signs=scale)
                 if filter_needed or not inplace:
                     _copy_transformed_arrays(output, vtk_filter_output, copy=not inplace)
-                _permute_rectilinear_arrays(output, dimensions, components)
+                _reorder_structured_arrays(output, dimensions, axes=axes, signs=scale)
             else:
                 # A shallow copy leaves the output sharing everything but the points with
                 # the filter's own output, which is only safe when transforming in place
