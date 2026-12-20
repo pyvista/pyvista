@@ -49,7 +49,6 @@ from pyvista.core.filters import _update_alg
 from pyvista.core.utilities._cell_lengths import _cell_length_percentile
 from pyvista.core.utilities._reflection import _align_voxels_and_pixels
 from pyvista.core.utilities._reflection import _mirror_cells
-from pyvista.core.utilities._reflection import _reorder_offset
 from pyvista.core.utilities._reflection import _reorder_structured_arrays
 from pyvista.core.utilities._reflection import _warn_off_axis_cells
 from pyvista.core.utilities.helpers import _NormalsLiteral
@@ -2136,9 +2135,8 @@ class DataObjectFilters:
         .. versionchanged:: 0.50
             Rotations which map each axis onto a coordinate axis are supported for
             :class:`~pyvista.RectilinearGrid`. Its coordinates always ascend, and its
-            :attr:`~pyvista.core._structured_data._StructuredDataMixin.dimensions`,
-            :attr:`~pyvista.core._structured_data._StructuredDataMixin.offset`, points and
-            arrays are ordered to match.
+            :attr:`~pyvista.core._structured_data._StructuredDataMixin.dimensions`, points
+            and arrays are ordered to match.
 
         .. versionchanged:: 0.50
             Transforming :attr:`~pyvista.CellType.VOXEL` or :attr:`~pyvista.CellType.PIXEL`
@@ -2329,7 +2327,7 @@ class DataObjectFilters:
                 dimensions = self.dimensions
                 offset = self.offset
                 _transform_rectilinear_axes(output, self, rectilinear_components)
-                output.offset = _reorder_offset(offset, dimensions, axes=axes, signs=scale)
+                output.offset = offset
                 if filter_needed or not inplace:
                     _copy_transformed_arrays(output, vtk_filter_output, copy=not inplace)
                 _reorder_structured_arrays(output, dimensions, axes=axes, signs=scale)

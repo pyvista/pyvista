@@ -213,24 +213,6 @@ def _mirror_cells(mesh: DataSet) -> DataSet:
     return mesh
 
 
-def _reorder_offset(
-    offset: tuple[int, int, int],
-    dimensions: tuple[int, int, int],
-    *,
-    axes: NDArray[np.intp],
-    signs: NDArray[np.float64],
-) -> list[int]:
-    """Return the offset of a structured mesh whose index axes are permuted and reversed.
-
-    New axis ``i`` is old axis ``axes[i]``, reversed if ``signs[i]`` is negative.
-    """
-    # A reversed axis mirrors its extent about index zero
-    return [
-        offset[axis] if sign > 0 else -(offset[axis] + dimensions[axis] - 1)
-        for axis, sign in zip(axes, signs, strict=True)
-    ]
-
-
 def _reorder_block(
     array: NDArray[Any],
     dimensions: NDArray[np.integer],

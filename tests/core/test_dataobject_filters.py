@@ -2822,15 +2822,19 @@ def test_transform_rectilinear_axis_aligned_rotation(rectilinear, transformation
     ],
     ids=['identity', 'one-axis-pair', 'all-three-axes', 'reflect', 'rotate-180'],
 )
-def test_transform_rectilinear_offset_follows_axes(transformation, inplace):
-    """Test the offset moves with the axes, using a grid whose coordinates are its indices."""
+def test_transform_rectilinear_keeps_offset(transformation, inplace):
     offset = (-4, 2, 7)
-    x, y, z = (start + np.arange(size) for start, size in zip(offset, (5, 3, 2), strict=True))
-    grid = pv.RectilinearGrid(x, y, z)
+    grid = pv.RectilinearGrid(np.arange(5.0), np.arange(3.0), np.arange(2.0))
     grid.offset = offset
-    assert grid.extent == grid.bounds
+    cast_then_transformed = grid.cast_to_unstructured_grid().transform(
+        transformation, inplace=False
+    )
+    expected_points = cast_then_transformed.points
+
     transformed = grid.transform(transformation, inplace=inplace)
-    assert transformed.extent == transformed.bounds
+
+    assert transformed.offset == offset
+    assert np.allclose(np.sort(transformed.points, axis=0), np.sort(expected_points, axis=0))
 
 
 @pytest.mark.parametrize('inplace', [True, False])
