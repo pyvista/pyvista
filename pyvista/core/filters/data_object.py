@@ -49,6 +49,7 @@ from pyvista.core.filters import _update_alg
 from pyvista.core.utilities._cell_lengths import _cell_length_percentile
 from pyvista.core.utilities._reflection import _align_voxels_and_pixels
 from pyvista.core.utilities._reflection import _mirror_cells
+from pyvista.core.utilities._reflection import _mirror_structured
 from pyvista.core.utilities._reflection import _reorder_structured_arrays
 from pyvista.core.utilities._reflection import _warn_off_axis_cells
 from pyvista.core.utilities.helpers import _NormalsLiteral
@@ -2134,9 +2135,12 @@ class DataObjectFilters:
 
         .. versionchanged:: 0.50
             Rotations which map each axis onto a coordinate axis are supported for
-            :class:`~pyvista.RectilinearGrid`. Its coordinates always ascend, and its
-            :attr:`~pyvista.core._structured_data._StructuredDataMixin.dimensions`, points
-            and arrays are ordered to match.
+            :class:`~pyvista.RectilinearGrid`, whose coordinates always ascend. A
+            reflection reverses or swaps index axes of an :class:`~pyvista.ImageData` or
+            :class:`~pyvista.StructuredGrid` so its cells stay valid. In both cases the
+            :attr:`~pyvista.core._structured_data._StructuredDataMixin.dimensions` may be
+            permuted, and the points and arrays are ordered to match. The
+            :attr:`~pyvista.core._structured_data._StructuredDataMixin.offset` is unchanged.
 
         .. versionchanged:: 0.50
             Transforming :attr:`~pyvista.CellType.VOXEL` or :attr:`~pyvista.CellType.PIXEL`
@@ -2293,6 +2297,10 @@ class DataObjectFilters:
         # when there are active point/cell scalars. Use this workaround
         self.set_active_scalars(None)
 
+        # A non-finite matrix, or a determinant that overflows, is not a reflection
+        with np.errstate(invalid='ignore', over='ignore'):
+            reflects = np.linalg.det(t.matrix[:3, :3]) < 0
+
         try:
             if filter_needed:
                 alg = _vtk.vtkTransformFilter()
@@ -2302,9 +2310,6 @@ class DataObjectFilters:
 
                 _update_alg(alg, progress_bar=progress_bar, message='Transforming')
                 vtk_filter_output = _get_output(alg, output_type=pv.DataSet)
-                # A non-finite matrix, or a determinant that overflows, is not a reflection
-                with np.errstate(invalid='ignore', over='ignore'):
-                    reflects = np.linalg.det(t.matrix[:3, :3]) < 0
                 if reflects:
                     vtk_filter_output = _mirror_cells(vtk_filter_output)
                 if isinstance(vtk_filter_output, pv.UnstructuredGrid):
@@ -2336,6 +2341,9 @@ class DataObjectFilters:
                 # the filter's own output, which is only safe when transforming in place
                 output.copy_from(vtk_filter_output, deep=not inplace)
 
+            if reflects and isinstance(output, (pv.ImageData, pv.StructuredGrid)):
+                _mirror_structured(output, t.matrix)
+
             # Make the previously active scalars of the output active again
             if output is not self:
                 output.point_data.active_scalars_name = active_point_scalars_name
@@ -2365,6 +2373,10 @@ class DataObjectFilters:
             :attr:`~pyvista.CellType.TRIANGLE_STRIP` cells. Use
             :meth:`~pyvista.DataObjectFilters.triangulate` `before` applying this filter
             to preserve it.
+
+        .. note::
+            See also the notes at :func:`transform` which is used by this filter
+            under the hood.
 
         Parameters
         ----------

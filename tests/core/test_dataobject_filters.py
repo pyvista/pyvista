@@ -41,6 +41,8 @@ from pyvista.core.filters.data_object import _distinct_cell_types
 from pyvista.core.filters.data_object import _get_cell_quality_measures
 from pyvista.core.filters.data_object import _has_invalid_point_references
 from pyvista.core.utilities._cell_lengths import _cell_edge_lengths
+from pyvista.core.utilities._reflection import _MIRROR_AXES
+from pyvista.core.utilities._reflection import _MIRROR_SIGNS
 from pyvista.core.utilities.cell_quality import _CellQualityLiteral
 from pyvista.core.utilities.helpers import _NORMALS
 from pyvista.core.utilities.helpers import generate_plane
@@ -2531,6 +2533,12 @@ def test_transform_mesh(datasets, num_cell_arrays, num_point_data):
             )
 
 
+def _keeps_point_order(mesh):
+    """Return whether a reflection leaves the order of a mesh's points unchanged."""
+    # A structured mesh reorders its points with its index axes
+    return not isinstance(mesh, (pv.ImageData, pv.RectilinearGrid, pv.StructuredGrid))
+
+
 def _matching_orders(actual_points, expected_points):
     """Return the orders which sort two matching point sets the same way."""
     return np.lexsort(np.round(actual_points, 8).T), np.lexsort(np.round(expected_points, 8).T)
@@ -2564,10 +2572,10 @@ def test_transform_mesh_and_vectors(datasets, num_cell_arrays, num_point_data):
 
         scale = (sx, sy, sz)
         expected_points = dataset.points * scale
-        # A rectilinear grid reverses the axes a negative scale would make descend, so
-        # match the points of both meshes before comparing their arrays
+        # A grid reverses the axes a negative scale would make descend, so match the
+        # points of both meshes before comparing their arrays
         order, expected_order = _matching_orders(transformed.points, expected_points)
-        if not isinstance(dataset, pv.RectilinearGrid):
+        if _keeps_point_order(dataset):
             assert np.array_equal(order, expected_order)
         assert np.allclose(transformed.points[order], expected_points[expected_order])
 
@@ -2990,7 +2998,7 @@ def test_reflect_mesh_about_point(datasets):
         assert reflected.n_points == dataset.n_points
         expected_points = dataset.points * (-1, 1, 1) + (2 * x_plane, 0, 0)
         order, expected_order = _matching_orders(reflected.points, expected_points)
-        if not isinstance(dataset, pv.RectilinearGrid):
+        if _keeps_point_order(dataset):
             assert np.array_equal(order, expected_order)
         assert np.allclose(reflected.points[order], expected_points[expected_order])
 
@@ -3024,7 +3032,7 @@ def test_reflect_mesh_with_vectors(datasets):
         reflection = (-1, 1, 1)
         expected_points = dataset.points * reflection
         order, expected_order = _matching_orders(reflected.points, expected_points)
-        if not isinstance(dataset, pv.RectilinearGrid):
+        if _keeps_point_order(dataset):
             assert np.array_equal(order, expected_order)
         assert np.allclose(reflected.points[order], expected_points[expected_order])
 
@@ -3067,8 +3075,12 @@ def test_reflect_inplace(dataset):
     dataset.reflect((1, 0, 0), inplace=True, progress_bar=True)
     assert dataset.n_cells == orig.n_cells
     assert dataset.n_points == orig.n_points
-    assert np.allclose(dataset.points[:, 0], -orig.points[:, 0])
-    assert np.allclose(dataset.points[:, 1:], orig.points[:, 1:])
+    # A structured grid reverses an index axis, so match the points of both meshes
+    expected_points = orig.points * (-1, 1, 1)
+    order, expected_order = _matching_orders(dataset.points, expected_points)
+    if _keeps_point_order(dataset):
+        assert np.array_equal(order, expected_order)
+    assert np.allclose(dataset.points[order], expected_points[expected_order])
 
 
 def _quad_sphere():
@@ -3242,6 +3254,333 @@ def test_rotate_commutes_with_cast_to_voxels(source, rotate, dimensions):
     rotated_then_cast.validate_mesh(action='error')
     cast_then_rotated.validate_mesh(action='error')
     assert _cells_and_points(rotated_then_cast) == _cells_and_points(cast_then_rotated)
+
+
+def _image_with_ids(dimensions, offset=(0, 0, 0)):
+    """Return an image with point and cell ids."""
+    image = pv.ImageData(dimensions=dimensions, spacing=(1, 2, 3), origin=(1, 2, 3), offset=offset)
+    image.point_data['ids'] = np.arange(image.n_points)
+    image.cell_data['ids'] = np.arange(image.n_cells)
+    return image
+
+
+def _image_3d():
+    """Return a 3D image with point and cell ids."""
+    return _image_with_ids((2, 3, 4))
+
+
+def _image_2d():
+    """Return a 2D image with point and cell ids."""
+    return _image_with_ids((2, 3, 1))
+
+
+def _image_xz():
+    """Return an image that is flat along y, with point and cell ids."""
+    return _image_with_ids((2, 1, 4))
+
+
+def _image_yz():
+    """Return an image that is flat along x, with point and cell ids."""
+    return _image_with_ids((1, 3, 4))
+
+
+def _image_with_offset():
+    """Return a 3D image with an offset, with the points of the image without one."""
+    offset = (3, -2, 5)
+    image = _image_with_ids((2, 3, 4), offset=offset)
+    image.origin = np.array(image.origin) - np.array(offset) * image.spacing
+    return image
+
+
+def _sheared(image):
+    """Return an image as a structured grid whose index axes do not lie along the axes."""
+    grid = image.cast_to_structured_grid()
+    grid.points[:, 0] += 0.5 * grid.points[:, 1]
+    return grid
+
+
+def _structured_grid_3d():
+    """Return a sheared 3D structured grid with point and cell ids."""
+    return _sheared(_image_3d())
+
+
+def _structured_grid_2d():
+    """Return a sheared 2D structured grid with point and cell ids."""
+    return _sheared(_image_2d())
+
+
+def _structured_grid_with_offset():
+    """Return a sheared 3D structured grid with an offset, and with point and cell ids."""
+    return _sheared(_image_with_offset())
+
+
+_STRUCTURED_MESHES = [
+    _image_3d,
+    _image_2d,
+    _image_xz,
+    _image_yz,
+    _image_with_offset,
+    _structured_grid_3d,
+    _structured_grid_2d,
+    _structured_grid_with_offset,
+]
+
+
+def _to_quads_or_hexahedra(mesh):
+    """Return a structured mesh as an unstructured grid of quads or hexahedra."""
+    if isinstance(mesh, pv.StructuredGrid):
+        return mesh.cast_to_unstructured_grid()
+    return mesh.to_hexahedra() if mesh.dimensionality == 3 else mesh.to_quads()
+
+
+_REFLECTIONS = {
+    'flip_x': pv.Transform().reflect((1, 0, 0)),
+    'flip_z': pv.Transform().reflect((0, 0, 1)),
+    'swap_xy': pv.Transform().reflect((1, -1, 0)),
+    'diagonal': pv.Transform().reflect((1, 1, 1)),
+    'oblique': pv.Transform().reflect((1, 2, 3)),
+    # Two reorders of the index axes are equally close to the original axes
+    'tied': pv.Transform().reflect((2, 1, 1)),
+    'through_origin': pv.Transform().scale(-1),
+}
+
+
+def _total_normal(quads):
+    """Return the sum of the normals of the quads of a flat mesh."""
+    corners = quads.points[quads.cell_connectivity.reshape(-1, 4)]
+    return np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 1]).sum(axis=0)
+
+
+@pytest.mark.parametrize('inplace', [True, False])
+@pytest.mark.parametrize('reflection', _REFLECTIONS)
+@pytest.mark.parametrize('load', _STRUCTURED_MESHES)
+def test_reflect_structured_commutes_with_cast(load, reflection, inplace):
+    mesh = load()
+    transform = _REFLECTIONS[reflection]
+    cast_then_reflected = _to_quads_or_hexahedra(mesh).transform(transform, inplace=False)
+
+    reflected = mesh.transform(transform, inplace=inplace)
+    reflected_then_cast = _to_quads_or_hexahedra(reflected)
+
+    assert (reflected is mesh) == inplace
+    assert type(reflected) is type(mesh)
+    reflected_then_cast.validate_mesh(action='error')
+    cast_then_reflected.validate_mesh(action='error')
+    assert _cells_and_points(reflected_then_cast) == _cells_and_points(cast_then_reflected)
+    if reflected_then_cast.celltypes[0] == pv.CellType.QUAD:
+        # Validation does not see which way a quad faces
+        assert np.allclose(_total_normal(reflected_then_cast), _total_normal(cast_then_reflected))
+
+
+@pytest.mark.parametrize('reflection', _REFLECTIONS)
+@pytest.mark.parametrize('load', _STRUCTURED_MESHES)
+def test_reflect_structured_twice_restores(load, reflection):
+    mesh = load()
+    transform = _REFLECTIONS[reflection]
+
+    restored = mesh.transform(transform, inplace=False).transform(transform, inplace=False)
+
+    assert restored.dimensions == mesh.dimensions
+    assert restored.offset == mesh.offset
+    assert np.allclose(restored.points, mesh.points)
+    assert np.array_equal(restored.point_data['ids'], mesh.point_data['ids'])
+    assert np.array_equal(restored.cell_data['ids'], mesh.cell_data['ids'])
+
+
+@pytest.mark.parametrize(
+    ('load', 'reflection'),
+    [
+        (_image_3d, 'flip_x'),
+        (_image_3d, 'flip_z'),
+        (_image_3d, 'swap_xy'),
+        (_image_3d, 'through_origin'),
+        (_image_2d, 'flip_x'),
+        (_image_2d, 'swap_xy'),
+    ],
+)
+def test_reflect_image_along_axes_keeps_direction(load, reflection):
+    image = load()
+
+    reflected = image.transform(_REFLECTIONS[reflection], inplace=False)
+
+    assert np.allclose(reflected.direction_matrix, np.eye(3))
+
+
+@pytest.mark.parametrize('flat_direction', [1.0, -1.0])
+@pytest.mark.parametrize('reflection', _REFLECTIONS)
+def test_reflect_flat_image_gives_right_handed_direction(reflection, flat_direction):
+    image = _image_2d()
+    image.direction_matrix = np.diag([1.0, 1.0, flat_direction])
+
+    reflected = image.transform(_REFLECTIONS[reflection], inplace=False)
+
+    assert np.linalg.det(reflected.direction_matrix) > 0
+    expected = image.to_quads().transform(_REFLECTIONS[reflection], inplace=False)
+    assert np.allclose(_total_normal(reflected.to_quads()), _total_normal(expected))
+
+
+def test_mirror_reorders_undo_themselves():
+    axes, signs = _MIRROR_AXES, _MIRROR_SIGNS
+    for sources, sign in zip(axes, signs, strict=True):
+        reorder = np.zeros((3, 3))
+        reorder[sources, range(3)] = sign
+        assert np.array_equal(reorder @ reorder, np.eye(3))
+        assert np.linalg.det(reorder) < 0
+
+
+@pytest.mark.parametrize('reflection', _REFLECTIONS)
+def test_reflect_line_keeps_point_order(reflection):
+    line = pv.ImageData(dimensions=(4, 1, 1)).cast_to_structured_grid()
+
+    reflected = line.transform(_REFLECTIONS[reflection], inplace=False)
+
+    expected = line.cast_to_unstructured_grid().transform(_REFLECTIONS[reflection], inplace=False)
+    assert np.allclose(reflected.points, expected.points)
+
+
+@pytest.mark.parametrize('cast', ['to_hexahedra', 'cast_to_structured_grid'])
+def test_reflect_left_handed_image_gives_right_handed(cast):
+    image = _image_3d()
+    image.direction_matrix = np.diag([1.0, 1.0, -1.0])
+
+    reflected = image.transform(_REFLECTIONS['flip_z'], inplace=False)
+
+    assert np.linalg.det(reflected.direction_matrix) > 0
+    assert np.allclose(reflected.points, image.points * (1, 1, -1))
+    assert np.array_equal(reflected.point_data['ids'], image.point_data['ids'])
+    cast_mesh = getattr(reflected, cast)()
+    cast_mesh.validate_mesh(action='error')
+
+
+def test_reflect_left_handed_structured_grid_keeps_point_order():
+    image = _image_3d()
+    image.direction_matrix = np.diag([1.0, 1.0, -1.0])
+    grid = image.cast_to_structured_grid()
+
+    reflected = grid.transform(_REFLECTIONS['flip_z'], inplace=False)
+
+    assert np.allclose(reflected.points, grid.points * (1, 1, -1))
+    assert reflected.compute_cell_sizes()['Volume'].min() > 0
+
+
+@pytest.mark.parametrize('reflection', _REFLECTIONS)
+def test_reflect_structured_grid_keeps_cells_hidden(reflection):
+    hidden_ids = [0, 4]
+    grid = _structured_grid_3d().hide_cells(hidden_ids)
+
+    reflected = grid.transform(_REFLECTIONS[reflection], inplace=False)
+
+    hidden = reflected.cell_data['vtkGhostType'] != 0
+    assert sorted(reflected.cell_data['ids'][hidden]) == hidden_ids
+
+
+@pytest.mark.parametrize('reflection', _REFLECTIONS)
+@pytest.mark.parametrize('load', [_image_with_offset, _structured_grid_with_offset])
+def test_reflect_structured_keeps_offset(load, reflection):
+    mesh = load()
+
+    reflected = mesh.transform(_REFLECTIONS[reflection], inplace=False)
+
+    assert reflected.offset == mesh.offset
+
+
+@pytest.mark.parametrize('reflection', _REFLECTIONS)
+def test_reflect_closed_structured_grid_keeps_cells_valid(reflection):
+    # The grid closes on itself, so its first and last points around the axis coincide
+    cylinder = pv.CylinderStructured(radius=[1, 2])
+    cylinder.point_data['ids'] = np.arange(cylinder.n_points)
+    cylinder.cell_data['ids'] = np.arange(cylinder.n_cells)
+    cast_then_reflected = cylinder.cast_to_unstructured_grid().transform(
+        _REFLECTIONS[reflection], inplace=False
+    )
+
+    reflected = cylinder.transform(_REFLECTIONS[reflection], inplace=False)
+
+    assert reflected.compute_cell_sizes()['Volume'].min() > 0
+    reflected_then_cast = reflected.cast_to_unstructured_grid()
+    assert _cells_and_points(reflected_then_cast) == _cells_and_points(cast_then_reflected)
+
+
+def test_reflect_coiled_structured_grid_keeps_cells_valid():
+    # Ten turns, so points far apart along the coil lie on opposite sides of its axis
+    angle = np.linspace(0, 20 * np.pi, 400)
+    radius, angle, height = np.meshgrid(
+        np.linspace(1, 2, 3), angle, np.linspace(0, 0.3, 3), indexing='ij'
+    )
+    coil = pv.StructuredGrid(radius * np.cos(angle), radius * np.sin(angle), height + 0.2 * angle)
+    assert coil.compute_cell_sizes()['Volume'].min() > 0
+
+    reflected = coil.flip_x()
+
+    assert reflected.compute_cell_sizes()['Volume'].min() > 0
+
+
+def test_reflect_structured_grid_with_collapsed_axis():
+    # Every cell is a wedge whose first corner lies on the axis the grid is wound around
+    angle, radius, height = np.meshgrid(
+        np.linspace(0, 2 * np.pi, 9), [0.0, 1.0], [0.0, 1.0, 2.0], indexing='ij'
+    )
+    left_handed = pv.StructuredGrid(radius * np.cos(angle), radius * np.sin(angle), height)
+    assert left_handed.compute_cell_sizes()['Volume'].max() < 0
+
+    reflected = left_handed.flip_x()
+
+    assert reflected.compute_cell_sizes()['Volume'].min() > 0
+
+
+@pytest.mark.parametrize('scale', [1e-200, 1e200])
+def test_reflect_left_handed_structured_grid_with_extreme_scale(scale):
+    image = _image_3d()
+    image.direction_matrix = np.diag([1.0, 1.0, -1.0])
+    grid = image.cast_to_structured_grid()
+    grid.points *= scale
+
+    reflected = grid.transform(_REFLECTIONS['flip_z'], inplace=False)
+
+    assert np.allclose(reflected.points / scale, grid.points / scale * (1, 1, -1))
+
+
+def test_reflect_left_handed_image_with_tiny_spacing():
+    image = _image_3d()
+    image.spacing = (1e-200, 1e-200, 1e-200)
+    image.direction_matrix = np.diag([1.0, 1.0, -1.0])
+
+    reflected = image.transform(_REFLECTIONS['flip_z'], inplace=False)
+
+    assert np.allclose(reflected.direction_matrix, np.eye(3))
+    assert np.array_equal(reflected.point_data['ids'], image.point_data['ids'])
+
+
+def test_reflect_image_with_tiny_spacing():
+    image = pv.ImageData(dimensions=(2, 3, 4), spacing=(1e-200, 1e-200, 1e-200))
+
+    reflected = image.flip_x()
+
+    assert reflected.dimensions == image.dimensions
+    assert np.allclose(reflected.direction_matrix, np.eye(3))
+
+
+def test_reflect_structured_empty():
+    assert pv.StructuredGrid().flip_x().n_points == 0
+    assert pv.ImageData().flip_x().n_points == 0
+
+
+@pytest.mark.parametrize('reflection', _REFLECTIONS)
+def test_reflect_structured_grid_reorders_like_image(reflection):
+    image = _image_3d()
+
+    reflected = image.cast_to_structured_grid().transform(_REFLECTIONS[reflection], inplace=False)
+
+    reflected_image = image.transform(_REFLECTIONS[reflection], inplace=False)
+    assert reflected.dimensions == reflected_image.dimensions
+    assert np.allclose(reflected.points, reflected_image.points)
+
+
+@pytest.mark.parametrize('reflection', ['flip_x', 'flip_z', 'through_origin'])
+def test_reflect_image_along_axes_has_no_negative_zero(reflection):
+    reflected = _image_3d().transform(_REFLECTIONS[reflection], inplace=False)
+
+    assert not np.signbit(reflected.direction_matrix).any()
 
 
 def _assert_corners_ascend(mesh):
