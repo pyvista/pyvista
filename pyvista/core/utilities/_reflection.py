@@ -75,6 +75,9 @@ _RESTORED_TYPES = (*_UNORDERED_TYPES, *_AXIS_ALIGNED_TYPES)
 # Size of a matrix component, relative to the largest of its axis, below which it is rounding
 _AXIS_RTOL = float(np.finfo(np.float32).eps)
 
+# Largest difference between the scores of two reorders that count as equally close
+_TIE_ATOL = 1e-8
+
 
 def _axis_images(matrix: NDArray[np.float64]) -> NDArray[np.bool_]:
     """Return which axes the transformation maps each axis onto, ignoring rounding error."""
@@ -255,10 +258,10 @@ def _mirror_reorder(
     kept = np.flatnonzero(flat)
     scores[np.any((axes[:, kept] != kept) | (signs[:, kept] < 0), axis=1)] = -np.inf
     # Scores within rounding error of the best tie
-    tied = scores >= scores.max() - 1e-8
+    tied = scores >= scores.max() - _TIE_ATOL
     # A tie goes to the reorder whose axes point furthest along the coordinate axes
     scores = np.where(tied, (signs * units[np.arange(3), axes]).sum(axis=1), -np.inf)
-    choice = np.argmax(scores >= scores.max() - 1e-8)
+    choice = np.argmax(scores >= scores.max() - _TIE_ATOL)
     return axes[choice], signs[choice]
 
 
@@ -317,28 +320,39 @@ def _reorder_structured_arrays(
 
 
 def _mirrored_axes(
-    output: ImageData | StructuredGrid,
     frame: NDArray[np.float64],
     matrix: NDArray[np.float64],
-) -> tuple[NDArray[np.intp], NDArray[np.float64], list[int]] | None:
-    """Return the reorder of a reflected mesh's index axes that keeps it valid, and its extent.
+    dimensions: tuple[int, int, int],
+    *,
+    right_handed: bool,
+) -> tuple[NDArray[np.intp], NDArray[np.float64]] | None:
+    """Return the reorder of a reflected mesh's index axes that keeps it valid.
 
     The columns of ``frame`` are the directions of the reflected index axes. Nothing is
     returned for a mesh that needs no reorder.
     """
-    dimensions = np.array(output.dimensions)
-    flat = dimensions == 1
-    with np.errstate(over='ignore', invalid='ignore'):
-        right_handed = np.linalg.det(frame) > 1e-8 * np.linalg.norm(frame, axis=0).prod()
+    flat = np.array(dimensions) == 1
     # A line has no orientation, and a mesh that was left-handed is right-handed once reflected
     if np.count_nonzero(flat) > 1 or (right_handed and not flat.any()):
         return None
     axes, signs = _mirror_reorder(frame, matrix, flat)
-    if flat.any() and np.linalg.det(frame[:, axes] * signs) < 0:
-        # Reversing the flat axis of an image makes its direction matrix right-handed
-        signs = np.where(flat, -1.0, signs)
-    offset = _reorder_offset(output.offset, output.dimensions, axes=axes, signs=signs)
-    return axes, signs, _extent_from(offset, dimensions[axes])
+    with np.errstate(over='ignore', invalid='ignore'):
+        if flat.any() and np.linalg.det(frame[:, axes] * signs) < 0:
+            # Reversing the flat axis of an image makes its direction matrix right-handed
+            signs = np.where(flat, -1.0, signs)
+    return axes, signs
+
+
+def _has_right_handed_cells(block: NDArray[np.float64]) -> bool:
+    """Return whether the cells of a block of points ordered ``(k, j, i)`` are right-handed."""
+    # A coarse lattice of the points has cells with the same orientation
+    samples = [np.unique(np.linspace(0, size - 1, 17).astype(int)) for size in block.shape[:3]]
+    coarse = block[np.ix_(*samples)]
+    corner = coarse[:-1, :-1, :-1]
+    i_edge = coarse[:-1, :-1, 1:] - corner
+    j_edge = coarse[:-1, 1:, :-1] - corner
+    k_edge = coarse[1:, :-1, :-1] - corner
+    return bool(np.einsum('...i,...i', np.cross(i_edge, j_edge), k_edge).sum() > 0)
 
 
 def _mirror_structured(output: ImageData | StructuredGrid, matrix: NDArray[np.float64]) -> None:
@@ -348,6 +362,8 @@ def _mirror_structured(output: ImageData | StructuredGrid, matrix: NDArray[np.fl
     dimensions = output.dimensions
     if isinstance(output, pv.ImageData):
         frame = output.index_to_physical_matrix[:3, :3]
+        with np.errstate(over='ignore', invalid='ignore'):
+            right_handed = bool(np.linalg.det(frame) > 0)
     else:
         # The mean direction from the first to the last points along each index axis
         block = np.asarray(output.points).reshape(*dimensions[::-1], 3)
@@ -355,16 +371,25 @@ def _mirror_structured(output: ImageData | StructuredGrid, matrix: NDArray[np.fl
         for axis in range(3):
             span = np.take(block, -1, axis=2 - axis) - np.take(block, 0, axis=2 - axis)
             frame[:, axis] = span.reshape(-1, 3).mean(axis=0)
-    reorder = _mirrored_axes(output, frame, matrix)
+        # A grid that closes on itself has no span, so its cells give its handedness
+        right_handed = min(dimensions) > 1 and _has_right_handed_cells(block)
+    reorder = _mirrored_axes(frame, matrix, dimensions, right_handed=right_handed)
     if reorder is None:
         return
-    axes, signs, extent = reorder
+    axes, signs = reorder
+    offset = np.array(output.offset)
+    sizes = np.array(dimensions)[axes]
+    extent = _extent_from(offset, sizes)
     if isinstance(output, pv.ImageData):
-        # Each index axis takes the spacing and direction of its source, which keeps the origin
+        # The offset is kept, so the origin moves to where the reordered index zero lies
+        first = np.where(signs > 0, offset[axes] - offset, offset[axes] + sizes - 1 + offset)
+        origin = np.array(output.origin) + frame[:, axes] @ first
+        # Each index axis takes the spacing and direction of its source
         spacing = np.array(output.spacing)[axes]
         # Adding zero turns a negative zero into zero
         direction = output.direction_matrix[:, axes] * signs + 0.0
         output.extent = extent
+        output.origin = origin
         output.spacing = spacing
         output.direction_matrix = direction
     else:
