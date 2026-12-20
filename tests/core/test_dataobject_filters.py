@@ -3281,8 +3281,11 @@ def _image_yz():
 
 
 def _image_with_offset():
-    """Return a 3D image with an offset, and with point and cell ids."""
-    return _image_with_ids((2, 3, 4), offset=(3, -2, 5))
+    """Return a 3D image with an offset, with the points of the image without one."""
+    offset = (3, -2, 5)
+    image = _image_with_ids((2, 3, 4), offset=offset)
+    image.origin = np.array(image.origin) - np.array(offset) * image.spacing
+    return image
 
 
 def _sheared(image):
