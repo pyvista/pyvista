@@ -3078,6 +3078,8 @@ def test_reflect_inplace(dataset):
     # A structured grid reverses an index axis, so match the points of both meshes
     expected_points = orig.points * (-1, 1, 1)
     order, expected_order = _matching_orders(dataset.points, expected_points)
+    if _keeps_point_order(dataset):
+        assert np.array_equal(order, expected_order)
     assert np.allclose(dataset.points[order], expected_points[expected_order])
 
 
@@ -3453,6 +3455,44 @@ def test_reflect_structured_empty():
     assert pv.StructuredGrid().flip_x().n_points == 0
     assert pv.ExplicitStructuredGrid().flip_x().n_points == 0
     assert pv.ImageData().flip_x().n_points == 0
+
+
+def test_reflect_explicit_structured_without_cells():
+    grid = pv.ExplicitStructuredGrid()
+    grid.points = pv.ImageData(dimensions=(2, 2, 2)).points
+
+    reflected = grid.transform(_REFLECTIONS['flip_x'], inplace=False)
+
+    assert np.allclose(reflected.points, grid.points * (-1, 1, 1))
+
+
+@pytest.mark.parametrize('reflection', _REFLECTIONS)
+def test_reflect_structured_grid_reorders_like_image(reflection):
+    image = _image_3d()
+
+    reflected = image.cast_to_structured_grid().transform(_REFLECTIONS[reflection], inplace=False)
+
+    reflected_image = image.transform(_REFLECTIONS[reflection], inplace=False)
+    assert reflected.dimensions == reflected_image.dimensions
+    assert np.allclose(reflected.points, reflected_image.points)
+
+
+@pytest.mark.parametrize('reflection', ['flip_x', 'flip_z', 'through_origin'])
+def test_reflect_turned_structured_grid_keeps_dimensions(reflection):
+    # Turned so that its index axes are not the closest ones to the coordinate axes
+    grid = _image_3d().cast_to_structured_grid().rotate_z(90)
+
+    reflected = grid.transform(_REFLECTIONS[reflection], inplace=False)
+
+    assert reflected.dimensions == grid.dimensions
+    reflected.cast_to_unstructured_grid().validate_mesh(action='error')
+
+
+@pytest.mark.parametrize('reflection', ['flip_x', 'flip_z', 'through_origin'])
+def test_reflect_image_along_axes_has_no_negative_zero(reflection):
+    reflected = _image_3d().transform(_REFLECTIONS[reflection], inplace=False)
+
+    assert not np.signbit(reflected.direction_matrix).any()
 
 
 def _assert_corners_ascend(mesh):

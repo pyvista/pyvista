@@ -326,15 +326,13 @@ def _mirror_structured(
     if isinstance(output, pv.ImageData):
         # Each index axis takes the spacing and direction of its source, which keeps the origin
         spacing = np.array(output.spacing)[axes]
-        direction = output.direction_matrix[:, axes] * signs
+        # Adding zero turns a negative zero into zero
+        direction = output.direction_matrix[:, axes] * signs + 0.0
         output.extent = extent
         output.spacing = spacing
         output.direction_matrix = direction
     else:
-        # A copy, since reversing every axis gives a view of the points it replaces
-        points = _reorder_block(
-            block.reshape(-1, 3), np.array(dimensions), axes=axes, signs=signs
-        ).copy()
+        points = _reorder_block(block.reshape(-1, 3), np.array(dimensions), axes=axes, signs=signs)
         output.extent = extent
         output.points = points
     _reorder_structured_arrays(output, dimensions, axes=axes, signs=signs)
@@ -350,9 +348,9 @@ def _mirror_explicit_cells(output: ExplicitStructuredGrid, matrix: NDArray[np.fl
     """Reorder the cells of a reflected explicit structured grid to keep them valid."""
     if output.n_cells == 0:
         return
-    # PyVista has no accessor for the cells of an explicit structured grid
-    connectivity = _vtk.vtk_to_numpy(output.GetCells().GetConnectivityArray())
-    hexahedra = connectivity.reshape(-1, 8)
+    from pyvista.core.cell import _get_connectivity_array  # noqa: PLC0415
+
+    hexahedra = _get_connectivity_array(output.GetCells()).reshape(-1, 8)
     # The mean edge of the cells along each of their axes
     corners = np.asarray(output.points)[hexahedra].mean(axis=0)
     frame = corners.T @ np.where(_HEXAHEDRON_CORNERS == 1, 1, -1)
