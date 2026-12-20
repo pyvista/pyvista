@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import functools
-import itertools
 from typing import TYPE_CHECKING
 from typing import Any
 
@@ -219,22 +217,33 @@ def _mirror_cells(mesh: DataSet) -> DataSet:
     return mesh
 
 
-@functools.cache
-def _mirror_reorders() -> tuple[NDArray[np.intp], NDArray[np.float64]]:
-    """Return the source axes and signs of each reorder of three axes that mirrors them."""
-    axes, signs = [], []
-    for sources in itertools.permutations(range(3)):
-        for sign in itertools.product((1.0, -1.0), repeat=3):
-            reorder = np.zeros((3, 3))
-            reorder[sources, range(3)] = sign
-            # Only a reorder that undoes itself can be undone by a second reflection
-            if np.array_equal(reorder, reorder.T) and np.linalg.det(reorder) < 0:
-                axes.append(sources)
-                signs.append(sign)
-    return np.array(axes), np.array(signs)
+# The source axes and signs of each reorder of three axes that mirrors them and undoes itself
+_MIRROR_AXES = np.array([(0, 1, 2)] * 4 + [(0, 2, 1)] * 2 + [(1, 0, 2)] * 2 + [(2, 1, 0)] * 2)
+_MIRROR_SIGNS = np.array(
+    [
+        (1.0, 1.0, -1.0),
+        (1.0, -1.0, 1.0),
+        (-1.0, 1.0, 1.0),
+        (-1.0, -1.0, -1.0),
+        (1.0, 1.0, 1.0),
+        (1.0, -1.0, -1.0),
+        (1.0, 1.0, 1.0),
+        (-1.0, -1.0, 1.0),
+        (1.0, 1.0, 1.0),
+        (-1.0, 1.0, -1.0),
+    ]
+)
 
 
-def _mirror_reorder(
+def _unit_columns(vectors: NDArray[np.float64]) -> NDArray[np.float64]:
+    """Return the columns of an array as unit vectors, or zero for a column without length."""
+    with np.errstate(invalid='ignore', divide='ignore', over='ignore'):
+        # Scaling by the largest component first keeps the length within range
+        scaled = vectors / np.abs(vectors).max(axis=0)
+        return np.nan_to_num(scaled / np.linalg.norm(scaled, axis=0), posinf=0.0, neginf=0.0)
+
+
+def _closest_mirror(
     frame: NDArray[np.float64], matrix: NDArray[np.float64], flat: NDArray[np.bool_]
 ) -> tuple[NDArray[np.intp], NDArray[np.float64]]:
     """Return the source and sign of each index axis that mirror a reflected mesh's axes.
@@ -243,14 +252,10 @@ def _mirror_reorder(
     marks those with a single point. New axis ``i`` is axis ``axes[i]`` times ``signs[i]``,
     chosen to stay closest to the original axes.
     """
-    original = np.linalg.inv(matrix[:3, :3]) @ frame
-    with np.errstate(invalid='ignore', divide='ignore', over='ignore'):
-        # An axis without length has no direction
-        original_units, units = (
-            np.nan_to_num(vectors / np.linalg.norm(vectors, axis=0))
-            for vectors in (original, frame)
-        )
-    axes, signs = _mirror_reorders()
+    units = _unit_columns(frame)
+    with np.errstate(invalid='ignore', over='ignore'):
+        original_units = _unit_columns(np.linalg.inv(matrix[:3, :3]) @ units)
+    axes, signs = _MIRROR_AXES, _MIRROR_SIGNS
     # Entry (i, j) is how far reflected axis j points along original axis i
     alignment = original_units.T @ units
     scores = (signs * alignment[np.arange(3), axes]).sum(axis=1)
@@ -335,23 +340,21 @@ def _mirrored_axes(
     # A line has no orientation, and a mesh that was left-handed is right-handed once reflected
     if np.count_nonzero(flat) > 1 or (right_handed and not flat.any()):
         return None
-    axes, signs = _mirror_reorder(frame, matrix, flat)
-    with np.errstate(over='ignore', invalid='ignore'):
-        if flat.any() and np.linalg.det(frame[:, axes] * signs) < 0:
-            # Reversing the flat axis of an image makes its direction matrix right-handed
-            signs = np.where(flat, -1.0, signs)
+    axes, signs = _closest_mirror(frame, matrix, flat)
+    if flat.any() and np.linalg.det(_unit_columns(frame)[:, axes] * signs) < 0:
+        # Reversing the flat axis of an image makes its direction matrix right-handed
+        signs = np.where(flat, -1.0, signs)
     return axes, signs
 
 
 def _has_right_handed_cells(block: NDArray[np.float64]) -> bool:
     """Return whether the cells of a block of points ordered ``(k, j, i)`` are right-handed."""
-    # A coarse lattice of the points has cells with the same orientation
-    samples = [np.unique(np.linspace(0, size - 1, 17).astype(int)) for size in block.shape[:3]]
-    coarse = block[np.ix_(*samples)]
-    corner = coarse[:-1, :-1, :-1]
-    i_edge = coarse[:-1, :-1, 1:] - corner
-    j_edge = coarse[:-1, 1:, :-1] - corner
-    k_edge = coarse[1:, :-1, :-1] - corner
+    # The first corner of a sample of the cells, and the edges from it along each index axis
+    k, j, i = (np.unique(np.linspace(0, size - 2, 16).astype(int)) for size in block.shape[:3])
+    corner = block[np.ix_(k, j, i)]
+    i_edge = block[np.ix_(k, j, i + 1)] - corner
+    j_edge = block[np.ix_(k, j + 1, i)] - corner
+    k_edge = block[np.ix_(k + 1, j, i)] - corner
     return bool(np.einsum('...i,...i', np.cross(i_edge, j_edge), k_edge).sum() > 0)
 
 
@@ -362,8 +365,7 @@ def _mirror_structured(output: ImageData | StructuredGrid, matrix: NDArray[np.fl
     dimensions = output.dimensions
     if isinstance(output, pv.ImageData):
         frame = output.index_to_physical_matrix[:3, :3]
-        with np.errstate(over='ignore', invalid='ignore'):
-            right_handed = bool(np.linalg.det(frame) > 0)
+        right_handed = bool(np.linalg.det(_unit_columns(frame)) > 0)
     else:
         # The mean direction from the first to the last points along each index axis
         block = np.asarray(output.points).reshape(*dimensions[::-1], 3)

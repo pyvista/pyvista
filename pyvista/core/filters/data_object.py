@@ -2140,7 +2140,10 @@ class DataObjectFilters:
             reflection reverses or swaps index axes of an :class:`~pyvista.ImageData` or
             :class:`~pyvista.StructuredGrid` so its cells stay valid. In both cases the
             :attr:`~pyvista.core._structured_data._StructuredDataMixin.dimensions` may be
-            permuted, and the points and arrays are ordered to match.
+            permuted, and the points and arrays are ordered to match. The
+            :attr:`~pyvista.core._structured_data._StructuredDataMixin.offset` of a
+            :class:`~pyvista.RectilinearGrid` is reordered with its axes, and that of an
+            :class:`~pyvista.ImageData` or :class:`~pyvista.StructuredGrid` is unchanged.
 
         .. versionchanged:: 0.50
             Transforming :attr:`~pyvista.CellType.VOXEL` or :attr:`~pyvista.CellType.PIXEL`

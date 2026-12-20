@@ -41,7 +41,8 @@ from pyvista.core.filters.data_object import _distinct_cell_types
 from pyvista.core.filters.data_object import _get_cell_quality_measures
 from pyvista.core.filters.data_object import _has_invalid_point_references
 from pyvista.core.utilities._cell_lengths import _cell_edge_lengths
-from pyvista.core.utilities._reflection import _mirror_reorders
+from pyvista.core.utilities._reflection import _MIRROR_AXES
+from pyvista.core.utilities._reflection import _MIRROR_SIGNS
 from pyvista.core.utilities.cell_quality import _CellQualityLiteral
 from pyvista.core.utilities.helpers import _NORMALS
 from pyvista.core.utilities.helpers import generate_plane
@@ -3412,7 +3413,7 @@ def test_reflect_flat_image_gives_right_handed_direction(reflection, flat_direct
 
 
 def test_mirror_reorders_undo_themselves():
-    axes, signs = _mirror_reorders()
+    axes, signs = _MIRROR_AXES, _MIRROR_SIGNS
     for sources, sign in zip(axes, signs, strict=True):
         reorder = np.zeros((3, 3))
         reorder[sources, range(3)] = sign
@@ -3491,6 +3492,29 @@ def test_reflect_closed_structured_grid_keeps_cells_valid(reflection):
     assert reflected.compute_cell_sizes()['Volume'].min() > 0
     reflected_then_cast = reflected.cast_to_unstructured_grid()
     assert _cells_and_points(reflected_then_cast) == _cells_and_points(cast_then_reflected)
+
+
+def test_reflect_coiled_structured_grid_keeps_cells_valid():
+    # Ten turns, so points far apart along the coil lie on opposite sides of its axis
+    angle = np.linspace(0, 20 * np.pi, 400)
+    radius, angle, height = np.meshgrid(
+        np.linspace(1, 2, 3), angle, np.linspace(0, 0.3, 3), indexing='ij'
+    )
+    coil = pv.StructuredGrid(radius * np.cos(angle), radius * np.sin(angle), height + 0.2 * angle)
+    assert coil.compute_cell_sizes()['Volume'].min() > 0
+
+    reflected = coil.flip_x()
+
+    assert reflected.compute_cell_sizes()['Volume'].min() > 0
+
+
+def test_reflect_image_with_tiny_spacing():
+    image = pv.ImageData(dimensions=(2, 3, 4), spacing=(1e-200, 1e-200, 1e-200))
+
+    reflected = image.flip_x()
+
+    assert reflected.dimensions == image.dimensions
+    assert np.allclose(reflected.direction_matrix, np.eye(3))
 
 
 def test_reflect_structured_empty():
