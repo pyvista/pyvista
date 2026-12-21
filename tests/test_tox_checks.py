@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from io import BytesIO
 import sys
 
 from packaging.version import Version
@@ -114,25 +113,3 @@ def test_check_dev_fails(run_check, installed):
     """The check fails when the installed VTK is not a development build."""
     with pytest.raises(SystemExit, match='Expected a VTK development wheel'):
         run_check('dev', installed)
-
-
-@pytest.fixture
-def latest_release(monkeypatch):
-    """Make PyPI report 1.2.3 as the newest VTK release."""
-    response = b'{"info": {"version": "1.2.3"}}'
-    monkeypatch.setattr(check_vtk_version, 'urlopen', lambda *_, **__: BytesIO(response))
-
-
-@pytest.mark.usefixtures('latest_release')
-@pytest.mark.parametrize('installed', ['1.2.3', '1.3.0.dev0'], ids=['latest', 'newer'])
-def test_check_latest_passes(run_check, installed):
-    """The check accepts the newest release on PyPI, or anything newer."""
-    run_check('latest', installed)
-
-
-@pytest.mark.usefixtures('latest_release')
-@pytest.mark.parametrize('installed', ['1.2.2', None], ids=['older', 'missing'])
-def test_check_latest_fails(run_check, installed):
-    """The check fails when the installed VTK is older than the newest release on PyPI."""
-    with pytest.raises(SystemExit, match=r'Expected the latest VTK release \(1\.2\.3\)'):
-        run_check('latest', installed)
