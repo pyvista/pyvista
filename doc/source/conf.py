@@ -299,6 +299,8 @@ sphinx_examples_as_code_conf = {
     'dependencies': {'jupyter': ['pyvista[jupyter]'], 'marimo': ['pyvista[marimo]']},
     # Replace sphinx-gallery's own per-example downloads with Python, Jupyter and marimo ones
     'gallery_downloads': True,
+    # Start each download with its dependencies and a uv command that runs it
+    'script_metadata': True,
 }
 # Copy each gallery download to gallery/<format>/examples/<section>/ for MyBinder
 sphinx_examples_as_code_conf['export_dir'] = '../_build/examples-as-code'

@@ -8,6 +8,7 @@ Extract thin planar slices from a volume.
 
 """
 
+import colorcet
 import matplotlib.pyplot as plt
 import numpy as np
 
