@@ -85,7 +85,7 @@ class Grid(_StructuredDataMixin, DataSet):
 
         .. note::
 
-            The points, cells and arrays of the output may be ordered differently from
+            The points, cells, and arrays of the output may be ordered differently from
             the input for a mirrored mesh: an :class:`~pyvista.ImageData` whose
             :attr:`~pyvista.ImageData.direction_matrix` has a negative determinant, or a
             :class:`~pyvista.RectilinearGrid` with descending coordinates. One index axis
@@ -571,7 +571,7 @@ class RectilinearGrid(Grid, RectilinearGridFilters, _vtk.vtkRectilinearGrid):
             :meth:`~pyvista.DataSet.cast_to_unstructured_grid` instead.
 
             A 3D grid with descending coordinates may have one index axis reversed to keep
-            its cells valid, so the points, cells and arrays of the output may be ordered
+            its cells valid, so the points, cells, and arrays of the output may be ordered
             differently from the input, and from the output of
             :meth:`~pyvista.DataSet.cast_to_unstructured_grid`.
 
@@ -1078,9 +1078,9 @@ class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):
             for 3D inputs. To preserve cell type, use
             :meth:`~pyvista.DataSet.cast_to_unstructured_grid` instead.
 
-            A 3D image whose :attr:`direction_matrix` has a negative determinant, i.e. one
-            that mirrors the image, has one index axis reversed to keep its cells valid, so
-            the points, cells and arrays of the output may be ordered differently from the
+            A 3D image whose :attr:`direction_matrix` has a negative determinant, that is,
+            one that mirrors the image, has one index axis reversed to keep its cells valid, so
+            the points, cells, and arrays of the output may be ordered differently from the
             input, and from the output of
             :meth:`~pyvista.DataSet.cast_to_unstructured_grid`.
 
