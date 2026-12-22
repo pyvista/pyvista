@@ -7,6 +7,7 @@ from typing import Never
 from type_assert import assert_types
 
 import pyvista as pv
+from tests.typing.meshes import multiblock_pointset
 from tests.typing.meshes import pointset
 
 
@@ -31,3 +32,4 @@ assert_types(multiblock().slice_along_axis(n=2), pv.MultiBlock)
 
 # A point cloud cannot be reduced to a surface
 assert_types(pointset().slice_along_axis(n=2), Never)
+assert_types(multiblock_pointset().slice_along_axis(n=2), Never)

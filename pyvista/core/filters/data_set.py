@@ -3304,18 +3304,13 @@ class DataSetFilters(DataObjectFilters):
         >>> edges.plot(line_width=5, color='k')
 
         """
-        # Cell-wise operations fail for a point cloud, so use its vertex cells
-        if isinstance(self, pv.PointSet):
-            return self.cast_to_polydata(deep=False).delaunay_3d(
-                alpha=alpha, tol=tol, offset=offset, progress_bar=progress_bar
-            )
         alg = _vtk.vtkDelaunay3D()
         alg.SetInputData(self.cast_to_unstructured_grid() if isinstance(self, pv.Grid) else self)
         alg.SetAlpha(alpha)
         alg.SetTolerance(tol)
         alg.SetOffset(offset)
         _update_alg(alg, progress_bar=progress_bar, message='Computing 3D Triangulation')
-        return _get_output(alg, output_type=pv.UnstructuredGrid)
+        return _get_output(alg, output_type=pv.UnstructuredGrid, keep_pointset=False)
 
     def select_enclosed_points(  # type: ignore[misc]
         self: _DataSetType,
