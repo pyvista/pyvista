@@ -6439,6 +6439,14 @@ class DataSetFilters(DataObjectFilters):
         )
         return surf.point_data['vtkOriginalPointIds']
 
+    # fmt: off
+    # ruff: disable[E501]
+    @overload  # PointSet, which raises
+    def extract_feature_edges(self: PointSet, feature_angle: float = ..., *, boundary_edges: bool = ..., non_manifold_edges: bool = ..., feature_edges: bool = ..., manifold_edges: bool = ..., clear_data: bool = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    @overload  # DataSet
+    def extract_feature_edges(self: DataSet, feature_angle: float = ..., *, boundary_edges: bool = ..., non_manifold_edges: bool = ..., feature_edges: bool = ..., manifold_edges: bool = ..., clear_data: bool = ..., progress_bar: bool = ...) -> PolyData: ...  # type: ignore[misc]
+    # ruff: enable[E501]
+    # fmt: on
     def extract_feature_edges(  # type: ignore[misc]
         self: _DataSetType,
         feature_angle: float = 30.0,
@@ -6505,6 +6513,7 @@ class DataSetFilters(DataObjectFilters):
         >>> feat_edges.plot(line_width=10)
 
         """
+        _raise_if_pointset(self)
         dataset: DataSet = self
         if not isinstance(dataset, _vtk.vtkPolyData):
             dataset = DataObjectFilters.extract_surface(

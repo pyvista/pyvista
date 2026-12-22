@@ -10,6 +10,7 @@ import pyvista as pv
 from tests.typing.meshes import explicit_structured
 from tests.typing.meshes import image
 from tests.typing.meshes import multiblock
+from tests.typing.meshes import multiblock_optional_pointset
 from tests.typing.meshes import multiblock_pointset
 from tests.typing.meshes import multiblock_poly
 from tests.typing.meshes import pointset
@@ -32,3 +33,4 @@ assert_types(multiblock_poly().compute_cell_sizes(), pv.MultiBlock[pv.PolyData])
 
 assert_types(pointset().compute_cell_sizes(), Never)
 assert_types(multiblock_pointset().compute_cell_sizes(), Never)
+assert_types(multiblock_optional_pointset().compute_cell_sizes(), Never)

@@ -258,7 +258,7 @@ class PointSet(_PointSetBase, _vtk.vtkPointSet):
     geometry. This class is useful for improving the performance of filters on
     point clouds, but not plotting.
 
-    A point set has no cells, so filters that need cells or reduce the
+    A point set has no cells. Many filters that need cells or reduce the
     dimension of the data raise
     :class:`~pyvista.core.errors.PointSetNotSupported`.
 

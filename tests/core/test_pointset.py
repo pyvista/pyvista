@@ -390,6 +390,9 @@ def test_raise_unsupported(pointset):
         pointset.surface_indices()
 
     with pytest.raises(PointSetCellOperationError):
+        pointset.extract_feature_edges()
+
+    with pytest.raises(PointSetCellOperationError):
         pointset.compute_boundary_mesh_quality()
 
     with pytest.raises(PointSetCellOperationError):

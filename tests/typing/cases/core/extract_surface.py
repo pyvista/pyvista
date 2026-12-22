@@ -9,6 +9,7 @@ from type_assert import assert_types
 import pyvista as pv
 from tests.typing.meshes import explicit_structured
 from tests.typing.meshes import image
+from tests.typing.meshes import multiblock_optional_pointset
 from tests.typing.meshes import multiblock_pointset
 from tests.typing.meshes import pointset
 from tests.typing.meshes import poly
@@ -26,3 +27,4 @@ assert_types(explicit_structured().extract_surface(algorithm='dataset_surface'),
 
 assert_types(pointset().extract_surface(algorithm='dataset_surface'), Never)
 assert_types(multiblock_pointset().extract_surface(algorithm='dataset_surface'), Never)
+assert_types(multiblock_optional_pointset().extract_surface(algorithm='dataset_surface'), Never)
