@@ -1813,6 +1813,7 @@ class DataObjectFilters:
         --------
         Load a mesh with invalid cells.
 
+        >>> import colorcet
         >>> import numpy as np
         >>> import pyvista as pv
         >>> from pyvista import examples

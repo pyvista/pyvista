@@ -12,9 +12,10 @@ Plot with ``pyvista`` interactively within a `Jupyter
 Supported Modules
 ~~~~~~~~~~~~~~~~~
 The PyVista module supports a variety of backends when plotting within
-a jupyter notebook:
+a Jupyter notebook:
 
 * Server and client-side rendering with PyVista streaming to the notebook through
+  `trame-pyvista <https://github.com/pyvista/trame-pyvista>`_, built on
   `trame <https://github.com/Kitware/trame/>`_
 * Static images.
 

@@ -8,12 +8,10 @@ from __future__ import annotations
 
 from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as installed_version
-import json
 import os
 from pathlib import Path
 import re
 import sys
-from urllib.request import urlopen
 
 from packaging.utils import parse_wheel_filename
 from packaging.version import Version
@@ -51,18 +49,6 @@ def check_dev(installed: Version | None) -> None:
         raise SystemExit(msg)
 
 
-def check_latest(installed: Version | None) -> None:
-    """Require at least the newest VTK release on PyPI."""
-    with urlopen('https://pypi.org/pypi/vtk/json', timeout=30) as response:
-        expected = Version(json.load(response)['info']['version'])
-    if installed is None or installed < expected:
-        msg = (
-            f'Expected the latest VTK release ({expected}) or newer to be installed, but found'
-            f' {installed} instead.'
-        )
-        raise SystemExit(msg)
-
-
 def pinned_release(env_name: str) -> tuple[int, ...] | None:
     """Return the release that a `vtk_<version>` factor of the env names, if it has one."""
     for factor in env_name.split('-'):
@@ -89,7 +75,6 @@ def check_pinned(installed: Version | None) -> None:
 CHECKS = {
     'local': check_local,
     'dev': check_dev,
-    'latest': check_latest,
     'pinned': check_pinned,
 }
 

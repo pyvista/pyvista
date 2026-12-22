@@ -35,6 +35,7 @@ from .filters import ImageDataFilters
 from .filters import RectilinearGridFilters
 from .filters import _get_output
 from .filters import _points_dtype
+from .utilities._reflection import _orient_structured_cells
 from .utilities.arrays import array_from_vtkmatrix
 from .utilities.arrays import convert_array
 from .utilities.arrays import raise_has_duplicates
@@ -81,6 +82,14 @@ class Grid(_StructuredDataMixin, DataSet):
         :attr:`~pyvista.CellType.HEXAHEDRON` cells. Equivalent to
         :meth:`~pyvista.DataSet.cast_to_unstructured_grid` except the output has
         hexahedra instead of :attr:`~pyvista.CellType.VOXEL` cells.
+
+        .. note::
+
+            The points, cells, and arrays of the output may be ordered differently from
+            the input for a mirrored mesh: an :class:`~pyvista.ImageData` whose
+            :attr:`~pyvista.ImageData.direction_matrix` has a negative determinant, or a
+            :class:`~pyvista.RectilinearGrid` with descending coordinates. One index axis
+            is reversed for these to keep the cells valid.
 
         .. versionadded:: 0.48
 
@@ -561,6 +570,11 @@ class RectilinearGrid(Grid, RectilinearGridFilters, _vtk.vtkRectilinearGrid):
             for 3D inputs. To preserve cell type, use
             :meth:`~pyvista.DataSet.cast_to_unstructured_grid` instead.
 
+            A 3D grid with descending coordinates may have one index axis reversed to keep
+            its cells valid, so the points, cells, and arrays of the output may be ordered
+            differently from the input, and from the output of
+            :meth:`~pyvista.DataSet.cast_to_unstructured_grid`.
+
         Returns
         -------
         pyvista.StructuredGrid
@@ -572,6 +586,7 @@ class RectilinearGrid(Grid, RectilinearGridFilters, _vtk.vtkRectilinearGrid):
         alg.Update()
         out = _get_output(alg, output_type=pv.StructuredGrid)
         out.offset = self.offset
+        _orient_structured_cells(out)
         return out
 
 
@@ -1063,6 +1078,12 @@ class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):
             for 3D inputs. To preserve cell type, use
             :meth:`~pyvista.DataSet.cast_to_unstructured_grid` instead.
 
+            A 3D image whose :attr:`direction_matrix` has a negative determinant, that is,
+            one that mirrors the image, has one index axis reversed to keep its cells valid, so
+            the points, cells, and arrays of the output may be ordered differently from the
+            input, and from the output of
+            :meth:`~pyvista.DataSet.cast_to_unstructured_grid`.
+
         Returns
         -------
         pyvista.StructuredGrid
@@ -1074,6 +1095,7 @@ class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):
         alg.Update()
         out = _get_output(alg, output_type=pv.StructuredGrid)
         out.offset = self.offset
+        _orient_structured_cells(out)
         out.set_active_scalars(self.active_scalars_name)
         return out
 
