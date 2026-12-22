@@ -65,7 +65,7 @@ pinned = [ # Pinned versions of core dependencies
   'pyobjc-framework-Cocoa<13.2.0; sys_platform == "darwin"',
   'scooby>=0.11.2,<0.13.0',
   'typing-extensions<4.17.0',
-  'vtk<9.7.3',
+  'vtk<9.7.4',
 ]
 
 # Deliberately empty: integration envs use the target project's test deps, not ours (see tox.ini)
