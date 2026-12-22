@@ -9509,7 +9509,7 @@ def _validate_extraction_ids(
                     f'Index {out_of_bounds[0]} is out of bounds for a mesh with {n_items} {name}.'
                 )
                 raise IndexError(msg)
-            mask[cast('NDArray[np.integer]', ids)] = True
+            mask[ids] = True
     return np.invert(mask) if invert else mask
 
 
