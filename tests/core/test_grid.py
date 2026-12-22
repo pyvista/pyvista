@@ -1930,6 +1930,16 @@ def test_cast_rectilinear_to_structured_keeps_handedness(signs):
         assert np.array_equal(structured.points, grid.points)
 
 
+@pytest.mark.parametrize('as_rectilinear', [False, True])
+def test_cast_grid_without_volume_to_structured_keeps_point_order(as_rectilinear):
+    image = pv.ImageData(dimensions=(2, 3, 2), spacing=(1, 1, 0))
+    grid = image.cast_to_rectilinear_grid() if as_rectilinear else image
+
+    structured = grid.cast_to_structured_grid()
+
+    assert np.array_equal(structured.points, grid.points)
+
+
 def test_cast_off_axis_image_to_voxels_warns():
     image = pv.ImageData(dimensions=(2, 3, 4)).rotate_z(30)
     with pytest.warns(pv.InvalidMeshWarning, match='off the coordinate axes'):

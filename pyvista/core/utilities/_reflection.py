@@ -394,7 +394,10 @@ def _orient_structured_cells(output: StructuredGrid) -> None:
     if min(dimensions) < 2:
         return
     block = np.asarray(output.points).reshape(*dimensions[::-1], 3)
-    if _has_right_handed_cells(block):
+    # Left-handed cells become right-handed when one axis is reversed, here the k axis.
+    # Cells without volume are neither, and are left as they are.
+    left_handed = _has_right_handed_cells(block[::-1])
+    if not left_handed:
         return
     # A cast keeps the source's order of points, so a left-handed source gives cells
     # that are inside out. Reversing one index axis mirrors them without moving any.
