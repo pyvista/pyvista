@@ -3780,8 +3780,9 @@ class BasePlotter(_BoundsSizeMixin):
 
         # add this immediately prior to adding the actor to ensure vertices
         # are rendered
+        vertex_actor = None
         if show_vertices and style not in ['points', 'points_gaussian']:
-            self.add_composite(
+            vertex_actor, _ = self.add_composite(
                 dataset,
                 style=vertex_style,
                 point_size=point_size,
@@ -3795,6 +3796,7 @@ class BasePlotter(_BoundsSizeMixin):
                 show_vertices=False,
             )
 
+        renderer = self.renderer
         self.add_actor(
             actor,
             reset_camera=reset_camera,
@@ -3803,6 +3805,8 @@ class BasePlotter(_BoundsSizeMixin):
             render=render,
             remove_existing_actor=remove_existing_actor,
         )
+        if vertex_actor is not None:
+            renderer._link_actor(vertex_actor, actor)
 
         return actor, mapper
 
@@ -4646,10 +4650,9 @@ class BasePlotter(_BoundsSizeMixin):
         if silhouette is None:
             silhouette = self._theme.silhouette.enabled
         if silhouette:
-            if isinstance(silhouette, dict):
-                silhouette_actor = self.add_silhouette(algo or mesh, **silhouette)
-            else:
-                silhouette_actor = self.add_silhouette(algo or mesh)
+            # Defer render callbacks until the mesh and its silhouette share a renderer.
+            options = silhouette if isinstance(silhouette, dict) else {}
+            silhouette_actor = self._add_silhouette(algo or mesh, render=False, **options)
             silhouette_actor.user_matrix = user_matrix
 
         # Try to plot something if no preference given
@@ -4932,8 +4935,9 @@ class BasePlotter(_BoundsSizeMixin):
 
         # add this immediately prior to adding the actor to ensure vertices
         # are rendered
+        vertex_actor = None
         if show_vertices and style not in ['points', 'points_gaussian']:
-            self.add_mesh(
+            vertex_actor = self.add_mesh(
                 extract_surface_algorithm(algo or mesh),
                 style=vertex_style,
                 point_size=point_size,
@@ -4950,6 +4954,7 @@ class BasePlotter(_BoundsSizeMixin):
         if line_style is not None:
             actor.line_style = line_style
 
+        renderer = self.renderer
         self.add_actor(
             actor,
             reset_camera=reset_camera,
@@ -4958,11 +4963,14 @@ class BasePlotter(_BoundsSizeMixin):
             render=render,
             remove_existing_actor=remove_existing_actor,
         )
+        if vertex_actor is not None:
+            renderer._link_actor(vertex_actor, actor)
 
         if silhouette:
-            # Give the silhouette actor a name to avoid duplicate
-            # silhouettes for the same actor
-            silhouette_actor.name = f'{name}-silhouette'
+            silhouette_name = f'{name}-silhouette'
+            if silhouette_name not in renderer.actors:
+                silhouette_actor.name = silhouette_name
+            renderer._link_actor(silhouette_actor, actor)
 
         # hide scalar bar if using special scalars
         if scalar_bar_args.get('title') == '__custom_rgba':
@@ -5433,10 +5441,13 @@ class BasePlotter(_BoundsSizeMixin):
                     diffuse=diffuse,
                     specular=specular,
                     specular_power=specular_power,
-                    render=render,
+                    render=False,
                     show_scalar_bar=show_scalar_bar,
                 )
+                self.renderer._link_actor(a, name)
                 actors.append(a)
+            if render and actors:
+                self.render()
             return actors
 
         # Make sure structured grids are not less than 3D
@@ -5685,6 +5696,28 @@ class BasePlotter(_BoundsSizeMixin):
         >>> pl.show()
 
         """
+        return self._add_silhouette(
+            mesh,
+            color=color,
+            line_width=line_width,
+            opacity=opacity,
+            feature_angle=feature_angle,
+            decimate=decimate,
+            render=True,
+        )
+
+    def _add_silhouette(
+        self,
+        mesh: DataSet | MultiBlock[Any] | _vtk.vtkAlgorithm | _vtk.vtkAlgorithmOutput,
+        *,
+        render: bool,
+        color: ColorLike | None = None,
+        line_width: float | None = None,
+        opacity: float | None = None,
+        feature_angle: float | None = None,
+        decimate: float | None = None,
+    ) -> Actor:
+        """Add a silhouette alone or as part of a mesh render."""
         mesh, algo = algorithm_to_mesh_handler(mesh)
         if not isinstance(mesh, pv.PolyData):
             algo = extract_surface_algorithm(algo or mesh)
@@ -5721,7 +5754,7 @@ class BasePlotter(_BoundsSizeMixin):
             alg.SetEnableFeatureAngle(False)
         mapper = DataSetMapper(theme=self._theme)
         mapper.SetInputConnection(alg.GetOutputPort())
-        actor, prop = self.add_actor(mapper)
+        actor, prop = self.add_actor(mapper, render=render)
         prop.SetColor(Color(color).float_rgb)  # type: ignore[call-overload]
         prop.SetOpacity(opacity)
         prop.SetLineWidth(line_width)
@@ -7037,7 +7070,7 @@ class BasePlotter(_BoundsSizeMixin):
         # add points
         if show_points:
             # Explicitly set render=False to defer rendering to the final add_actor call
-            self.add_mesh(
+            point_actor = self.add_mesh(
                 algo or points,
                 color=point_color,
                 point_size=point_size,
@@ -7047,6 +7080,7 @@ class BasePlotter(_BoundsSizeMixin):
                 reset_camera=reset_camera,
                 render=False,
             )
+            self.renderer._link_actor(point_actor, name)
 
         label_actor = _vtk.vtkActor2D()
         label_actor.SetMapper(label_mapper)
@@ -7055,8 +7089,11 @@ class BasePlotter(_BoundsSizeMixin):
             reset_camera=False,
             name=f'{name}-labels',
             pickable=False,
-            render=render,
+            render=False,
         )
+        self.renderer._link_actor(label_actor, name)
+        if render:
+            self.render()
         return label_actor
 
     def add_point_scalar_labels(
