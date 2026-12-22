@@ -3953,13 +3953,13 @@ class DataSetFilters(DataObjectFilters):
                 'Literal["both", "back", "backward", "forward"]', integration_direction
             )
         if integrator_type not in [2, 4, 45]:
-            msg = 'Integrator type must be one of `2`, `4`, or `45`.'
+            msg = 'Integrator type must be one of `2`, `4`, or `45`.'  # type: ignore[unreachable]
             raise ValueError(msg)
         if interpolator_type not in ['c', 'cell', 'p', 'point']:
-            msg = "Interpolator type must be either 'cell' or 'point'"
+            msg = "Interpolator type must be either 'cell' or 'point'"  # type: ignore[unreachable]
             raise ValueError(msg)
         if step_unit not in ['l', 'cl']:
-            msg = "Step unit must be either 'l' or 'cl'"
+            msg = "Step unit must be either 'l' or 'cl'"  # type: ignore[unreachable]
             raise ValueError(msg)
         step_unit_val = {
             'cl': _vtk.vtkStreamTracer.CELL_LENGTH_UNIT,
@@ -4152,13 +4152,13 @@ class DataSetFilters(DataObjectFilters):
 
         """
         if integrator_type not in [2, 4]:
-            msg = 'Integrator type must be one of `2` or `4`.'
+            msg = 'Integrator type must be one of `2` or `4`.'  # type: ignore[unreachable]
             raise ValueError(msg)
         if interpolator_type not in ['c', 'cell', 'p', 'point']:
-            msg = "Interpolator type must be either 'cell' or 'point'"
+            msg = "Interpolator type must be either 'cell' or 'point'"  # type: ignore[unreachable]
             raise ValueError(msg)
         if step_unit not in ['l', 'cl']:
-            msg = "Step unit must be either 'l' or 'cl'"
+            msg = "Step unit must be either 'l' or 'cl'"  # type: ignore[unreachable]
             raise ValueError(msg)
         bounds = self.bounds
         # vtkEvenlySpacedStreamlines2D compares the z bounds with this same tolerance.
@@ -9509,7 +9509,7 @@ def _validate_extraction_ids(
                     f'Index {out_of_bounds[0]} is out of bounds for a mesh with {n_items} {name}.'
                 )
                 raise IndexError(msg)
-            mask[ids] = True
+            mask[cast('NDArray[np.integer]', ids)] = True
     return np.invert(mask) if invert else mask
 
 

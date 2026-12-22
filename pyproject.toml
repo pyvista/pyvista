@@ -73,7 +73,7 @@ integration = []
 
 typing = [
   'meshio<5.4.0',
-  'mypy<2.5.0',
+  'mypy<2.6.0',
   'numpy>=2.0.0',
   'scipy-stubs<1.18.0',
   'sphinx<9.2.0',
@@ -149,7 +149,7 @@ docs = [
   'matplotlib>=3.11; python_version >= "3.11"',
   'meshio==5.3.5',
   'mypy-extensions==1.2.0',
-  'mypy==2.4.1',
+  'mypy==2.5.0',
   'numpydoc==1.11.0',
   'pandas==3.1.1',
   'pyarrow==26.0.1',
