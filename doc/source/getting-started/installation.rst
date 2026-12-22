@@ -41,7 +41,8 @@ PyVista groups its optional dependencies into extras. Install one with
   formats.
 * ``jupyter`` - Interactive plotting in Jupyter notebooks.
 * ``cvista`` - An alternative VTK backend. See :ref:`vtk_backend`.
-* ``all`` - Installs ``colormaps``, ``io``, ``io-override`` and ``jupyter``.
+* ``all`` - Installs ``colormaps``, ``io``, ``io-override`` and ``jupyter``. It
+  does not include ``cvista``.
 
 Each extra installs these packages:
 
