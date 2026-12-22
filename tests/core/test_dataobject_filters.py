@@ -3314,6 +3314,22 @@ def _structured_grid_with_offset():
     return _sheared(_image_with_offset())
 
 
+def _left_handed_structured_grid():
+    """Return a 3D structured grid, with point and cell ids, whose cells are inside out."""
+    grid = _structured_grid_3d()
+    dimensions = grid.dimensions
+    # A structured grid orders its points along its index axes, so reversing one axis
+    # mirrors every cell without moving any
+    block = np.asarray(grid.points).reshape(*dimensions[::-1], 3)[::-1]
+    grid.points = np.ascontiguousarray(block).reshape(-1, 3)
+    for name, array in grid.point_data.items():
+        shape = np.asarray(array).shape
+        values = np.asarray(array).reshape(*dimensions[::-1], *shape[1:])[::-1]
+        grid.point_data[name] = np.ascontiguousarray(values).reshape(shape)
+    assert grid.compute_cell_sizes()['Volume'].max() < 0
+    return grid
+
+
 _STRUCTURED_MESHES = [
     _image_3d,
     _image_2d,
@@ -3453,9 +3469,7 @@ def test_reflect_left_handed_image_gives_right_handed(cast):
 
 
 def test_reflect_left_handed_structured_grid_keeps_point_order():
-    image = _image_3d()
-    image.direction_matrix = np.diag([1.0, 1.0, -1.0])
-    grid = image.cast_to_structured_grid()
+    grid = _left_handed_structured_grid()
 
     reflected = grid.transform(_REFLECTIONS['flip_z'], inplace=False)
 
@@ -3530,9 +3544,7 @@ def test_reflect_structured_grid_with_collapsed_axis():
 
 @pytest.mark.parametrize('scale', [1e-200, 1e200])
 def test_reflect_left_handed_structured_grid_with_extreme_scale(scale):
-    image = _image_3d()
-    image.direction_matrix = np.diag([1.0, 1.0, -1.0])
-    grid = image.cast_to_structured_grid()
+    grid = _left_handed_structured_grid()
     grid.points *= scale
 
     reflected = grid.transform(_REFLECTIONS['flip_z'], inplace=False)

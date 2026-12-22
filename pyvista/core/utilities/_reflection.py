@@ -385,3 +385,23 @@ def _mirror_structured(output: ImageData | StructuredGrid, matrix: NDArray[np.fl
         output.extent = extent
         output.points = points
     _reorder_structured_arrays(output, dimensions, axes=axes, signs=signs)
+
+
+def _orient_structured_cells(output: StructuredGrid) -> None:
+    """Reverse an index axis of a structured grid built from a left-handed grid."""
+    dimensions = output.dimensions
+    # Only the cells of a 3D grid have a volume that can be negative
+    if min(dimensions) < 2:
+        return
+    block = np.asarray(output.points).reshape(*dimensions[::-1], 3)
+    # Left-handed cells become right-handed when one axis is reversed, here the k axis.
+    # Cells without volume are neither, and are left as they are.
+    left_handed = _has_right_handed_cells(block[::-1])
+    if not left_handed:
+        return
+    # A cast keeps the source's order of points, so a left-handed source gives cells
+    # that are inside out. Reversing one index axis mirrors them without moving any.
+    axes, signs = np.arange(3), np.array([-1.0, 1.0, 1.0])
+    points = _reorder_block(block.reshape(-1, 3), np.array(dimensions), axes=axes, signs=signs)
+    output.points = points
+    _reorder_structured_arrays(output, dimensions, axes=axes, signs=signs)
