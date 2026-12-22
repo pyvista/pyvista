@@ -2711,18 +2711,12 @@ def _warn_deprecated_polyhedron_property(name: str) -> None:
     """Warn that a polyhedron property is replaced where VTK has the oriented faces."""
     if not _SUPPORTS_ORIENTED_POLYHEDRON_FACES:
         return
-    # deprecated 0.50.0, convert to error in 0.53.0, remove 0.54.0
+    # deprecated 0.50.0, remove once VTK 9.7 is no longer supported
     msg = (
         f'`{name}` is deprecated. Use `oriented_{name}` instead, in which a face shared '
         f'by two cells may be stored once.'
     )
     warn_external(msg, PyVistaDeprecationWarning)
-    if _is_deprecation_due((0, 53)):  # pragma: no cover
-        msg = 'Convert this deprecation warning into an error.'
-        raise RuntimeError(msg)
-    if pv.version_info >= (0, 54):  # pragma: no cover
-        msg = 'Remove the deprecated polyhedron properties.'
-        raise RuntimeError(msg)
 
 
 def _require_polyhedron_face_cell_arrays(name: str) -> None:
