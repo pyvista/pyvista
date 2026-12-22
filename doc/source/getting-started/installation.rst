@@ -34,6 +34,17 @@ Optional Dependencies
 PyVista groups its optional dependencies into extras. Install one with
 ``pip install 'pyvista[<extra>]'``.
 
+* ``colormaps`` - More colormaps to choose from when plotting.
+* ``io`` - Reading and writing more file formats, including images, animations
+  and remote files.
+* ``io-override`` - Faster readers that replace the built-in ones for some
+  formats.
+* ``jupyter`` - Interactive plotting in Jupyter notebooks.
+* ``cvista`` - An alternative VTK backend. See :ref:`vtk_backend`.
+* ``all`` - Installs ``colormaps``, ``io``, ``io-override`` and ``jupyter``.
+
+Each extra installs these packages:
+
 .. list-table::
    :header-rows: 1
    :widths: 15 30 55
@@ -77,9 +88,6 @@ PyVista groups its optional dependencies into extras. Install one with
    * - ``cvista``
      - `cvista <https://github.com/pyvista/cvista>`_
      - A community fork of VTK. See :ref:`vtk_backend`.
-
-The ``all`` extra installs ``colormaps``, ``io``, ``io-override`` and
-``jupyter``.
 
 
 PyPI
