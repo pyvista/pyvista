@@ -2708,7 +2708,9 @@ class PointGrid(_PointSetBase):
 
 
 def _warn_deprecated_polyhedron_property(name: str) -> None:
-    """Warn that a polyhedron property is replaced by its ``oriented_`` counterpart."""
+    """Warn that a polyhedron property is replaced where VTK has the oriented faces."""
+    if not _SUPPORTS_ORIENTED_POLYHEDRON_FACES:
+        return
     # deprecated 0.50.0, convert to error in 0.53.0, remove 0.54.0
     msg = (
         f'`{name}` is deprecated. Use `oriented_{name}` instead, in which a face shared '
@@ -3568,7 +3570,8 @@ class UnstructuredGrid(PointGrid, UnstructuredGridFilters, _vtk.vtkUnstructuredG
         """Return the polyhedron faces.
 
         .. deprecated:: 0.50
-            Use :attr:`oriented_polyhedron_faces` instead.
+            Use :attr:`oriented_polyhedron_faces` instead. The warning is
+            only emitted with a VTK version that has the oriented faces.
 
         """
         _warn_deprecated_polyhedron_property('polyhedron_faces')
@@ -3579,7 +3582,8 @@ class UnstructuredGrid(PointGrid, UnstructuredGridFilters, _vtk.vtkUnstructuredG
         """Return the polyhedron face locations.
 
         .. deprecated:: 0.50
-            Use :attr:`oriented_polyhedron_face_locations` instead.
+            Use :attr:`oriented_polyhedron_face_locations` instead. The warning is
+            only emitted with a VTK version that has the oriented faces.
 
         """
         _warn_deprecated_polyhedron_property('polyhedron_face_locations')
@@ -3590,7 +3594,8 @@ class UnstructuredGrid(PointGrid, UnstructuredGridFilters, _vtk.vtkUnstructuredG
         """Return the offsets array of the polyhedron faces.
 
         .. deprecated:: 0.50
-            Use :attr:`oriented_polyhedron_face_offsets` instead.
+            Use :attr:`oriented_polyhedron_face_offsets` instead. The warning is
+            only emitted with a VTK version that has the oriented faces.
 
         """
         _warn_deprecated_polyhedron_property('polyhedron_face_offsets')
@@ -3601,7 +3606,8 @@ class UnstructuredGrid(PointGrid, UnstructuredGridFilters, _vtk.vtkUnstructuredG
         """Return the connectivity array of the polyhedron faces.
 
         .. deprecated:: 0.50
-            Use :attr:`oriented_polyhedron_face_connectivity` instead.
+            Use :attr:`oriented_polyhedron_face_connectivity` instead. The warning is
+            only emitted with a VTK version that has the oriented faces.
 
         """
         _warn_deprecated_polyhedron_property('polyhedron_face_connectivity')
@@ -3614,7 +3620,8 @@ class UnstructuredGrid(PointGrid, UnstructuredGridFilters, _vtk.vtkUnstructuredG
         """Return the offsets array of the polyhedron face locations.
 
         .. deprecated:: 0.50
-            Use :attr:`oriented_polyhedron_face_location_offsets` instead.
+            Use :attr:`oriented_polyhedron_face_location_offsets` instead. The warning is
+            only emitted with a VTK version that has the oriented faces.
 
         """
         _warn_deprecated_polyhedron_property('polyhedron_face_location_offsets')
@@ -3627,7 +3634,8 @@ class UnstructuredGrid(PointGrid, UnstructuredGridFilters, _vtk.vtkUnstructuredG
         """Return the connectivity array of the polyhedron face locations.
 
         .. deprecated:: 0.50
-            Use :attr:`oriented_polyhedron_face_location_connectivity` instead.
+            Use :attr:`oriented_polyhedron_face_location_connectivity` instead. The warning is
+            only emitted with a VTK version that has the oriented faces.
 
         """
         _warn_deprecated_polyhedron_property('polyhedron_face_location_connectivity')

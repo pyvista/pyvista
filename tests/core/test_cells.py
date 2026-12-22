@@ -1060,19 +1060,20 @@ def polyhedron_grid():
     return pv.UnstructuredGrid(cells, celltypes, points)
 
 
-@pytest.mark.parametrize(
-    'name',
-    [
-        'polyhedron_faces',
-        'polyhedron_face_locations',
-        *(
-            pytest.param(
-                name.removeprefix('oriented_'), marks=requires_polyhedron_face_cell_arrays
-            )
-            for name in POLYHEDRON_ARRAY_NAMES
-        ),
-    ],
+DEPRECATED_POLYHEDRON_NAMES = [
+    'polyhedron_faces',
+    'polyhedron_face_locations',
+    *(
+        pytest.param(name.removeprefix('oriented_'), marks=requires_polyhedron_face_cell_arrays)
+        for name in POLYHEDRON_ARRAY_NAMES
+    ),
+]
+
+
+@pytest.mark.skipif(
+    not _SUPPORTS_ORIENTED_POLYHEDRON_FACES, reason='VTK has no oriented polyhedron faces'
 )
+@pytest.mark.parametrize('name', DEPRECATED_POLYHEDRON_NAMES)
 def test_polyhedron_properties_deprecated(polyhedron_grid, name):
     match = f'`{name}` is deprecated. Use `oriented_{name}` instead'
     with pytest.warns(pv.PyVistaDeprecationWarning, match=match):
@@ -1081,7 +1082,18 @@ def test_polyhedron_properties_deprecated(polyhedron_grid, name):
 
 
 @pytest.mark.skipif(
-    not _SUPPORTS_ORIENTED_POLYHEDRON_FACES, reason='VTK < 9.8 stores each face once per cell'
+    _SUPPORTS_ORIENTED_POLYHEDRON_FACES, reason='VTK has the oriented polyhedron faces'
+)
+@pytest.mark.parametrize('name', DEPRECATED_POLYHEDRON_NAMES)
+def test_polyhedron_properties_not_deprecated(polyhedron_grid, name):
+    with warnings.catch_warnings():
+        warnings.simplefilter('error')
+        actual = getattr(polyhedron_grid, name)
+    assert np.array_equal(actual, getattr(polyhedron_grid, f'oriented_{name}'))
+
+
+@pytest.mark.skipif(
+    not _SUPPORTS_ORIENTED_POLYHEDRON_FACES, reason='VTK stores each face once per cell'
 )
 def test_oriented_polyhedron_shared_face():
     # Two tetrahedra that share face 3, which the second cell traverses in reverse

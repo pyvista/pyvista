@@ -181,7 +181,9 @@ _SUPPORTS_POLYHEDRON_FACE_CELL_ARRAYS = vtk_version_info >= (9, 4)
 # `GetOrientedPolyhedronFaceLocations` return the arrays as stored; the older getters
 # return a per-cell copy and are deprecated.
 # https://gitlab.kitware.com/vtk/vtk/-/merge_requests/13933
-_SUPPORTS_ORIENTED_POLYHEDRON_FACES = vtk_version_info >= (9, 7, 99)  # >= (9, 8, 0)
+_SUPPORTS_ORIENTED_POLYHEDRON_FACES = hasattr(
+    _vtk.vtkUnstructuredGrid, 'GetOrientedPolyhedronFaces'
+)
 
 # From VTK 9.7, `vtkGenericCell.DeepCopy/ShallowCopy` unwrap a `vtkGenericCell` source
 # to its representative cell. Before that the caller has to, or a polyhedron loses its faces.
