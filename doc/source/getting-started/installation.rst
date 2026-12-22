@@ -85,11 +85,11 @@ Each extra installs these packages:
      - `pyvista-stl <https://github.com/pyvista/pyvista-stl>`_
      - Faster reading of STL files.
    * - ``jupyter``
-     - `trame-pyvista <https://github.com/pyvista/trame-pyvista>`_
+     - `trame-pyvista[jupyter] <https://github.com/pyvista/trame-pyvista>`_
      - Client and server-side rendering in Jupyter, built on `trame <https://github.com/Kitware/trame>`_.
    * - ``marimo``
-     - `trame-pyvista <https://github.com/pyvista/trame-pyvista>`_
-     - Client and server-side rendering in marimo.
+     - `trame-pyvista[marimo] <https://github.com/pyvista/trame-pyvista>`_
+     - Client and server-side rendering in marimo, built on `trame <https://github.com/Kitware/trame>`_.
    * - ``cvista``
      - `cvista <https://github.com/pyvista/cvista>`_
      - A community fork of VTK. See :ref:`vtk_backend`.
