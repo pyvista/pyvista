@@ -414,9 +414,51 @@ _HEXAHEDRON_CORNERS = np.array(
     [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0), (0, 0, 1), (1, 0, 1), (1, 1, 1), (0, 1, 1)]
 )
 
+# The corners an edge joins along each axis, for the edges at two opposite corners of a hexahedron
+_HEXAHEDRON_EDGES = (((0, 1), (7, 6)), ((0, 3), (5, 6)), ((0, 4), (2, 6)))
+
+
+def _sampled_cells_are_right_handed(
+    points: NDArray[np.floating[Any]], hexahedra: NDArray[np.integer[Any]]
+) -> bool:
+    """Return whether a sample of hexahedra is right-handed as a whole."""
+    n_cells = len(hexahedra)
+    sample_ids = np.unique(np.linspace(0, n_cells - 1, _HANDEDNESS_SAMPLE_SIZE).astype(int))
+    corners = points[hexahedra[sample_ids]].astype(float)
+    # Two edges along each axis, so a cell that is collapsed at one corner still counts
+    i_edges, j_edges, k_edges = (
+        np.stack([corners[:, end] - corners[:, start] for start, end in edges])
+        for edges in _HEXAHEDRON_EDGES
+    )
+    return _are_right_handed(i_edges, j_edges, k_edges)
+
+
+def _summed_cell_edges(
+    points: NDArray[np.floating[Any]], hexahedra: NDArray[np.integer[Any]]
+) -> NDArray[np.float64]:
+    """Return the edges of hexahedra summed along each index axis, one axis per column."""
+    # How often each point is each corner of a cell
+    counts = np.stack([np.bincount(corner, minlength=len(points)) for corner in hexahedra.T])
+    # A point is added at the far end of an axis and subtracted at the near end
+    weights = np.where(_HEXAHEDRON_CORNERS.T == 1, 1.0, -1.0)
+    summed = ((weights @ counts) @ points).T
+    # The edges cancel along an axis the cells wind around, which leaves only rounding
+    lengths = np.abs(summed).max(axis=0)
+    summed[:, lengths <= _NO_EDGE_RTOL * lengths.max()] = 0.0
+    return summed
+
+
+def _mirrored_corner_order(axes: NDArray[np.intp], signs: NDArray[np.float64]) -> list[int]:
+    """Return the old corner of a hexahedron that each corner takes when its axes are reordered."""
+    # Each new corner is the old corner at the same place along the old axes
+    old_corners = np.empty_like(_HEXAHEDRON_CORNERS)
+    old_corners[:, axes] = np.where(signs > 0, _HEXAHEDRON_CORNERS, 1 - _HEXAHEDRON_CORNERS)
+    return [_HEXAHEDRON_CORNERS.tolist().index(corner) for corner in old_corners.tolist()]
+
 
 def _mirror_explicit_cells(output: ExplicitStructuredGrid, matrix: NDArray[np.float64]) -> None:
     """Reorder the cells of a reflected explicit structured grid to keep them valid."""
+    # Imported here to avoid a circular import
     from pyvista.core.cell import _get_connectivity_array  # noqa: PLC0415
 
     hexahedra = _get_connectivity_array(output.GetCells()).reshape(-1, 8)
@@ -424,31 +466,17 @@ def _mirror_explicit_cells(output: ExplicitStructuredGrid, matrix: NDArray[np.fl
     if n_cells == 0:
         return
     points = np.asarray(output.points)
-    # A sample of the cells, as the edges along each index axis at two opposite corners
-    sample_ids = np.unique(np.linspace(0, n_cells - 1, _HANDEDNESS_SAMPLE_SIZE).astype(int))
-    sample = points[hexahedra[sample_ids]].astype(float)
-    first, last = sample[:, 0], sample[:, 6]
-    right_handed = _are_right_handed(
-        np.stack([sample[:, 1] - first, last - sample[:, 7]]),
-        np.stack([sample[:, 3] - first, last - sample[:, 5]]),
-        np.stack([sample[:, 4] - first, last - sample[:, 2]]),
-    )
-    # The summed edges of the cells along each axis, from how often each point is each corner
-    counts = np.stack([np.bincount(corner, minlength=len(points)) for corner in hexahedra.T])
-    frame = ((np.where(_HEXAHEDRON_CORNERS.T == 1, 1.0, -1.0) @ counts) @ points).T
-    # The edges cancel along an axis the cells wind around
-    lengths = np.abs(frame).max(axis=0)
-    frame[:, lengths <= _NO_EDGE_RTOL * lengths.max()] = 0.0
     dimensions = output.dimensions
-    reorder = _mirrored_axes(frame, matrix, dimensions, right_handed=right_handed)
+    reorder = _mirrored_axes(
+        _summed_cell_edges(points, hexahedra),
+        matrix,
+        dimensions,
+        right_handed=_sampled_cells_are_right_handed(points, hexahedra),
+    )
     if reorder is None:
         return
     axes, signs = reorder
 
-    # Each new corner of a cell is the old corner at the same place along the old axes
-    old_corners = np.empty_like(_HEXAHEDRON_CORNERS)
-    old_corners[:, axes] = np.where(signs > 0, _HEXAHEDRON_CORNERS, 1 - _HEXAHEDRON_CORNERS)
-    corner_order = [_HEXAHEDRON_CORNERS.tolist().index(corner) for corner in old_corners.tolist()]
     # The cells are reordered like a block, then the corners of each cell
     cell_dimensions = np.array(dimensions) - 1
     cell_ids = _reorder_block(np.arange(n_cells), cell_dimensions, axes=axes, signs=signs)
@@ -456,6 +484,7 @@ def _mirror_explicit_cells(output: ExplicitStructuredGrid, matrix: NDArray[np.fl
     output.SetLinks(None)  # type: ignore[arg-type]
     # The extent setter rejects a change of dimensions
     output.SetExtent(*_extent_from(output.offset, np.array(dimensions)[axes]))
+    corner_order = _mirrored_corner_order(axes, signs)
     output.SetCells(pv.CellArray.from_regular_cells(hexahedra[cell_ids][:, corner_order]))
     for name in output.cell_data.keys():
         output.cell_data[name] = output.cell_data[name][cell_ids]
