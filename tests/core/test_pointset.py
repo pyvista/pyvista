@@ -392,6 +392,12 @@ def test_raise_unsupported(pointset):
     with pytest.raises(PointSetCellOperationError):
         pointset.extract_feature_edges()
 
+    with pytest.raises(PointSetNotSupported):
+        pointset.cast_to_pointset(pass_cell_data=True)
+
+    with pytest.raises(PointSetNotSupported):
+        pointset.cast_to_poly_points(pass_cell_data=True)
+
     with pytest.raises(PointSetCellOperationError):
         pointset.compute_boundary_mesh_quality()
 

@@ -1914,6 +1914,12 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
             _align_voxels_and_pixels(grid, self.index_to_physical_matrix)
         return grid
 
+    # fmt: off
+    @overload  # PointSet with cell data, which raises
+    def cast_to_pointset(self: PointSet, *, pass_cell_data: Literal[True]) -> NoReturn: ...  # type: ignore[misc]
+    @overload  # DataSet
+    def cast_to_pointset(self: DataSet, *, pass_cell_data: bool = ...) -> PointSet: ...
+    # fmt: on
     def cast_to_pointset(self: Self, *, pass_cell_data: bool = False) -> PointSet:
         """Extract the points of this dataset and return a :class:`pyvista.PointSet`.
 
@@ -1953,6 +1959,12 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
             pset.active_scalars_name = name
         return pset
 
+    # fmt: off
+    @overload  # PointSet with cell data, which raises
+    def cast_to_poly_points(self: PointSet, *, pass_cell_data: Literal[True]) -> NoReturn: ...  # type: ignore[misc]
+    @overload  # DataSet
+    def cast_to_poly_points(self: DataSet, *, pass_cell_data: bool = ...) -> PolyData: ...
+    # fmt: on
     def cast_to_poly_points(self: Self, *, pass_cell_data: bool = False) -> PolyData:
         """Extract the points of this dataset and return a :class:`pyvista.PolyData`.
 
