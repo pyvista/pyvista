@@ -363,6 +363,18 @@ def test_tight_sets_window_size(adjust_render_window):
     pl.close()
 
 
+def test_tight_resizes_window_without_plotter():
+    pl = pv.Plotter(theme=pv.themes.Theme())
+    pl.add_mesh(pv.Plane(i_size=3, j_size=1))
+    camera = pl.camera
+    pl.renderer.parent = None
+    camera.tight(adjust_render_window=True)
+    width, height = pl.window_size
+    assert width / height == pytest.approx(3, rel=0.01)
+    assert pl._window_size_unset
+    pl.close()
+
+
 def test_copy():
     camera = pv.Camera()
     for name, value, _ in configuration:

@@ -39,7 +39,8 @@ Install marimo and the ``marimo`` extra:
     pip install marimo 'pyvista[marimo]'
 
 :func:`Plotter.show() <pyvista.Plotter.show>` then shows an interactive plot
-in the cell output, as it does in Jupyter. Without it, plots are static images.
+in the cell output, as it does in Jupyter. Without the extra, plots are static
+images.
 Every example in this documentation also downloads as a marimo notebook.
 Each download lists its dependencies and the ``uv`` command that runs it.
 
