@@ -42,8 +42,8 @@ PyVista groups its optional dependencies into extras. Install one with
 * ``jupyter`` - Interactive plotting in Jupyter notebooks.
 * ``marimo`` - Interactive plotting in marimo notebooks.
 * ``cvista`` - An alternative VTK backend. See :ref:`vtk_backend`.
-* ``all`` - Installs ``colormaps``, ``io``, ``io-override`` and ``jupyter``. It
-  does not include ``marimo`` or ``cvista``.
+* ``all`` - Installs ``colormaps``, ``io``, ``io-override``, ``jupyter`` and
+  ``marimo``. It does not include ``cvista``.
 
 Each extra installs these packages:
 

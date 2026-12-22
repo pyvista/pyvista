@@ -41,7 +41,7 @@ readme = 'README.md'
 requires-python = '>=3.11'
 
 [project.optional-dependencies]
-all = ['pyvista[colormaps,io,io-override,jupyter]']
+all = ['pyvista[colormaps,io,io-override,jupyter,marimo]']
 colormaps = ['cmcrameri', 'cmocean', 'colorcet']
 cvista = ['cvista[all]>=9.7.0.2,<9.8.0']
 io = [
@@ -53,7 +53,7 @@ io = [
 ]
 io-override = ['pyvista-miniply>=0.5.2', 'pyvista-stl>=0.5.3']
 jupyter = ['trame-pyvista[jupyter]']
-marimo = ['trame-pyvista[marimo]>=0.3.6']
+marimo = ['trame-pyvista[marimo]>=0.3.8']
 
 [dependency-groups]
 pinned = [ # Pinned versions of core dependencies
