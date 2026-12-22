@@ -1930,6 +1930,55 @@ def test_cast_rectilinear_to_structured_keeps_handedness(signs):
         assert np.array_equal(structured.points, grid.points)
 
 
+def _left_handed_image():
+    """Return an image, with an offset, whose direction matrix is a reflection."""
+    direction = np.diag([1.0, 1.0, -1.0])
+    return pv.ImageData(dimensions=(2, 3, 4), offset=(1, -2, 3), direction_matrix=direction)
+
+
+def _left_handed_rectilinear_grid():
+    """Return a rectilinear grid, with an offset, with descending z coordinates."""
+    grid = pv.RectilinearGrid([0.0, 1.0], [0.0, 1.0, 2.0], [0.0, -1.0, -2.0, -3.0])
+    grid.offset = (1, -2, 3)
+    return grid
+
+
+def _ids_by_position(positions, ids):
+    """Return ids ordered by the position each one belongs to."""
+    return ids[np.lexsort(np.round(positions, 6).T)]
+
+
+@pytest.mark.parametrize('left_handed', [_left_handed_image, _left_handed_rectilinear_grid])
+def test_left_handed_grid_to_hexahedra(left_handed):
+    grid = left_handed()
+    grid.point_data['point_ids'] = np.arange(grid.n_points)
+    grid.cell_data['cell_ids'] = np.arange(grid.n_cells)
+
+    hexahedra = grid.to_hexahedra()
+
+    assert hexahedra.distinct_cell_types == {pv.CellType.HEXAHEDRON}
+    assert hexahedra.compute_cell_sizes()['Volume'].min() > 0
+    assert np.array_equal(
+        _ids_by_position(hexahedra.points, hexahedra.point_data['point_ids']),
+        _ids_by_position(grid.points, grid.point_data['point_ids']),
+    )
+    assert np.array_equal(
+        _ids_by_position(hexahedra.cell_centers().points, hexahedra.cell_data['cell_ids']),
+        _ids_by_position(grid.cell_centers().points, grid.cell_data['cell_ids']),
+    )
+
+
+@pytest.mark.parametrize('left_handed', [_left_handed_image, _left_handed_rectilinear_grid])
+def test_cast_left_handed_grid_to_structured_keeps_offset(left_handed):
+    grid = left_handed()
+
+    structured = grid.cast_to_structured_grid()
+
+    assert structured.offset == grid.offset == (1, -2, 3)
+    assert structured.dimensions == grid.dimensions
+    assert structured.compute_cell_sizes()['Volume'].min() > 0
+
+
 @pytest.mark.parametrize('as_rectilinear', [False, True])
 def test_cast_grid_without_volume_to_structured_keeps_point_order(as_rectilinear):
     image = pv.ImageData(dimensions=(2, 3, 2), spacing=(1, 1, 0))
