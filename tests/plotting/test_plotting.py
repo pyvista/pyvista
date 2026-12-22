@@ -1091,11 +1091,11 @@ cpos_param.extend(pv.plotting.renderer.Renderer.CAMERA_STR_ATTR_MAP)
 
 
 @pytest.mark.parametrize('cpos', cpos_param)
-def test_set_camera_position(cpos, sphere, verify_image_cache):
-    # Sphere edges land differently on each macOS run, see pyvista/pyvista#9030
-    verify_image_cache.macos_skip_image_cache = True
+def test_set_camera_position(cpos, colorful_tetrahedron):
+    """Distinguish camera directions by the visible faces and their colors."""
     pl = pv.Plotter()
-    pl.add_mesh(sphere)
+    colors = colorful_tetrahedron.cell_data['colors'].astype(np.uint8)
+    pl.add_mesh(colorful_tetrahedron, scalars=colors, rgb=True, preference='cell', lighting=False)
     pl.camera_position = cpos
     pl.show()
 
@@ -1506,13 +1506,18 @@ def test_add_point_labels():
 
 @pytest.mark.parametrize('always_visible', [False, True])
 def test_add_point_labels_always_visible(always_visible):
-    # just make sure it runs without exception
+    """Only show the occluded label when always_visible is enabled."""
     pl = pv.Plotter()
+    pl.add_mesh(pv.Cube())
     pl.add_point_labels(
-        np.array([[0.0, 0.0, 0.0]]),
-        ['hello world'],
+        [(-0.25, 0.2, -0.6), (-0.25, -0.2, 0.6)],
+        ['Behind', 'Front'],
+        font_size=36,
+        shape_color='black',
         always_visible=always_visible,
+        show_points=False,
     )
+    pl.view_xy()
     pl.show()
 
 
@@ -4534,15 +4539,13 @@ def test_set_focus(point):
 
 
 @pytest.mark.parametrize('vector', [(1.0, 1.0, 1.0), np.array([[-0.5], [-0.5], [0]])])
-def test_set_viewup(verify_image_cache, vector):
-    verify_image_cache.high_variance_test = True
-
-    plane = pv.Plane()
-    plane_higher = pv.Plane(center=(0, 0, 1), i_size=0.5, j_size=0.5)
+def test_set_viewup(vector, colorful_tetrahedron):
+    """Check the up direction and the orientation of the colored faces."""
     pl = pv.Plotter()
-    pl.add_mesh(plane, color='tan', show_edges=False)
-    pl.add_mesh(plane_higher, color='red', show_edges=False)
+    colors = colorful_tetrahedron.cell_data['colors'].astype(np.uint8)
+    pl.add_mesh(colorful_tetrahedron, scalars=colors, rgb=True, preference='cell', lighting=False)
     pl.set_viewup(vector)
+    np.testing.assert_allclose(pl.camera.up, np.ravel(vector) / np.linalg.norm(vector))
     pl.show()
 
 
@@ -8247,6 +8250,10 @@ def test_actor_force_opaque(
         culling='front',
         opacity=0.5,
     )
+    # A translucent backdrop is visible through the spheres only in the translucent pass.
+    backdrop = pv.Plane(center=(pl.center[0], 0, -0.6), i_size=3 if multi_block else 1)
+    pl.add_mesh(backdrop, color='red', opacity=0.5)
+    pl.view_xy()
     pl.show()
     assert actor.force_opaque == force_opaque
 
