@@ -76,7 +76,7 @@ Each extra installs these packages:
      - Reading CalculiX FRD result files.
    * -
      - `pyvista-zstd <https://pypi.org/project/pyvista-zstd/>`_
-     - Compression for VTK files with ``zstd``.
+     - PyVista's own ``.pv`` file format, which uses ``zstd`` compression.
    * - ``io-override``
      - `pyvista-miniply <https://github.com/pyvista/pyvista-miniply>`_
      - Faster reading of PLY files.
