@@ -274,6 +274,7 @@ framebuffer
 freetype
 frontface
 frontfaces
+fsspec
 gemgis
 geomodeling
 geostatistical
