@@ -962,7 +962,7 @@ class Property(_TextReprHTMLMixin, _NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vt
         if value == InterpolationType.PBR:
             self.SetInterpolationToPBR()
         else:
-            self.SetInterpolation(value)  # type: ignore[arg-type]
+            self.SetInterpolation(value)
 
     @property
     def render_points_as_spheres(self) -> bool:  # numpydoc ignore=RT01
@@ -1184,7 +1184,7 @@ class Property(_TextReprHTMLMixin, _NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vt
             self.FrontfaceCullingOff()
             self.BackfaceCullingOff()
         else:
-            msg = (
+            msg = (  # type: ignore[unreachable]
                 f'Invalid culling "{value}". Should be one of:\n'
                 'True, "b", "back", "backface", "f", "front", "frontface", False, or "none"'
             )

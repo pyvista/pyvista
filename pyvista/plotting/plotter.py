@@ -1638,7 +1638,7 @@ class BasePlotter(_BoundsSizeMixin):
             self.render_window.SetMultiSamples(multi_samples)
             return
         elif aa_type not in ['ssaa', 'fxaa']:
-            msg = f'Invalid `aa_type` "{aa_type}". Should be either "fxaa", "ssaa", or "msaa"'
+            msg = f'Invalid `aa_type` "{aa_type}". Should be either "fxaa", "ssaa", or "msaa"'  # type: ignore[unreachable]
             raise ValueError(msg)
         else:
             # disable MSAA as SSAA or FXAA is being enabled
@@ -6632,7 +6632,7 @@ class BasePlotter(_BoundsSizeMixin):
             if self.camera.parallel_projection:
                 zval = -(zbuff * (far - near) + near)
             else:
-                zval = 2 * near * far / ((zbuff - 0.5) * 2 * (far - near) - near - far)
+                zval = 2 * near * far / ((zbuff - 0.5) * 2 * (far - near) - near - far)  # type: ignore[assignment]
 
             # Consider image values outside clipping range as nans
             self._image_depth_null = np.logical_or(zval < -far, np.isclose(zval, -far))
@@ -7193,7 +7193,7 @@ class BasePlotter(_BoundsSizeMixin):
 
         """
         if style not in ['points', 'points_gaussian']:
-            msg = (
+            msg = (  # type: ignore[unreachable]
                 f'Invalid style {style} for add_points. Should be either "points" or '
                 '"points_gaussian".'
             )
