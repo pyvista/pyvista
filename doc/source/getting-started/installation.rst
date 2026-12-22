@@ -22,7 +22,7 @@ following projects are required dependencies of PyVista:
 * `pillow <https://pypi.org/project/Pillow/>`_ - PIL fork used for saving screenshots.
 * `pooch <https://pypi.org/project/pooch/>`_ - Data management for our example datasets so users can download tutorials on the fly.
 * `scooby <https://github.com/banesullivan/scooby>`_ - Reporting and debugging tools.
-* `cyclopts <https://pypi.org/project/cyclopts/>`_ - Powers the ``pyvista`` command line interface.
+* `cyclopts <https://pypi.org/project/cyclopts/>`_ - Powers the ``pyvista`` :ref:`command line interface <cli_api>`.
 * `pyvista-validation <https://github.com/pyvista/pyvista-validation>`_ - Validates and standardizes array-like input.
 * `typing-extensions <https://pypi.org/project/typing-extensions/>`_ - Type hints from newer Python versions.
 * `pyobjc-framework-Cocoa <https://pypi.org/project/pyobjc-framework-Cocoa/>`_ - Window handling on macOS. Installed on macOS only.
