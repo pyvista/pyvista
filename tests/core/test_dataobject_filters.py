@@ -3167,7 +3167,7 @@ def test_reflect_keeps_cells_valid(cell_example, normal, inplace):
     with _warns_off_axis(expected=off_axis):
         restored = reflected.reflect(normal)
     assert np.array_equal(restored.cell_connectivity, original.cell_connectivity)
-    assert np.array_equal(restored.oriented_polyhedron_faces, original.oriented_polyhedron_faces)
+    assert np.array_equal(restored._polyhedron_faces, original._polyhedron_faces)
     assert np.allclose(restored.points, original.points)
 
 
@@ -3213,11 +3213,11 @@ def test_reflect_keeps_mixed_cells_valid(normal):
     for index in range(mesh.n_cells):
         same = reflected.get_cell(index).point_ids == mesh.get_cell(index).point_ids
         assert same == unchanged[index]
-    assert not np.array_equal(reflected.oriented_polyhedron_faces, mesh.oriented_polyhedron_faces)
+    assert not np.array_equal(reflected._polyhedron_faces, mesh._polyhedron_faces)
 
     restored = reflected.reflect(normal)
     assert np.array_equal(restored.cell_connectivity, mesh.cell_connectivity)
-    assert np.array_equal(restored.oriented_polyhedron_faces, mesh.oriented_polyhedron_faces)
+    assert np.array_equal(restored._polyhedron_faces, mesh._polyhedron_faces)
 
 
 def _cells_and_points(mesh):

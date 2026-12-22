@@ -1031,12 +1031,34 @@ def test_documented_zero_copy_cell_array_edit(offsets_meshes, name):
     assert np.array_equal(getattr(obj, attr), expected)
 
 
+POLYHEDRON_PREFIX = 'oriented_' if _SUPPORTS_ORIENTED_POLYHEDRON_FACES else ''
 POLYHEDRON_ARRAY_NAMES = [
-    'oriented_polyhedron_face_offsets',
-    'oriented_polyhedron_face_connectivity',
-    'oriented_polyhedron_face_location_offsets',
-    'oriented_polyhedron_face_location_connectivity',
+    f'{POLYHEDRON_PREFIX}polyhedron_face_offsets',
+    f'{POLYHEDRON_PREFIX}polyhedron_face_connectivity',
+    f'{POLYHEDRON_PREFIX}polyhedron_face_location_offsets',
+    f'{POLYHEDRON_PREFIX}polyhedron_face_location_connectivity',
 ]
+DEPRECATED_POLYHEDRON_NAMES = [
+    'polyhedron_faces',
+    'polyhedron_face_locations',
+    *(
+        pytest.param(
+            name,
+            marks=pytest.mark.skipif(
+                not _SUPPORTS_POLYHEDRON_FACE_CELL_ARRAYS, reason='Requires VTK 9.4 or newer'
+            ),
+        )
+        for name in (
+            'polyhedron_face_offsets',
+            'polyhedron_face_connectivity',
+            'polyhedron_face_location_offsets',
+            'polyhedron_face_location_connectivity',
+        )
+    ),
+]
+requires_oriented_polyhedron_faces = pytest.mark.skipif(
+    not _SUPPORTS_ORIENTED_POLYHEDRON_FACES, reason='VTK has no oriented polyhedron faces'
+)
 
 requires_polyhedron_face_cell_arrays = pytest.mark.skipif(
     not _SUPPORTS_POLYHEDRON_FACE_CELL_ARRAYS,
@@ -1060,19 +1082,7 @@ def polyhedron_grid():
     return pv.UnstructuredGrid(cells, celltypes, points)
 
 
-DEPRECATED_POLYHEDRON_NAMES = [
-    'polyhedron_faces',
-    'polyhedron_face_locations',
-    *(
-        pytest.param(name.removeprefix('oriented_'), marks=requires_polyhedron_face_cell_arrays)
-        for name in POLYHEDRON_ARRAY_NAMES
-    ),
-]
-
-
-@pytest.mark.skipif(
-    not _SUPPORTS_ORIENTED_POLYHEDRON_FACES, reason='VTK has no oriented polyhedron faces'
-)
+@requires_oriented_polyhedron_faces
 @pytest.mark.parametrize('name', DEPRECATED_POLYHEDRON_NAMES)
 def test_polyhedron_properties_deprecated(polyhedron_grid, name):
     match = f'`{name}` is deprecated. Use `oriented_{name}` instead'
@@ -1085,16 +1095,16 @@ def test_polyhedron_properties_deprecated(polyhedron_grid, name):
     _SUPPORTS_ORIENTED_POLYHEDRON_FACES, reason='VTK has the oriented polyhedron faces'
 )
 @pytest.mark.parametrize('name', DEPRECATED_POLYHEDRON_NAMES)
-def test_polyhedron_properties_not_deprecated(polyhedron_grid, name):
+def test_oriented_polyhedron_properties_raise(polyhedron_grid, name):
     with warnings.catch_warnings():
         warnings.simplefilter('error')
-        actual = getattr(polyhedron_grid, name)
-    assert np.array_equal(actual, getattr(polyhedron_grid, f'oriented_{name}'))
+        getattr(polyhedron_grid, name)
+    match = f'`UnstructuredGrid.oriented_{name}` requires VTK 10 or newer. Use `{name}` instead.'
+    with pytest.raises(pv.VTKVersionError, match=re.escape(match)):
+        getattr(polyhedron_grid, f'oriented_{name}')
 
 
-@pytest.mark.skipif(
-    not _SUPPORTS_ORIENTED_POLYHEDRON_FACES, reason='VTK stores each face once per cell'
-)
+@requires_oriented_polyhedron_faces
 def test_oriented_polyhedron_shared_face():
     # Two tetrahedra that share face 3, which the second cell traverses in reverse
     faces = _vtk.vtkCellArray()
@@ -1132,8 +1142,8 @@ def test_oriented_polyhedron_shared_face():
 @requires_polyhedron_face_cell_arrays
 def test_polyhedron_face_offsets_connectivity(polyhedron_grid):
     # The polyhedron is a tetrahedron, so it contributes four triangular faces
-    offsets = polyhedron_grid.oriented_polyhedron_face_offsets
-    connectivity = polyhedron_grid.oriented_polyhedron_face_connectivity
+    offsets = getattr(polyhedron_grid, f'{POLYHEDRON_PREFIX}polyhedron_face_offsets')
+    connectivity = getattr(polyhedron_grid, f'{POLYHEDRON_PREFIX}polyhedron_face_connectivity')
     assert np.array_equal(offsets, [0, 3, 6, 9, 12])
     assert np.array_equal(connectivity, [0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3])
     assert len(offsets) - 1 == 4
@@ -1144,8 +1154,10 @@ def test_polyhedron_face_offsets_connectivity(polyhedron_grid):
 @requires_polyhedron_face_cell_arrays
 def test_polyhedron_face_location_offsets_connectivity(polyhedron_grid):
     # Every cell gets an entry, so the cell that is not a polyhedron has an empty slice
-    offsets = polyhedron_grid.oriented_polyhedron_face_location_offsets
-    connectivity = polyhedron_grid.oriented_polyhedron_face_location_connectivity
+    offsets = getattr(polyhedron_grid, f'{POLYHEDRON_PREFIX}polyhedron_face_location_offsets')
+    connectivity = getattr(
+        polyhedron_grid, f'{POLYHEDRON_PREFIX}polyhedron_face_location_connectivity'
+    )
     assert len(offsets) - 1 == polyhedron_grid.n_cells == 2
     assert np.array_equal(offsets, [0, 4, 4])
     assert np.array_equal(connectivity, [0, 1, 2, 3])
@@ -1155,22 +1167,25 @@ def test_polyhedron_face_location_offsets_connectivity(polyhedron_grid):
         [stop - start, *connectivity[start:stop]] for start, stop in itertools.pairwise(offsets)
     ]
     assert np.array_equal(
-        polyhedron_grid.oriented_polyhedron_face_locations, np.concatenate(padded)
+        getattr(polyhedron_grid, f'{POLYHEDRON_PREFIX}polyhedron_face_locations'),
+        np.concatenate(padded),
     )
 
 
 @requires_polyhedron_face_cell_arrays
 def test_polyhedron_face_locations_index_the_faces(polyhedron_grid):
-    offsets = polyhedron_grid.oriented_polyhedron_face_offsets
-    connectivity = polyhedron_grid.oriented_polyhedron_face_connectivity
+    offsets = getattr(polyhedron_grid, f'{POLYHEDRON_PREFIX}polyhedron_face_offsets')
+    connectivity = getattr(polyhedron_grid, f'{POLYHEDRON_PREFIX}polyhedron_face_connectivity')
     faces = [
         connectivity[offsets[face] : offsets[face + 1]].tolist()
-        for face in polyhedron_grid.oriented_polyhedron_face_location_connectivity
+        for face in getattr(
+            polyhedron_grid, f'{POLYHEDRON_PREFIX}polyhedron_face_location_connectivity'
+        )
     ]
     assert faces == [[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]]
     # The same faces the pre-existing padded-stream property reports
     padded = np.concatenate([[len(face), *face] for face in faces])
-    assert np.array_equal(polyhedron_grid.oriented_polyhedron_faces, padded)
+    assert np.array_equal(getattr(polyhedron_grid, f'{POLYHEDRON_PREFIX}polyhedron_faces'), padded)
 
 
 @requires_polyhedron_face_cell_arrays

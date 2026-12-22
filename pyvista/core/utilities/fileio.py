@@ -1400,10 +1400,10 @@ def to_meshio(mesh: DataSet) -> meshio.Mesh:
 
         return [arr[i1 + 1 : i2] for i1, i2 in itertools.pairwise(offsets_)]
 
-    polyhedron_faces = split(mesh.oriented_polyhedron_faces)
+    polyhedron_faces = split(mesh._polyhedron_faces)
 
     if polyhedron_faces:
-        polyhedron_locations = split(mesh.oriented_polyhedron_face_locations)
+        polyhedron_locations = split(mesh._polyhedron_face_locations)
         # A negative id -(n+1) traverses the shared face n in reverse.
         polyhedral_cell_faces: list[list[NDArray[np.signedinteger]]] = [
             [
