@@ -83,6 +83,14 @@ class Grid(_StructuredDataMixin, DataSet):
         :meth:`~pyvista.DataSet.cast_to_unstructured_grid` except the output has
         hexahedra instead of :attr:`~pyvista.CellType.VOXEL` cells.
 
+        .. note::
+
+            The points, cells and arrays of the output may be ordered differently from
+            the input for a mirrored mesh: an :class:`~pyvista.ImageData` whose
+            :attr:`~pyvista.ImageData.direction_matrix` has a negative determinant, or a
+            :class:`~pyvista.RectilinearGrid` with descending coordinates. One index axis
+            is reversed for these to keep the cells valid.
+
         .. versionadded:: 0.48
 
         Returns
@@ -561,6 +569,11 @@ class RectilinearGrid(Grid, RectilinearGridFilters, _vtk.vtkRectilinearGrid):
             :class:`~pyvista.CellType.VOXEL` cells to :class:`~pyvista.CellType.HEXAHEDRON` cells
             for 3D inputs. To preserve cell type, use
             :meth:`~pyvista.DataSet.cast_to_unstructured_grid` instead.
+
+            A 3D grid with descending coordinates may have one index axis reversed to keep
+            its cells valid, so the points, cells and arrays of the output may be ordered
+            differently from the input, and from the output of
+            :meth:`~pyvista.DataSet.cast_to_unstructured_grid`.
 
         Returns
         -------
@@ -1064,6 +1077,12 @@ class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):
             :class:`~pyvista.CellType.VOXEL` cells to :class:`~pyvista.CellType.HEXAHEDRON` cells
             for 3D inputs. To preserve cell type, use
             :meth:`~pyvista.DataSet.cast_to_unstructured_grid` instead.
+
+            A 3D image whose :attr:`direction_matrix` has a negative determinant, i.e. one
+            that mirrors the image, has one index axis reversed to keep its cells valid, so
+            the points, cells and arrays of the output may be ordered differently from the
+            input, and from the output of
+            :meth:`~pyvista.DataSet.cast_to_unstructured_grid`.
 
         Returns
         -------
