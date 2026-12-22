@@ -398,7 +398,7 @@ class PointSet(_PointSetBase, _vtk.vtkPointSet):
         return self.cast_to_polydata(deep=False).cast_to_unstructured_grid()
 
     @functools.wraps(DataSet.plot)
-    def plot(self, *args, **kwargs) -> Any:  # type: ignore[override]  # numpydoc ignore=RT01,PR01
+    def plot(self, *args, **kwargs) -> Any:  # numpydoc ignore=RT01,PR01
         """Cast to PolyData and plot."""
         pdata = self.cast_to_polydata(deep=False)
         kwargs.setdefault('style', 'points')

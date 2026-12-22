@@ -350,7 +350,7 @@ ExampleName = Literal[
     'vtk_logo', 'warping_spheres', 'washington_bust', 'wavy', 'whole_body_ct_female',
     'whole_body_ct_male', 'woman', 'yinyang',
 ]
-@overload
+@overload  # type: ignore[performance-limit]
 def get_example(name: Literal['3gqp'], *, download: bool = ...) -> Example[PolyData, tuple[PDBReader]]: ...
 @overload
 def get_example(name: Literal['action_figure'], *, download: bool = ...) -> Example[PolyData, tuple[OBJReader]]: ...
