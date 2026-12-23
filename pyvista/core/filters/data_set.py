@@ -1850,6 +1850,14 @@ class DataSetFilters(DataObjectFilters):
             output of this filter will save them as ``"Contour Data"``.
             Defaults to currently active scalars.
 
+            For scalars with more than one component, only the first component
+            is contoured. It is included in the output as a separate array with
+            the suffix ``'_0'``.
+
+            .. versionchanged:: 0.50
+                The first component of multi-component scalars is contoured for
+                all mesh types and methods.
+
         compute_normals : bool, default: False
             Compute normals for the dataset.
 
@@ -1971,7 +1979,6 @@ class DataSetFilters(DataObjectFilters):
             msg = 'Input dataset for the contour filter must have scalar.'
             raise ValueError(msg)
 
-        alg.SetInputDataObject(input_mesh)
         alg.SetComputeNormals(compute_normals)
         alg.SetComputeGradients(compute_gradients)
         alg.SetComputeScalars(compute_scalars)
@@ -1980,6 +1987,14 @@ class DataSetFilters(DataObjectFilters):
         if field != FieldAssociation.POINT:
             msg = 'Contour filter only works on point data.'
             raise TypeError(msg)
+        if (array := input_mesh.point_data[scalars_name]).ndim > 1:
+            # Contour the first component, added as its own array to a shallow copy
+            if input_mesh is self:
+                input_mesh = self.copy(deep=False)
+                input_mesh.copy_meta_from(self, deep=True)
+            scalars_name = f'{scalars_name}_0'
+            input_mesh.point_data[scalars_name] = array[:, 0]
+        alg.SetInputDataObject(input_mesh)
         alg.SetInputArrayToProcess(
             0,
             0,
