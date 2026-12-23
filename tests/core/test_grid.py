@@ -2008,6 +2008,72 @@ def test_cast_image_data_with_float_spacing_to_rectilinear():
     assert rectilinear.bounds == grid.bounds
 
 
+_ACTIVE_ATTRIBUTES = ('scalars', 'vectors', 'normals', 'texture_coordinates')
+
+
+def _with_active_arrays(mesh):
+    """Return the mesh with a point and cell array active for each attribute."""
+    for attributes, size in ((mesh.point_data, mesh.n_points), (mesh.cell_data, mesh.n_cells)):
+        if size == 0:
+            continue
+        # An array that would be picked as the scalars if none were active
+        attributes['first'] = np.zeros(size)
+        attributes['scalars'] = np.arange(size, dtype=float)
+        attributes['vectors'] = np.ones((size, 3))
+        attributes['normals'] = np.tile([0.0, 0.0, 1.0], (size, 1))
+        attributes['texture_coordinates'] = np.zeros((size, 2))
+        for name in _ACTIVE_ATTRIBUTES:
+            setattr(attributes, f'active_{name}_name', name)
+    return mesh
+
+
+def _active_names(mesh):
+    """Return the name of the active point and cell array of each attribute."""
+    return [
+        getattr(attributes, f'active_{name}_name')
+        for attributes in (mesh.point_data, mesh.cell_data)
+        for name in _ACTIVE_ATTRIBUTES
+    ]
+
+
+@pytest.mark.parametrize(
+    ('source', 'cast'),
+    [
+        (lambda: pv.ImageData(dimensions=(3, 4, 5)), 'cast_to_structured_grid'),
+        (lambda: pv.ImageData(dimensions=(3, 4, 5)), 'cast_to_rectilinear_grid'),
+        (lambda: pv.ImageData(dimensions=(3, 4, 5)), 'cast_to_unstructured_grid'),
+        (lambda: pv.ImageData(dimensions=(3, 4, 5)), 'to_hexahedra'),
+        (lambda: pv.ImageData(dimensions=(3, 4, 5)), 'to_tetrahedra'),
+        (lambda: pv.ImageData(dimensions=(3, 4, 1)), 'to_quads'),
+        (lambda: pv.RectilinearGrid(range(3), range(4), range(5)), 'cast_to_structured_grid'),
+        (lambda: pv.RectilinearGrid(range(3), range(4), range(5)), 'to_tetrahedra'),
+        (lambda: pv.PointSet(np.eye(3)), 'cast_to_polydata'),
+        (lambda: pv.PointSet(np.eye(3)), 'cast_to_unstructured_grid'),
+    ],
+    ids=[
+        'image-structured',
+        'image-rectilinear',
+        'image-unstructured',
+        'image-hexahedra',
+        'image-tetrahedra',
+        'image-quads',
+        'rectilinear-structured',
+        'rectilinear-tetrahedra',
+        'pointset-polydata',
+        'pointset-unstructured',
+    ],
+)
+def test_cast_keeps_active_arrays(source, cast):
+    mesh = _with_active_arrays(source())
+    expected = _active_names(mesh)
+
+    output = getattr(mesh, cast)()
+
+    assert _active_names(output) == expected
+    assert output.active_scalars_info == mesh.active_scalars_info
+    assert _active_names(mesh) == expected
+
+
 def test_image_data_to_tetrahedra():
     grid = pv.ImageData(dimensions=(2, 2, 2))
     ugrid = grid.to_tetrahedra()

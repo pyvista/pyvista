@@ -12,6 +12,8 @@ from pyvista import _vtk
 from pyvista.core.errors import MissingDataError
 from pyvista.core.filters import _get_output
 from pyvista.core.filters import _update_alg
+from pyvista.core.filters.data_object import _copy_active_attributes
+from pyvista.core.filters.data_object import _copy_active_scalars
 from pyvista.core.utilities.misc import abstract_class
 
 if TYPE_CHECKING:
@@ -177,7 +179,7 @@ class RectilinearGridFilters:
 
         if pass_data:
             # Now reset active scalars in cast the original mesh had data with active scalars
-            association, name = self.active_scalars_info  # type: ignore[attr-defined]
-            out.set_active_scalars(name, preference=association)
+            _copy_active_scalars(self, out)  # type: ignore[arg-type]
+            _copy_active_attributes(self, out)  # type: ignore[arg-type]
 
         return out
