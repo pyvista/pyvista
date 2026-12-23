@@ -7698,8 +7698,15 @@ def _convert_axis_aligned_cells(  # noqa: D417
 
     # A hexahedron is mirrored when the three edges at its first corner are left-handed
     hexahedra = offsets[np.flatnonzero(celltypes == CellType.VOXEL)]
-    corners = output.points[connectivity[hexahedra[:, np.newaxis] + [0, 1, 3, 4]]]
-    mirrored = np.linalg.det(corners[:, 1:] - corners[:, :1]) < 0
+    # The cells of an image or rectilinear grid all have the same handedness
+    checked = hexahedra if isinstance(mesh, pv.UnstructuredGrid) else hexahedra[:1]
+    origin, i_end, j_end, k_end = (
+        output.points[connectivity[checked + corner]] for corner in (0, 1, 3, 4)
+    )
+    normal = np.cross(i_end - origin, j_end - origin)
+    mirrored = np.einsum('ij,ij->i', normal, k_end - origin) < 0
+    if checked is not hexahedra:
+        mirrored = np.full(len(hexahedra), mirrored.any())
     _reorder_corners(connectivity, hexahedra[mirrored], np.array(_SWAPPED_HEXAHEDRON_FACES))
 
     _replace_cells(output, pv.CellArray.from_arrays(offsets, connectivity), converted_types)
