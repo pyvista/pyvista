@@ -2554,6 +2554,23 @@ def test_sample_over_circular_arc_normal():
     assert isinstance(sampled_from_sphere, pv.PolyData)
 
 
+@pytest.mark.parametrize(
+    ('filter_name', 'kwargs'),
+    [
+        ('plot_over_line', dict(pointa=(0, 0, 0), pointb=(1, 1, 1))),
+        ('plot_over_circular_arc', dict(pointa=(1, 0, 0), pointb=(0, 1, 0), center=(0, 0, 0))),
+        ('plot_over_circular_arc_normal', dict(center=(0, 0, 0), polar=(1, 0, 0))),
+    ],
+)
+def test_plot_over_filters_do_not_modify_input_active_scalars(filter_name, kwargs):
+    mesh = pv.ImageData(dimensions=(3, 3, 3))
+    mesh['data'] = np.arange(mesh.n_points, dtype=float)
+    mesh.set_active_scalars(None)
+
+    getattr(mesh, filter_name)(**kwargs, show=False)
+    assert mesh.active_scalars_name is None
+
+
 def test_plot_over_circular_arc(tmpdir):
     mesh = examples.load_uniform()
     tmp_dir = tmpdir.mkdir('tmpdir')
@@ -5235,6 +5252,16 @@ def test_pack_labels_inplace(uniform):
     assert uniform.pack_labels() is not uniform  # default False
     assert uniform.pack_labels(inplace=False) is not uniform
     assert uniform.pack_labels(inplace=True) is uniform
+
+
+@pytest.mark.parametrize('filter_name', ['pack_labels', 'sort_labels', 'color_labels'])
+def test_label_filters_do_not_modify_input_active_scalars(labeled_image, filter_name):
+    labeled_image.set_active_scalars(None)
+
+    output = getattr(labeled_image, filter_name)()
+    assert labeled_image.active_scalars_name is None
+    assert labeled_image.array_names == ['labels']
+    assert output.active_scalars_name != 'labels'
 
 
 def test_pack_labels_output_scalars(labeled_image):
