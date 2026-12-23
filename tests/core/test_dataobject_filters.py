@@ -305,9 +305,7 @@ def _cell_type_meshes():
         'StructuredGrid': pv.StructuredGrid(x, y, z),
         'ExplicitStructuredGrid': explicit.cast_to_explicit_structured_grid(),
         'UnstructuredGrid hexahedra': image.cast_to_unstructured_grid(),
-        'UnstructuredGrid tetrahedra': pv.Sphere(
-            theta_resolution=8, phi_resolution=8
-        ).delaunay_3d(),
+        'UnstructuredGrid tetrahedra': image.triangulate(),
     }
     for mesh in meshes.values():
         mesh.point_data['scalars'] = np.linspace(0.0, 1.0, mesh.n_points)
@@ -1912,16 +1910,20 @@ def test_sample():
     sample_test(snap_to_closest_point=True)
 
 
-@pytest.mark.expect_vtk_output(
-    'Unable to factor linear system',
-    reason='delaunay_3d tetrahedralises co-spherical points, which is degenerate',
-)
+def _tetrahedra():
+    """Return a cube of tetrahedra enclosing the default sphere."""
+    image = pv.ImageData(
+        dimensions=(5, 5, 5), spacing=(0.25, 0.25, 0.25), origin=(-0.5, -0.5, -0.5)
+    )
+    return image.triangulate()
+
+
 @pytest.mark.parametrize(
     'locator', ['cell', 'cell_tree', 'static_cell', _vtk.vtkStaticCellLocator]
 )
 def test_sample_locator(locator):
     # An unstructured target is required: image data is probed without a cell locator
-    target = pv.Sphere(theta_resolution=10, phi_resolution=10).delaunay_3d()
+    target = _tetrahedra()
     # A linear field interpolates to the same value from whichever cell is found
     target.point_data['x'] = target.points[:, 0]
     mesh = pv.Sphere(theta_resolution=8, phi_resolution=8, radius=0.4)
@@ -1936,7 +1938,7 @@ def test_sample_locator(locator):
 @pytest.mark.parametrize('locator', ['obb_tree', _vtk.vtkOBBTree])
 def test_sample_obb_tree_locator_raises(locator):
     locator = locator() if callable(locator) else locator
-    target = pv.Sphere(theta_resolution=10, phi_resolution=10).delaunay_3d()
+    target = _tetrahedra()
     target.point_data['pdata'] = np.arange(target.n_points, dtype=float)
 
     match = "The 'obb_tree' locator is deprecated"
@@ -1945,17 +1947,15 @@ def test_sample_obb_tree_locator_raises(locator):
 
 
 @pytest.mark.expect_vtk_output(
-    'Unable to factor linear system',
     'vtkMath::Jacobi: Error extracting eigenfunctions',
     'vtkOBBTree Does not implement FindCell',
-    reason='delaunay_3d tetrahedralises co-spherical points, which is degenerate, '
-    'and vtkOBBTree implements no FindCell',
+    reason='vtkOBBTree implements no FindCell',
 )
 @pytest.mark.needs_vtk_version(less_than=(9, 7, 0))
 @pytest.mark.parametrize('locator', ['obb_tree', _vtk.vtkOBBTree])
 def test_sample_obb_tree_locator_deprecated(locator):
     locator = locator() if callable(locator) else locator
-    target = pv.Sphere(theta_resolution=10, phi_resolution=10).delaunay_3d()
+    target = _tetrahedra()
     target.point_data['pdata'] = np.arange(target.n_points, dtype=float)
 
     match = "The 'obb_tree' locator is deprecated"
@@ -1972,17 +1972,13 @@ def categorical_probe():
 @pytest.fixture
 def categorical_target():
     """Target whose active point scalars are spaced apart so interpolation is detectable."""
-    target = pv.Sphere(theta_resolution=10, phi_resolution=10).delaunay_3d()
+    target = _tetrahedra()
     target.clear_point_data()
     target.point_data['labels'] = (np.arange(target.n_points) % 3) * 10.0
     target.set_active_scalars('labels')
     return target
 
 
-@pytest.mark.expect_vtk_output(
-    'Unable to factor linear system',
-    reason='delaunay_3d tetrahedralises co-spherical points, which is degenerate',
-)
 @pytest.mark.parametrize('categorical', [True, False])
 def test_sample_categorical(categorical_probe, categorical_target, categorical):
     result = categorical_probe.sample(categorical_target, categorical=categorical)
@@ -1992,10 +1988,6 @@ def test_sample_categorical(categorical_probe, categorical_target, categorical):
     assert bool(np.isin(sampled, categorical_target['labels']).all()) is categorical
 
 
-@pytest.mark.expect_vtk_output(
-    'Unable to factor linear system',
-    reason='delaunay_3d tetrahedralises co-spherical points, which is degenerate',
-)
 @pytest.mark.parametrize('composite', [pv.MultiBlock, pv.PartitionedDataSet])
 @pytest.mark.parametrize('categorical', [True, False])
 def test_sample_categorical_composite_target(
@@ -2110,10 +2102,6 @@ def test_sample_empty_composite_categorical(categorical_probe):
     assert not np.any(result['vtkValidPointMask'])
 
 
-@pytest.mark.expect_vtk_output(
-    'Unable to factor linear system',
-    reason='delaunay_3d tetrahedralises co-spherical points, which is degenerate',
-)
 @pytest.mark.parametrize(
     'mesh',
     [pv.PolyData(), pv.PointSet(np.array([[0.0, 0.0, 0.0], [9.0, 9.0, 9.0]]))],
@@ -2128,13 +2116,9 @@ def test_sample_composite_categorical_without_ghost_arrays(mesh, categorical_tar
     assert 'labels' in result.point_data
 
 
-@pytest.mark.expect_vtk_output(
-    'Unable to factor linear system',
-    reason='delaunay_3d tetrahedralises co-spherical points, which is degenerate',
-)
 @pytest.mark.parametrize('as_composite', [True, False])
 def test_sample_categorical_no_point_scalars_raises(categorical_probe, as_composite):
-    target = pv.Sphere(theta_resolution=10, phi_resolution=10).delaunay_3d()
+    target = _tetrahedra()
     target.cell_data['labels'] = np.ones(target.n_cells)
     subject = "block 'Block-00'" if as_composite else 'target'
     target = pv.MultiBlock([target]) if as_composite else target
@@ -2144,10 +2128,6 @@ def test_sample_categorical_no_point_scalars_raises(categorical_probe, as_compos
         categorical_probe.sample(target, categorical=True)
 
 
-@pytest.mark.expect_vtk_output(
-    'Unable to factor linear system',
-    reason='delaunay_3d tetrahedralises co-spherical points, which is degenerate',
-)
 def test_sample_categorical_string_scalars_raise(categorical_probe, categorical_target):
     categorical_target.clear_point_data()
     categorical_target.point_data['names'] = ['a'] * categorical_target.n_points
@@ -2157,10 +2137,6 @@ def test_sample_categorical_string_scalars_raise(categorical_probe, categorical_
         categorical_probe.sample(categorical_target, categorical=True)
 
 
-@pytest.mark.expect_vtk_output(
-    'Unable to factor linear system',
-    reason='delaunay_3d tetrahedralises co-spherical points, which is degenerate',
-)
 def test_sample_categorical_activates_the_only_candidate(categorical_probe, categorical_target):
     categorical_target.point_data.active_scalars_name = None
 
@@ -2172,10 +2148,6 @@ def test_sample_categorical_activates_the_only_candidate(categorical_probe, cate
     assert categorical_target.point_data.active_scalars_name is None
 
 
-@pytest.mark.expect_vtk_output(
-    'Unable to factor linear system',
-    reason='delaunay_3d tetrahedralises co-spherical points, which is degenerate',
-)
 def test_sample_categorical_ambiguous_scalars_raises(categorical_probe, categorical_target):
     categorical_target.point_data['other'] = np.ones(categorical_target.n_points)
     categorical_target.point_data.active_scalars_name = None
@@ -2191,12 +2163,8 @@ def test_sample_non_dataset_target_raises(categorical_probe):
         categorical_probe.sample(None)
 
 
-@pytest.mark.expect_vtk_output(
-    'Unable to factor linear system',
-    reason='delaunay_3d tetrahedralises co-spherical points, which is degenerate',
-)
 def test_sample_categorical_multi_component_raises(categorical_probe):
-    target = pv.Sphere(theta_resolution=10, phi_resolution=10).delaunay_3d()
+    target = _tetrahedra()
     target.point_data['vectors'] = np.ones((target.n_points, 3))
     target.point_data.active_scalars_name = 'vectors'
 
@@ -4699,6 +4667,20 @@ def test_validate_mesh_cell_status():
     report_enum = mesh.validate_mesh(['unused_points', pv.CellStatus.DEGENERATE_FACES])
     report_str = mesh.validate_mesh(['unused_points', 'degenerate_faces'])
     assert str(report_enum) == str(report_str)
+
+
+@pytest.mark.parametrize('cell_type', [pv.CellType.LAGRANGE_WEDGE, pv.CellType.BEZIER_WEDGE])
+def test_validate_mesh_order_one_wedge(cell_type):
+    mesh = examples.cells.generate_cell_blocks(cell_type, 'parametric')[0]
+    assert mesh.validate_mesh().is_valid
+    mesh.points[[1, 2, 4, 5]] = mesh.points[[2, 1, 5, 4]]
+    assert 'inverted_faces' in mesh.validate_mesh().invalid_fields
+
+
+def test_validate_mesh_integer_points():
+    points = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [2, 0, 0]]
+    mesh = pv.PolyData(points, faces=[3, 0, 1, 2, 3, 0, 1, 3], force_float=False)
+    assert mesh.validate_mesh().zero_size == [1]
 
 
 def test_validate_mesh_explicit_structured_grid_unused_points():
