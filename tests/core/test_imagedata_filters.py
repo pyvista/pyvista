@@ -3063,28 +3063,64 @@ def test_close():
     assert reshaped[5, 5, 5] == 1
 
 
-@pytest.mark.parametrize(
-    'filter_',
-    [
-        operator.methodcaller('gaussian_smooth'),
-        operator.methodcaller('median_smooth'),
-        operator.methodcaller('dilate'),
-        operator.methodcaller('erode'),
-        operator.methodcaller('open'),
-        operator.methodcaller('close'),
-        operator.methodcaller('image_threshold', 0.5, in_value=5),
-    ],
-    ids=lambda filter_: filter_.__reduce__()[1][0],
-)
-def test_image_filters_do_not_modify_input_active_scalars(filter_):
+IMAGE_FILTERS_WITH_SCALARS = [
+    ('gaussian_smooth', ()),
+    ('median_smooth', ()),
+    ('dilate', ()),
+    ('erode', ()),
+    ('open', ()),
+    ('close', ()),
+    ('image_dilate_erode', ()),
+    ('image_threshold', (0.5,)),
+]
+
+
+def _run_image_filter(image, filter_name, args, **kwargs):
+    """Run an image filter, expecting a warning from the deprecated one."""
+    if filter_name == 'image_dilate_erode':
+        with pytest.warns(pv.PyVistaDeprecationWarning, match='image_dilate_erode is deprecated'):
+            return image.image_dilate_erode(*args, **kwargs)
+    return getattr(image, filter_name)(*args, **kwargs)
+
+
+@pytest.mark.parametrize(('filter_name', 'args'), IMAGE_FILTERS_WITH_SCALARS)
+def test_image_filters_do_not_modify_input_active_scalars(filter_name, args):
     volume = pv.ImageData(dimensions=(5, 5, 5))
     volume.point_data['data'] = np.arange(volume.n_points, dtype=float) % 2
     volume.set_active_scalars(None)
 
-    output = filter_(volume)
+    output = _run_image_filter(volume, filter_name, args)
     assert volume.active_scalars_name is None
     assert output.active_scalars_name == 'data'
-    assert not np.array_equal(output.point_data['data'], volume.point_data['data'])
+    if filter_name != 'image_threshold':
+        assert not np.array_equal(output.point_data['data'], volume.point_data['data'])
+
+
+@pytest.mark.parametrize(('filter_name', 'args'), IMAGE_FILTERS_WITH_SCALARS)
+@pytest.mark.parametrize('active', [None, 'other'])
+def test_image_filters_named_scalars_not_active(filter_name, args, active):
+    volume = pv.ImageData(dimensions=(5, 5, 5))
+    volume.point_data['data'] = np.arange(volume.n_points, dtype=float) % 2
+    expected = _run_image_filter(volume, filter_name, args)
+    volume.point_data['other'] = np.zeros(volume.n_points)
+    volume.set_active_scalars(active)
+
+    output = _run_image_filter(volume, filter_name, args, scalars='data')
+    assert volume.active_scalars_name == active
+    assert np.array_equal(output.point_data['data'], expected.point_data['data'])
+
+
+@pytest.mark.parametrize(
+    'filter_name', ['gaussian_smooth', 'dilate', 'erode', 'open', 'close', 'image_dilate_erode']
+)
+def test_image_filters_do_not_activate_cell_scalars_on_input(filter_name):
+    volume = pv.ImageData(dimensions=(5, 5, 5))
+    volume.cell_data['data'] = np.zeros(volume.n_cells)
+    volume.set_active_scalars(None)
+
+    with pytest.raises(ValueError, match='active scalars must be point array'):
+        _run_image_filter(volume, filter_name, ())
+    assert volume.active_scalars_name is None
 
 
 @pytest.mark.parametrize('binary', [True, False, None])

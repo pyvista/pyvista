@@ -154,19 +154,9 @@ class ImageDataFilters(DataSetFilters):
 
         """
         alg = _vtk.vtkImageGaussianSmooth()
-        input_mesh = self
-        if scalars is None:
-            # Activate the default scalars on a shallow copy: the filter reads them
-            input_mesh = self.copy(deep=False)
-            field, scalars = set_default_active_scalars(input_mesh)
-            if field.value == 1:
-                msg = 'If `scalars` not given, active scalars must be point array.'
-                raise ValueError(msg)
-        else:
-            field = self.get_array_association(scalars, preference='point')
-            if field.value == 1:
-                msg = 'Can only process point data, given `scalars` are cell data.'
-                raise ValueError(msg)
+        # The filter reads the active scalars, which are set on a shallow copy
+        input_mesh = self.copy(deep=False)
+        field, scalars = input_mesh._validate_point_scalars(scalars)
         alg.SetInputDataObject(input_mesh)
         alg.SetInputArrayToProcess(
             0,
@@ -254,13 +244,13 @@ class ImageDataFilters(DataSetFilters):
 
         """
         alg = _vtk.vtkImageMedian3D()
-        input_mesh = self
+        # The filter reads the active scalars, which are set on a shallow copy
+        input_mesh = self.copy(deep=False)
         if scalars is None:
-            # Activate the default scalars on a shallow copy: the filter reads them
-            input_mesh = self.copy(deep=False)
             field, scalars = set_default_active_scalars(input_mesh)
         else:
             field = self.get_array_association(scalars, preference=preference)
+            input_mesh.set_active_scalars(scalars, preference=preference)
         alg.SetInputDataObject(input_mesh)
         alg.SetInputArrayToProcess(
             0,
@@ -1184,19 +1174,9 @@ class ImageDataFilters(DataSetFilters):
         )
 
         alg = _vtk.vtkImageDilateErode3D()
-        input_mesh = self
-        if scalars is None:
-            # Activate the default scalars on a shallow copy: the filter reads them
-            input_mesh = self.copy(deep=False)
-            field, scalars = set_default_active_scalars(input_mesh)
-            if field.value == 1:
-                msg = 'If `scalars` not given, active scalars must be point array.'
-                raise ValueError(msg)
-        else:
-            field = self.get_array_association(scalars, preference='point')
-            if field.value == 1:
-                msg = 'Can only process point data, given `scalars` are cell data.'
-                raise ValueError(msg)
+        # The filter reads the active scalars, which are set on a shallow copy
+        input_mesh = self.copy(deep=False)
+        field, scalars = input_mesh._validate_point_scalars(scalars)
         alg.SetInputDataObject(input_mesh)
         alg.SetInputArrayToProcess(
             0,
@@ -1305,6 +1285,7 @@ class ImageDataFilters(DataSetFilters):
     def _validate_point_scalars(  # type: ignore[misc]
         self: ImageData, scalars: str | None = None
     ) -> tuple[Literal[FieldAssociation.POINT], str]:
+        """Activate the point scalars to process and return their association and name."""
         if scalars is None:
             field, scalars = set_default_active_scalars(self)
             if field == FieldAssociation.CELL:
@@ -1315,6 +1296,7 @@ class ImageDataFilters(DataSetFilters):
             if field == FieldAssociation.CELL:
                 msg = 'Can only process point data, given `scalars` are cell data.'
                 raise ValueError(msg)
+            self.set_active_scalars(scalars, preference='point')
         return cast('Literal[FieldAssociation.POINT]', field), scalars
 
     def dilate(  # type: ignore[misc]
@@ -1459,10 +1441,10 @@ class ImageDataFilters(DataSetFilters):
             >>> image_plotter(dilated).show()
 
         """
-        # The default scalars are activated on a shallow copy: the filter reads them
-        input_mesh = self.copy(deep=False) if scalars is None else self
+        # The filter reads the active scalars, which are set on a shallow copy
+        input_mesh = self.copy(deep=False)
         association, scalars = input_mesh._validate_point_scalars(scalars)
-        binary_values = self._get_binary_values(scalars, association, binary=binary)
+        binary_values = input_mesh._get_binary_values(scalars, association, binary=binary)
         operation: Literal['dilation'] = 'dilation'
         alg = self._configure_dilate_erode_alg(
             kernel_size=kernel_size,
@@ -1621,10 +1603,10 @@ class ImageDataFilters(DataSetFilters):
             >>> image_plotter(eroded).show()
 
         """
-        # The default scalars are activated on a shallow copy: the filter reads them
-        input_mesh = self.copy(deep=False) if scalars is None else self
+        # The filter reads the active scalars, which are set on a shallow copy
+        input_mesh = self.copy(deep=False)
         association, scalars = input_mesh._validate_point_scalars(scalars)
-        binary_values = self._get_binary_values(scalars, association, binary=binary)
+        binary_values = input_mesh._get_binary_values(scalars, association, binary=binary)
         operation: Literal['erosion'] = 'erosion'
         alg = self._configure_dilate_erode_alg(
             kernel_size=kernel_size,
@@ -1718,10 +1700,10 @@ class ImageDataFilters(DataSetFilters):
         # Opening: erosion followed by dilation
         # Note: we need to configure both algorithms before getting the output since
         # the selected erosion/dilation values may be affected by the alg update
-        # The default scalars are activated on a shallow copy: the filter reads them
-        input_mesh = self.copy(deep=False) if scalars is None else self
+        # The filter reads the active scalars, which are set on a shallow copy
+        input_mesh = self.copy(deep=False)
         association, scalars = input_mesh._validate_point_scalars(scalars)
-        binary_values = self._get_binary_values(scalars, association, binary=binary)
+        binary_values = input_mesh._get_binary_values(scalars, association, binary=binary)
 
         erosion: Literal['erosion'] = 'erosion'
         erosion_alg = self._configure_dilate_erode_alg(
@@ -1836,10 +1818,10 @@ class ImageDataFilters(DataSetFilters):
         # Closing: dilation followed by erosion
         # Note: we need to configure both algorithms before getting the output since
         # the selected erosion/dilation values may be affected by the alg update
-        # The default scalars are activated on a shallow copy: the filter reads them
-        input_mesh = self.copy(deep=False) if scalars is None else self
+        # The filter reads the active scalars, which are set on a shallow copy
+        input_mesh = self.copy(deep=False)
         association, scalars = input_mesh._validate_point_scalars(scalars)
-        binary_values = self._get_binary_values(scalars, association, binary=binary)
+        binary_values = input_mesh._get_binary_values(scalars, association, binary=binary)
 
         dilation: Literal['dilation'] = 'dilation'
         dilation_alg = self._configure_dilate_erode_alg(
