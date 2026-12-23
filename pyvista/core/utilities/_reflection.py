@@ -18,6 +18,7 @@ if TYPE_CHECKING:
     from numpy.typing import NDArray
 
     from pyvista import DataSet
+    from pyvista import ExplicitStructuredGrid
     from pyvista import ImageData
     from pyvista import RectilinearGrid
     from pyvista import StructuredGrid
@@ -75,6 +76,15 @@ _AXIS_RTOL = float(np.finfo(np.float32).eps)
 
 # Largest difference between the scores of two reorders that count as equally close
 _TIE_ATOL = 1e-8
+
+# Largest summed edge of an explicit grid's cells, relative to the longest, that counts as none
+_NO_EDGE_RTOL = 1e-6
+
+# The most cells of an explicit grid that are measured for its handedness
+_HANDEDNESS_SAMPLE_SIZE = 512
+
+# The cell arrays that hold the index of each cell along the axes of an explicit grid
+_BLOCK_INDEX_NAMES = ('BLOCK_I', 'BLOCK_J', 'BLOCK_K')
 
 # The source axes and signs of each reorder of three axes that mirrors them and undoes itself
 _MIRROR_AXES = np.array([(0, 1, 2)] * 4 + [(0, 2, 1)] * 2 + [(1, 0, 2)] * 2 + [(2, 1, 0)] * 2)
@@ -336,6 +346,13 @@ def _has_right_handed_cells(block: NDArray[np.float64]) -> bool:
     i_edge = np.stack([block[np.ix_(k, j, i + 1)] - first, last - block[np.ix_(k + 1, j + 1, i)]])
     j_edge = np.stack([block[np.ix_(k, j + 1, i)] - first, last - block[np.ix_(k + 1, j, i + 1)]])
     k_edge = np.stack([block[np.ix_(k + 1, j, i)] - first, last - block[np.ix_(k, j + 1, i + 1)]])
+    return _are_right_handed(i_edge, j_edge, k_edge)
+
+
+def _are_right_handed(
+    i_edge: NDArray[np.float64], j_edge: NDArray[np.float64], k_edge: NDArray[np.float64]
+) -> bool:
+    """Return whether edges along the three index axes of cells are right-handed as a whole."""
     # Scaling by the longest edge keeps the volumes within range
     longest = max(np.abs(i_edge).max(), np.abs(j_edge).max(), np.abs(k_edge).max()) or 1.0
     volumes = np.einsum(
@@ -344,9 +361,14 @@ def _has_right_handed_cells(block: NDArray[np.float64]) -> bool:
     return bool(volumes.sum() > 0)
 
 
-def _mirror_structured(output: ImageData | StructuredGrid, matrix: NDArray[np.float64]) -> None:
-    """Reorder the index axes of a reflected image or structured grid to keep its cells valid."""
+def _mirror_structured(
+    output: ImageData | StructuredGrid | ExplicitStructuredGrid, matrix: NDArray[np.float64]
+) -> None:
+    """Reorder the index axes of a reflected structured mesh to keep its cells valid."""
     if output.n_points == 0:
+        return
+    if isinstance(output, pv.ExplicitStructuredGrid):
+        _mirror_explicit_cells(output, matrix)
         return
     dimensions = output.dimensions
     if isinstance(output, pv.ImageData):
@@ -385,6 +407,94 @@ def _mirror_structured(output: ImageData | StructuredGrid, matrix: NDArray[np.fl
         output.extent = extent
         output.points = points
     _reorder_structured_arrays(output, dimensions, axes=axes, signs=signs)
+
+
+# The place of each corner of a hexahedron along its three axes
+_HEXAHEDRON_CORNERS = np.array(
+    [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0), (0, 0, 1), (1, 0, 1), (1, 1, 1), (0, 1, 1)]
+)
+
+# The corners an edge joins along each axis, for the edges at two opposite corners of a hexahedron
+_HEXAHEDRON_EDGES = (((0, 1), (7, 6)), ((0, 3), (5, 6)), ((0, 4), (2, 6)))
+
+
+def _sampled_cells_are_right_handed(
+    points: NDArray[np.floating[Any]], hexahedra: NDArray[np.integer[Any]]
+) -> bool:
+    """Return whether a sample of hexahedra is right-handed as a whole."""
+    n_cells = len(hexahedra)
+    sample_ids = np.unique(np.linspace(0, n_cells - 1, _HANDEDNESS_SAMPLE_SIZE).astype(int))
+    corners = points[hexahedra[sample_ids]].astype(float)
+    # Two edges along each axis, so a cell that is collapsed at one corner still counts
+    i_edges, j_edges, k_edges = (
+        np.stack([corners[:, end] - corners[:, start] for start, end in edges])
+        for edges in _HEXAHEDRON_EDGES
+    )
+    return _are_right_handed(i_edges, j_edges, k_edges)
+
+
+def _summed_cell_edges(
+    points: NDArray[np.floating[Any]], hexahedra: NDArray[np.integer[Any]]
+) -> NDArray[np.float64]:
+    """Return the edges of hexahedra summed along each index axis, one axis per column."""
+    # How often each point is each corner of a cell
+    counts = np.stack([np.bincount(corner, minlength=len(points)) for corner in hexahedra.T])
+    # A point is added at the far end of an axis and subtracted at the near end
+    weights = np.where(_HEXAHEDRON_CORNERS.T == 1, 1.0, -1.0)
+    summed = ((weights @ counts) @ points).T
+    # The edges cancel along an axis the cells wind around, which leaves only rounding
+    lengths = np.abs(summed).max(axis=0)
+    summed[:, lengths <= _NO_EDGE_RTOL * lengths.max()] = 0.0
+    return summed
+
+
+def _mirrored_corner_order(axes: NDArray[np.intp], signs: NDArray[np.float64]) -> list[int]:
+    """Return the old corner of a hexahedron that each corner takes when its axes are reordered."""
+    # Each new corner is the old corner at the same place along the old axes
+    old_corners = np.empty_like(_HEXAHEDRON_CORNERS)
+    old_corners[:, axes] = np.where(signs > 0, _HEXAHEDRON_CORNERS, 1 - _HEXAHEDRON_CORNERS)
+    return [_HEXAHEDRON_CORNERS.tolist().index(corner) for corner in old_corners.tolist()]
+
+
+def _mirror_explicit_cells(output: ExplicitStructuredGrid, matrix: NDArray[np.float64]) -> None:
+    """Reorder the cells of a reflected explicit structured grid to keep them valid."""
+    # Imported here to avoid a circular import
+    from pyvista.core.cell import _get_connectivity_array  # noqa: PLC0415
+
+    hexahedra = _get_connectivity_array(output.GetCells()).reshape(-1, 8)
+    n_cells = len(hexahedra)
+    if n_cells == 0:
+        return
+    points = np.asarray(output.points)
+    dimensions = output.dimensions
+    reorder = _mirrored_axes(
+        _summed_cell_edges(points, hexahedra),
+        matrix,
+        dimensions,
+        right_handed=_sampled_cells_are_right_handed(points, hexahedra),
+    )
+    if reorder is None:
+        return
+    axes, signs = reorder
+
+    # The cells are reordered like a block, then the corners of each cell
+    cell_dimensions = np.array(dimensions) - 1
+    cell_ids = _reorder_block(np.arange(n_cells), cell_dimensions, axes=axes, signs=signs)
+    # The links describe the old cells, and setting the extent resets them in place
+    output.SetLinks(None)  # type: ignore[arg-type]
+    # The extent setter rejects a change of dimensions
+    output.SetExtent(*_extent_from(output.offset, np.array(dimensions)[axes]))
+    corner_order = _mirrored_corner_order(axes, signs)
+    output.SetCells(pv.CellArray.from_regular_cells(hexahedra[cell_ids][:, corner_order]))
+    for name in output.cell_data.keys():
+        output.cell_data[name] = output.cell_data[name][cell_ids]
+    # Each cell's index along the axes, which starts at the offset
+    indices = np.unravel_index(np.arange(n_cells), cell_dimensions[axes], order='F')
+    for name, index, start in zip(_BLOCK_INDEX_NAMES, indices, output.offset, strict=True):
+        if name in output.cell_data:
+            output.cell_data[name] = (index + start).astype(output.cell_data[name].dtype)
+    if 'ConnectivityFlags' in output.cell_data:
+        output.compute_connectivity(inplace=True)
 
 
 def _orient_structured_cells(output: StructuredGrid) -> None:

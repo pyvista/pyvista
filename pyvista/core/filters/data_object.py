@@ -2155,10 +2155,14 @@ class DataObjectFilters:
         .. versionchanged:: 0.50
             Rotations which map each axis onto a coordinate axis are supported for
             :class:`~pyvista.RectilinearGrid`, whose coordinates always ascend. A
-            reflection reverses or swaps index axes of an :class:`~pyvista.ImageData` or
-            :class:`~pyvista.StructuredGrid` so its cells stay valid. In both cases the
+            reflection reverses or swaps index axes of an :class:`~pyvista.ImageData`,
+            :class:`~pyvista.StructuredGrid` or :class:`~pyvista.ExplicitStructuredGrid` so
+            its cells stay valid. In each case the
             :attr:`~pyvista.core._structured_data._StructuredDataMixin.dimensions` may be
-            permuted, and the points and arrays are ordered to match. The
+            permuted. The points and arrays of an :class:`~pyvista.ImageData`,
+            :class:`~pyvista.RectilinearGrid` or :class:`~pyvista.StructuredGrid` are
+            ordered to match. An :class:`~pyvista.ExplicitStructuredGrid` keeps the order of
+            its points, and its cells and cell arrays are ordered instead. The
             :attr:`~pyvista.core._structured_data._StructuredDataMixin.offset` is unchanged.
 
         .. versionchanged:: 0.50
@@ -2360,7 +2364,9 @@ class DataObjectFilters:
                 # the filter's own output, which is only safe when transforming in place
                 output.copy_from(vtk_filter_output, deep=not inplace)
 
-            if reflects and isinstance(output, (pv.ImageData, pv.StructuredGrid)):
+            if reflects and isinstance(
+                output, (pv.ImageData, pv.StructuredGrid, pv.ExplicitStructuredGrid)
+            ):
                 _mirror_structured(output, t.matrix)
 
             # Make the previously active scalars of the output active again
