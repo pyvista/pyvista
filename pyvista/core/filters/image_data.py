@@ -2100,8 +2100,8 @@ class ImageDataFilters(DataSetFilters):
         PNGImage                complex128 (298620,)          SCALARS
 
         """
-        # check for active scalars, otherwise risk of segfault
         input_mesh = self
+        # check for active scalars, otherwise risk of segfault
         scalars_name = self.point_data.active_scalars_name
         if scalars_name is None:
             # Activate the default scalars on a shallow copy: the filter reads them
