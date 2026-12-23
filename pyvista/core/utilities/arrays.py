@@ -1023,15 +1023,13 @@ def set_default_active_scalars(mesh: DataSet) -> _ActiveArrayExistsInfoTuple:
         The field and name of the active array.
 
     """
-    from pyvista.core.dataset import _ActiveArrayExistsInfoTuple  # noqa: PLC0415
-
-    field, name = _default_active_scalars_info(mesh)
+    info = _default_active_scalars_info(mesh)
     if mesh.active_scalars_name is None:
         preference: Literal['point', 'cell'] = (
-            'point' if field == FieldAssociation.POINT else 'cell'
+            'point' if info.association == FieldAssociation.POINT else 'cell'
         )
-        mesh.set_active_scalars(name, preference=preference)
-    return _ActiveArrayExistsInfoTuple(field, name)
+        mesh.set_active_scalars(info.name, preference=preference)
+    return info
 
 
 _JSONValueType = (

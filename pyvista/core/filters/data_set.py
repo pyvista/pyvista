@@ -1210,7 +1210,7 @@ class DataSetFilters(DataObjectFilters):
         # set the scalars to threshold on
         input_mesh = self
         if scalars is None:
-            # Activate the default scalars on a shallow copy so the input is untouched
+            # Activate the default scalars on a shallow copy: the output inherits them
             input_mesh = self.copy(deep=False)
             scalars_ = set_default_active_scalars(input_mesh).name
         else:
