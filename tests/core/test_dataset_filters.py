@@ -5365,6 +5365,17 @@ def test_filters_do_not_modify_input_default_active_scalars(filter_name, kwargs,
     assert block.active_scalars_name == 'data'
 
 
+@pytest.mark.parametrize('values', [[0, 1, 2], [np.nan, np.nan, np.nan]])
+def test_remove_nan_cells_does_not_modify_input_default_active_scalars(values):
+    mesh = pv.ImageData(dimensions=(3, 3, 3))
+    mesh['data'] = np.tile(values, mesh.n_points // 3)
+    mesh.set_active_scalars(None)
+
+    output = mesh.remove_nan_cells()
+    assert mesh.active_scalars_name is None
+    assert output.active_scalars_name == 'data'
+
+
 @pytest.fixture
 def labeled_image():
     image = pv.ImageData(dimensions=(2, 2, 2))
