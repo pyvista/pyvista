@@ -50,6 +50,7 @@ from pyvista.core.filters import _points_dtype
 from pyvista.core.filters import _raise_if_pointset
 from pyvista.core.filters import _update_alg
 from pyvista.core.utilities._cell_lengths import _cell_length_percentile
+from pyvista.core.utilities._reflection import _AXIS_ALIGNED_TYPES
 from pyvista.core.utilities._reflection import _align_voxels_and_pixels
 from pyvista.core.utilities._reflection import _mirror_cells
 from pyvista.core.utilities._reflection import _mirror_structured
@@ -7573,15 +7574,23 @@ def _clip_by_box_planes(
     return _get_output(append, output_type=pv.UnstructuredGrid)
 
 
-# The cell each axis-aligned cell converts to, and its corners in the converted cell's order
-_AXIS_ALIGNED_CELLS = {
-    CellType.VOXEL: (CellType.HEXAHEDRON, [0, 1, 3, 2, 4, 5, 7, 6]),
-    CellType.PIXEL: (CellType.QUAD, [0, 1, 3, 2]),
-}
+# The corners of a pixel in the order of a quad
+_QUAD_CORNERS = np.array([0, 1, 3, 2])
+
+# The corners of a voxel in the order of a hexahedron
+_HEXAHEDRON_CORNERS = np.array([0, 1, 3, 2, 4, 5, 7, 6])
+
+# The corners of a mirrored voxel, with the two opposite faces of the hexahedron swapped
+_MIRRORED_HEXAHEDRON_CORNERS = _HEXAHEDRON_CORNERS[[4, 5, 6, 7, 0, 1, 2, 3]]
 
 
-# The corners of a hexahedron with its two opposite faces swapped, which reverses its orientation
-_SWAPPED_HEXAHEDRON_FACES = [4, 5, 6, 7, 0, 1, 2, 3]
+def _is_left_handed_grid(mesh: ImageData | RectilinearGrid) -> bool:
+    """Return whether the cells of a 3D image or rectilinear grid are mirrored."""
+    if min(mesh.dimensions) < 2:
+        return False
+    if isinstance(mesh, pv.ImageData):
+        return bool(np.linalg.det(mesh.index_to_physical_matrix[:3, :3]) < 0)
+    return bool(np.prod([axis[-1] - axis[0] for axis in (mesh.x, mesh.y, mesh.z)]) < 0)
 
 
 # fmt: off
@@ -7617,6 +7626,11 @@ def _convert_axis_aligned_cells(  # noqa: D417
 
     The points, cells, and arrays stay in the same order. Voxels that are mirrored,
     for example by a reflection, are converted to hexahedra with a positive volume.
+
+    .. note::
+        Converting an image before extracting cells from it, for example with
+        :meth:`~pyvista.DataSetFilters.threshold`, is faster when most of the cells
+        are kept. Converting afterward is faster when few cells are kept.
 
     .. versionadded:: 0.50
 
@@ -7681,33 +7695,39 @@ def _convert_axis_aligned_cells(  # noqa: D417
             f'UnstructuredGrid inputs can be converted in place.'
         )
         raise TypeError(msg)
+    elif not _is_left_handed_grid(mesh):
+        # The structured cast keeps the order of a grid whose cells are not mirrored
+        return mesh.cast_to_structured_grid().cast_to_unstructured_grid()
     else:
         # Cast without the warning about cells off the axes, since they are converted below
         output = mesh._cast_to_unstructured_grid()
-    if output.distinct_cell_types.isdisjoint(_AXIS_ALIGNED_CELLS):
+    if output.distinct_cell_types.isdisjoint(_AXIS_ALIGNED_TYPES):
         return output
 
     celltypes = output.celltypes
     offsets = output.cell_offsets
     connectivity = output.cell_connectivity.copy()
     converted_types = celltypes.copy()
-    for cell_type, (converted_type, order) in _AXIS_ALIGNED_CELLS.items():
-        ids = np.flatnonzero(celltypes == cell_type)
-        _reorder_corners(connectivity, offsets[ids], np.array(order))
-        converted_types[ids] = converted_type
+    pixels = np.flatnonzero(celltypes == CellType.PIXEL)
+    voxels = np.flatnonzero(celltypes == CellType.VOXEL)
+    converted_types[pixels] = CellType.QUAD
+    converted_types[voxels] = CellType.HEXAHEDRON
+    _reorder_corners(connectivity, offsets[pixels], _QUAD_CORNERS)
 
-    # A hexahedron is mirrored when the three edges at its first corner are left-handed
-    hexahedra = offsets[np.flatnonzero(celltypes == CellType.VOXEL)]
+    # A voxel is mirrored when the three edges at its first corner are left-handed
+    starts = offsets[voxels]
     # The cells of an image or rectilinear grid all have the same handedness
-    checked = hexahedra if isinstance(mesh, pv.UnstructuredGrid) else hexahedra[:1]
+    checked = starts if isinstance(mesh, pv.UnstructuredGrid) else starts[:1]
+    points = np.asarray(output.points)
     origin, i_end, j_end, k_end = (
-        output.points[connectivity[checked + corner]] for corner in (0, 1, 3, 4)
+        points.take(connectivity.take(checked + corner), axis=0) for corner in (0, 1, 2, 4)
     )
     normal = np.cross(i_end - origin, j_end - origin)
     mirrored = np.einsum('ij,ij->i', normal, k_end - origin) < 0
-    if checked is not hexahedra:
-        mirrored = np.full(len(hexahedra), mirrored.any())
-    _reorder_corners(connectivity, hexahedra[mirrored], np.array(_SWAPPED_HEXAHEDRON_FACES))
+    if checked is not starts:
+        mirrored = np.full(len(starts), mirrored.any())
+    _reorder_corners(connectivity, starts[~mirrored], _HEXAHEDRON_CORNERS)
+    _reorder_corners(connectivity, starts[mirrored], _MIRRORED_HEXAHEDRON_CORNERS)
 
     _replace_cells(output, pv.CellArray.from_arrays(offsets, connectivity), converted_types)
     return output
