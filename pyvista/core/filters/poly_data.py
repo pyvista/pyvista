@@ -3691,10 +3691,15 @@ class PolyDataFilters(DataSetFilters):
         .. warning::
 
             This filter does not produce the correct output for
-            :attr:`~pyvista.CellType.TRIANGLE_STRIP` cells,
+            :attr:`~pyvista.CellType.TRIANGLE_STRIP` cells and emits a ``RuntimeWarning``,
             see https://gitlab.kitware.com/vtk/vtk/-/issues/18634.
             Use :meth:`~pyvista.PolyDataFilters.triangulate` to triangulate the mesh
             first.
+
+        .. versionchanged:: 0.50
+            A ``RuntimeWarning`` is emitted for a mesh with
+            :attr:`~pyvista.CellType.TRIANGLE_STRIP` cells that have an even number of
+            points.
 
         .. versionadded:: 0.45
 
@@ -3746,6 +3751,13 @@ class PolyDataFilters(DataSetFilters):
         pyvista_ndarray([0., 0., 1.], dtype=float32)
 
         """
+        # Reversing a strip with an even number of points does not flip it
+        if np.any(np.diff(self.strip_offsets) % 2 == 0):
+            msg = (
+                '`flip_faces` does not flip every TRIANGLE_STRIP cell. '
+                'Use `triangulate` before flipping to flip them all.'
+            )
+            warn_external(msg, RuntimeWarning)
         return self._reverse_sense(
             reverse_cells=True,
             reverse_normals=False,

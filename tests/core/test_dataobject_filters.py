@@ -3135,6 +3135,13 @@ def _warns_off_axis(*, expected):
     return contextlib.nullcontext()
 
 
+def _warns_strips(*, expected):
+    """Expect the warning for reflected triangle strips, or no warning."""
+    if expected:
+        return pytest.warns(RuntimeWarning, match='orientation of TRIANGLE_STRIP cells')
+    return contextlib.nullcontext()
+
+
 _AXIS_NORMAL = (1, 0, 0)
 _OFF_AXIS_NORMAL = (1, 2, 3)
 
@@ -3149,11 +3156,12 @@ def test_reflect_keeps_cells_valid(cell_example, normal, inplace):
     cell_type = original.celltypes[0]
     # Voxels and pixels are only valid along the axes
     off_axis = normal == _OFF_AXIS_NORMAL and cell_type in (pv.CellType.VOXEL, pv.CellType.PIXEL)
-    with _warns_off_axis(expected=off_axis):
+    strip = cell_type == pv.CellType.TRIANGLE_STRIP
+    with _warns_off_axis(expected=off_axis), _warns_strips(expected=strip):
         reflected = mesh.reflect(normal, inplace=inplace)
     if not off_axis:
         reflected.validate_mesh(action='error')
-    if cell_type == pv.CellType.TRIANGLE_STRIP:
+    if strip:
         # A triangle strip keeps the order of its points: one with an even number of points
         # cannot be flipped without a repeated point, so none are, to keep them all alike
         assert np.array_equal(reflected.cell_connectivity, original.cell_connectivity)
@@ -3164,7 +3172,7 @@ def test_reflect_keeps_cells_valid(cell_example, normal, inplace):
     if not inplace:
         assert np.array_equal(mesh.cell_connectivity, original.cell_connectivity)
 
-    with _warns_off_axis(expected=off_axis):
+    with _warns_off_axis(expected=off_axis), _warns_strips(expected=strip):
         restored = reflected.reflect(normal)
     assert np.array_equal(restored.cell_connectivity, original.cell_connectivity)
     assert np.array_equal(restored.polyhedron_faces, original.polyhedron_faces)
@@ -3205,7 +3213,8 @@ def test_reflect_keeps_mixed_cells_valid(normal):
     mesh = pv.merge(cells, merge_points=False)
     assert mesh.n_cells == len(cells)
 
-    reflected = mesh.reflect(normal)
+    with _warns_strips(expected=True):
+        reflected = mesh.reflect(normal)
     reflected.validate_mesh(action='error')
     assert np.array_equal(reflected.cell_offsets, mesh.cell_offsets)
     # A polyhedron is reordered by its faces, not its points
@@ -3215,9 +3224,65 @@ def test_reflect_keeps_mixed_cells_valid(normal):
         assert same == unchanged[index]
     assert not np.array_equal(reflected.polyhedron_faces, mesh.polyhedron_faces)
 
-    restored = reflected.reflect(normal)
+    with _warns_strips(expected=True):
+        restored = reflected.reflect(normal)
     assert np.array_equal(restored.cell_connectivity, mesh.cell_connectivity)
     assert np.array_equal(restored.polyhedron_faces, mesh.polyhedron_faces)
+
+
+def _outward_fraction(surface):
+    """Return the fraction of a closed surface's triangles that face away from its center."""
+    triangles = surface.triangulate().compute_normals(
+        cell_normals=True, point_normals=False, consistent_normals=False
+    )
+    outward = triangles.cell_centers().points - triangles.center
+    return np.mean(np.einsum('ij,ij->i', triangles.cell_data['Normals'], outward) > 0)
+
+
+@pytest.mark.parametrize('normal', [(1, 0, 0), (1, 2, 3)])
+def test_reflect_strips_warns_and_reverses_them_all(normal):
+    mesh = pv.Sphere().strip()
+    sizes = np.diff(mesh.strip_offsets)
+    assert np.any(sizes % 2 == 0)
+    assert np.any(sizes % 2 == 1)
+    assert _outward_fraction(mesh) == 1
+
+    with _warns_strips(expected=True):
+        reflected = mesh.reflect(normal)
+
+    assert np.array_equal(reflected.strips, mesh.strips)
+    assert _outward_fraction(reflected) == 0
+
+
+def test_reflect_strips_and_polygons_reverses_strips_only():
+    mesh = pv.Sphere().clip('z').strip() + pv.Sphere().clip('-z')
+    assert mesh.n_strips
+    assert mesh.n_faces
+
+    with _warns_strips(expected=True):
+        reflected = mesh.flip_x()
+
+    assert np.array_equal(reflected.strips, mesh.strips)
+    assert not np.array_equal(reflected.faces, mesh.faces)
+    polygons = pv.PolyData(reflected.points, faces=reflected.faces)
+    assert _outward_fraction(polygons) == 1
+
+
+def test_reflect_strips_warning_as_error_keeps_active_scalars():
+    mesh = pv.Sphere().strip()
+    mesh.point_data['scalars'] = range(mesh.n_points)
+    mesh.set_active_scalars('scalars')
+    with warnings.catch_warnings():
+        warnings.filterwarnings('error', message='.*TRIANGLE_STRIP')
+        with pytest.raises(RuntimeWarning, match='TRIANGLE_STRIP'):
+            mesh.flip_x()
+    assert mesh.active_scalars_name == 'scalars'
+
+
+def test_rotate_strips_and_reflect_triangles_do_not_warn():
+    mesh = pv.Sphere().strip()
+    mesh.rotate_z(90)
+    mesh.triangulate().flip_x()
 
 
 def _cells_and_points(mesh):

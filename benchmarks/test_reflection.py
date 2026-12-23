@@ -69,6 +69,7 @@ MESHES = {
 OBLIQUE_MESHES = ['image', 'structured', 'explicit', 'hexahedra', 'warped_quads', 'mixed']
 
 
+@pytest.mark.filterwarnings('ignore:The reflection reverses the orientation of TRIANGLE_STRIP')
 @pytest.mark.parametrize('name', list(MESHES))
 def test_reflect_axis(name, benchmark):
     """Reflect a mesh across a plane normal to an axis."""
@@ -78,6 +79,7 @@ def test_reflect_axis(name, benchmark):
     assert benchmark(mesh.reflect, (1, 0, 0)).n_cells == mesh.n_cells
 
 
+@pytest.mark.filterwarnings('ignore:The reflection reverses the orientation of TRIANGLE_STRIP')
 @pytest.mark.parametrize('name', OBLIQUE_MESHES)
 def test_reflect_oblique(name, benchmark):
     """Reflect a mesh across a plane that is not normal to an axis."""

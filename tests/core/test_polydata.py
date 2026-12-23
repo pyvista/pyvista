@@ -1927,6 +1927,19 @@ def test_flip_faces(mesh):
     assert np.allclose(flipped.point_data['Normals'], mesh.point_data['Normals'])
 
 
+def test_flip_faces_strips_warns():
+    mesh = pv.Sphere().strip()
+    with pytest.warns(RuntimeWarning, match='does not flip every TRIANGLE_STRIP cell'):
+        mesh.flip_faces()
+
+
+def test_flip_faces_without_even_strips_does_not_warn():
+    pv.Sphere().flip_faces()
+    pv.Sphere().strip().flip_normal_vectors()
+    odd_strip = pv.PolyData(np.random.default_rng(0).random((5, 3)), strips=[5, 0, 1, 2, 3, 4])
+    odd_strip.flip_faces()
+
+
 def test_n_verts():
     mesh = pv.PolyData([[1.0, 0.0, 0.0], [1.0, 1.0, 1.0]])
     assert mesh.n_verts == 2
