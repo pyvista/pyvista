@@ -3426,8 +3426,12 @@ class PolyDataFilters(DataSetFilters):
         color = pv.Color(color, default_color=pv.global_theme.edge_color)
 
         if faces:
-            centers = self.cell_centers().points[::use_every]
-            normals = self.cell_normals
+            mesh = self
+            if self.n_strips and self.cell_data.active_normals is None:
+                # Strips are split into triangles when computing normals
+                mesh = self.compute_normals(point_normals=False)
+            centers = mesh.cell_centers().points[::use_every]
+            normals = mesh.cell_normals
         else:
             centers = self.points[::use_every]
             normals = self.point_normals
