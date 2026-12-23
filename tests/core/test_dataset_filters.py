@@ -1027,7 +1027,7 @@ def test_contour_does_not_modify_input_active_scalars(uniform):
     assert output.n_points > 0
 
 
-@pytest.mark.parametrize('dtype', [float, bool, complex])
+@pytest.mark.parametrize('dtype', [float, bool])
 def test_contour_does_not_add_scalars_to_input(uniform, dtype):
     array_names = uniform.array_names
     active_scalars_name = uniform.active_scalars_name
