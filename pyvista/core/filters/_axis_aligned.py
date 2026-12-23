@@ -64,11 +64,12 @@ def convert_axis_aligned_cells(  # noqa: D417  # numpydoc ignore=PR01
     assumption makes computations with voxels and pixels faster than with their more
     general counterparts.
 
-    The assumption always holds for an axis-aligned :class:`~pyvista.ImageData` or
-    :class:`~pyvista.RectilinearGrid`, but it can break when these cells are stored in
-    an :class:`~pyvista.UnstructuredGrid`. A rotation or a reflection, for example,
-    turns the cells off the axes or mirrors them. The cells are then invalid, and
-    downstream filters and properties return incorrect results without an error. The
+    These cells make up every :class:`~pyvista.ImageData` and
+    :class:`~pyvista.RectilinearGrid`, where the assumption holds while the mesh is
+    aligned with the axes. It can break once the cells are stored in an
+    :class:`~pyvista.UnstructuredGrid`. A rotation or a reflection, for example, turns
+    the cells off the axes or mirrors them. The cells are then invalid, and downstream
+    filters and properties return incorrect results without an error. The
     :attr:`~pyvista.DataSet.volume` is incorrect, for example.
 
     Use this filter in pipelines where an :class:`~pyvista.ImageData` or
@@ -78,14 +79,11 @@ def convert_axis_aligned_cells(  # noqa: D417  # numpydoc ignore=PR01
     :meth:`~pyvista.DataObjectFilters.transform`. Hexahedra and quads can take any
     orientation.
 
-    This filter is available for :class:`~pyvista.UnstructuredGrid`,
-    :class:`~pyvista.ImageData` and :class:`~pyvista.RectilinearGrid` meshes, which are
-    the mesh types that can have these cells.
+    The filter is available for all three mesh types:
 
     - An :class:`~pyvista.UnstructuredGrid` keeps its other cells as they are.
-    - An :class:`~pyvista.ImageData` or :class:`~pyvista.RectilinearGrid` is cast to
-      an :class:`~pyvista.UnstructuredGrid`, and is valid for any
-      :attr:`~pyvista.ImageData.direction_matrix`.
+    - Any other mesh is cast to an :class:`~pyvista.UnstructuredGrid`, and the output
+      is valid for any :attr:`~pyvista.ImageData.direction_matrix`.
 
     The points, cells, and arrays stay in the same order. Voxels that are mirrored,
     for example by a reflection, are converted to hexahedra with a positive volume.
@@ -95,9 +93,8 @@ def convert_axis_aligned_cells(  # noqa: D417  # numpydoc ignore=PR01
         directly, and converting the output of its
         :meth:`~pyvista.DataSet.cast_to_unstructured_grid`, give the same cells with
         the same points, but a cell may list its points in a different order. Both
-        results are valid. Converting a flat image or rectilinear grid directly also
-        keeps the side its cells face, which :attr:`~pyvista.CellType.PIXEL` cells
-        cannot store.
+        results are valid. Converting a flat mesh directly also keeps the side its
+        cells face, which :attr:`~pyvista.CellType.PIXEL` cells cannot store.
 
     .. note::
         Converting an image before extracting cells from it, for example with
