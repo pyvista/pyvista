@@ -48,6 +48,7 @@ from pyvista.core.filters.data_object import _remove_unused_points_post_clip
 from pyvista.core.filters.data_object import _validate_clip_inplace
 from pyvista.core.filters.data_object import _validate_reference_volume_options
 from pyvista.core.utilities.arrays import FieldAssociation
+from pyvista.core.utilities.arrays import _default_active_scalars_info
 from pyvista.core.utilities.arrays import convert_array
 from pyvista.core.utilities.arrays import get_array
 from pyvista.core.utilities.arrays import get_array_association
@@ -1383,11 +1384,7 @@ class DataSetFilters(DataObjectFilters):
                 )
                 .cast_to_pointset()
             )
-        if scalars is None:
-            # Find the default scalars on a shallow copy so the input is untouched
-            tscalars = set_default_active_scalars(self.copy(deep=False)).name
-        else:
-            tscalars = scalars
+        tscalars = _default_active_scalars_info(self).name if scalars is None else scalars
         dmin, dmax = self.get_data_range(arr_var=tscalars, preference=preference)
 
         def _check_percent(percent: float) -> float:
