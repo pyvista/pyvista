@@ -36,6 +36,7 @@ from pyvista.core.errors import VTKVersionError
 from pyvista.core.filters import _apply_points_dtype
 from pyvista.core.filters import _get_output
 from pyvista.core.filters import _match_points_dtype
+from pyvista.core.filters import _points_dtype
 from pyvista.core.filters import _raise_if_pointset
 from pyvista.core.filters import _update_alg
 from pyvista.core.filters.data_object import DataObjectFilters
@@ -9841,8 +9842,9 @@ def _turned_image_with_valid_cells(
     # A structured grid reorders the cells of a mirrored image
     mirrored = np.linalg.det(mesh.direction_matrix) < 0
     output = mesh.cast_to_unstructured_grid() if mirrored else mesh.cast_to_structured_grid()
-    # VTK filters build single precision points from an image
-    output.points = output.points.astype(np.float32)
+    # VTK filters build single precision points from an image unless double is configured
+    if _points_dtype() != np.float64:
+        output.points = output.points.astype(np.float32)
     return output
 
 

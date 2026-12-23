@@ -6612,3 +6612,21 @@ def test_mirrored_image_extract_cells_keeps_ids(direction):
     extracted.validate_mesh(action='error')
     assert np.array_equal(extracted.cell_data['ids'], ids)
     assert np.allclose(extracted.cell_centers().points, image.cell_centers().points[ids])
+
+
+@pytest.mark.parametrize(
+    ('points_dtype', 'expected'), [(None, np.float32), ('float64', np.float64)]
+)
+def test_turned_image_filter_honors_points_dtype(
+    turned_image, points_dtype, expected, monkeypatch
+):
+    monkeypatch.setattr(pv.global_config, 'points_dtype', points_dtype)
+    plain_image = pv.ImageData(dimensions=turned_image.dimensions)
+    plain_image.cell_data['ids'] = turned_image.cell_data['ids']
+
+    output = turned_image.threshold(-np.inf, scalars='ids')
+
+    assert output.points.dtype == expected
+    assert plain_image.threshold(-np.inf, scalars='ids').points.dtype == expected
+    if expected == np.float64:
+        assert np.array_equal(output.bounds, turned_image.bounds)
