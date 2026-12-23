@@ -112,6 +112,7 @@ class Grid(_StructuredDataMixin, DataSet):
         to_quads
         pyvista.ImageData.to_tetrahedra
         pyvista.RectilinearGrid.to_tetrahedra
+        pyvista.UnstructuredGridFilters.convert_axis_aligned_cells
         pyvista.DataSet.cast_to_unstructured_grid
 
         Examples
@@ -157,6 +158,7 @@ class Grid(_StructuredDataMixin, DataSet):
         to_hexahedra
         pyvista.ImageData.to_tetrahedra
         pyvista.RectilinearGrid.to_tetrahedra
+        pyvista.UnstructuredGridFilters.convert_axis_aligned_cells
         pyvista.DataSet.cast_to_unstructured_grid
 
         Examples

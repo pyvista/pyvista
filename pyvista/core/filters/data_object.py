@@ -7639,6 +7639,8 @@ def _convert_axis_aligned_cells(  # noqa: D417
 
     See Also
     --------
+    pyvista.Grid.to_hexahedra
+    pyvista.Grid.to_quads
     pyvista.DataSet.cast_to_unstructured_grid
     pyvista.UnstructuredGrid.linear_copy
 
@@ -7680,7 +7682,7 @@ def _convert_axis_aligned_cells(  # noqa: D417
         )
         raise TypeError(msg)
     else:
-        # The cast warns about voxels and pixels off the axes, which are converted here
+        # Cast without the warning about cells off the axes, since they are converted below
         output = mesh._cast_to_unstructured_grid()
     if output.distinct_cell_types.isdisjoint(_AXIS_ALIGNED_CELLS):
         return output

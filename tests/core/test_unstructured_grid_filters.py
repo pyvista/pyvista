@@ -234,7 +234,10 @@ def test_convert_axis_aligned_cells_leaves_other_cells_alone(inplace):
 
 def test_convert_axis_aligned_cells_without_voxels_or_pixels():
     grid = examples.load_tetbeam()
-    assert grid.convert_axis_aligned_cells() == grid
+    converted = grid.convert_axis_aligned_cells()
+    assert converted == grid
+    assert converted is not grid
+    assert grid.convert_axis_aligned_cells(inplace=True) is grid
 
 
 _OFF_AXIS_TRANSFORMS = {
