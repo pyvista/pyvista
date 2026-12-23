@@ -13,7 +13,7 @@ from pyvista import _vtk
 from pyvista.core.errors import MissingDataError
 from pyvista.core.filters import _get_output
 from pyvista.core.filters import _update_alg
-from pyvista.core.filters.data_object import _convert_axis_aligned_cells
+from pyvista.core.filters._axis_aligned import convert_axis_aligned_cells
 from pyvista.core.filters.data_object import _copy_active_attributes
 from pyvista.core.utilities.misc import _wraps_overloaded
 from pyvista.core.utilities.misc import abstract_class
@@ -41,12 +41,12 @@ def _validate_mixed(
 class RectilinearGridFilters:
     """An internal class to manage filters/algorithms for rectilinear grid datasets."""
 
-    @_wraps_overloaded(_convert_axis_aligned_cells)
+    @_wraps_overloaded(convert_axis_aligned_cells)
     def convert_axis_aligned_cells(
         self: RectilinearGrid, *args, **kwargs
     ) -> UnstructuredGrid:  # numpydoc ignore=PR01,RT01
-        """Wrap ``_convert_axis_aligned_cells``."""
-        return _convert_axis_aligned_cells(self, *args, **kwargs)
+        """Wrap ``convert_axis_aligned_cells``."""
+        return convert_axis_aligned_cells(self, *args, **kwargs)
 
     def to_tetrahedra(
         self,

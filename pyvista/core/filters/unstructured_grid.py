@@ -10,7 +10,7 @@ import pyvista as pv
 from pyvista import _vtk
 from pyvista.core.filters import _get_output
 from pyvista.core.filters import _update_alg
-from pyvista.core.filters.data_object import _convert_axis_aligned_cells
+from pyvista.core.filters._axis_aligned import convert_axis_aligned_cells
 from pyvista.core.filters.data_set import DataSetFilters
 from pyvista.core.filters.poly_data import PolyDataFilters
 from pyvista.core.utilities.misc import _wraps
@@ -169,12 +169,12 @@ class UnstructuredGridFilters(DataSetFilters):
         _update_alg(alg, progress_bar=progress_bar, message='Cleaning Unstructured Grid')
         return _get_output(alg, output_type=pv.UnstructuredGrid)
 
-    @_wraps_overloaded(_convert_axis_aligned_cells)
+    @_wraps_overloaded(convert_axis_aligned_cells)
     def convert_axis_aligned_cells(
         self: _UnstructuredGridType, *args, **kwargs
     ) -> _UnstructuredGridType:  # numpydoc ignore=PR01,RT01
-        """Wrap ``_convert_axis_aligned_cells``."""
-        return _convert_axis_aligned_cells(self, *args, **kwargs)
+        """Wrap ``convert_axis_aligned_cells``."""
+        return convert_axis_aligned_cells(self, *args, **kwargs)
 
     def remove_unused_points(  # type: ignore[misc]
         self: _UnstructuredGridType,
