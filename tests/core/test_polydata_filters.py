@@ -20,6 +20,13 @@ def test_contour_banded_raise(sphere):
     with pytest.raises(MissingDataError):
         sphere.contour_banded(5)
 
+    sphere.cell_data['cell_data'] = range(sphere.n_cells)
+    sphere.set_active_scalars(None)
+    with pytest.raises(MissingDataError, match='No point scalars to contour'):
+        sphere.contour_banded(5)
+    assert sphere.active_scalars_name is None
+    sphere.clear_data()
+
     sphere['data'] = sphere.points[:, 2]
     with pytest.raises(ValueError):  # noqa: PT011
         sphere.contour_banded(5, scalar_mode='foo')
@@ -28,6 +35,17 @@ def test_contour_banded_raise(sphere):
     sphere['data'] = range(sphere.n_cells)
     with pytest.raises(MissingDataError):
         _ = sphere.contour_banded(10)
+
+
+def test_contour_banded_does_not_modify_input_active_scalars(sphere):
+    sphere.clear_data()
+    sphere['data'] = sphere.points[:, 2]
+    sphere.set_active_scalars(None)
+
+    output = sphere.contour_banded(10, generate_contour_edges=False)
+    assert sphere.active_scalars_name is None
+    assert output.active_scalars_name == 'data'
+    assert output.n_cells
 
 
 def test_contour_banded_points(sphere):

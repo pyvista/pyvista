@@ -177,7 +177,9 @@ class PolyDataFilters(DataSetFilters):
         array([ True,  True,  True, ..., False, False, False])
 
         """
-        poly_data = self
+        # Track the point indices on a shallow copy to leave the input unchanged
+        poly_data = self.copy(deep=False)
+        poly_data.copy_meta_from(self, deep=True)
         poly_data.point_data['point_ind'] = np.arange(poly_data.n_points)
         featureEdges = _vtk.vtkFeatureEdges()
         featureEdges.SetInputData(poly_data)
@@ -2562,12 +2564,6 @@ class PolyDataFilters(DataSetFilters):
             )
             raise TypeError(msg)
 
-        # track original point indices
-        if split_vertices:
-            self.point_data['pyvistaOriginalPointIds'] = np.arange(
-                self.n_points, dtype=np.dtype(pv.ID_TYPE)
-            )
-
         normal = _vtk.vtkPolyDataNormals()
         normal.SetComputeCellNormals(cell_normals)
         normal.SetComputePointNormals(point_normals)
@@ -2582,6 +2578,12 @@ class PolyDataFilters(DataSetFilters):
         input_mesh = self.copy(deep=False)
         input_mesh.point_data.active_normals_name = None
         input_mesh.cell_data.active_normals_name = None
+        if split_vertices:
+            # Track the original point indices
+            input_mesh.copy_meta_from(self, deep=True)
+            input_mesh.point_data['pyvistaOriginalPointIds'] = np.arange(
+                input_mesh.n_points, dtype=np.dtype(pv.ID_TYPE)
+            )
         normal.SetInputData(input_mesh)
         _update_alg(normal, progress_bar=progress_bar, message='Computing Normals')
 
@@ -4924,23 +4926,26 @@ class PolyDataFilters(DataSetFilters):
         _validation.check_contains(
             get_args(_BandedScalarModeOptions), must_contain=scalar_mode, name='scalar_mode'
         )
+        input_mesh = self
         if scalars is None:
-            set_default_active_scalars(self)
-            scalars = self.active_scalars_name
-            if self.point_data.active_scalars_name is None or scalars is None:
+            # Activate the default scalars on a shallow copy to leave the input unchanged
+            input_mesh = self.copy(deep=False)
+            set_default_active_scalars(input_mesh)
+            scalars = input_mesh.active_scalars_name
+            if input_mesh.point_data.active_scalars_name is None or scalars is None:
                 msg = 'No point scalars to contour.'
                 raise MissingDataError(msg)
-        arr = get_array(self, scalars, preference='point', err=False)
+        arr = get_array(input_mesh, scalars, preference='point', err=False)
         if arr is None:
             msg = 'No arrays present to contour.'
             raise ValueError(msg)
-        field = get_array_association(self, scalars, preference='point')
+        field = get_array_association(input_mesh, scalars, preference='point')
         if field != FieldAssociation.POINT:
             msg = 'Only point data can be contoured.'
             raise ValueError(msg)
 
         if rng is None:
-            rng = self.get_data_range(self.active_scalars)
+            rng = input_mesh.get_data_range(input_mesh.active_scalars)
 
         alg = _vtk.vtkBandedPolyDataContourFilter()
         alg.SetInputArrayToProcess(
@@ -4951,7 +4956,7 @@ class PolyDataFilters(DataSetFilters):
             scalars,
         )  # args: (idx, port, connection, field, name)
         alg.GenerateValues(n_contours, float(rng[0]), float(rng[1]))
-        alg.SetInputDataObject(self)
+        alg.SetInputDataObject(input_mesh)
         alg.SetClipping(clipping)
         if scalar_mode == 'value':
             alg.SetScalarModeToValue()
@@ -4962,19 +4967,6 @@ class PolyDataFilters(DataSetFilters):
         alg.SetComponent(component)
         _update_alg(alg, progress_bar=progress_bar, message='Contouring Mesh')
         mesh = _get_output(alg, output_type=pv.PolyData)
-
-        # Must rename array as VTK sets the active scalars array name to a nullptr.
-        # Please note this was fixed upstream in https://gitlab.kitware.com/vtk/vtk/-/merge_requests/9840
-        for i in range(mesh.GetPointData().GetNumberOfArrays()):
-            array = mesh.GetPointData().GetAbstractArray(i)
-            name = array.GetName()
-            if name is None:
-                array.SetName(self.point_data.active_scalars_name)
-        for i in range(mesh.GetCellData().GetNumberOfArrays()):
-            array = mesh.GetCellData().GetAbstractArray(i)
-            name = array.GetName()
-            if name is None:
-                array.SetName(self.cell_data.active_scalars_name)
 
         if generate_contour_edges:
             return mesh, wrap(alg.GetContourEdgesOutput())
