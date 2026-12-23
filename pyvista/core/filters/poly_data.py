@@ -4968,19 +4968,6 @@ class PolyDataFilters(DataSetFilters):
         _update_alg(alg, progress_bar=progress_bar, message='Contouring Mesh')
         mesh = _get_output(alg, output_type=pv.PolyData)
 
-        # Must rename array as VTK sets the active scalars array name to a nullptr.
-        # Please note this was fixed upstream in https://gitlab.kitware.com/vtk/vtk/-/merge_requests/9840
-        for i in range(mesh.GetPointData().GetNumberOfArrays()):
-            array = mesh.GetPointData().GetAbstractArray(i)
-            name = array.GetName()
-            if name is None:
-                array.SetName(input_mesh.point_data.active_scalars_name)
-        for i in range(mesh.GetCellData().GetNumberOfArrays()):
-            array = mesh.GetCellData().GetAbstractArray(i)
-            name = array.GetName()
-            if name is None:
-                array.SetName(input_mesh.cell_data.active_scalars_name)
-
         if generate_contour_edges:
             return mesh, wrap(alg.GetContourEdgesOutput())
         return mesh
