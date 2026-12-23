@@ -3175,7 +3175,7 @@ def test_reflect_keeps_cells_valid(cell_example, normal, inplace):
     with _warns_off_axis(expected=off_axis), _warns_strips(expected=strip):
         restored = reflected.reflect(normal)
     assert np.array_equal(restored.cell_connectivity, original.cell_connectivity)
-    assert np.array_equal(restored.polyhedron_faces, original.polyhedron_faces)
+    assert np.array_equal(restored._polyhedron_faces, original._polyhedron_faces)
     assert np.allclose(restored.points, original.points)
 
 
@@ -3222,12 +3222,12 @@ def test_reflect_keeps_mixed_cells_valid(normal):
     for index in range(mesh.n_cells):
         same = reflected.get_cell(index).point_ids == mesh.get_cell(index).point_ids
         assert same == unchanged[index]
-    assert not np.array_equal(reflected.polyhedron_faces, mesh.polyhedron_faces)
+    assert not np.array_equal(reflected._polyhedron_faces, mesh._polyhedron_faces)
 
     with _warns_strips(expected=True):
         restored = reflected.reflect(normal)
     assert np.array_equal(restored.cell_connectivity, mesh.cell_connectivity)
-    assert np.array_equal(restored.polyhedron_faces, mesh.polyhedron_faces)
+    assert np.array_equal(restored._polyhedron_faces, mesh._polyhedron_faces)
 
 
 def _outward_fraction(surface):

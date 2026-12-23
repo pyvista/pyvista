@@ -177,7 +177,7 @@ def test_unstructured_grid_eq(hexbeam):
     if pv.vtk_version_info < (9, 4):
         poly_faces = poly.GetFaces()
     else:
-        poly_faces = poly_copy.GetPolyhedronFaces().GetConnectivityArray()
+        poly_faces = poly_copy._stored_polyhedron_faces().GetConnectivityArray()
     pv.convert_array(poly_faces)[2] += 1
     assert poly != poly_copy
 

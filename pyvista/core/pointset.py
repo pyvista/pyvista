@@ -24,6 +24,7 @@ import pyvista as pv
 from pyvista import _vtk
 from pyvista._version import _is_deprecation_due
 from pyvista._warn_external import warn_external
+from pyvista.core._vtk_utilities import _SUPPORTS_ORIENTED_POLYHEDRON_FACES
 from pyvista.core._vtk_utilities import _SUPPORTS_POLYHEDRON_FACE_CELL_ARRAYS
 from pyvista.core.errors import PyVistaDeprecationWarning
 from pyvista.core.errors import VTKVersionError
@@ -2545,6 +2546,28 @@ def _require_polyhedron_face_cell_arrays(name: str) -> None:
         raise VTKVersionError(msg)
 
 
+def _require_oriented_polyhedron_faces(name: str) -> None:
+    """Raise if the installed VTK has no oriented polyhedron faces."""
+    if not _SUPPORTS_ORIENTED_POLYHEDRON_FACES:
+        msg = (
+            f'`UnstructuredGrid.{name}` requires VTK 10 or newer. '
+            f'Use `{name.removeprefix("oriented_")}` instead.'
+        )
+        raise VTKVersionError(msg)
+
+
+def _warn_deprecated_polyhedron_property(name: str) -> None:
+    """Warn that a polyhedron property is replaced where VTK has the oriented faces."""
+    if not _SUPPORTS_ORIENTED_POLYHEDRON_FACES:
+        return
+    # deprecated 0.50.0, remove once VTK 9.7 is no longer supported
+    msg = (
+        f'`{name}` is deprecated. Use `oriented_{name}` instead, in which a face shared '
+        f'by two cells may be stored once.'
+    )
+    warn_external(msg, PyVistaDeprecationWarning)
+
+
 # Nonlinear cell types and the linear cell type spanned by their corner points
 _LINEAR_CELL_TYPES: dict[int, CellType] = {
     cell_type: linear_type
@@ -2955,12 +2978,23 @@ class UnstructuredGrid(PointGrid, UnstructuredGridFilters, _vtk.vtkUnstructuredG
     def polyhedron_faces(self) -> NDArray[np.signedinteger]:
         """Return the polyhedron faces.
 
+        .. deprecated:: 0.50
+            With VTK 10 or newer, use
+            :attr:`oriented_polyhedron_faces` instead.
+            No warning is emitted with an older VTK.
+
         Returns
         -------
         numpy.ndarray
             Array of faces.
 
         """
+        _warn_deprecated_polyhedron_property('polyhedron_faces')
+        return self._polyhedron_faces
+
+    @property
+    def _polyhedron_faces(self) -> NDArray[np.signedinteger]:
+        """Return the polyhedron faces as VTK stores them."""
         if pv.vtk_version_info < (9, 4):
             polyhedron_faces = pv.convert_array(self.GetFaces())
 
@@ -2985,7 +3019,7 @@ class UnstructuredGrid(PointGrid, UnstructuredGridFilters, _vtk.vtkUnstructuredG
             return np.concatenate(cell_faces)
 
         else:
-            faces = self.GetPolyhedronFaces()  # vtkCellArray
+            faces = self._stored_polyhedron_faces()
             if faces is None:
                 return np.array([], dtype=int)  # type: ignore[unreachable]
 
@@ -3014,12 +3048,23 @@ class UnstructuredGrid(PointGrid, UnstructuredGridFilters, _vtk.vtkUnstructuredG
     def polyhedron_face_locations(self) -> NDArray[np.signedinteger]:
         """Return the polyhedron face locations.
 
+        .. deprecated:: 0.50
+            With VTK 10 or newer, use
+            :attr:`oriented_polyhedron_face_locations` instead.
+            No warning is emitted with an older VTK.
+
         Returns
         -------
         numpy.ndarray
             Array of faces.
 
         """
+        _warn_deprecated_polyhedron_property('polyhedron_face_locations')
+        return self._polyhedron_face_locations
+
+    @property
+    def _polyhedron_face_locations(self) -> NDArray[np.signedinteger]:
+        """Return the polyhedron face locations as VTK stores them."""
         if pv.vtk_version_info < (9, 4):
             polyhedron_faces = pv.convert_array(self.GetFaces())
 
@@ -3052,23 +3097,35 @@ class UnstructuredGrid(PointGrid, UnstructuredGridFilters, _vtk.vtkUnstructuredG
             return np.concatenate(locations)
 
         else:
-            faces = self.GetPolyhedronFaceLocations()  # vtkCellArray
+            faces = self._stored_polyhedron_face_locations()
             if faces is None:
                 return np.array([], dtype=int)  # type: ignore[unreachable]
 
             faces.ExportLegacyFormat(arr := _vtk.vtkIdTypeArray())
             return convert_array(arr)
 
+    def _stored_polyhedron_faces(self) -> _vtk.vtkCellArray | None:
+        """Return the polyhedron faces cell array as VTK stores it."""
+        if _SUPPORTS_ORIENTED_POLYHEDRON_FACES:
+            return self.GetOrientedPolyhedronFaces()
+        return self.GetPolyhedronFaces()
+
+    def _stored_polyhedron_face_locations(self) -> _vtk.vtkCellArray | None:
+        """Return the polyhedron face locations cell array as VTK stores it."""
+        if _SUPPORTS_ORIENTED_POLYHEDRON_FACES:
+            return self.GetOrientedPolyhedronFaceLocations()
+        return self.GetPolyhedronFaceLocations()
+
     def _get_polyhedron_faces(self, name: str) -> _vtk.vtkCellArray:
         """Return the polyhedron faces cell array, or raise on a VTK that has none."""
         _require_polyhedron_face_cell_arrays(name)
-        faces = self.GetPolyhedronFaces()
+        faces = self._stored_polyhedron_faces()
         return _vtk.vtkCellArray() if faces is None else faces  # type: ignore[redundant-expr]
 
     def _get_polyhedron_face_locations(self, name: str) -> _vtk.vtkCellArray:
         """Return the polyhedron face locations cell array, or raise on an old VTK."""
         _require_polyhedron_face_cell_arrays(name)
-        locations = self.GetPolyhedronFaceLocations()
+        locations = self._stored_polyhedron_face_locations()
         return _vtk.vtkCellArray() if locations is None else locations  # type: ignore[redundant-expr]
 
     @property
@@ -3087,6 +3144,11 @@ class UnstructuredGrid(PointGrid, UnstructuredGridFilters, _vtk.vtkUnstructuredG
 
         A grid holding no polyhedron has no faces for VTK to store, and the array is
         ``[0]``.
+
+        .. deprecated:: 0.50
+            With VTK 10 or newer, use
+            :attr:`oriented_polyhedron_face_offsets` instead.
+            No warning is emitted with an older VTK.
 
         .. versionadded:: 0.49
 
@@ -3138,6 +3200,7 @@ class UnstructuredGrid(PointGrid, UnstructuredGridFilters, _vtk.vtkUnstructuredG
         array([0, 2, 1]...)
 
         """
+        _warn_deprecated_polyhedron_property('polyhedron_face_offsets')
         return _get_offsets(self._get_polyhedron_faces('polyhedron_face_offsets'))
 
     @property
@@ -3149,6 +3212,11 @@ class UnstructuredGrid(PointGrid, UnstructuredGridFilters, _vtk.vtkUnstructuredG
         The connectivity array stores the point ids of every polyhedron face in the
         grid, one face after another and without any padding. Use
         :attr:`polyhedron_face_offsets` to determine where each face begins and ends.
+
+        .. deprecated:: 0.50
+            With VTK 10 or newer, use
+            :attr:`oriented_polyhedron_face_connectivity` instead.
+            No warning is emitted with an older VTK.
 
         .. versionadded:: 0.49
 
@@ -3194,6 +3262,7 @@ class UnstructuredGrid(PointGrid, UnstructuredGridFilters, _vtk.vtkUnstructuredG
         False
 
         """
+        _warn_deprecated_polyhedron_property('polyhedron_face_connectivity')
         return _get_connectivity(self._get_polyhedron_faces('polyhedron_face_connectivity'))
 
     @property
@@ -3213,6 +3282,11 @@ class UnstructuredGrid(PointGrid, UnstructuredGridFilters, _vtk.vtkUnstructuredG
         :attr:`~pyvista.CellType.POLYHEDRON` has no faces of its own, so its two offsets
         are equal and its slice is empty. A grid holding no polyhedron at all has no
         face locations for VTK to store, and the array is ``[0]``.
+
+        .. deprecated:: 0.50
+            With VTK 10 or newer, use
+            :attr:`oriented_polyhedron_face_location_offsets` instead.
+            No warning is emitted with an older VTK.
 
         .. versionadded:: 0.49
 
@@ -3256,6 +3330,7 @@ class UnstructuredGrid(PointGrid, UnstructuredGridFilters, _vtk.vtkUnstructuredG
         True
 
         """
+        _warn_deprecated_polyhedron_property('polyhedron_face_location_offsets')
         return _get_offsets(
             self._get_polyhedron_face_locations('polyhedron_face_location_offsets')
         )
@@ -3271,6 +3346,11 @@ class UnstructuredGrid(PointGrid, UnstructuredGridFilters, _vtk.vtkUnstructuredG
         :attr:`polyhedron_face_offsets`. Use
         :attr:`polyhedron_face_location_offsets` to determine where each cell begins and
         ends.
+
+        .. deprecated:: 0.50
+            With VTK 10 or newer, use
+            :attr:`oriented_polyhedron_face_location_connectivity` instead.
+            No warning is emitted with an older VTK.
 
         .. versionadded:: 0.49
 
@@ -3316,9 +3396,243 @@ class UnstructuredGrid(PointGrid, UnstructuredGridFilters, _vtk.vtkUnstructuredG
         array([0, 2, 1]...)
 
         """
+        _warn_deprecated_polyhedron_property('polyhedron_face_location_connectivity')
         return _get_connectivity(
             self._get_polyhedron_face_locations('polyhedron_face_location_connectivity')
         )
+
+    @property
+    def oriented_polyhedron_faces(self) -> NDArray[np.signedinteger]:
+        """Return the oriented polyhedron faces.
+
+        Each face is stored as its number of points followed by its point ids. A
+        face shared by two cells may be stored once, and
+        :attr:`oriented_polyhedron_face_locations` records which cells use it and in
+        which direction.
+
+        Requires VTK 10 or newer.
+
+        .. versionadded:: 0.50
+
+        Returns
+        -------
+        numpy.ndarray
+            Array of faces in the legacy padded format.
+
+        See Also
+        --------
+        oriented_polyhedron_face_offsets
+            Index at which each face begins, without padding.
+        oriented_polyhedron_face_connectivity
+            Point ids of the faces, without padding.
+        oriented_polyhedron_face_locations
+            Faces that make up each cell.
+
+        Examples
+        --------
+        >>> from pyvista import examples
+        >>> grid = examples.cells.Polyhedron()
+        >>> grid.oriented_polyhedron_faces  # doctest:+SKIP
+        array([3, 0, 2, 1, 3, 0, 1, 3, 3, 0, 3, 2, 3, 1, 2, 3])
+
+        """
+        _require_oriented_polyhedron_faces('oriented_polyhedron_faces')
+        return self._polyhedron_faces
+
+    @property
+    def oriented_polyhedron_face_locations(self) -> NDArray[np.signedinteger]:
+        """Return the oriented polyhedron face locations.
+
+        Each cell is stored as its number of faces followed by the ids of those faces
+        in :attr:`oriented_polyhedron_faces`. A face shared by two cells may be stored
+        once, and the cell that traverses face ``n`` in reverse lists it as
+        ``-(n + 1)``.
+
+        Requires VTK 10 or newer.
+
+        .. versionadded:: 0.50
+
+        Returns
+        -------
+        numpy.ndarray
+            Array of face locations in the legacy padded format.
+
+        See Also
+        --------
+        oriented_polyhedron_face_location_offsets
+            Index at which each cell begins, without padding.
+        oriented_polyhedron_face_location_connectivity
+            Face ids of the cells, without padding.
+        oriented_polyhedron_faces
+            Faces these ids refer to.
+
+        Examples
+        --------
+        >>> from pyvista import examples
+        >>> grid = examples.cells.Polyhedron()
+        >>> grid.oriented_polyhedron_face_locations  # doctest:+SKIP
+        array([4, 0, 1, 2, 3])
+
+        """
+        _require_oriented_polyhedron_faces('oriented_polyhedron_face_locations')
+        return self._polyhedron_face_locations
+
+    @property
+    def oriented_polyhedron_face_offsets(self) -> NDArray[np.signedinteger]:
+        """Return the offsets array of the oriented polyhedron faces.
+
+        The array has one value per stored face plus one. The point ids of face ``i``
+        run from ``oriented_polyhedron_face_offsets[i]`` to
+        ``oriented_polyhedron_face_offsets[i + 1]`` in
+        :attr:`oriented_polyhedron_face_connectivity`. A face shared by two cells may
+        be stored once.
+
+        Requires VTK 10 or newer.
+
+        .. versionadded:: 0.50
+
+        Returns
+        -------
+        numpy.ndarray
+            Array of face offsets.
+
+        See Also
+        --------
+        oriented_polyhedron_face_connectivity
+            Point ids that define the faces.
+        oriented_polyhedron_face_location_offsets
+            Index into the face ids at which each cell begins.
+        oriented_polyhedron_faces
+            Faces in the legacy padded format.
+
+        Examples
+        --------
+        >>> from pyvista import examples
+        >>> grid = examples.cells.Polyhedron()
+        >>> grid.oriented_polyhedron_face_offsets  # doctest:+SKIP
+        array([ 0,  3,  6,  9, 12])
+
+        """
+        name = 'oriented_polyhedron_face_offsets'
+        _require_oriented_polyhedron_faces(name)
+        return _get_offsets(self._get_polyhedron_faces(name))
+
+    @property
+    def oriented_polyhedron_face_connectivity(self) -> NDArray[np.signedinteger]:
+        """Return the connectivity array of the oriented polyhedron faces.
+
+        The array stores the point ids of every stored polyhedron face, one face after
+        another and without any padding. Use :attr:`oriented_polyhedron_face_offsets`
+        to determine where each face begins and ends.
+
+        Requires VTK 10 or newer.
+
+        .. versionadded:: 0.50
+
+        Returns
+        -------
+        numpy.ndarray
+            Array of face point ids.
+
+        See Also
+        --------
+        oriented_polyhedron_face_offsets
+            Index at which each face begins.
+        oriented_polyhedron_face_location_connectivity
+            Ids of the faces that make up each cell.
+        oriented_polyhedron_faces
+            Faces in the legacy padded format.
+
+        Examples
+        --------
+        >>> from pyvista import examples
+        >>> grid = examples.cells.Polyhedron()
+        >>> grid.oriented_polyhedron_face_connectivity  # doctest:+SKIP
+        array([0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3])
+
+        """
+        name = 'oriented_polyhedron_face_connectivity'
+        _require_oriented_polyhedron_faces(name)
+        return _get_connectivity(self._get_polyhedron_faces(name))
+
+    @property
+    def oriented_polyhedron_face_location_offsets(self) -> NDArray[np.signedinteger]:
+        """Return the offsets array of the oriented polyhedron face locations.
+
+        The array has :attr:`~pyvista.DataSet.n_cells` ``+ 1`` values. The face ids of
+        cell ``i`` run from ``oriented_polyhedron_face_location_offsets[i]`` to
+        ``oriented_polyhedron_face_location_offsets[i + 1]`` in
+        :attr:`oriented_polyhedron_face_location_connectivity`.
+
+        Requires VTK 10 or newer.
+
+        .. versionadded:: 0.50
+
+        Returns
+        -------
+        numpy.ndarray
+            Array of face location offsets.
+
+        See Also
+        --------
+        oriented_polyhedron_face_location_connectivity
+            Ids of the faces that make up each cell.
+        oriented_polyhedron_face_offsets
+            Index into the point ids at which each face begins.
+        oriented_polyhedron_face_locations
+            Face locations in the legacy padded format.
+
+        Examples
+        --------
+        >>> from pyvista import examples
+        >>> grid = examples.cells.Polyhedron()
+        >>> grid.oriented_polyhedron_face_location_offsets  # doctest:+SKIP
+        array([0, 4])
+
+        """
+        name = 'oriented_polyhedron_face_location_offsets'
+        _require_oriented_polyhedron_faces(name)
+        return _get_offsets(self._get_polyhedron_face_locations(name))
+
+    @property
+    def oriented_polyhedron_face_location_connectivity(self) -> NDArray[np.signedinteger]:
+        """Return the connectivity array of the oriented polyhedron face locations.
+
+        The array stores the ids of the faces that make up each cell, one cell after
+        another and without any padding. A face id ``n >= 0`` indexes
+        :attr:`oriented_polyhedron_face_offsets`. A face shared by two cells may be
+        stored once, and the cell that traverses face ``n`` in reverse lists it as
+        ``-(n + 1)``.
+
+        Requires VTK 10 or newer.
+
+        .. versionadded:: 0.50
+
+        Returns
+        -------
+        numpy.ndarray
+            Array of face ids.
+
+        See Also
+        --------
+        oriented_polyhedron_face_location_offsets
+            Index at which each cell begins.
+        oriented_polyhedron_face_connectivity
+            Point ids that define the faces.
+        oriented_polyhedron_face_locations
+            Face locations in the legacy padded format.
+
+        Examples
+        --------
+        >>> from pyvista import examples
+        >>> grid = examples.cells.Polyhedron()
+        >>> grid.oriented_polyhedron_face_location_connectivity  # doctest:+SKIP
+        array([0, 1, 2, 3])
+
+        """
+        name = 'oriented_polyhedron_face_location_connectivity'
+        _require_oriented_polyhedron_faces(name)
+        return _get_connectivity(self._get_polyhedron_face_locations(name))
 
     @property
     def cells_dict(  # numpydoc ignore=RT01
@@ -3660,8 +3974,8 @@ class UnstructuredGrid(PointGrid, UnstructuredGridFilters, _vtk.vtkUnstructuredG
 
         vtk_cell_type = _vtk.numpy_to_vtk(linear_types, deep=True)
         if pv.vtk_version_info >= (9, 5):
-            face_locations = self.GetPolyhedronFaceLocations()
-            faces = self.GetPolyhedronFaces()
+            face_locations = self._stored_polyhedron_face_locations()
+            faces = self._stored_polyhedron_faces()
             lgrid.SetPolyhedralCells(vtk_cell_type, cells, face_locations, faces)
         else:
             vtk_offset = self.GetCellLocationsArray()

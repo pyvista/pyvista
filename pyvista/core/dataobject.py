@@ -519,8 +519,8 @@ class DataObject(
                 equal_attrs.extend(['verts', 'lines', 'faces', 'strips'])
             elif isinstance(self, pv.UnstructuredGrid):
                 equal_attrs.append('celltypes')
-                equal_attrs.append('polyhedron_faces')
-                equal_attrs.append('polyhedron_face_locations')
+                equal_attrs.append('_polyhedron_faces')
+                equal_attrs.append('_polyhedron_face_locations')
             elif issubclass(type(self), _StructuredDataMixin):
                 equal_attrs.append('extent')
 

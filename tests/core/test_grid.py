@@ -454,7 +454,7 @@ def test_init_multiple_polyhedra_with_other_cells(polyhedron_first, column_vecto
         assert cell.type == cell_type
         assert cell.n_faces == 4
         assert set(cell.point_ids) == ({4, 5, 6, 7} if cell_index == 2 else {0, 1, 2, 3})
-    assert grid.polyhedron_faces.tolist() == [*faces, *other_faces]
+    assert grid._polyhedron_faces.tolist() == [*faces, *other_faces]
 
 
 @pytest.mark.parametrize('shape', [(1, 2, 1), (2, 1, 1)])
