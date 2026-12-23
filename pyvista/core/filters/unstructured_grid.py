@@ -170,7 +170,7 @@ class UnstructuredGridFilters(DataSetFilters):
         return _get_output(alg, output_type=pv.UnstructuredGrid)
 
     @_wraps_overloaded(_convert_axis_aligned_cells)
-    def convert_axis_aligned_cells(  # type: ignore[misc]
+    def convert_axis_aligned_cells(
         self: _UnstructuredGridType, *args, **kwargs
     ) -> _UnstructuredGridType:  # numpydoc ignore=PR01,RT01
         """Wrap ``_convert_axis_aligned_cells``."""

@@ -100,7 +100,7 @@ class ImageDataFilters(DataSetFilters):
     """An internal class to manage filters/algorithms for uniform grid datasets."""
 
     @_wraps_overloaded(_convert_axis_aligned_cells)
-    def convert_axis_aligned_cells(  # type: ignore[misc]
+    def convert_axis_aligned_cells(
         self: ImageData, *args, **kwargs
     ) -> UnstructuredGrid:  # numpydoc ignore=PR01,RT01
         """Wrap ``_convert_axis_aligned_cells``."""

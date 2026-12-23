@@ -42,7 +42,7 @@ class RectilinearGridFilters:
     """An internal class to manage filters/algorithms for rectilinear grid datasets."""
 
     @_wraps_overloaded(_convert_axis_aligned_cells)
-    def convert_axis_aligned_cells(  # type: ignore[misc]
+    def convert_axis_aligned_cells(
         self: RectilinearGrid, *args, **kwargs
     ) -> UnstructuredGrid:  # numpydoc ignore=PR01,RT01
         """Wrap ``_convert_axis_aligned_cells``."""
