@@ -2088,6 +2088,126 @@ def test_cast_image_with_repeated_axis_to_rectilinear_raises():
         image.cast_to_rectilinear_grid()
 
 
+_ACTIVE_ATTRIBUTES = ('scalars', 'vectors', 'normals', 'texture_coordinates')
+
+
+def _with_active_arrays(mesh):
+    """Return the mesh with a point and cell array active for each attribute."""
+    for attributes, size in ((mesh.point_data, mesh.n_points), (mesh.cell_data, mesh.n_cells)):
+        if size == 0:
+            continue
+        # An array that would be picked as the scalars if none were active
+        attributes['first'] = np.zeros(size)
+        attributes['scalars'] = np.arange(size, dtype=float)
+        attributes['vectors'] = np.ones((size, 3))
+        attributes['normals'] = np.tile([0.0, 0.0, 1.0], (size, 1))
+        attributes['texture_coordinates'] = np.zeros((size, 2))
+        attributes['tensors'] = np.zeros((size, 9))
+        for name in _ACTIVE_ATTRIBUTES:
+            setattr(attributes, f'active_{name}_name', name)
+        attributes.VTKObject.SetActiveTensors('tensors')
+    return mesh
+
+
+def _active_names(mesh):
+    """Return the name of the active point and cell array of each attribute."""
+    names = []
+    for attributes in (mesh.point_data, mesh.cell_data):
+        names += [getattr(attributes, f'active_{name}_name') for name in _ACTIVE_ATTRIBUTES]
+        tensors = attributes.VTKObject.GetTensors()
+        names.append(None if tensors is None else tensors.GetName())
+    return names
+
+
+@pytest.mark.parametrize(
+    ('source', 'cast'),
+    [
+        (lambda: pv.ImageData(dimensions=(3, 4, 5)), 'cast_to_structured_grid'),
+        (lambda: pv.ImageData(dimensions=(3, 4, 5)), 'cast_to_rectilinear_grid'),
+        (lambda: pv.ImageData(dimensions=(3, 4, 5)), 'cast_to_unstructured_grid'),
+        (lambda: pv.ImageData(dimensions=(3, 4, 5)), 'to_hexahedra'),
+        (lambda: pv.ImageData(dimensions=(3, 4, 5)), 'to_tetrahedra'),
+        (lambda: pv.ImageData(dimensions=(3, 4, 1)), 'to_quads'),
+        (lambda: pv.RectilinearGrid(range(3), range(4), range(5)), 'cast_to_structured_grid'),
+        (lambda: pv.RectilinearGrid(range(3), range(4), range(5)), 'to_tetrahedra'),
+        (lambda: pv.PointSet(np.eye(3)), 'cast_to_polydata'),
+        (lambda: pv.PointSet(np.eye(3)), 'cast_to_unstructured_grid'),
+    ],
+    ids=[
+        'image-structured',
+        'image-rectilinear',
+        'image-unstructured',
+        'image-hexahedra',
+        'image-tetrahedra',
+        'image-quads',
+        'rectilinear-structured',
+        'rectilinear-tetrahedra',
+        'pointset-polydata',
+        'pointset-unstructured',
+    ],
+)
+@pytest.mark.parametrize('active_scalars', [True, False])
+def test_cast_keeps_active_arrays(source, cast, active_scalars):
+    mesh = _with_active_arrays(source())
+    if not active_scalars:
+        mesh.set_active_scalars(None)
+    expected = _active_names(mesh)
+
+    output = getattr(mesh, cast)()
+
+    assert _active_names(output) == expected
+    assert output.active_scalars_info == mesh.active_scalars_info
+    assert _active_names(mesh) == expected
+
+
+@pytest.mark.parametrize('active_scalars', [True, False])
+def test_slice_image_along_axis_keeps_active_arrays(active_scalars):
+    mesh = _with_active_arrays(pv.ImageData(dimensions=(3, 4, 5)))
+    if not active_scalars:
+        mesh.set_active_scalars(None)
+
+    output = mesh.slice(normal='z')
+
+    assert _active_names(output) == _active_names(mesh)
+
+
+def test_cast_explicit_structured_to_unstructured_keeps_active_cell_scalars():
+    mesh = _with_active_arrays(pv.ImageData(dimensions=(3, 4, 5)).cast_to_structured_grid())
+    mesh = mesh.cast_to_explicit_structured_grid()
+    mesh.set_active_scalars('scalars', preference='cell')
+    mesh.point_data['complex'] = np.arange(mesh.n_points) + 1j
+    mesh.cell_data['bool'] = np.arange(mesh.n_cells) % 2 == 0
+
+    output = mesh.cast_to_unstructured_grid()
+
+    assert output.active_scalars_info == mesh.active_scalars_info
+    assert _active_names(output) == _active_names(mesh)
+    assert output.point_data['complex'].dtype == mesh.point_data['complex'].dtype
+    assert output.cell_data['bool'].dtype == mesh.cell_data['bool'].dtype
+
+
+@pytest.mark.parametrize('pass_cell_data', [True, False])
+def test_cast_to_pointset_keeps_active_point_arrays(pass_cell_data):
+    mesh = _with_active_arrays(pv.ImageData(dimensions=(3, 4, 5)))
+    # Cell arrays with their own names, which the cast adds to the point data
+    mesh.cell_data.clear()
+    mesh.cell_data['cell_vectors'] = np.ones((mesh.n_cells, 3))
+    mesh.cell_data['cell_normals'] = np.tile([0.0, 0.0, 1.0], (mesh.n_cells, 1))
+    mesh.cell_data['cell_texture_coordinates'] = np.zeros((mesh.n_cells, 2))
+    mesh.cell_data['cell_tensors'] = np.zeros((mesh.n_cells, 9))
+    mesh.cell_data.VTKObject.SetActiveTensors('cell_tensors')
+    mesh.cell_data.active_vectors_name = 'cell_vectors'
+    mesh.cell_data.active_normals_name = 'cell_normals'
+    mesh.cell_data.active_texture_coordinates_name = 'cell_texture_coordinates'
+    n_point_names = len(_ACTIVE_ATTRIBUTES) + 1
+    expected = _active_names(mesh)[:n_point_names]
+
+    output = mesh.cast_to_pointset(pass_cell_data=pass_cell_data)
+
+    assert ('cell_vectors' in output.point_data) == pass_cell_data
+    assert _active_names(output)[:n_point_names] == expected
+
+
 def test_image_data_to_tetrahedra():
     grid = pv.ImageData(dimensions=(2, 2, 2))
     ugrid = grid.to_tetrahedra()

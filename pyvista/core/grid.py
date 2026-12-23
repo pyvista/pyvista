@@ -35,6 +35,7 @@ from .filters import ImageDataFilters
 from .filters import RectilinearGridFilters
 from .filters import _get_output
 from .filters import _points_dtype
+from .filters.data_object import _copy_active_attributes
 from .filters.rectilinear_grid import _validate_mixed
 from .utilities._reflection import _orient_structured_cells
 from .utilities._reflection import _reorder_block
@@ -1099,7 +1100,7 @@ class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):
         out = _get_output(alg, output_type=pv.StructuredGrid)
         out.offset = self.offset
         _orient_structured_cells(out)
-        out.set_active_scalars(self.active_scalars_name)
+        _copy_active_attributes(self, out)
         return out
 
     def cast_to_rectilinear_grid(self: Self) -> RectilinearGrid:
@@ -1123,6 +1124,7 @@ class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):
         grid.field_data.update(self.field_data)
         _reorder_structured_arrays(grid, self.dimensions, axes=axes, signs=signs)
         grid.copy_meta_from(self, deep=True)
+        _copy_active_attributes(self, grid)
         return grid
 
     def _generate_rectilinear_coords(

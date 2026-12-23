@@ -48,6 +48,7 @@ from pyvista.core.filters.data_object import _remove_unused_points_post_clip
 from pyvista.core.filters.data_object import _validate_clip_inplace
 from pyvista.core.filters.data_object import _validate_reference_volume_options
 from pyvista.core.utilities.arrays import FieldAssociation
+from pyvista.core.utilities.arrays import _default_active_scalars_info
 from pyvista.core.utilities.arrays import convert_array
 from pyvista.core.utilities.arrays import get_array
 from pyvista.core.utilities.arrays import get_array_association
@@ -1207,18 +1208,24 @@ class DataSetFilters(DataObjectFilters):
                 .cast_to_pointset()
             )
         # set the scalars to threshold on
-        scalars_ = set_default_active_scalars(self).name if scalars is None else scalars
-        arr = get_array(self, scalars_, preference=preference, err=False)
+        input_mesh = self
+        if scalars is None:
+            # Activate the default scalars on a shallow copy: the output inherits them
+            input_mesh = self.copy(deep=False)
+            scalars_ = set_default_active_scalars(input_mesh).name
+        else:
+            scalars_ = scalars
+        arr = get_array(input_mesh, scalars_, preference=preference, err=False)
         if arr is None:
             msg = 'No arrays present to threshold.'
             raise ValueError(msg)
 
-        field = get_array_association(self, scalars_, preference=preference)
+        field = get_array_association(input_mesh, scalars_, preference=preference)
 
         # Run a standard threshold algorithm
         alg = _vtk.vtkThreshold()
         alg.SetAllScalars(all_scalars)
-        alg.SetInputDataObject(self)
+        alg.SetInputDataObject(input_mesh)
         alg.SetInputArrayToProcess(
             0,
             0,
@@ -1230,7 +1237,7 @@ class DataSetFilters(DataObjectFilters):
         alg.SetUseContinuousCellRange(continuous)
         # use valid range if no value given
         if value is None:
-            value = self.get_data_range(scalars)
+            value = input_mesh.get_data_range(scalars)
 
         _set_threshold_limit(alg, value=value, method=method, invert=invert)
 
@@ -1377,7 +1384,7 @@ class DataSetFilters(DataObjectFilters):
                 )
                 .cast_to_pointset()
             )
-        tscalars = set_default_active_scalars(self).name if scalars is None else scalars
+        tscalars = _default_active_scalars_info(self).name if scalars is None else scalars
         dmin, dmax = self.get_data_range(arr_var=tscalars, preference=preference)
 
         def _check_percent(percent: float) -> float:
