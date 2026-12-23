@@ -24,15 +24,14 @@ if TYPE_CHECKING:
 # The corners of a pixel in the order of a quad
 _QUAD_CORNERS = np.array([0, 1, 3, 2])
 
+# The corners of a quad in the opposite order, which makes it face the other way
+_REVERSED_QUAD_CORNERS = np.array([0, 3, 2, 1])
+
 # The corners of a voxel in the order of a hexahedron
 _HEXAHEDRON_CORNERS = np.array([0, 1, 3, 2, 4, 5, 7, 6])
 
 # The corners of a mirrored voxel, with the two opposite faces of the hexahedron swapped
 _MIRRORED_HEXAHEDRON_CORNERS = _HEXAHEDRON_CORNERS[[4, 5, 6, 7, 0, 1, 2, 3]]
-
-
-# The corners of a quad in the opposite order, which makes it face the other way
-_REVERSED_QUAD_CORNERS = np.array([0, 3, 2, 1])
 
 
 def _is_mirrored_grid(mesh: ImageData | RectilinearGrid) -> bool:
@@ -157,6 +156,12 @@ def convert_axis_aligned_cells(  # noqa: D417  # numpydoc ignore=PR01
     elif not (mirrored := _is_mirrored_grid(mesh)) or mesh.dimensionality < 3:
         # The structured cast keeps the order of a grid that is flat or not mirrored
         output = mesh.cast_to_structured_grid().cast_to_unstructured_grid()
+        fixed_precision = pv.global_config.points_dtype in ('float32', 'float64')
+        if isinstance(mesh, pv.RectilinearGrid) and not fixed_precision:
+            # The structured cast makes the points of a single precision grid double
+            precision = np.result_type(mesh.x, mesh.y, mesh.z)
+            if output.points.dtype != precision:
+                output.points = output.points.astype(precision)
         if mirrored and CellType.QUAD in output.distinct_cell_types:
             # Quads face along the third axis of the grid, which mirroring an axis reverses
             connectivity = output.cell_connectivity.copy()

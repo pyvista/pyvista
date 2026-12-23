@@ -1847,8 +1847,8 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
             Casting preserves the cell types of the input. This means that any
             :class:`~pyvista.CellType.PIXEL` and :class:`~pyvista.CellType.VOXEL` cells from
             :class:`~pyvista.ImageData` or :class:`~pyvista.RectilinearGrid` are preserved.
-            Use ``to_quads`` or ``to_hexahedra`` instead to convert the cell
-            type for these cases.
+            Use :meth:`~pyvista.UnstructuredGridFilters.convert_axis_aligned_cells`
+            to convert the cell type for these cases.
 
         .. versionchanged:: 0.50
             Casting an :class:`~pyvista.ImageData` whose direction matrix is off the axes

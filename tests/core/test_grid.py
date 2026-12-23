@@ -3678,6 +3678,17 @@ def test_convert_axis_aligned_cells_rectilinear_with_flat_first_cell(reverse):
     assert np.isclose(converted.volume, 8.0)
 
 
+@pytest.mark.parametrize('dtype', [np.float32, np.float64])
+@pytest.mark.parametrize('reverse', [True, False])
+@pytest.mark.parametrize('n_z', [1, 3])
+def test_convert_axis_aligned_cells_rectilinear_keeps_point_precision(dtype, reverse, n_z):
+    x = np.arange(3, dtype=dtype)
+    grid = pv.RectilinearGrid(x[::-1] if reverse else x, x, x[:n_z])
+    converted = grid.convert_axis_aligned_cells()
+    assert converted.points.dtype == dtype
+    assert np.array_equal(converted.points, grid.points)
+
+
 _FLAT_DIRECTIONS = {
     'plain': np.eye(3),
     'mirrored_in_plane': np.diag([-1.0, 1.0, 1.0]),
