@@ -3063,6 +3063,30 @@ def test_close():
     assert reshaped[5, 5, 5] == 1
 
 
+@pytest.mark.parametrize(
+    'filter_',
+    [
+        operator.methodcaller('gaussian_smooth'),
+        operator.methodcaller('median_smooth'),
+        operator.methodcaller('dilate'),
+        operator.methodcaller('erode'),
+        operator.methodcaller('open'),
+        operator.methodcaller('close'),
+        operator.methodcaller('image_threshold', 0.5, in_value=5),
+    ],
+    ids=lambda filter_: filter_.__reduce__()[1][0],
+)
+def test_image_filters_do_not_modify_input_active_scalars(filter_):
+    volume = pv.ImageData(dimensions=(5, 5, 5))
+    volume.point_data['data'] = np.arange(volume.n_points, dtype=float) % 2
+    volume.set_active_scalars(None)
+
+    output = filter_(volume)
+    assert volume.active_scalars_name is None
+    assert output.active_scalars_name == 'data'
+    assert not np.array_equal(output.point_data['data'], volume.point_data['data'])
+
+
 @pytest.mark.parametrize('binary', [True, False, None])
 def test_morphological_filters_bool(binary):
     im = pv.ImageData(dimensions=(2, 1, 1))
