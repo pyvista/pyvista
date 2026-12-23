@@ -35,6 +35,7 @@ from .filters import ImageDataFilters
 from .filters import RectilinearGridFilters
 from .filters import _get_output
 from .filters import _points_dtype
+from .filters.rectilinear_grid import _validate_mixed
 from .utilities._reflection import _orient_structured_cells
 from .utilities._reflection import _reorder_block
 from .utilities._reflection import _reorder_structured_arrays
@@ -1180,10 +1181,9 @@ class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):
         image_cell_ids = _reorder_block(
             np.arange(self.n_cells), cell_dimensions, axes=axes, signs=signs
         )
-        mixed = kwargs.get('mixed', False)
-        is_sequence = isinstance(mixed, (np.ndarray, Sequence)) and not isinstance(mixed, str)
-        if is_sequence and len(mixed) == self.n_cells:
-            kwargs['mixed'] = np.asarray(mixed)[image_cell_ids]
+        mixed = _validate_mixed(mixed=kwargs.get('mixed', False), n_cells=self.n_cells)
+        if isinstance(mixed, np.ndarray):
+            kwargs['mixed'] = mixed[image_cell_ids]
         output = self.cast_to_rectilinear_grid().to_tetrahedra(*args, **kwargs)
         if 'vtkOriginalCellIds' in output.cell_data:
             grid_cell_ids = output.cell_data['vtkOriginalCellIds']

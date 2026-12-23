@@ -2131,6 +2131,25 @@ def test_image_data_to_tetrahedra_mixed_sequence(direction):
     assert np.array_equal(counts, tetrahedra_per_cell)
 
 
+@pytest.mark.parametrize(
+    'mesh',
+    [pv.ImageData(dimensions=(3, 4, 5)), pv.RectilinearGrid(range(3), range(4), range(5))],
+    ids=['ImageData', 'RectilinearGrid'],
+)
+@pytest.mark.parametrize(
+    ('mixed', 'error', 'match'),
+    [
+        (123, TypeError, 'mixed must be an instance'),
+        ([5, 12], ValueError, 'mixed must have a length equal to any of: 24'),
+        ([5.5] * 24, ValueError, 'mixed must have integer-like values'),
+    ],
+    ids=['not-sequence', 'wrong-length', 'not-integer'],
+)
+def test_to_tetrahedra_invalid_mixed_raises(mesh, mixed, error, match):
+    with pytest.raises(error, match=match):
+        mesh.to_tetrahedra(mixed=mixed)
+
+
 def test_fft_and_rfft(noise_2d):
     grid = pv.ImageData(dimensions=(10, 10, 1))
     with pytest.raises(MissingDataError, match='FFT filter requires point scalars'):

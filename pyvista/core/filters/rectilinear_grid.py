@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
 import numpy as np
+import pyvista_validation as _validation
 
 import pyvista as pv
 from pyvista import _vtk
@@ -15,7 +16,21 @@ from pyvista.core.filters import _update_alg
 from pyvista.core.utilities.misc import abstract_class
 
 if TYPE_CHECKING:
+    from numpy.typing import NDArray
+
     from pyvista import UnstructuredGrid
+
+
+def _validate_mixed(
+    *, mixed: str | Sequence[int] | NDArray[np.integer] | bool, n_cells: int
+) -> str | NDArray[np.integer] | bool:
+    """Return ``mixed`` as given if it is a name or bool, else as one value per cell."""
+    _validation.check_instance(mixed, (str, bool, np.ndarray, Sequence), name='mixed')
+    if isinstance(mixed, (str, bool)):
+        return mixed
+    return _validation.validate_array(
+        mixed, must_have_length=n_cells, must_be_integer=True, dtype_out=int, name='mixed'
+    )
 
 
 @abstract_class
@@ -107,17 +122,15 @@ class RectilinearGridFilters:
         alg.SetRememberVoxelId(pass_cell_ids or pass_data)
         # The filter reads 5 or 12 from the active cell scalars, so name the array on a copy
         mesh = self
-        if mixed is not False:
-            if isinstance(mixed, str):
+        valid_mixed = _validate_mixed(mixed=mixed, n_cells=self.n_cells)  # type: ignore[attr-defined]
+        if valid_mixed is not False:
+            if isinstance(valid_mixed, str):
                 mesh = self.copy(deep=False)  # type: ignore[attr-defined]
-                mesh.cell_data.active_scalars_name = mixed
-            elif isinstance(mixed, (np.ndarray, Sequence)):
+                mesh.cell_data.active_scalars_name = valid_mixed
+            elif isinstance(valid_mixed, np.ndarray):
                 mesh = self.copy(deep=False)  # type: ignore[attr-defined]
-                mesh.cell_data['_MIXED_CELLS_'] = mixed
+                mesh.cell_data['_MIXED_CELLS_'] = valid_mixed
                 mesh.cell_data.active_scalars_name = '_MIXED_CELLS_'
-            elif not isinstance(mixed, bool):
-                msg = '`mixed` must be either a sequence of ints or bool'  # type: ignore[unreachable]
-                raise TypeError(msg)
             elif self.cell_data.active_scalars_name is None:  # type: ignore[attr-defined]
                 msg = (
                     '`mixed=True` reads the active cell scalars to choose 5 or 12 tetrahedra '
