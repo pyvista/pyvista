@@ -7094,6 +7094,10 @@ def _copy_active_attributes(source: DataSet, target: DataSet) -> None:
         (source.point_data, target.point_data),
         (source.cell_data, target.cell_data),
     ):
+        # Adding arrays makes the first one the scalars, so having none active is copied too
+        scalars = attributes_in.active_scalars_name
+        if scalars is None or scalars in attributes_out:
+            attributes_out.active_scalars_name = scalars
         for attr in (
             'active_vectors_name',
             'active_normals_name',

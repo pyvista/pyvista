@@ -36,6 +36,7 @@ from .filters import DataSetFilters
 from .filters import _get_output
 from .filters import _raise_if_pointset
 from .filters import _update_alg
+from .filters.data_object import _copy_active_attributes
 from .formatting_html import _data_array_section
 from .formatting_html import _fmt_memory
 from .formatting_html import build_repr_html
@@ -1954,6 +1955,8 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
         out = self.cell_data_to_point_data() if pass_cell_data else self
         pset.GetPointData().DeepCopy(out.GetPointData())
         pset.GetFieldData().DeepCopy(self.GetFieldData())
+        _copy_active_attributes(self, pset)
+        # The scalars of the dataset win over the point scalars copied above
         field, name = out.active_scalars_info
         if field == FieldAssociation.POINT:
             pset.active_scalars_name = name
