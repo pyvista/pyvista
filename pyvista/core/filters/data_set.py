@@ -4548,7 +4548,7 @@ class DataSetFilters(DataObjectFilters):
         )
 
         # Get variable of interest
-        scalars_ = set_default_active_scalars(self).name if scalars is None else scalars
+        scalars_ = _default_active_scalars_info(self).name if scalars is None else scalars
         values: NDArray[Any] = sampled.get_array(scalars_)
         distance = sampled['Distance']
         if component is not None:
@@ -4921,7 +4921,7 @@ class DataSetFilters(DataObjectFilters):
         )
 
         # Get variable of interest
-        scalars_ = set_default_active_scalars(self).name if scalars is None else scalars
+        scalars_ = _default_active_scalars_info(self).name if scalars is None else scalars
         values = sampled.get_array(scalars_)
         distance = sampled['Distance']
 
@@ -5059,7 +5059,7 @@ class DataSetFilters(DataObjectFilters):
         )
 
         # Get variable of interest
-        scalars_ = set_default_active_scalars(self).name if scalars is None else scalars
+        scalars_ = _default_active_scalars_info(self).name if scalars is None else scalars
         values = sampled.get_array(scalars_)
         distance = sampled['Distance']
 
@@ -8179,7 +8179,7 @@ class DataSetFilters(DataObjectFilters):
 
         """
         # Set a input scalars
-        scalars = set_default_active_scalars(self).name if scalars is None else scalars
+        scalars = _default_active_scalars_info(self).name if scalars is None else scalars
         field = get_array_association(self, scalars, preference=preference)
 
         # Determine output scalars
@@ -8569,7 +8569,7 @@ class DataSetFilters(DataObjectFilters):
             color_dtype = 'uint8'
 
         if scalars is None:
-            field, name = set_default_active_scalars(self)
+            field, name = _default_active_scalars_info(self)
         else:
             name = scalars
             field = get_array_association(self, name, preference=preference, err=True)
