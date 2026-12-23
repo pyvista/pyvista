@@ -3612,3 +3612,33 @@ def test_imagedata_getitem_raises(uniform):
     )
     with pytest.raises(IndexError, match=re.escape(match)):
         uniform.slice_index(uniform.dimensions[0] + uniform.offset[0], 0, 0, index_mode='extent')
+
+
+@pytest.mark.parametrize('grid_type', [pv.ImageData, pv.RectilinearGrid])
+@pytest.mark.parametrize(
+    ('dimensions', 'cell_type', 'reference'),
+    [
+        ((2, 3, 4), pv.CellType.HEXAHEDRON, 'to_hexahedra'),
+        ((2, 3, 1), pv.CellType.QUAD, 'to_quads'),
+        ((1, 3, 4), pv.CellType.QUAD, 'to_quads'),
+    ],
+)
+def test_convert_axis_aligned_cells(grid_type, dimensions, cell_type, reference):
+    grid = pv.ImageData(dimensions=dimensions, spacing=(1, 2, 3))
+    if grid_type is pv.RectilinearGrid:
+        grid = grid.cast_to_rectilinear_grid()
+    converted = grid.convert_axis_aligned_cells()
+    assert converted.distinct_cell_types == {cell_type}
+    assert converted == getattr(grid, reference)()
+
+
+@pytest.mark.parametrize('dimensions', [(2, 3, 4), (2, 3, 1)])
+@pytest.mark.parametrize('mirror', [1, -1])
+def test_convert_axis_aligned_cells_off_axis_image(dimensions, mirror):
+    image = pv.ImageData(dimensions=dimensions, spacing=(1, 2, 3))
+    size = 'volume' if image.dimensionality == 3 else 'area'
+    expected = getattr(image, size)
+    image.direction_matrix = pv.Transform().rotate_z(30).matrix[:3, :3] @ np.diag([1, mirror, 1])
+    converted = image.convert_axis_aligned_cells()
+    converted.validate_mesh(action='error')
+    assert np.isclose(getattr(converted, size), expected)

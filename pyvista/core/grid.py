@@ -177,6 +177,50 @@ class Grid(_StructuredDataMixin, DataSet):
             raise ValueError(msg)
         return self.cast_to_structured_grid().cast_to_unstructured_grid()
 
+    def convert_axis_aligned_cells(self: Self) -> UnstructuredGrid:
+        """Convert voxels to hexahedra and pixels to quads.
+
+        Convert this mesh to :class:`~pyvista.UnstructuredGrid` with
+        :attr:`~pyvista.CellType.HEXAHEDRON` or :attr:`~pyvista.CellType.QUAD` cells.
+        Equivalent to :meth:`~pyvista.DataSet.cast_to_unstructured_grid` except the output
+        has no :attr:`~pyvista.CellType.VOXEL` or :attr:`~pyvista.CellType.PIXEL` cells,
+        which must stay aligned with the axes. The output is valid for any
+        :attr:`~pyvista.ImageData.direction_matrix`.
+
+        .. note::
+
+            The points, cells, and arrays of the output may be ordered differently from
+            the input for a mirrored mesh, see :meth:`to_hexahedra`.
+
+        .. versionadded:: 0.50
+
+        Returns
+        -------
+        pyvista.UnstructuredGrid
+            Mesh with hexahedra or quads in place of voxels or pixels.
+
+        See Also
+        --------
+        pyvista.UnstructuredGridFilters.convert_axis_aligned_cells
+        to_hexahedra
+        to_quads
+        pyvista.DataSet.cast_to_unstructured_grid
+
+        Examples
+        --------
+        Convert an :class:`~pyvista.ImageData` that is turned off the axes.
+
+        >>> import pyvista as pv
+        >>> image = pv.ImageData(dimensions=(3, 3, 3)).rotate_z(30)
+        >>> grid = image.convert_axis_aligned_cells()
+        >>> grid.distinct_cell_types
+        {<CellType.HEXAHEDRON: 12>}
+        >>> grid.validate_mesh().is_valid
+        True
+
+        """
+        return self.cast_to_structured_grid().cast_to_unstructured_grid()
+
 
 class RectilinearGrid(Grid, RectilinearGridFilters, _vtk.vtkRectilinearGrid):
     """Dataset with variable spacing in the three coordinate directions.

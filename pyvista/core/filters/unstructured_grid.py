@@ -13,6 +13,7 @@ from pyvista.core.filters import _get_output
 from pyvista.core.filters import _update_alg
 from pyvista.core.filters.data_set import DataSetFilters
 from pyvista.core.filters.poly_data import PolyDataFilters
+from pyvista.core.utilities._reflection import _reorder_corners
 from pyvista.core.utilities._reflection import _replace_cells
 from pyvista.core.utilities.misc import _wraps
 from pyvista.core.utilities.misc import abstract_class
@@ -28,6 +29,9 @@ _AXIS_ALIGNED_CELLS = {
     CellType.VOXEL: (CellType.HEXAHEDRON, [0, 1, 3, 2, 4, 5, 7, 6]),
     CellType.PIXEL: (CellType.QUAD, [0, 1, 3, 2]),
 }
+
+# The corners of a hexahedron with its two opposite faces swapped, which reverses its orientation
+_SWAPPED_HEXAHEDRON_FACES = [4, 5, 6, 7, 0, 1, 2, 3]
 
 
 @abstract_class
@@ -187,7 +191,8 @@ class UnstructuredGridFilters(DataSetFilters):
         aligned with the axes. Their :attr:`~pyvista.CellType.HEXAHEDRON` and
         :attr:`~pyvista.CellType.QUAD` counterparts can take any orientation, for example
         after a rotation. The points and data are unchanged, and other cells are kept as
-        they are.
+        they are. Voxels that a reflection has mirrored are converted to hexahedra with a
+        positive volume.
 
         .. versionadded:: 0.50
 
@@ -203,8 +208,8 @@ class UnstructuredGridFilters(DataSetFilters):
 
         See Also
         --------
-        pyvista.Grid.to_hexahedra
-        pyvista.Grid.to_quads
+        pyvista.Grid.convert_axis_aligned_cells
+            Convert an image or rectilinear grid directly.
         pyvista.UnstructuredGrid.linear_copy
 
         Examples
@@ -228,18 +233,23 @@ class UnstructuredGridFilters(DataSetFilters):
 
         """
         output = self if inplace else self.copy()
-        celltypes = self.celltypes
-        if not np.isin(celltypes, list(_AXIS_ALIGNED_CELLS)).any():
+        if self.distinct_cell_types.isdisjoint(_AXIS_ALIGNED_CELLS):
             return output
 
+        celltypes = self.celltypes
         offsets = self.cell_offsets
         connectivity = self.cell_connectivity.copy()
         converted_types = celltypes.copy()
         for cell_type, (converted_type, order) in _AXIS_ALIGNED_CELLS.items():
             ids = np.flatnonzero(celltypes == cell_type)
-            rows = offsets[ids, np.newaxis] + np.arange(len(order))
-            connectivity[rows] = connectivity[rows][:, order]
+            _reorder_corners(connectivity, offsets[ids], np.array(order))
             converted_types[ids] = converted_type
+
+        # A hexahedron is mirrored when the three edges at its first corner are left-handed
+        hexahedra = offsets[np.flatnonzero(celltypes == CellType.VOXEL)]
+        corners = self.points[connectivity[hexahedra[:, np.newaxis] + [0, 1, 3, 4]]]
+        mirrored = np.linalg.det(corners[:, 1:] - corners[:, :1]) < 0
+        _reorder_corners(connectivity, hexahedra[mirrored], np.array(_SWAPPED_HEXAHEDRON_FACES))
 
         _replace_cells(output, pv.CellArray.from_arrays(offsets, connectivity), converted_types)
         return output

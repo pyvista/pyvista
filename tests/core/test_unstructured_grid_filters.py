@@ -237,18 +237,35 @@ def test_convert_axis_aligned_cells_without_voxels_or_pixels():
     assert grid.convert_axis_aligned_cells() == grid
 
 
+_OFF_AXIS_TRANSFORMS = {
+    'rotate': lambda mesh: mesh.rotate_z(30),
+    'reflect': lambda mesh: mesh.reflect((1, 2, 3)),
+}
+
+
 @pytest.mark.parametrize('dimensions', [(2, 3, 4), (2, 3, 1)])
+@pytest.mark.parametrize('transform', _OFF_AXIS_TRANSFORMS)
 @pytest.mark.parametrize('convert_first', [True, False])
-def test_convert_axis_aligned_cells_valid_off_axis(dimensions, convert_first):
+def test_convert_axis_aligned_cells_valid_off_axis(dimensions, transform, convert_first):
     image = pv.ImageData(dimensions=dimensions, spacing=(1, 2, 3))
     grid = image.cast_to_unstructured_grid()
     if convert_first:
-        converted = grid.convert_axis_aligned_cells().rotate_z(30)
+        converted = _OFF_AXIS_TRANSFORMS[transform](grid.convert_axis_aligned_cells())
     else:
         match = 'convert_axis_aligned_cells'
         with pytest.warns(pv.InvalidMeshWarning, match=match):
-            rotated = grid.rotate_z(30)
-        converted = rotated.convert_axis_aligned_cells()
+            transformed = _OFF_AXIS_TRANSFORMS[transform](grid)
+        converted = transformed.convert_axis_aligned_cells()
     converted.validate_mesh(action='error')
     size = 'volume' if image.dimensionality == 3 else 'area'
     assert np.isclose(getattr(converted, size), getattr(image, size))
+
+
+def test_convert_axis_aligned_cells_mirrored_off_axis_image():
+    image = pv.ImageData(dimensions=(2, 3, 4), spacing=(1, 2, 3))
+    image.direction_matrix = pv.Transform().rotate_z(30).matrix[:3, :3] @ np.diag([1, -1, 1])
+    with pytest.warns(pv.InvalidMeshWarning, match='convert_axis_aligned_cells'):
+        grid = image.cast_to_unstructured_grid()
+    converted = grid.convert_axis_aligned_cells()
+    converted.validate_mesh(action='error')
+    assert np.isclose(converted.volume, image.to_hexahedra().volume)
