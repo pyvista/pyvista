@@ -3668,6 +3668,47 @@ def test_convert_axis_aligned_cells_keeps_order_of_mirrored_grid(grid_type, dime
     assert np.allclose(converted.cell_centers().points, grid.cell_centers().points)
 
 
+_FLAT_DIRECTIONS = {
+    'plain': np.eye(3),
+    'mirrored_in_plane': np.diag([-1.0, 1.0, 1.0]),
+    'mirrored_through_plane': np.diag([1.0, 1.0, -1.0]),
+    'turned_over': np.diag([1.0, -1.0, -1.0]),
+    'quarter_turn': pv.Transform().rotate_z(90).matrix[:3, :3],
+    'off_axis': pv.Transform().rotate_vector((1, 2, 3), 40).matrix[:3, :3],
+    'mirrored_off_axis': pv.Transform().rotate_vector((1, 2, 3), 40).matrix[:3, :3]
+    @ np.diag([1.0, -1.0, 1.0]),
+}
+
+
+def _first_cell_normal(mesh):
+    """Return the normal of the first cell of a flat mesh."""
+    surface = mesh.extract_surface(algorithm=None)
+    return surface.compute_normals(point_normals=False, auto_orient_normals=False)['Normals'][0]
+
+
+@pytest.mark.parametrize('direction', list(_FLAT_DIRECTIONS))
+@pytest.mark.parametrize('dimensions', [(3, 4, 1), (3, 1, 4), (1, 3, 4)])
+def test_convert_axis_aligned_cells_flat_image_faces_its_third_axis(dimensions, direction):
+    image = pv.ImageData(dimensions=dimensions)
+    plain_normal = _first_cell_normal(image.convert_axis_aligned_cells())
+    image.direction_matrix = _FLAT_DIRECTIONS[direction]
+
+    quads = image.convert_axis_aligned_cells()
+    assert quads.distinct_cell_types == {pv.CellType.QUAD}
+    assert np.array_equal(quads.points, image.points)
+    expected = image.direction_matrix @ plain_normal
+    assert np.allclose(_first_cell_normal(quads), expected, atol=1e-6)
+
+
+@pytest.mark.parametrize('reverse', list(itertools.product([False, True], repeat=2)))
+def test_convert_axis_aligned_cells_flat_rectilinear_faces_its_third_axis(reverse):
+    x, y = (np.arange(4.0)[::-1] if flip else np.arange(4.0) for flip in reverse)
+    grid = pv.RectilinearGrid(x, y, [0.0])
+    quads = grid.convert_axis_aligned_cells()
+    assert np.array_equal(quads.points, grid.points)
+    assert np.allclose(_first_cell_normal(quads), (0.0, 0.0, 1.0))
+
+
 @pytest.mark.parametrize('grid_type', [pv.ImageData, pv.RectilinearGrid])
 def test_convert_axis_aligned_cells_inplace_raises(grid_type):
     match = f'Cannot use inplace=True for {grid_type.__name__} input.'

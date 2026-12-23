@@ -7584,13 +7584,15 @@ _HEXAHEDRON_CORNERS = np.array([0, 1, 3, 2, 4, 5, 7, 6])
 _MIRRORED_HEXAHEDRON_CORNERS = _HEXAHEDRON_CORNERS[[4, 5, 6, 7, 0, 1, 2, 3]]
 
 
-def _is_left_handed_grid(mesh: ImageData | RectilinearGrid) -> bool:
-    """Return whether the cells of a 3D image or rectilinear grid are mirrored."""
-    if min(mesh.dimensions) < 2:
-        return False
+# The corners of a quad in the opposite order, which makes it face the other way
+_REVERSED_QUAD_CORNERS = np.array([0, 3, 2, 1])
+
+
+def _is_mirrored_grid(mesh: ImageData | RectilinearGrid) -> bool:
+    """Return whether the axes of an image or rectilinear grid are left-handed."""
     if isinstance(mesh, pv.ImageData):
-        return bool(np.linalg.det(mesh.index_to_physical_matrix[:3, :3]) < 0)
-    return bool(np.prod([axis[-1] - axis[0] for axis in (mesh.x, mesh.y, mesh.z)]) < 0)
+        return bool(np.linalg.det(mesh.direction_matrix) < 0)
+    return sum(axis[-1] < axis[0] for axis in (mesh.x, mesh.y, mesh.z)) % 2 == 1
 
 
 # fmt: off
@@ -7695,9 +7697,16 @@ def _convert_axis_aligned_cells(  # noqa: D417
             f'UnstructuredGrid inputs can be converted in place.'
         )
         raise TypeError(msg)
-    elif not _is_left_handed_grid(mesh):
-        # The structured cast keeps the order of a grid whose cells are not mirrored
-        return mesh.cast_to_structured_grid().cast_to_unstructured_grid()
+    elif not (mirrored := _is_mirrored_grid(mesh)) or mesh.dimensionality < 3:
+        # The structured cast keeps the order of a grid that is flat or not mirrored
+        output = mesh.cast_to_structured_grid().cast_to_unstructured_grid()
+        if mirrored and CellType.QUAD in output.distinct_cell_types:
+            # Quads face along the third axis of the grid, which mirroring an axis reverses
+            connectivity = output.cell_connectivity.copy()
+            _reorder_corners(connectivity, output.cell_offsets[:-1], _REVERSED_QUAD_CORNERS)
+            cells = pv.CellArray.from_arrays(output.cell_offsets, connectivity)
+            _replace_cells(output, cells, output.celltypes)
+        return output
     else:
         # Cast without the warning about cells off the axes, since they are converted below
         output = mesh._cast_to_unstructured_grid()
