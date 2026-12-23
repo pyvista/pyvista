@@ -2366,14 +2366,6 @@ class PolyDataFilters(DataSetFilters):
             # VTK writes single precision points, so take the kept points from the input
             if point_generation == 'bin_points':
                 mesh.points = self.points[point_ids]
-        # Adding arrays activates scalars, so restore the input's choice, including none
-        for attributes_in, attributes_out in (
-            (self.point_data, mesh.point_data),
-            (self.cell_data, mesh.cell_data),
-        ):
-            active = attributes_in.active_scalars_name
-            if active is None or active in attributes_out:
-                attributes_out.active_scalars_name = active
         _copy_active_attributes(self, mesh)
         mesh.field_data.update(self.field_data)
 

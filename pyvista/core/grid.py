@@ -36,7 +36,6 @@ from .filters import RectilinearGridFilters
 from .filters import _get_output
 from .filters import _points_dtype
 from .filters.data_object import _copy_active_attributes
-from .filters.data_object import _copy_active_scalars
 from .utilities._reflection import _orient_structured_cells
 from .utilities.arrays import array_from_vtkmatrix
 from .utilities.arrays import convert_array
@@ -1098,7 +1097,6 @@ class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):
         out = _get_output(alg, output_type=pv.StructuredGrid)
         out.offset = self.offset
         _orient_structured_cells(out)
-        _copy_active_scalars(self, out)
         _copy_active_attributes(self, out)
         return out
 
@@ -1118,7 +1116,6 @@ class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):
         grid.cell_data.update(self.cell_data)
         grid.field_data.update(self.field_data)
         grid.copy_meta_from(self, deep=True)
-        _copy_active_scalars(self, grid)
         _copy_active_attributes(self, grid)
         return grid
 

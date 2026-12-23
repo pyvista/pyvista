@@ -47,7 +47,6 @@ from .filters import StructuredGridFilters
 from .filters import UnstructuredGridFilters
 from .filters import _get_output
 from .filters.data_object import _copy_active_attributes
-from .filters.data_object import _copy_active_scalars
 from .utilities.arrays import convert_array
 from .utilities.cells import _get_regular_cells_from_dict
 from .utilities.cells import create_mixed_cells
@@ -371,7 +370,6 @@ class PointSet(_PointSetBase, _vtk.vtkPointSet):
         else:
             pdata.GetFieldData().ShallowCopy(self.GetFieldData())
         pdata._sync_user_dict()
-        _copy_active_scalars(self, pdata)
         _copy_active_attributes(self, pdata)
         return pdata
 

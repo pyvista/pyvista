@@ -1955,10 +1955,10 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
         out = self.cell_data_to_point_data() if pass_cell_data else self
         pset.GetPointData().DeepCopy(out.GetPointData())
         pset.GetFieldData().DeepCopy(self.GetFieldData())
+        _copy_active_attributes(self, pset)
         field, name = out.active_scalars_info
         if field == FieldAssociation.POINT:
             pset.active_scalars_name = name
-        _copy_active_attributes(self, pset)
         return pset
 
     # fmt: off

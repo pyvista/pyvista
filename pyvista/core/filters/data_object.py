@@ -7088,23 +7088,16 @@ def _blank_invalid_points_and_cells(result: DataSet) -> None:
         cell_ghosts[~per_cell] &= np.invert(hidden_cell)
 
 
-def _copy_active_scalars(source: DataSet, target: DataSet) -> None:
-    """Mark the same point and cell scalars active on ``target`` as on ``source``."""
-    for attributes_in, attributes_out in (
-        (source.point_data, target.point_data),
-        (source.cell_data, target.cell_data),
-    ):
-        name = attributes_in.active_scalars_name
-        if name is None or name in attributes_out:
-            attributes_out.active_scalars_name = name
-
-
 def _copy_active_attributes(source: DataSet, target: DataSet) -> None:
     """Mark the same point and cell arrays active on ``target`` as on ``source``."""
     for attributes_in, attributes_out in (
         (source.point_data, target.point_data),
         (source.cell_data, target.cell_data),
     ):
+        # Adding arrays makes the first one the scalars, so having none active is copied too
+        scalars = attributes_in.active_scalars_name
+        if scalars is None or scalars in attributes_out:
+            attributes_out.active_scalars_name = scalars
         for attr in (
             'active_vectors_name',
             'active_normals_name',
