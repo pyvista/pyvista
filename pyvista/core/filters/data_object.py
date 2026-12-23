@@ -70,6 +70,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterable
     from typing import ClassVar
     from typing import Self
+    from typing import TypeGuard
 
     from numpy.typing import NDArray
 
@@ -82,6 +83,7 @@ if TYPE_CHECKING:
     from pyvista import PointSet
     from pyvista import PolyData
     from pyvista import RectilinearGrid
+    from pyvista import StructuredGrid
     from pyvista import UnstructuredGrid
     from pyvista import pyvista_ndarray
     from pyvista.core._typing_core import RotationLike
@@ -5942,7 +5944,8 @@ class DataObjectFilters:
         inplace_target = _validate_triangulate_inplace(self) if inplace else None
 
         alg = _vtk.vtkDataSetTriangleFilter()
-        alg.SetInputData(self)
+        # The filter returns no cells for a structured mesh with one layer of points in x or y
+        alg.SetInputData(self.cast_to_unstructured_grid() if _is_flat_in_x_or_y(self) else self)
         _update_alg(alg, progress_bar=progress_bar, message='Converting to triangle mesh')
 
         mesh = _get_output(alg, output_type=pv.UnstructuredGrid)
@@ -6140,7 +6143,7 @@ class DataObjectFilters:
             self
         )  # Set the Input data (actually the source i.e. where to sample from)
         # Set the Source data (actually the target, i.e. where to sample to)
-        alg.SetSourceData(target_)
+        alg.SetSourceData(_with_flat_grids_structured(target_))
         alg.SetPassCellArrays(pass_cell_data)
         alg.SetPassPointArrays(pass_point_data)
         alg.SetPassFieldArrays(pass_field_data)
@@ -7571,6 +7574,30 @@ def _clip_by_box_planes(
         append.AddInputData(piece)
     _update_alg(append, progress_bar=progress_bar, message='Clipping a Dataset by a Bounding Box')
     return _get_output(append, output_type=pv.UnstructuredGrid)
+
+
+def _is_flat_in_x_or_y(mesh: object) -> TypeGuard[ImageData | RectilinearGrid | StructuredGrid]:
+    """Return whether a structured mesh has one layer of points along its first or second axis."""
+    structured = (pv.ImageData, pv.RectilinearGrid, pv.StructuredGrid)
+    return isinstance(mesh, structured) and 1 in mesh.dimensions[:2]
+
+
+def _with_flat_grids_structured(
+    target: DataSet | MultiBlock[Any] | PartitionedDataSet,
+) -> DataSet | MultiBlock[Any] | PartitionedDataSet:
+    """Return a sampling target with grids that are flat in x or y cast to structured grids."""
+    # No point is found in an image or rectilinear grid with one layer of points in x or y
+    if isinstance(target, pv.PartitionedDataSet):
+        return pv.PartitionedDataSet([_with_flat_grids_structured(block) for block in target])
+    if isinstance(target, pv.MultiBlock):
+        output = target.copy(deep=False)
+        for index, block in enumerate(target):
+            if block is not None:
+                output[index] = _with_flat_grids_structured(block)
+        return output
+    if _is_flat_in_x_or_y(target) and not isinstance(target, pv.StructuredGrid):
+        return target.cast_to_structured_grid()
+    return target
 
 
 def _validate_triangulate_inplace(mesh: DataSet) -> UnstructuredGrid:

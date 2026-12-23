@@ -6751,3 +6751,67 @@ def test_composite_filter_pointset_block_type(name):
 def test_composite_filter_keeps_empty_block(name):
     out = _COMPOSITE_FILTERS[name](pv.MultiBlock([_surface(), None]))
     assert out[1] is None
+
+
+_FLAT_DIMENSIONS = [(4, 5, 1), (4, 1, 5), (1, 4, 5), (4, 1, 1), (1, 4, 1), (1, 1, 4)]
+_STRUCTURED_CASTS = {
+    'ImageData': lambda image: image,
+    'RectilinearGrid': lambda image: image.cast_to_rectilinear_grid(),
+    'StructuredGrid': lambda image: image.cast_to_structured_grid(),
+}
+_FIELD_GRADIENT = (1.0, 10.0, 100.0)
+
+
+def _flat_mesh(dimensions, mesh_type):
+    """Return a structured mesh of the given type with a linear point field."""
+    image = pv.ImageData(dimensions=dimensions, spacing=(1, 2, 3), origin=(1, 2, 3))
+    mesh = _STRUCTURED_CASTS[mesh_type](image)
+    mesh.point_data['field'] = mesh.points @ _FIELD_GRADIENT
+    return mesh
+
+
+def _interior_point(mesh):
+    """Return a point inside a flat mesh that is not at a point or cell center."""
+    return np.array(mesh.center) + 0.2 * (np.array(mesh.dimensions) > 1)
+
+
+@pytest.mark.parametrize('mesh_type', list(_STRUCTURED_CASTS))
+@pytest.mark.parametrize('dimensions', _FLAT_DIMENSIONS)
+def test_triangulate_flat_structured_mesh(dimensions, mesh_type):
+    mesh = _flat_mesh(dimensions, mesh_type)
+    is_surface = mesh.dimensionality == 2
+    size = 'Area' if is_surface else 'Length'
+
+    triangulated = mesh.triangulate()
+
+    expected_type = pv.CellType.TRIANGLE if is_surface else pv.CellType.LINE
+    assert triangulated.distinct_cell_types == {expected_type}
+    expected_size = mesh.compute_cell_sizes()[size].sum()
+    assert np.isclose(triangulated.compute_cell_sizes()[size].sum(), expected_size)
+    assert np.allclose(triangulated.point_data['field'], triangulated.points @ _FIELD_GRADIENT)
+
+
+@pytest.mark.parametrize('mesh_type', list(_STRUCTURED_CASTS))
+@pytest.mark.parametrize('dimensions', _FLAT_DIMENSIONS)
+def test_sample_flat_structured_mesh(dimensions, mesh_type):
+    mesh = _flat_mesh(dimensions, mesh_type)
+    point = _interior_point(mesh)
+
+    sampled = pv.PolyData(point[np.newaxis]).sample(mesh)
+
+    assert sampled['vtkValidPointMask'][0] == 1
+    assert np.isclose(sampled['field'][0], point @ _FIELD_GRADIENT)
+    assert type(mesh).__name__ == mesh_type
+
+
+@pytest.mark.parametrize('composite', [pv.MultiBlock, pv.PartitionedDataSet])
+def test_sample_composite_with_flat_rectilinear_grid(composite):
+    mesh = _flat_mesh((4, 1, 5), 'RectilinearGrid')
+    point = _interior_point(mesh)
+    target = composite([mesh])
+
+    sampled = pv.PolyData(point[np.newaxis]).sample(target)
+
+    assert sampled['vtkValidPointMask'][0] == 1
+    assert np.isclose(sampled['field'][0], point @ _FIELD_GRADIENT)
+    assert isinstance(target[0], pv.RectilinearGrid)
