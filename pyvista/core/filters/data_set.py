@@ -2274,7 +2274,7 @@ class DataSetFilters(DataObjectFilters):
         >>> pl.show()
 
         """
-        # Set the active scalars and vectors on a shallow copy: the output inherits them
+        # Set active scalars and vectors on a shallow copy to leave the input unchanged
         dataset = self.copy(deep=False)
 
         # Make glyphing geometry if necessary
@@ -2350,16 +2350,7 @@ class DataSetFilters(DataObjectFilters):
         if do_scale:
             if dataset.active_scalars is not None:
                 if dataset.active_scalars.ndim > 1:
-                    scale_by_vector = True
-                    if not orient:
-                        # This mode scales by the active vectors, not the active scalars
-                        scalars_field = dataset.active_scalars_info.association
-                        dataset.set_active_vectors(
-                            dataset.active_scalars_name,
-                            preference='point'
-                            if scalars_field == FieldAssociation.POINT
-                            else 'cell',
-                        )
+                    scale_by_vector = dataset.active_scalars.shape[1] == 3
                     alg.SetScaleModeToScaleByVector()
                 else:
                     alg.SetScaleModeToScaleByScalar()
@@ -2387,6 +2378,10 @@ class DataSetFilters(DataObjectFilters):
                     f'{err}\nIt is unclear which one to use. orient will be set to False.'
                 )
                 orient = False
+
+        if scale_by_vector and not orient:
+            # This mode scales by the active vectors, not the active scalars
+            dataset.set_active_vectors(dataset.active_scalars_name)
 
         if (
             scale
