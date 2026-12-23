@@ -4191,6 +4191,13 @@ class DataSetFilters(DataObjectFilters):
         ----------
         vectors : str, optional
             The string name of the active vector field to integrate across.
+            Cell vectors are constant within each cell, and the vorticity
+            outputs are zero for them. Use
+            :meth:`~pyvista.DataObjectFilters.cell_data_to_point_data` first to
+            interpolate them instead.
+
+            .. versionchanged:: 0.50
+                Cell vectors are supported.
 
         start_position : VectorLikeFloat, optional
             The seed point for generating evenly spaced streamlines.
@@ -4306,6 +4313,7 @@ class DataSetFilters(DataObjectFilters):
             input_mesh.set_active_vectors(vectors)
         elif vectors is None:
             set_default_active_vectors(input_mesh)
+        field, vectors_name = input_mesh.active_vectors_info
 
         loop_angle = loop_angle * np.pi / 180
 
@@ -4313,6 +4321,7 @@ class DataSetFilters(DataObjectFilters):
         alg = _vtk.vtkEvenlySpacedStreamlines2D()
         # Inputs
         alg.SetInputDataObject(input_mesh)
+        alg.SetInputArrayToProcess(0, 0, 0, field.value, cast('str', vectors_name))
 
         # Seed for starting position
         if start_position is not None:

@@ -2466,6 +2466,44 @@ def test_streamlines_evenly_spaced_2d_errors():
         mesh.rotate_x(45).streamlines_evenly_spaced_2D()
 
 
+@pytest.mark.parametrize('interpolator_type', ['point', 'cell'])
+@pytest.mark.parametrize('vectors', ['vectors', None])
+def test_streamlines_evenly_spaced_2d_cell_vectors(vectors, interpolator_type):
+    direction = [1.0, 0.5, 0.0]
+    mesh = pv.ImageData(dimensions=(11, 11, 1))
+    mesh.cell_data['vectors'] = np.tile(direction, (mesh.n_cells, 1))
+
+    streams = mesh.streamlines_evenly_spaced_2D(
+        vectors, start_position=(5, 5, 0), interpolator_type=interpolator_type
+    )
+    assert streams.n_lines > 0
+    assert np.allclose(streams.point_data['vectors'], direction)
+    segments = np.diff(streams.get_cell(0).points, axis=0)
+    assert np.allclose(np.cross(segments, direction), 0.0, atol=1e-6)
+    assert mesh.active_vectors_name is None
+
+
+def test_streamlines_evenly_spaced_2d_named_cell_vectors():
+    mesh = mesh_2d_velocity()
+    direction = [0.0, 1.0, 0.0]
+    mesh.cell_data['cell_velocity'] = np.tile(direction, (mesh.n_cells, 1))
+
+    streams = mesh.streamlines_evenly_spaced_2D('cell_velocity')
+    assert streams.n_lines > 0
+    assert np.allclose(streams.point_data['cell_velocity'], direction)
+    assert mesh.active_vectors_name == 'velocity'
+
+
+def test_streamlines_evenly_spaced_2d_prefers_point_vectors():
+    mesh = mesh_2d_velocity()
+    expected = mesh.streamlines_evenly_spaced_2D('velocity')
+    mesh.cell_data['velocity'] = np.tile([0.0, 1.0, 0.0], (mesh.n_cells, 1))
+
+    streams = mesh.streamlines_evenly_spaced_2D('velocity')
+    assert streams.n_lines > 0
+    assert np.allclose(streams.points, expected.points)
+
+
 @pytest.mark.expect_vtk_output(
     'Algorithm vtkEvenlySpacedStreamlines2D',
     reason='the filter supports xy-plane input only and fails on this one',
