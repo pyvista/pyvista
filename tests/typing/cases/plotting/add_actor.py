@@ -42,3 +42,19 @@ assert_types(
     a_plotter().add_actor(pv.AxesAssembly()),
     tuple[pv.AxesAssembly, _vtk.vtkProperty | _vtk.vtkVolumeProperty | _vtk.vtkProperty2D | None],
 )
+
+
+class APlotter(pv.Plotter):
+    """A plotter subclass."""
+
+
+# A subclass forwards the same way
+assert_types(APlotter().add_actor(pv.Volume()), tuple[pv.Volume, _vtk.vtkVolumeProperty])
+
+
+# Never called; an ignore is reported as unused if its call ever type checks
+def invalid_calls() -> None:  # pragma: no cover
+    """Call the plotter with arguments that ``Renderer.add_actor`` rejects."""
+    a_plotter().add_actor(an_actor(), bogus=1)  # type: ignore[call-overload]
+    a_plotter().add_actor(an_actor(), name=1)  # type: ignore[call-overload]
+    a_plotter().add_actor('actor')  # type: ignore[call-overload]

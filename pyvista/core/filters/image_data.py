@@ -3789,7 +3789,7 @@ class ImageDataFilters(DataSetFilters):
             operation_size=(all_pad_sizes[::2] + all_pad_sizes[1::2]).tolist(),
         )
         all_pad_sizes = all_pad_sizes * np.repeat(dims_mask, 2)
-        padded_extents = _pad_extent(self.GetExtent(), all_pad_sizes)
+        padded_extents = _pad_extent(self.extent, all_pad_sizes)
 
         # Validate pad value
         pad_multi_component = None  # Flag for multi-component constants
@@ -3845,6 +3845,11 @@ class ImageDataFilters(DataSetFilters):
 
         # Shallow copy so the active scalars can be set without modifying the input
         input_mesh = self.copy(deep=False)
+        wrap = isinstance(pad_value, str) and pad_value == 'wrap'
+        if wrap:
+            # Work around vtkImageWrapPad assuming no offset: https://gitlab.kitware.com/vtk/vtk/-/work_items/20114
+            input_mesh.offset = (0, 0, 0)
+            padded_extents = _pad_extent(input_mesh.extent, all_pad_sizes)
         alg.SetInputDataObject(input_mesh)
         alg.SetOutputWholeExtent(*padded_extents)
 
@@ -3903,6 +3908,8 @@ class ImageDataFilters(DataSetFilters):
                     output.point_data.remove(point_array)
         for cell_array in (data := output.cell_data):
             data.remove(cell_array)
+        if wrap:
+            output.offset = np.add(output.offset, self.offset)
 
         # Make sure buggy scalars have been fixed
         _warn_if_invalid_data(output)
