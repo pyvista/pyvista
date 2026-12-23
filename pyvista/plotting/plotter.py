@@ -2708,6 +2708,28 @@ class BasePlotter(_BoundsSizeMixin):
         scale : int, optional
             Integer scale factor. Defaults to :attr:`pyvista.Plotter.image_scale`.
 
+        Examples
+        --------
+        Capture a color image and a depth image at twice the window size. The
+        previous scale is restored when the context ends. For one screenshot, use the
+        ``scale`` argument of :meth:`pyvista.Plotter.screenshot` instead.
+
+        >>> import pyvista as pv
+        >>> pl = pv.Plotter(off_screen=True, window_size=[320, 240])
+        >>> _ = pl.add_mesh(pv.Sphere())
+        >>> pl.screenshot().shape[:2]
+        (240, 320)
+        >>> with pl.image_scale_context(2):
+        ...     pl.screenshot().shape[:2]
+        ...     pl.get_image_depth().shape
+        (480, 640)
+        (480, 640)
+        >>> pl.screenshot().shape[:2]
+        (240, 320)
+        >>> pl.image_scale
+        1
+        >>> pl.close()
+
         """
         scale_before = self.image_scale
         if scale is not None:
