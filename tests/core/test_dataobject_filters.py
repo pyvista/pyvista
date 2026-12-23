@@ -3273,7 +3273,7 @@ def test_reflect_strips_warning_as_error_keeps_active_scalars():
     mesh.point_data['scalars'] = range(mesh.n_points)
     mesh.set_active_scalars('scalars')
     with warnings.catch_warnings():
-        warnings.simplefilter('error')
+        warnings.filterwarnings('error', message='.*TRIANGLE_STRIP')
         with pytest.raises(RuntimeWarning, match='TRIANGLE_STRIP'):
             mesh.flip_x()
     assert mesh.active_scalars_name == 'scalars'
