@@ -25,6 +25,7 @@ from pyvista.core.errors import MissingDataError
 from pyvista.core.errors import PyVistaDeprecationWarning
 from pyvista.core.filters import _get_output
 from pyvista.core.filters import _update_alg
+from pyvista.core.filters.data_object import _convert_axis_aligned_cells
 from pyvista.core.filters.data_object import _round_dimensions
 from pyvista.core.filters.data_object import _validate_spacing
 from pyvista.core.filters.data_set import DataSetFilters
@@ -37,6 +38,7 @@ from pyvista.core.utilities.helpers import _warn_if_invalid_data
 from pyvista.core.utilities.helpers import wrap
 from pyvista.core.utilities.misc import _linear_to_srgb
 from pyvista.core.utilities.misc import _srgb_to_linear
+from pyvista.core.utilities.misc import _wraps_overloaded
 from pyvista.core.utilities.misc import abstract_class
 
 if TYPE_CHECKING:
@@ -48,6 +50,7 @@ if TYPE_CHECKING:
     from pyvista import ImageData
     from pyvista import MultiBlock
     from pyvista import PolyData
+    from pyvista import UnstructuredGrid
     from pyvista import pyvista_ndarray
     from pyvista.core._typing_core import MatrixLikeFloat
     from pyvista.core._typing_core import TransformLike
@@ -95,6 +98,13 @@ _ConcatenateComponentPolicyOptions = Literal['strict', 'promote_rgba']
 @abstract_class
 class ImageDataFilters(DataSetFilters):
     """An internal class to manage filters/algorithms for uniform grid datasets."""
+
+    @_wraps_overloaded(_convert_axis_aligned_cells)
+    def convert_axis_aligned_cells(  # type: ignore[misc]
+        self: ImageData, *args, **kwargs
+    ) -> UnstructuredGrid:  # numpydoc ignore=PR01,RT01
+        """Wrap ``_convert_axis_aligned_cells``."""
+        return _convert_axis_aligned_cells(self, *args, **kwargs)
 
     def gaussian_smooth(  # type: ignore[misc]
         self: ImageData,

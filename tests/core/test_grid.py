@@ -3627,6 +3627,7 @@ def test_convert_axis_aligned_cells(grid_type, dimensions, cell_type, reference)
     grid = pv.ImageData(dimensions=dimensions, spacing=(1, 2, 3))
     if grid_type is pv.RectilinearGrid:
         grid = grid.cast_to_rectilinear_grid()
+    grid.cell_data['ids'] = np.arange(grid.n_cells)
     converted = grid.convert_axis_aligned_cells()
     assert converted.distinct_cell_types == {cell_type}
     assert converted == getattr(grid, reference)()
@@ -3642,3 +3643,33 @@ def test_convert_axis_aligned_cells_off_axis_image(dimensions, mirror):
     converted = image.convert_axis_aligned_cells()
     converted.validate_mesh(action='error')
     assert np.isclose(getattr(converted, size), expected)
+    assert np.allclose(converted.points, image.points)
+    assert np.allclose(converted.cell_centers().points, image.cell_centers().points)
+
+
+@pytest.mark.parametrize('grid_type', [pv.ImageData, pv.RectilinearGrid])
+@pytest.mark.parametrize('dimensions', [(2, 3, 4), (2, 3, 1)])
+def test_convert_axis_aligned_cells_keeps_order_of_mirrored_grid(grid_type, dimensions):
+    if grid_type is pv.ImageData:
+        grid = pv.ImageData(dimensions=dimensions, spacing=(1, 2, 3))
+        grid.direction_matrix = np.diag([-1, 1, 1])
+    else:
+        grid = pv.RectilinearGrid(*[np.arange(n, dtype=float) for n in dimensions])
+        grid.x = grid.x[::-1]
+    grid.point_data['point_ids'] = np.arange(grid.n_points)
+    grid.cell_data['cell_ids'] = np.arange(grid.n_cells)
+
+    converted = grid.convert_axis_aligned_cells()
+
+    converted.validate_mesh(action='error')
+    assert np.allclose(converted.points, grid.points)
+    assert np.array_equal(converted['point_ids'], grid['point_ids'])
+    assert np.array_equal(converted['cell_ids'], grid['cell_ids'])
+    assert np.allclose(converted.cell_centers().points, grid.cell_centers().points)
+
+
+@pytest.mark.parametrize('grid_type', [pv.ImageData, pv.RectilinearGrid])
+def test_convert_axis_aligned_cells_inplace_raises(grid_type):
+    match = f'Cannot use inplace=True for {grid_type.__name__} input.'
+    with pytest.raises(TypeError, match=match):
+        grid_type().convert_axis_aligned_cells(inplace=True)

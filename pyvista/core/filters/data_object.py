@@ -53,7 +53,9 @@ from pyvista.core.utilities._cell_lengths import _cell_length_percentile
 from pyvista.core.utilities._reflection import _align_voxels_and_pixels
 from pyvista.core.utilities._reflection import _mirror_cells
 from pyvista.core.utilities._reflection import _mirror_structured
+from pyvista.core.utilities._reflection import _reorder_corners
 from pyvista.core.utilities._reflection import _reorder_structured_arrays
+from pyvista.core.utilities._reflection import _replace_cells
 from pyvista.core.utilities._reflection import _warn_off_axis_cells
 from pyvista.core.utilities._reflection import _warn_reflected_strips
 from pyvista.core.utilities.helpers import _NormalsLiteral
@@ -93,6 +95,7 @@ if TYPE_CHECKING:
     from pyvista.core._typing_core import _MultiBlockType
     from pyvista.core._typing_core import _OutputDataObject
     from pyvista.core._typing_core import _OutputDataSet
+    from pyvista.core._typing_core._dataset_types import _UnstructuredGridType
     from pyvista.core.utilities.arrays import CellLiteral
     from pyvista.core.utilities.arrays import PointLiteral
     from pyvista.core.utilities.cell_quality import _CellQualityLiteral
@@ -7568,6 +7571,137 @@ def _clip_by_box_planes(
         append.AddInputData(piece)
     _update_alg(append, progress_bar=progress_bar, message='Clipping a Dataset by a Bounding Box')
     return _get_output(append, output_type=pv.UnstructuredGrid)
+
+
+# The cell each axis-aligned cell converts to, and its corners in the converted cell's order
+_AXIS_ALIGNED_CELLS = {
+    CellType.VOXEL: (CellType.HEXAHEDRON, [0, 1, 3, 2, 4, 5, 7, 6]),
+    CellType.PIXEL: (CellType.QUAD, [0, 1, 3, 2]),
+}
+
+
+# The corners of a hexahedron with its two opposite faces swapped, which reverses its orientation
+_SWAPPED_HEXAHEDRON_FACES = [4, 5, 6, 7, 0, 1, 2, 3]
+
+
+# fmt: off
+# ruff: disable[E501]
+@overload  # UnstructuredGrid
+def _convert_axis_aligned_cells(mesh: _UnstructuredGridType, *, inplace: bool = ...) -> _UnstructuredGridType: ...
+@overload  # ImageData, RectilinearGrid in place
+def _convert_axis_aligned_cells(mesh: ImageData | RectilinearGrid, *, inplace: Literal[True]) -> NoReturn: ...
+@overload  # ImageData, RectilinearGrid
+def _convert_axis_aligned_cells(mesh: ImageData | RectilinearGrid, *, inplace: bool = ...) -> UnstructuredGrid: ...
+# ruff: enable[E501]
+# fmt: on
+def _convert_axis_aligned_cells(  # noqa: D417
+    mesh: UnstructuredGrid | ImageData | RectilinearGrid,
+    *,
+    inplace: bool = False,
+) -> UnstructuredGrid:
+    """Convert voxels to hexahedra and pixels to quads.
+
+    :attr:`~pyvista.CellType.VOXEL` and :attr:`~pyvista.CellType.PIXEL` cells must stay
+    aligned with the axes. Their :attr:`~pyvista.CellType.HEXAHEDRON` and
+    :attr:`~pyvista.CellType.QUAD` counterparts can take any orientation, for example
+    after a rotation.
+
+    This filter is available for :class:`~pyvista.UnstructuredGrid`,
+    :class:`~pyvista.ImageData` and :class:`~pyvista.RectilinearGrid` meshes, which are
+    the mesh types that can have these cells.
+
+    - An :class:`~pyvista.UnstructuredGrid` keeps its other cells as they are.
+    - An :class:`~pyvista.ImageData` or :class:`~pyvista.RectilinearGrid` is cast to
+      an :class:`~pyvista.UnstructuredGrid`, and is valid for any
+      :attr:`~pyvista.ImageData.direction_matrix`.
+
+    The points, cells, and arrays stay in the same order. Voxels that are mirrored,
+    for example by a reflection, are converted to hexahedra with a positive volume.
+
+    .. versionadded:: 0.50
+
+    Parameters
+    ----------
+    inplace : bool, default: False
+        If ``True`` the mesh is updated in-place, otherwise a copy is returned.
+        Only an :class:`~pyvista.UnstructuredGrid` can be updated in-place.
+
+    Returns
+    -------
+    pyvista.UnstructuredGrid
+        Mesh with hexahedra and quads in place of voxels and pixels.
+
+    Raises
+    ------
+    TypeError
+        If ``inplace`` is ``True`` and the mesh is not an
+        :class:`~pyvista.UnstructuredGrid`.
+
+    See Also
+    --------
+    pyvista.DataSet.cast_to_unstructured_grid
+    pyvista.UnstructuredGrid.linear_copy
+
+    Examples
+    --------
+    Convert the voxels of an unstructured grid.
+
+    >>> import pyvista as pv
+    >>> grid = pv.ImageData(dimensions=(3, 3, 3)).cast_to_unstructured_grid()
+    >>> grid.distinct_cell_types
+    {<CellType.VOXEL: 11>}
+    >>> converted = grid.convert_axis_aligned_cells()
+    >>> converted.distinct_cell_types
+    {<CellType.HEXAHEDRON: 12>}
+
+    The hexahedra stay valid after a rotation that would turn the voxels off the
+    axes.
+
+    >>> rotated = converted.rotate_z(30)
+    >>> rotated.validate_mesh().is_valid
+    True
+
+    Convert an :class:`~pyvista.ImageData` that is turned off the axes directly.
+
+    >>> image = pv.ImageData(dimensions=(3, 3, 3)).rotate_z(30)
+    >>> grid = image.convert_axis_aligned_cells()
+    >>> grid.distinct_cell_types
+    {<CellType.HEXAHEDRON: 12>}
+    >>> grid.validate_mesh().is_valid
+    True
+
+    """
+    if isinstance(mesh, pv.UnstructuredGrid):
+        output = mesh if inplace else mesh.copy()
+    elif inplace:
+        msg = (
+            f'Cannot use inplace=True for {type(mesh).__name__} input. Only '
+            f'UnstructuredGrid inputs can be converted in place.'
+        )
+        raise TypeError(msg)
+    else:
+        # The cast warns about voxels and pixels off the axes, which are converted here
+        output = mesh._cast_to_unstructured_grid()
+    if output.distinct_cell_types.isdisjoint(_AXIS_ALIGNED_CELLS):
+        return output
+
+    celltypes = output.celltypes
+    offsets = output.cell_offsets
+    connectivity = output.cell_connectivity.copy()
+    converted_types = celltypes.copy()
+    for cell_type, (converted_type, order) in _AXIS_ALIGNED_CELLS.items():
+        ids = np.flatnonzero(celltypes == cell_type)
+        _reorder_corners(connectivity, offsets[ids], np.array(order))
+        converted_types[ids] = converted_type
+
+    # A hexahedron is mirrored when the three edges at its first corner are left-handed
+    hexahedra = offsets[np.flatnonzero(celltypes == CellType.VOXEL)]
+    corners = output.points[connectivity[hexahedra[:, np.newaxis] + [0, 1, 3, 4]]]
+    mirrored = np.linalg.det(corners[:, 1:] - corners[:, :1]) < 0
+    _reorder_corners(connectivity, hexahedra[mirrored], np.array(_SWAPPED_HEXAHEDRON_FACES))
+
+    _replace_cells(output, pv.CellArray.from_arrays(offsets, connectivity), converted_types)
+    return output
 
 
 def _validate_triangulate_inplace(mesh: DataSet) -> UnstructuredGrid:

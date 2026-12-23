@@ -1855,7 +1855,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
             emits an :class:`~pyvista.InvalidMeshWarning`. Downstream computations assume
             these cells are axis-aligned and return incorrect results for them, e.g. a wrong
             :attr:`~pyvista.DataSet.volume`. Use
-            :meth:`~pyvista.Grid.convert_axis_aligned_cells` instead.
+            :meth:`~pyvista.UnstructuredGridFilters.convert_axis_aligned_cells` instead.
 
         Returns
         -------
@@ -1891,6 +1891,13 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
         <class 'pyvista.core.pointset.UnstructuredGrid'>
 
         """
+        grid = self._cast_to_unstructured_grid()
+        if isinstance(self, pv.ImageData):
+            _warn_off_axis_cells(grid, self.index_to_physical_matrix)
+        return grid
+
+    def _cast_to_unstructured_grid(self: Self) -> UnstructuredGrid:
+        """Cast to an unstructured grid without warning about voxels or pixels off the axes."""
         alg = _vtk.vtkAppendFilter()
         alg.AddInputData(self)
         # vtkAppendFilter falls back to single precision for datasets without
@@ -1911,7 +1918,6 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
         grid = _get_output(alg, output_type=pv.UnstructuredGrid)
         if isinstance(self, pv.ImageData):
             # Voxels and pixels are only valid along the axes, with their corners along x first
-            _warn_off_axis_cells(grid, self.index_to_physical_matrix)
             _align_voxels_and_pixels(grid, self.index_to_physical_matrix)
         return grid
 
