@@ -3132,7 +3132,7 @@ class DataSetFilters(DataObjectFilters):
         """
         factor = kwargs.pop('scale_factor', factor)
         assert_empty_kwargs(**kwargs)
-        scalars_ = _default_active_scalars_info(self).name if scalars is None else scalars
+        scalars_ = set_default_active_scalars(self).name if scalars is None else scalars
         _ = get_array(self, scalars_, preference='point', err=True)
 
         field = get_array_association(self, scalars_, preference='point')

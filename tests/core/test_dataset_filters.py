@@ -5254,14 +5254,21 @@ def test_pack_labels_inplace(uniform):
     assert uniform.pack_labels(inplace=True) is uniform
 
 
-@pytest.mark.parametrize('filter_name', ['pack_labels', 'sort_labels', 'color_labels'])
-def test_label_filters_do_not_modify_input_active_scalars(labeled_image, filter_name):
+@pytest.mark.parametrize(
+    ('filter_name', 'active_name'),
+    [
+        ('pack_labels', 'packed_labels'),
+        ('sort_labels', 'packed_labels'),
+        ('color_labels', 'labels_rgb'),
+    ],
+)
+def test_label_filters_do_not_modify_input_active_scalars(labeled_image, filter_name, active_name):
     labeled_image.set_active_scalars(None)
 
     output = getattr(labeled_image, filter_name)()
     assert labeled_image.active_scalars_name is None
     assert labeled_image.array_names == ['labels']
-    assert output.active_scalars_name != 'labels'
+    assert output.active_scalars_name == active_name
 
 
 def test_pack_labels_output_scalars(labeled_image):
