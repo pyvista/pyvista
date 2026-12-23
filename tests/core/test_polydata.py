@@ -448,6 +448,16 @@ def test_edge_mask(sphere):
     _ = sphere.edge_mask(10, progress_bar=True)
 
 
+def test_edge_mask_does_not_modify_input(cube):
+    array_names = cube.array_names
+    active_scalars_name = cube.active_scalars_name
+
+    mask = cube.edge_mask(10)
+    assert cube.array_names == array_names
+    assert cube.active_scalars_name == active_scalars_name
+    assert mask.all()
+
+
 def test_boolean_union_intersection(sphere, sphere_shifted):
     union = sphere.boolean_union(sphere_shifted, progress_bar=True)
     intersection = sphere.boolean_intersection(sphere_shifted, progress_bar=True)
@@ -1397,6 +1407,21 @@ def test_compute_normals_inplace(sphere):
 
     assert np.array_equal(sphere['numbers'], sphere2['numbers'])
     assert np.shares_memory(sphere['numbers'], sphere2['numbers'])
+
+
+def test_compute_normals_split_vertices_does_not_modify_input(cube):
+    array_names = cube.array_names
+    active_scalars_name = cube.active_scalars_name
+
+    output = cube.compute_normals(split_vertices=True)
+    assert cube.array_names == array_names
+    assert cube.active_scalars_name == active_scalars_name
+    assert 'pyvistaOriginalPointIds' in output.point_data
+
+    cube.compute_normals(split_vertices=True, inplace=True)
+    assert np.array_equal(
+        cube.point_data['pyvistaOriginalPointIds'], output.point_data['pyvistaOriginalPointIds']
+    )
 
 
 def test_compute_normals_split_vertices(cube):

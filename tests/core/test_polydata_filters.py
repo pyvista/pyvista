@@ -30,6 +30,17 @@ def test_contour_banded_raise(sphere):
         _ = sphere.contour_banded(10)
 
 
+def test_contour_banded_does_not_modify_input_active_scalars(sphere):
+    sphere.clear_data()
+    sphere['data'] = sphere.points[:, 2]
+    sphere.set_active_scalars(None)
+
+    output = sphere.contour_banded(10, generate_contour_edges=False)
+    assert sphere.active_scalars_name is None
+    assert output.active_scalars_name == 'data'
+    assert output.n_cells
+
+
 def test_contour_banded_points(sphere):
     sphere.clear_data()
     sphere['data'] = sphere.points[:, 2]
