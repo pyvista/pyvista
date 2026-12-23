@@ -206,12 +206,32 @@ def _align_voxels_and_pixels(mesh: UnstructuredGrid, matrix: NDArray[np.float64]
     mesh.GetCells().DeepCopy(pv.CellArray.from_arrays(offsets.copy(), connectivity))
 
 
+def _warn_reflected_strips(mesh: DataSet) -> None:
+    """Warn if a reflection reverses the orientation of the mesh's triangle strips."""
+    if isinstance(mesh, pv.PolyData):
+        has_strips = bool(mesh.n_strips)
+    elif isinstance(mesh, pv.UnstructuredGrid):
+        has_strips = CellType.TRIANGLE_STRIP in mesh.distinct_cell_types
+    else:
+        return
+    if has_strips:
+        msg = (
+            'The reflection reverses the orientation of TRIANGLE_STRIP cells. '
+            'Use `triangulate` before reflecting to preserve it.'
+        )
+        warn_external(msg, RuntimeWarning)
+
+
 def _mirror_cells(mesh: DataSet) -> DataSet:
     """Return a reflected mesh with its cells reordered so they keep their orientation."""
     if isinstance(mesh, pv.PolyData):
-        return mesh._reverse_sense(
+        output = mesh._reverse_sense(
             reverse_cells=True, reverse_normals=False, inplace=False, progress_bar=False
         )
+        if mesh.n_strips:
+            # Triangle strips keep the order of their points, as in an unstructured grid
+            output.strips = mesh.strips
+        return output
     if isinstance(mesh, pv.UnstructuredGrid):
         if mesh.distinct_cell_types.issubset(_AXIS_ALIGNED_TYPES):
             # Voxels and pixels are reordered by the matrix, not by the VTK filter

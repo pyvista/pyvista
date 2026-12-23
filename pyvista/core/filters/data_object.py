@@ -55,6 +55,7 @@ from pyvista.core.utilities._reflection import _mirror_cells
 from pyvista.core.utilities._reflection import _mirror_structured
 from pyvista.core.utilities._reflection import _reorder_structured_arrays
 from pyvista.core.utilities._reflection import _warn_off_axis_cells
+from pyvista.core.utilities._reflection import _warn_reflected_strips
 from pyvista.core.utilities.helpers import _NormalsLiteral
 from pyvista.core.utilities.helpers import _validate_plane_origin_and_normal
 from pyvista.core.utilities.helpers import generate_plane
@@ -2141,10 +2142,10 @@ class DataObjectFilters:
             :class:`~pyvista.StructuredGrid` `before` applying this filter.
 
         .. warning::
-            A reflection does not always preserve the orientation of
-            :attr:`~pyvista.CellType.TRIANGLE_STRIP` cells. Use
-            :meth:`~pyvista.DataObjectFilters.triangulate` `before` applying this filter
-            to preserve it.
+            A reflection reverses the orientation of
+            :attr:`~pyvista.CellType.TRIANGLE_STRIP` cells and emits a ``RuntimeWarning``.
+            Use :meth:`~pyvista.DataObjectFilters.triangulate` `before` applying this
+            filter to preserve it.
 
         .. note::
             Transforming :class:`~pyvista.ImageData` modifies its
@@ -2323,6 +2324,8 @@ class DataObjectFilters:
         # A non-finite matrix, or a determinant that overflows, is not a reflection
         with np.errstate(invalid='ignore', over='ignore'):
             reflects = np.linalg.det(t.matrix[:3, :3]) < 0
+        if reflects:
+            _warn_reflected_strips(self)
 
         try:
             if filter_needed:
@@ -2394,10 +2397,10 @@ class DataObjectFilters:
         """Reflect a dataset across a plane.
 
         .. warning::
-            A reflection does not always preserve the orientation of
-            :attr:`~pyvista.CellType.TRIANGLE_STRIP` cells. Use
-            :meth:`~pyvista.DataObjectFilters.triangulate` `before` applying this filter
-            to preserve it.
+            A reflection reverses the orientation of
+            :attr:`~pyvista.CellType.TRIANGLE_STRIP` cells and emits a ``RuntimeWarning``.
+            Use :meth:`~pyvista.DataObjectFilters.triangulate` `before` applying this
+            filter to preserve it.
 
         .. note::
             See also the notes at :func:`transform` which is used by this filter
