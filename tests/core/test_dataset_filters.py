@@ -1027,7 +1027,7 @@ def test_contour_does_not_modify_input_active_scalars(uniform):
     assert output.n_points > 0
 
 
-@pytest.mark.parametrize('dtype', [float, bool])
+@pytest.mark.parametrize('dtype', [float, bool, complex])
 def test_contour_does_not_add_scalars_to_input(uniform, dtype):
     array_names = uniform.array_names
     active_scalars_name = uniform.active_scalars_name
@@ -1038,6 +1038,17 @@ def test_contour_does_not_add_scalars_to_input(uniform, dtype):
     assert uniform.array_names == array_names
     assert uniform.active_scalars_name == active_scalars_name
     assert not uniform._association_bitarray_names['POINT']
+    assert not uniform._association_complex_names['POINT']
+
+
+def test_contour_keeps_existing_input_arrays(uniform):
+    contour_data = np.full(uniform.n_points, 7.0)
+    uniform.point_data['Contour Data'] = contour_data
+    uniform.point_data['flag'] = np.arange(uniform.n_points) % 2 == 0
+
+    output = uniform.contour([0.5], scalars=np.arange(uniform.n_points) % 2)
+    assert np.array_equal(uniform.point_data['Contour Data'], contour_data)
+    assert output.point_data['flag'].dtype == bool
 
 
 def test_contour_errors(uniform, airplane):

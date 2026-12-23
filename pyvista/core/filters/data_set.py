@@ -1941,7 +1941,7 @@ class DataSetFilters(DataObjectFilters):
             msg = f"Method '{method}' is not supported"  # type: ignore[unreachable]
             raise ValueError(msg)
 
-        input_mesh: DataSet = self
+        input_mesh = self
         if isinstance(scalars, str):
             scalars_name = scalars
         elif isinstance(scalars, (Sequence, np.ndarray)) and not isinstance(scalars, str):
