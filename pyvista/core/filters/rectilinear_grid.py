@@ -178,7 +178,7 @@ class RectilinearGridFilters:
             out.cell_data.set_array(out.cell_data.pop(voxel_ids_name), 'vtkOriginalCellIds')
 
         if pass_data:
-            # Now reset active scalars in cast the original mesh had data with active scalars
+            # Adding the arrays made the first of each active, so the input's choice is restored
             _copy_active_scalars(self, out)  # type: ignore[arg-type]
             _copy_active_attributes(self, out)  # type: ignore[arg-type]
 

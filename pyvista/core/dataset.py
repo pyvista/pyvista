@@ -36,6 +36,7 @@ from .filters import DataSetFilters
 from .filters import _get_output
 from .filters import _raise_if_pointset
 from .filters import _update_alg
+from .filters.data_object import _copy_active_attributes
 from .formatting_html import _data_array_section
 from .formatting_html import _fmt_memory
 from .formatting_html import build_repr_html
@@ -1957,6 +1958,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
         field, name = out.active_scalars_info
         if field == FieldAssociation.POINT:
             pset.active_scalars_name = name
+        _copy_active_attributes(self, pset)
         return pset
 
     # fmt: off

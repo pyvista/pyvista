@@ -4493,6 +4493,7 @@ class ExplicitStructuredGrid(_StructuredDataMixin, PointGrid, _vtk.vtkExplicitSt
         ugrid = _get_output(alg, output_type=pv.UnstructuredGrid)
         ugrid.cell_data.remove('vtkOriginalCellIds')  # unrequired
         ugrid.copy_attributes(self)  # copy ghost cell array and other arrays
+        ugrid.copy_meta_from(self, deep=True)
         return ugrid
 
     def clean(

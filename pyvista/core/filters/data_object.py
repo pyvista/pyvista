@@ -7090,17 +7090,13 @@ def _blank_invalid_points_and_cells(result: DataSet) -> None:
 
 def _copy_active_scalars(source: DataSet, target: DataSet) -> None:
     """Mark the same point and cell scalars active on ``target`` as on ``source``."""
-    association, name = source.active_scalars_info
-    is_cell = association == pv.FieldAssociation.CELL
-    if name is not None and name in (target.cell_data if is_cell else target.point_data):
-        target.set_active_scalars(name, preference=association)
     for attributes_in, attributes_out in (
         (source.point_data, target.point_data),
         (source.cell_data, target.cell_data),
     ):
-        scalars = attributes_in.GetScalars()
-        if scalars is not None and scalars.GetName() in attributes_out:
-            attributes_out.SetActiveScalars(scalars.GetName())
+        name = attributes_in.active_scalars_name
+        if name is None or name in attributes_out:
+            attributes_out.active_scalars_name = name
 
 
 def _copy_active_attributes(source: DataSet, target: DataSet) -> None:
