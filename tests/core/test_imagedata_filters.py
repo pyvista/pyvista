@@ -900,6 +900,26 @@ def test_pad_image_wrap_mirror(uniform, pad_value):
         assert np.array_equal(padded_scalars3D[1:-1, 0, 0], scalars3D[:, 0, 0])
 
 
+def test_pad_image_wrap_offset():
+    image = pv.ImageData(dimensions=(4, 5, 6), spacing=(1, 2, 3), origin=(5, 6, 7))
+    image.point_data['a'] = np.arange(image.n_points)
+    image.point_data['b'] = -np.arange(image.n_points)
+    offset = (2, 3, 4)
+    shifted = image.copy()
+    shifted.offset = offset
+
+    kwargs = dict(pad_size=(1, 2, 3, 1, 0, 2), pad_all_scalars=True)
+    expected = image.pad_image('wrap', **kwargs)
+    padded = shifted.pad_image('wrap', **kwargs)
+
+    assert padded.offset == tuple(np.add(expected.offset, offset))
+    assert padded.dimensions == expected.dimensions
+    assert padded.array_names == expected.array_names
+    assert np.array_equal(padded['a'], expected['a'])
+    assert np.array_equal(padded['b'], expected['b'])
+    assert shifted.offset == offset
+
+
 def test_pad_image_multi_component(zero_dimensionality_image):
     zero_dimensionality_image.clear_data()
     new_value = np.array([10, 20, 30, 40])
