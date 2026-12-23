@@ -7630,6 +7630,14 @@ def _convert_axis_aligned_cells(  # noqa: D417
     for example by a reflection, are converted to hexahedra with a positive volume.
 
     .. note::
+        Converting an :class:`~pyvista.ImageData` or :class:`~pyvista.RectilinearGrid`
+        directly, and converting the output of its
+        :meth:`~pyvista.DataSet.cast_to_unstructured_grid`, give the same cells with
+        the same points, but a cell may list its points in a different order. Both
+        results are valid. Converting a flat image directly also keeps the side its
+        cells face, which :attr:`~pyvista.CellType.PIXEL` cells cannot store.
+
+    .. note::
         Converting an image before extracting cells from it, for example with
         :meth:`~pyvista.DataSetFilters.threshold`, is faster when most of the cells
         are kept. Converting afterward is faster when few cells are kept.
