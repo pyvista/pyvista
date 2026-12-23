@@ -3837,7 +3837,7 @@ class ImageDataFilters(DataSetFilters):
         input_mesh = self.copy(deep=False)
         wrap = isinstance(pad_value, str) and pad_value == 'wrap'
         if wrap:
-            # Work around a VTK bug where vtkImageWrapPad assumes the input has no offset
+            # Work around vtkImageWrapPad assuming no offset: https://gitlab.kitware.com/vtk/vtk/-/work_items/20114
             input_mesh.offset = (0, 0, 0)
             padded_extents = _pad_extent(input_mesh.extent, all_pad_sizes)
         alg.SetInputDataObject(input_mesh)
