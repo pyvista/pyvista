@@ -2081,10 +2081,36 @@ def test_cast_slightly_turned_image_to_rectilinear_raises(angle):
         image.cast_to_rectilinear_grid()
 
 
+def test_cast_image_with_repeated_axis_to_rectilinear_raises():
+    direction = [[1, 0, 0], [1, 0, 0], [0, 0, 1]]
+    image = pv.ImageData(dimensions=(2, 3, 4), direction_matrix=direction)
+    with pytest.raises(ValueError, match='does not support off-axis rotations'):
+        image.cast_to_rectilinear_grid()
+
+
 def test_image_data_to_tetrahedra():
     grid = pv.ImageData(dimensions=(2, 2, 2))
     ugrid = grid.to_tetrahedra()
     assert ugrid.n_cells == 5
+
+
+@pytest.mark.parametrize(
+    'direction',
+    [np.diag([-1.0, 1.0, 1.0]), [[0, -1, 0], [1, 0, 0], [0, 0, 1]]],
+    ids=['reversed', 'turned'],
+)
+@pytest.mark.parametrize('pass_data', [True, False])
+def test_image_data_to_tetrahedra_cell_ids(direction, pass_data):
+    image = pv.ImageData(dimensions=(3, 4, 5), direction_matrix=direction)
+
+    tetrahedra = image.to_tetrahedra(pass_data=pass_data)
+
+    # Every tetrahedron lies inside the image cell that its id names
+    image_centers = image.cell_centers().points[tetrahedra.cell_data['vtkOriginalCellIds']]
+    distances = np.abs(tetrahedra.cell_centers().points - image_centers)
+    assert distances.max() < 0.5
+    assert image.cell_data.keys() == []
+    assert tetrahedra.cell_data.keys() == ['vtkOriginalCellIds']
 
 
 def test_fft_and_rfft(noise_2d):

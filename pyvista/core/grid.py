@@ -63,6 +63,10 @@ if TYPE_CHECKING:
     from .filters.data_object import _NestedMeshValidationFields
 
 
+# The temporary cell array that carries an image's cell ids through a cast
+_IMAGE_CELL_IDS = '_image_cell_ids'
+
+
 @abstract_class
 class Grid(_StructuredDataMixin, DataSet):
     """A class full of common methods for non-pointset grids."""
@@ -1105,7 +1109,7 @@ class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):
 
         .. versionchanged:: 0.50
             The coordinates of the output always ascend, so its points and arrays are
-            reordered for an image with a reversed index axis.
+            reordered for an image with a turned or reversed index axis.
 
         Returns
         -------
@@ -1146,11 +1150,12 @@ class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):
         offset = self.offset
         direction = self.direction_matrix
 
-        # Off-axis rotation is not supported by RectilinearGrid
+        # The index axis that lies along each coordinate axis
         axes = np.argmax(np.abs(direction), axis=1)
         aligned = np.zeros((3, 3))
         aligned[range(3), axes] = 1
-        if np.allclose(np.abs(direction), aligned):
+        # Off-axis rotation is not supported by RectilinearGrid
+        if len(set(axes.tolist())) == 3 and np.allclose(np.abs(direction), aligned):
             signs = np.sign(direction[range(3), axes])
         else:
             msg = (
@@ -1163,7 +1168,7 @@ class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):
         # Use linspace to avoid rounding error accumulation
         ijk = [np.linspace(offset[i], offset[i] + dims[i] - 1, dims[i]) for i in range(3)]
         coords = [ijk[axes[i]] * spacing[axes[i]] * signs[i] + origin[i] for i in range(3)]
-        # A reversed index axis gives descending coordinates, which are reversed to ascend
+        # A reversed index axis gives descending coordinates, which are sorted to ascend
         coords = [np.sort(coord) for coord in coords]
         return coords, axes, signs
 
@@ -1172,7 +1177,16 @@ class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):
         self: Self, *args, **kwargs
     ) -> UnstructuredGrid:  # numpydoc ignore=PR01,RT01
         """Cast to a rectangular grid and then convert to tetrahedra."""
-        return self.cast_to_rectilinear_grid().to_tetrahedra(*args, **kwargs)
+        # The cast may reorder the cells, so the ids of this image's cells go through it
+        image = self.copy(deep=False)
+        image.cell_data[_IMAGE_CELL_IDS] = np.arange(self.n_cells)
+        grid = image.cast_to_rectilinear_grid()
+        image_cell_ids = grid.cell_data.pop(_IMAGE_CELL_IDS)
+        output = grid.to_tetrahedra(*args, **kwargs)
+        if 'vtkOriginalCellIds' in output.cell_data:
+            grid_cell_ids = output.cell_data['vtkOriginalCellIds']
+            output.cell_data['vtkOriginalCellIds'] = image_cell_ids[grid_cell_ids]
+        return output
 
     @property
     def direction_matrix(self: Self) -> NDArray[np.float64]:
