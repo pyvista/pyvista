@@ -11,6 +11,7 @@ import pyvista as pv
 from pyvista import _vtk
 from pyvista._warn_external import warn_external
 from pyvista.core._structured_data import _extent_from
+from pyvista.core._vtk_utilities import _SUPPORTS_POLYHEDRON_FACE_CELL_ARRAYS
 from pyvista.core.celltype import CellType
 from pyvista.core.filters import _update_alg
 
@@ -123,7 +124,8 @@ def _warn_off_axis_cells(mesh: UnstructuredGrid, matrix: NDArray[np.float64]) ->
     msg = (
         'VOXEL or PIXEL cells are turned off the coordinate axes, where they are invalid. '
         'Downstream computations assume axis-aligned cells and return incorrect results, '
-        'e.g. a wrong volume or area.'
+        'e.g. a wrong volume or area.\nConvert them to HEXAHEDRON and QUAD cells with '
+        '`convert_axis_aligned_cells`.'
     )
     warn_external(msg, pv.InvalidMeshWarning)
 
@@ -138,6 +140,21 @@ def _unshare_cells(mesh: UnstructuredGrid) -> None:
     points = mesh.GetPoints()
     mesh.copy_structure(copied)
     mesh.SetPoints(points)
+
+
+def _replace_cells(
+    mesh: UnstructuredGrid, cells: pv.CellArray, celltypes: NDArray[np.uint8]
+) -> None:
+    """Give the mesh new cells and cell types, keeping its polyhedron faces."""
+    types = _vtk.numpy_to_vtk(celltypes, deep=True)
+    if _SUPPORTS_POLYHEDRON_FACE_CELL_ARRAYS:
+        faces = (mesh.GetPolyhedronFaceLocations(), mesh.GetPolyhedronFaces())
+        mesh.SetPolyhedralCells(types, cells, *faces)
+    else:
+        locations = _vtk.numpy_to_vtkIdTypeArray(
+            cells.cell_offsets[:-1].astype(pv.ID_TYPE), deep=True
+        )
+        mesh.SetCells(types, locations, cells, mesh.GetFaceLocations(), mesh.GetFaces())
 
 
 def _corner_order(
