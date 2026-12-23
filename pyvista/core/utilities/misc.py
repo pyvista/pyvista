@@ -186,9 +186,11 @@ _F = TypeVar('_F', bound='Callable[..., Any]')
 
 
 def _wraps_overloaded(target: _F) -> Callable[[Callable[..., Any]], _F]:
-    """Give a forwarding method ``target``'s docstring, name, overloads and ``self`` type."""
+    """Give a forwarding method ``target``'s docstring, name, overloads and ``self`` type.
 
-    # The method's class must be a valid ``self`` for ``target``
+    The overloads of ``target`` should use ``self: Any``.
+    """
+
     def decorate(method: Callable[..., Any]) -> _F:
         functools.update_wrapper(method, target)
         return cast('_F', method)
