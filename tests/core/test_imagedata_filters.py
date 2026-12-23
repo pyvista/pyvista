@@ -2047,6 +2047,10 @@ def test_crop_does_not_modify_mask_active_scalars():
     pv.ImageData(dimensions=mask.dimensions).crop(mask=mask)
     assert mask.active_scalars_name is None
 
+    output = mask.crop(mask=mask)
+    assert mask.active_scalars_name is None
+    assert output.active_scalars_name is None
+
 
 def test_pad_image_does_not_modify_input_active_scalars():
     image = _labeled_image_without_active_scalars()

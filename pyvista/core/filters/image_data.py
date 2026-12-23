@@ -845,7 +845,7 @@ class ImageDataFilters(DataSetFilters):
         ) -> tuple[FieldAssociation, str]:
             """Return the point-data association and name of the scalars to crop with."""
             if scalars is None:
-                field, scalars = set_default_active_scalars(mesh)
+                field, scalars = _default_active_scalars_info(mesh)
             else:
                 field = mesh.get_array_association(scalars, preference='point')
             if field != FieldAssociation.POINT:
@@ -855,8 +855,6 @@ class ImageDataFilters(DataSetFilters):
                 )
                 raise ValueError(msg)
             return field, scalars
-
-        crop_source = self
 
         def _voi_from_mask(
             *, mask_: str | ImageData | VectorLikeFloat | MatrixLikeFloat | bool
@@ -881,14 +879,7 @@ class ImageDataFilters(DataSetFilters):
                 scalars = 'scalars'
                 mesh[scalars] = mask_
 
-            if scalars is None:
-                # Activate the default scalars on a shallow copy to leave the mask unchanged
-                mesh = mesh.copy(deep=False)
             field, scalars_ = _validate_scalars(mesh, scalars)
-            if mask_ is True:
-                # The cropped output inherits the active scalars
-                nonlocal crop_source
-                crop_source = mesh
             array = get_array(mesh, name=scalars_, preference=field, err=True)
             num_components = 1 if array.ndim == 1 else array.shape[1]
 
@@ -1070,9 +1061,12 @@ class ImageDataFilters(DataSetFilters):
         # Crop to the part of the requested region which the image actually covers
         clipped_voi = ImageDataFilters._clip_extent(voi_array, clip_to=self.extent)
 
-        cropped = crop_source.extract_subset(
+        cropped = self.extract_subset(
             clipped_voi, rebase_coordinates=rebase_coordinates, progress_bar=progress_bar
         )
+        if mask is True:
+            # The mask scalars are the active scalars of the output
+            set_default_active_scalars(cropped)
         if not keep_dimensions:
             return cropped
 
@@ -2866,7 +2860,7 @@ class ImageDataFilters(DataSetFilters):
 
         def _get_alg_input(image: ImageData, scalars_: str | None) -> ImageData:
             if scalars_ is None:
-                # Activate the default scalars on a shallow copy: the filter reads them
+                # Shallow copy so the default scalars can be activated without modifying the input
                 image = image.copy(deep=False)
                 field, scalars_ = set_default_active_scalars(image)
             else:
@@ -3839,7 +3833,7 @@ class ImageDataFilters(DataSetFilters):
                 pad_multi_component = False
             alg = _vtk.vtkImageConstantPad()  # type: ignore[assignment]
 
-        # The filter pads the active scalars, which are set on a shallow copy
+        # Shallow copy so the active scalars can be set without modifying the input
         input_mesh = self.copy(deep=False)
         alg.SetInputDataObject(input_mesh)
         alg.SetOutputWholeExtent(*padded_extents)
