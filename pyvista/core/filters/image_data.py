@@ -2100,23 +2100,26 @@ class ImageDataFilters(DataSetFilters):
         PNGImage                complex128 (298620,)          SCALARS
 
         """
+        input_mesh = self
         # check for active scalars, otherwise risk of segfault
         scalars_name = self.point_data.active_scalars_name
         if scalars_name is None:
+            # Activate the default scalars on a shallow copy: the filter reads them
+            input_mesh = self.copy(deep=False)
             try:
-                set_default_active_scalars(self)
+                set_default_active_scalars(input_mesh)
             except MissingDataError:
                 msg = 'FFT filter requires point scalars.'
                 raise MissingDataError(msg) from None
 
             # possible only cell scalars were made active
-            scalars_name = self.point_data.active_scalars_name
+            scalars_name = input_mesh.point_data.active_scalars_name
             if scalars_name is None:
                 msg = 'FFT filter requires point scalars.'
                 raise MissingDataError(msg)
 
         alg = _vtk.vtkImageFFT()
-        alg.SetInputDataObject(self)
+        alg.SetInputDataObject(input_mesh)
         _update_alg(alg, progress_bar=progress_bar, message='Performing Fast Fourier Transform')
         output = _get_output(alg, output_type=pv.ImageData)
         self._change_fft_output_scalars(output, scalars_name, output_scalars_name)
@@ -2182,9 +2185,12 @@ class ImageDataFilters(DataSetFilters):
             PNGImage                complex128 (298620,)            SCALARS
 
         """
-        scalars_name = self._check_fft_scalars()
+        # The default scalars are activated on a shallow copy: the filter reads them
+        active = self.point_data.active_scalars_name
+        input_mesh = self.copy(deep=False) if active is None else self
+        scalars_name = input_mesh._check_fft_scalars()
         alg = _vtk.vtkImageRFFT()
-        alg.SetInputDataObject(self)
+        alg.SetInputDataObject(input_mesh)
         _update_alg(
             alg, progress_bar=progress_bar, message='Performing Reverse Fast Fourier Transform.'
         )
@@ -2255,9 +2261,12 @@ class ImageDataFilters(DataSetFilters):
         high_pass : High-pass filtering of FFT output.
 
         """
-        scalars_name = self._check_fft_scalars()
+        # The default scalars are activated on a shallow copy: the filter reads them
+        active = self.point_data.active_scalars_name
+        input_mesh = self.copy(deep=False) if active is None else self
+        scalars_name = input_mesh._check_fft_scalars()
         alg = _vtk.vtkImageButterworthLowPass()
-        alg.SetInputDataObject(self)
+        alg.SetInputDataObject(input_mesh)
         alg.SetCutOff(x_cutoff, y_cutoff, z_cutoff)
         alg.SetOrder(order)
         _update_alg(alg, progress_bar=progress_bar, message='Performing Low Pass Filter')
@@ -2328,9 +2337,12 @@ class ImageDataFilters(DataSetFilters):
         low_pass : Low-pass filtering of FFT output.
 
         """
-        scalars_name = self._check_fft_scalars()
+        # The default scalars are activated on a shallow copy: the filter reads them
+        active = self.point_data.active_scalars_name
+        input_mesh = self.copy(deep=False) if active is None else self
+        scalars_name = input_mesh._check_fft_scalars()
         alg = _vtk.vtkImageButterworthHighPass()
-        alg.SetInputDataObject(self)
+        alg.SetInputDataObject(input_mesh)
         alg.SetCutOff(x_cutoff, y_cutoff, z_cutoff)
         alg.SetOrder(order)
         _update_alg(alg, progress_bar=progress_bar, message='Performing High Pass Filter')
