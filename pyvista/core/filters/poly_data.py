@@ -3689,7 +3689,7 @@ class PolyDataFilters(DataSetFilters):
         .. warning::
 
             This filter does not produce the correct output for
-            :attr:`~pyvista.CellType.TRIANGLE_STRIP` cells,
+            :attr:`~pyvista.CellType.TRIANGLE_STRIP` cells and emits a ``RuntimeWarning``,
             see https://gitlab.kitware.com/vtk/vtk/-/issues/18634.
             Use :meth:`~pyvista.PolyDataFilters.triangulate` to triangulate the mesh
             first.
@@ -3744,6 +3744,12 @@ class PolyDataFilters(DataSetFilters):
         pyvista_ndarray([0., 0., 1.], dtype=float32)
 
         """
+        if self.n_strips:
+            msg = (
+                '`flip_faces` does not flip every TRIANGLE_STRIP cell. '
+                'Use `triangulate` before flipping to flip them all.'
+            )
+            warn_external(msg, RuntimeWarning)
         return self._reverse_sense(
             reverse_cells=True,
             reverse_normals=False,
