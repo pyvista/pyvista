@@ -9838,10 +9838,12 @@ def _turned_image_with_valid_cells(
     # VTK filters build invalid voxels and pixels from an image that is turned
     if not isinstance(mesh, pv.ImageData) or np.array_equal(mesh.direction_matrix, np.eye(3)):
         return mesh
-    if np.linalg.det(mesh.direction_matrix) < 0:
-        # A structured grid reorders the cells of a mirrored image
-        return mesh.cast_to_unstructured_grid()
-    return mesh.cast_to_structured_grid()
+    # A structured grid reorders the cells of a mirrored image
+    mirrored = np.linalg.det(mesh.direction_matrix) < 0
+    output = mesh.cast_to_unstructured_grid() if mirrored else mesh.cast_to_structured_grid()
+    # VTK filters build single precision points from an image
+    output.points = output.points.astype(np.float32)
+    return output
 
 
 def _is_flat_off_axis(mesh: DataSet) -> bool:
