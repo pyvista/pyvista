@@ -36,6 +36,7 @@ from .filters import RectilinearGridFilters
 from .filters import _get_output
 from .filters import _points_dtype
 from .utilities._reflection import _orient_structured_cells
+from .utilities._reflection import _reorder_structured_arrays
 from .utilities.arrays import array_from_vtkmatrix
 from .utilities.arrays import convert_array
 from .utilities.arrays import raise_has_duplicates
@@ -1102,30 +1103,42 @@ class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):
     def cast_to_rectilinear_grid(self: Self) -> RectilinearGrid:
         """Cast this uniform grid to a rectilinear grid.
 
+        .. versionchanged:: 0.50
+            A :attr:`direction_matrix` that turns the index axes onto other coordinate
+            axes is supported. The coordinates of the output always ascend, so the
+            point and cell arrays are reordered for a turned or reversed index axis.
+
         Returns
         -------
         pyvista.RectilinearGrid
             This uniform grid as a rectilinear grid.
 
         """
-        rectilinear_coords = self._generate_rectilinear_coords()
+        rectilinear_coords, axes, signs = self._generate_rectilinear_coords()
         grid = pv.RectilinearGrid(*rectilinear_coords)
         grid.offset = self.offset
         grid.point_data.update(self.point_data)
         grid.cell_data.update(self.cell_data)
         grid.field_data.update(self.field_data)
+        _reorder_structured_arrays(grid, self.dimensions, axes=axes, signs=signs)
         grid.copy_meta_from(self, deep=True)
         return grid
 
     def _generate_rectilinear_coords(
         self: Self,
-    ) -> list[NDArray[np.float64]]:
+    ) -> tuple[list[NDArray[np.float64]], NDArray[np.intp], NDArray[np.float64]]:
         """Generate rectilinear coordinates (internal helper).
 
         Returns
         -------
         list[numpy.ndarray]
-            Rectilinear coordinates over the three dimensions.
+            Ascending rectilinear coordinates over the three dimensions.
+
+        numpy.ndarray
+            Index axis that lies along each dimension.
+
+        numpy.ndarray
+            Sign of the index axis that lies along each dimension.
 
         """
         dims = self.dimensions
@@ -1135,8 +1148,11 @@ class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):
         direction = self.direction_matrix
 
         # Off-axis rotation is not supported by RectilinearGrid
-        if np.allclose(np.abs(direction), np.eye(3)):
-            sign = np.diagonal(direction)
+        axes = np.argmax(np.abs(direction), axis=1)
+        aligned = np.zeros((3, 3))
+        aligned[range(3), axes] = 1
+        if np.allclose(np.abs(direction), aligned):
+            signs = np.sign(direction[range(3), axes])
         else:
             msg = (
                 'Rectilinear grid does not support off-axis rotations.\n'
@@ -1147,7 +1163,10 @@ class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):
 
         # Use linspace to avoid rounding error accumulation
         ijk = [np.linspace(offset[i], offset[i] + dims[i] - 1, dims[i]) for i in range(3)]
-        return [ijk[axis] * spacing[axis] * sign[axis] + origin[axis] for axis in range(3)]
+        coords = [ijk[axes[i]] * spacing[axes[i]] * signs[i] + origin[i] for i in range(3)]
+        # A reversed index axis gives descending coordinates, which are reversed to ascend
+        coords = [np.sort(coord) for coord in coords]
+        return coords, axes, signs
 
     @_wraps(RectilinearGridFilters.to_tetrahedra)
     def to_tetrahedra(

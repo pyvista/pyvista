@@ -2008,6 +2008,67 @@ def test_cast_image_data_with_float_spacing_to_rectilinear():
     assert rectilinear.bounds == grid.bounds
 
 
+@pytest.mark.parametrize('offset', [(0, 0, 0), (1, -2, 3)])
+@pytest.mark.parametrize('axes', list(itertools.permutations(range(3))))
+@pytest.mark.parametrize('signs', [(1, 1, 1), (-1, 1, 1), (1, -1, -1), (1, 1, -1)])
+def test_cast_turned_image_to_rectilinear(axes, signs, offset):
+    direction = np.zeros((3, 3))
+    direction[list(axes), range(3)] = signs
+    image = pv.ImageData(
+        dimensions=(2, 3, 4),
+        spacing=(1, 2, 3),
+        origin=(1, 2, 3),
+        direction_matrix=direction,
+        offset=offset,
+    )
+    image.point_data['ids'] = np.arange(image.n_points)
+    image.cell_data['ids'] = np.arange(image.n_cells)
+
+    rectilinear = image.cast_to_rectilinear_grid()
+
+    coordinates = (rectilinear.x, rectilinear.y, rectilinear.z)
+    assert all(np.all(np.diff(coords) > 0) for coords in coordinates)
+    assert rectilinear.offset == offset
+    assert np.allclose(rectilinear.points, image.points[rectilinear.point_data['ids']])
+    centers = image.cell_centers().points
+    assert np.allclose(rectilinear.cell_centers().points, centers[rectilinear.cell_data['ids']])
+
+
+@pytest.mark.parametrize(
+    'transform',
+    [
+        lambda mesh: mesh.rotate_x(90),
+        lambda mesh: mesh.rotate_z(180),
+        lambda mesh: mesh.rotate_vector((1, 1, 1), 120),
+        lambda mesh: mesh.flip_x(),
+        lambda mesh: mesh.reflect((1, 1, 0)),
+    ],
+    ids=['rotate_x_90', 'rotate_z_180', 'rotate_diagonal_120', 'flip_x', 'reflect_diagonal'],
+)
+def test_cast_to_rectilinear_commutes_with_transform(transform):
+    image = pv.ImageData(
+        dimensions=(2, 3, 4), spacing=(1, 2, 3), origin=(1, 2, 3), offset=(1, -2, 3)
+    )
+    image.point_data['ids'] = np.arange(image.n_points)
+    image.cell_data['ids'] = np.arange(image.n_cells)
+
+    cast_last = transform(image).cast_to_rectilinear_grid()
+    cast_first = transform(image.cast_to_rectilinear_grid())
+
+    assert cast_last.extent == cast_first.extent
+    assert np.allclose(cast_last.points, cast_first.points)
+    assert np.array_equal(cast_last.point_data['ids'], cast_first.point_data['ids'])
+    assert np.array_equal(cast_last.cell_data['ids'], cast_first.cell_data['ids'])
+
+
+@pytest.mark.parametrize('angle', [1e-4, 0.2])
+def test_cast_slightly_turned_image_to_rectilinear_raises(angle):
+    direction = pv.Transform().rotate_z(angle).matrix[:3, :3]
+    image = pv.ImageData(dimensions=(3, 3, 3), direction_matrix=direction)
+    with pytest.raises(ValueError, match='does not support off-axis rotations'):
+        image.cast_to_rectilinear_grid()
+
+
 def test_image_data_to_tetrahedra():
     grid = pv.ImageData(dimensions=(2, 2, 2))
     ugrid = grid.to_tetrahedra()
