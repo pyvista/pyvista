@@ -91,6 +91,8 @@ if TYPE_CHECKING:
     from pyvista.plotting._typing import ColormapOptions
 
 
+_VtkDataSetType = TypeVar('_VtkDataSetType', bound=_vtk.vtkDataSet)
+
 _SelectInteriorPointsOptions = Literal['signed_distance', 'cell_locator']
 
 _ConnectivityMode = Literal['all', 'largest', 'specified', 'cell_seed', 'point_seed', 'closest']
@@ -1225,7 +1227,7 @@ class DataSetFilters(DataObjectFilters):
         # Run a standard threshold algorithm
         alg = _vtk.vtkThreshold()
         alg.SetAllScalars(all_scalars)
-        alg.SetInputDataObject(input_mesh)
+        alg.SetInputDataObject(_turned_image_as_structured(input_mesh))
         alg.SetInputArrayToProcess(
             0,
             0,
@@ -2896,7 +2898,7 @@ class DataSetFilters(DataObjectFilters):
                     input_mesh.set_active_scalars(scalars_name, preference='point')
 
         alg = _vtk.vtkConnectivityFilter()
-        alg.SetInputDataObject(input_mesh)
+        alg.SetInputDataObject(_turned_image_as_structured(input_mesh))
 
         # 'RegionId' scalars are always generated and removed later if not requested
         alg.ColorRegionsOn()
@@ -5245,7 +5247,7 @@ class DataSetFilters(DataObjectFilters):
         # dataset.
         #
         # See: https://github.com/pyvista/pyvista/pull/7946
-        ds_copy = self.copy(deep=False)
+        ds_copy = _turned_image_as_structured(self).copy(deep=False)
         if pass_cell_ids:
             ds_copy.cell_data['vtkOriginalCellIds'] = np.arange(ds_copy.n_cells)
         if pass_point_ids:
@@ -5387,7 +5389,7 @@ class DataSetFilters(DataObjectFilters):
 
         # extract
         extract_sel = _vtk.vtkExtractSelection()
-        extract_sel.SetInputData(0, self.copy(deep=False))
+        extract_sel.SetInputData(0, _turned_image_as_structured(self).copy(deep=False))
         extract_sel.SetInputData(1, selection)
         _update_alg(extract_sel, progress_bar=progress_bar, message='Extracting Points')
         output = _get_output(extract_sel, output_type=pv.UnstructuredGrid)
@@ -6846,17 +6848,17 @@ class DataSetFilters(DataObjectFilters):
         # correct order
         append_main_first = (not main_has_priority) or vtk_at_least_95
         if append_main_first:
-            append_filter.AddInputData(self)
+            append_filter.AddInputData(_turned_image_as_structured(self))
 
         if isinstance(grid, _vtk.vtkDataSet):
-            append_filter.AddInputData(grid)
+            append_filter.AddInputData(_turned_image_as_structured(grid))
         elif isinstance(grid, (list, tuple, pv.MultiBlock)):
             grids = grid
             for grid_ in grids:
-                append_filter.AddInputData(grid_)
+                append_filter.AddInputData(_turned_image_as_structured(grid_))
 
         if not append_main_first:
-            append_filter.AddInputData(self)
+            append_filter.AddInputData(_turned_image_as_structured(self))
 
         _update_alg(append_filter, progress_bar=progress_bar, message='Merging')
         merged: PointSet | UnstructuredGrid = _get_output(
@@ -7112,9 +7114,17 @@ class DataSetFilters(DataObjectFilters):
         field = get_array_association(input_mesh, scalars_, preference=preference)
         # args: (idx, port, connection, field, name)
         alg.SetInputArrayToProcess(0, 0, 0, field.value, scalars_)
-        alg.SetInputData(input_mesh)
+        # A flat grid needs its flat index axis to be flat in space, which its cells do not
+        tilted = _is_flat_off_axis(input_mesh)
+        alg.SetInputData(_flat_grid_as_unstructured(input_mesh) if tilted else input_mesh)
         _update_alg(alg, progress_bar=progress_bar, message='Computing Derivative')
-        return _as_input_class(_get_output(alg, output_type=pv.DataSet), self)
+        output = _get_output(alg, output_type=pv.DataSet)
+        if tilted:
+            restored = self.copy(deep=False)
+            restored.point_data.update(output.point_data)
+            restored.cell_data.update(output.cell_data)
+            return restored
+        return _as_input_class(output, self)
 
     # fmt: off
     # ruff: disable[E501]
@@ -7174,7 +7184,7 @@ class DataSetFilters(DataObjectFilters):
             must_be_in_range=[0.0, 1.0],
         )
         alg = _vtk.vtkShrinkFilter()
-        alg.SetInputData(self)
+        alg.SetInputData(_turned_image_as_structured(self))
         alg.SetShrinkFactor(shrink_factor)
         _update_alg(alg, progress_bar=progress_bar, message='Shrinking Mesh')
         output = _get_output(alg, output_type=pv.UnstructuredGrid)
@@ -7305,7 +7315,7 @@ class DataSetFilters(DataObjectFilters):
 
         """
         alg = _vtk.vtkIntegrateAttributes()
-        alg.SetInputData(self)
+        alg.SetInputData(_turned_image_as_structured(self))
         alg.SetDivideAllCellDataByVolume(False)
         _update_alg(alg, progress_bar=progress_bar, message='Integrating Variables')
         return _get_output(alg, output_type=pv.UnstructuredGrid, keep_pointset=False)
@@ -9819,6 +9829,28 @@ def _validate_extraction_ids(
                 raise IndexError(msg)
             mask[ids] = True
     return np.invert(mask) if invert else mask
+
+
+def _turned_image_as_structured(mesh: _VtkDataSetType) -> _VtkDataSetType | StructuredGrid:
+    """Return an image with a direction matrix as a structured grid, and any other mesh as is."""
+    # VTK filters build invalid voxels and pixels from an image that is turned
+    if isinstance(mesh, pv.ImageData) and not np.array_equal(mesh.direction_matrix, np.eye(3)):
+        return mesh.cast_to_structured_grid()
+    return mesh
+
+
+def _is_flat_off_axis(mesh: DataSet) -> bool:
+    """Return whether a flat grid has a single-layer index axis that is not flat in space."""
+    if not isinstance(mesh, (pv.ImageData, pv.StructuredGrid)):
+        return False
+    lengths = np.ptp(np.reshape(mesh.bounds, (3, 2)), axis=1)
+    return bool(np.any((np.array(mesh.dimensions) == 1) & (lengths > 0)))
+
+
+def _flat_grid_as_unstructured(mesh: DataSet) -> UnstructuredGrid:
+    """Return a flat image or structured grid as an unstructured grid of quads or lines."""
+    grid = mesh.cast_to_structured_grid() if isinstance(mesh, pv.ImageData) else mesh
+    return grid.cast_to_unstructured_grid()
 
 
 def _as_input_class(output: DataSet, input_mesh: _DataSetType) -> _DataSetType:

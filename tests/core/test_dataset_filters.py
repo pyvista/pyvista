@@ -6519,3 +6519,82 @@ def test_color_labels_int_colormap_named_colors():
     labels['labels'] = [0, 1]
     colored = labels.color_labels(ListedColormap(['red', 'blue']))
     assert np.array_equal(colored['labels_rgb'], [[255, 0, 0], [0, 0, 255]])
+
+
+_TURNED_IMAGE_FILTERS = {
+    'threshold': lambda image: image.threshold(-np.inf, scalars='ids'),
+    'extract_cells': lambda image: image.extract_cells(range(image.n_cells)),
+    'extract_points': lambda image: image.extract_points(range(image.n_points)),
+    'extract_values': lambda image: image.extract_values(ranges=[-np.inf, np.inf], scalars='ids'),
+    'connectivity': lambda image: image.connectivity(),
+    'shrink': lambda image: image.shrink(1.0),
+    'separate_cells': lambda image: image.separate_cells(),
+    'merge': lambda image: image.merge(pv.UnstructuredGrid()),
+    'merge_other': lambda image: pv.UnstructuredGrid().merge(image),
+    'combine': lambda image: pv.MultiBlock([image]).combine(),
+}
+
+
+@pytest.fixture(params=[('rotate_z', 90), ('rotate_x', 90), ('rotate_vector', 40)])
+def turned_image(request):
+    """Return an image turned by a quarter turn or off the coordinate axes."""
+    method, angle = request.param
+    image = pv.ImageData(dimensions=(3, 4, 5), spacing=(1, 2, 3))
+    image.cell_data['ids'] = np.arange(image.n_cells, dtype=float)
+    args = ((1, 2, 3), angle) if method == 'rotate_vector' else (angle,)
+    return getattr(image, method)(*args)
+
+
+@pytest.mark.parametrize('name', list(_TURNED_IMAGE_FILTERS))
+def test_turned_image_filter_keeps_cells_valid(turned_image, name):
+    expected_volume = np.prod(np.array(turned_image.dimensions) - 1) * np.prod(
+        turned_image.spacing
+    )
+
+    output = _TURNED_IMAGE_FILTERS[name](turned_image)
+
+    output.validate_mesh(action='error')
+    assert output.n_cells == turned_image.n_cells
+    assert np.isclose(output.volume, expected_volume)
+    assert np.array_equal(output.cell_data['ids'], turned_image.cell_data['ids'])
+
+
+def test_turned_image_integrate_data(turned_image):
+    expected_volume = np.prod(np.array(turned_image.dimensions) - 1) * np.prod(
+        turned_image.spacing
+    )
+
+    integrated = turned_image.integrate_data()
+
+    assert np.isclose(integrated['Volume'][0], expected_volume)
+
+
+@pytest.mark.parametrize('mesh_type', [pv.ImageData, pv.StructuredGrid])
+@pytest.mark.parametrize('dimensions', [(4, 5, 1), (4, 1, 5), (1, 4, 5)])
+@pytest.mark.parametrize(
+    ('method', 'args'),
+    [
+        ('rotate_x', (90,)),
+        ('rotate_y', (90,)),
+        ('rotate_z', (30,)),
+        ('rotate_vector', ((1, 2, 3), 40)),
+    ],
+)
+def test_compute_derivative_tilted_flat_grid(method, args, dimensions, mesh_type):
+    field_gradient = np.array((1.0, 10.0, 100.0))
+    mesh = pv.ImageData(dimensions=dimensions, spacing=(1, 2, 3))
+    if mesh_type is pv.StructuredGrid:
+        mesh = mesh.cast_to_structured_grid()
+    mesh = getattr(mesh, method)(*args)
+    mesh.point_data['field'] = mesh.points @ field_gradient
+    corner, first, *_, last = mesh.points
+    normal = np.cross(first - corner, last - corner)
+    normal /= np.linalg.norm(normal)
+    in_plane_gradient = field_gradient - (field_gradient @ normal) * normal
+
+    derivative = mesh.compute_derivative(scalars='field')
+
+    assert type(derivative) is mesh_type
+    assert np.allclose(derivative.points, mesh.points)
+    assert np.allclose(derivative['gradient'], in_plane_gradient)
+    assert 'gradient' not in mesh.point_data
