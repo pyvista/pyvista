@@ -109,16 +109,11 @@ def test_threshold_raises(mocker: MockerFixture):
         pv.Sphere().threshold(1.0)
 
 
-def test_contour_raises(mocker: MockerFixture):
-    from pyvista.core.filters import data_set
-
-    m = mocker.patch.object(data_set, 'set_default_active_scalars')
-    m().name = 'foo'
-
+def test_contour_raises():
     with pytest.raises(
         ValueError, match=r'Input dataset for the contour filter must have scalar.'
     ):
-        pv.PolyData().contour()
+        pv.PolyData().contour(scalars='foo')
 
 
 def test_wrap_by_vector_raises(mocker: MockerFixture):
@@ -1020,6 +1015,40 @@ def test_contour(uniform, method):
     )
 
     assert 'Contour Data' in iso_new_scalars.point_data
+
+
+def test_contour_does_not_modify_input_active_scalars(uniform):
+    uniform.clear_data()
+    uniform.point_data['data'] = np.arange(uniform.n_points, dtype=float)
+    uniform.set_active_scalars(None)
+
+    output = uniform.contour()
+    assert uniform.active_scalars_name is None
+    assert output.n_points > 0
+
+
+@pytest.mark.parametrize('dtype', [float, bool])
+def test_contour_does_not_add_scalars_to_input(uniform, dtype):
+    array_names = uniform.array_names
+    active_scalars_name = uniform.active_scalars_name
+    scalars = (np.arange(uniform.n_points) % 2).astype(dtype)
+
+    output = uniform.contour([0.5], scalars=scalars)
+    assert 'Contour Data' in output.point_data
+    assert uniform.array_names == array_names
+    assert uniform.active_scalars_name == active_scalars_name
+    assert not uniform._association_bitarray_names['POINT']
+    assert not uniform._association_complex_names['POINT']
+
+
+def test_contour_keeps_existing_input_arrays(uniform):
+    contour_data = np.full(uniform.n_points, 7.0)
+    uniform.point_data['Contour Data'] = contour_data
+    uniform.point_data['flag'] = np.arange(uniform.n_points) % 2 == 0
+
+    output = uniform.contour([0.5], scalars=np.arange(uniform.n_points) % 2)
+    assert np.array_equal(uniform.point_data['Contour Data'], contour_data)
+    assert output.point_data['flag'].dtype == bool
 
 
 def test_contour_errors(uniform, airplane):
