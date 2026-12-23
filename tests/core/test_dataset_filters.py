@@ -785,7 +785,7 @@ def test_threshold_percent(datasets):
 @pytest.mark.parametrize(
     'filter_', [pv.DataSet.threshold, pv.DataSet.threshold_percent], ids=lambda f: f.__name__
 )
-def test_threshold_keeps_input_active_scalars(sphere, association, filter_):
+def test_threshold_does_not_modify_input_active_scalars(sphere, association, filter_):
     sphere.clear_data()
     n_values = sphere.n_points if association == 'point' else sphere.n_cells
     getattr(sphere, f'{association}_data')['data'] = np.arange(n_values, dtype=float)
@@ -795,6 +795,18 @@ def test_threshold_keeps_input_active_scalars(sphere, association, filter_):
     assert sphere.active_scalars_name is None
     assert output.active_scalars_name == 'data'
     assert output.n_cells < sphere.n_cells
+
+
+def test_threshold_no_value_does_not_modify_input_active_scalars(sphere):
+    sphere.clear_data()
+    data = np.arange(sphere.n_cells, dtype=float)
+    data[:10] = np.nan
+    sphere.cell_data['data'] = data
+    sphere.set_active_scalars(None)
+
+    output = sphere.threshold()
+    assert sphere.active_scalars_name is None
+    assert output.n_cells == sphere.n_cells - 10
 
 
 def test_threshold_paraview_consistency():
