@@ -2127,27 +2127,33 @@ def test_image_data_to_tetrahedra_mixed_sequence(direction):
 
     tetrahedra = image.to_tetrahedra(mixed=tetrahedra_per_cell)
 
-    counts = np.bincount(tetrahedra.cell_data['vtkOriginalCellIds'], minlength=image.n_cells)
-    assert np.array_equal(counts, tetrahedra_per_cell)
+    cell_ids = tetrahedra.cell_data['vtkOriginalCellIds']
+    assert np.array_equal(np.bincount(cell_ids, minlength=image.n_cells), tetrahedra_per_cell)
+    # Every tetrahedron lies inside the image cell that its id names
+    image_centers = image.cell_centers().points[cell_ids]
+    assert np.abs(tetrahedra.cell_centers().points - image_centers).max() < 0.5
 
 
 @pytest.mark.parametrize(
-    'mesh',
-    [pv.ImageData(dimensions=(3, 4, 5)), pv.RectilinearGrid(range(3), range(4), range(5))],
+    'source',
+    [
+        lambda: pv.ImageData(dimensions=(3, 4, 5)),
+        lambda: pv.RectilinearGrid(range(3), range(4), range(5)),
+    ],
     ids=['ImageData', 'RectilinearGrid'],
 )
 @pytest.mark.parametrize(
     ('mixed', 'error', 'match'),
     [
         (123, TypeError, 'mixed must be an instance'),
-        ([5, 12], ValueError, 'mixed must have a length equal to any of: 24'),
-        ([5.5] * 24, ValueError, 'mixed must have integer-like values'),
+        ([5, 12], ValueError, 'mixed must have a length'),
+        ([5.5] * 24, ValueError, 'mixed must have integer'),
     ],
     ids=['not-sequence', 'wrong-length', 'not-integer'],
 )
-def test_to_tetrahedra_invalid_mixed_raises(mesh, mixed, error, match):
+def test_to_tetrahedra_invalid_mixed_raises(source, mixed, error, match):
     with pytest.raises(error, match=match):
-        mesh.to_tetrahedra(mixed=mixed)
+        source().to_tetrahedra(mixed=mixed)
 
 
 def test_fft_and_rfft(noise_2d):

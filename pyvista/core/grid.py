@@ -1175,7 +1175,7 @@ class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):
         self: Self, *args, **kwargs
     ) -> UnstructuredGrid:  # numpydoc ignore=PR01,RT01
         """Cast to a rectangular grid and then convert to tetrahedra."""
-        # The cast may reorder the cells, so each cell of the grid is mapped to its image cell
+        # The cast may reorder the cells, so find the image cell of each grid cell
         _, axes, signs = self._generate_rectilinear_coords()
         cell_dimensions = np.maximum(np.array(self.dimensions) - 1, 1)
         image_cell_ids = _reorder_block(
