@@ -2,9 +2,14 @@
 
 from __future__ import annotations
 
+from typing import Never
+
 from type_assert import assert_types
 
 import pyvista as pv
+from tests.typing.meshes import multiblock_optional_pointset
+from tests.typing.meshes import multiblock_pointset
+from tests.typing.meshes import pointset
 
 
 def poly() -> pv.PolyData:
@@ -25,3 +30,8 @@ def multiblock() -> pv.MultiBlock:
 # The slices are collected into a composite, whatever went in
 assert_types(image().slice_orthogonal(), pv.MultiBlock)
 assert_types(multiblock().slice_orthogonal(), pv.MultiBlock)
+
+# A point cloud cannot be reduced to a surface
+assert_types(pointset().slice_orthogonal(), Never)
+assert_types(multiblock_pointset().slice_orthogonal(), Never)
+assert_types(multiblock_optional_pointset().slice_orthogonal(), Never)
