@@ -2267,16 +2267,20 @@ def test_streamlines_from_source(uniform_vec):
     assert all([stream.n_points, stream.n_cells])
 
 
-@pytest.mark.parametrize('vectors', ['vectors', None])
-def test_streamlines_from_source_does_not_modify_input_active_arrays(vectors):
+@pytest.mark.parametrize(
+    ('vectors', 'active'), [('vectors', None), ('vectors', 'other'), (None, None)]
+)
+def test_streamlines_from_source_does_not_modify_input_active_arrays(vectors, active):
     mesh = pv.ImageData(dimensions=(5, 5, 5))
     mesh['vectors'] = np.ones((mesh.n_points, 3))
-    mesh.set_active_scalars(None)
-    mesh.set_active_vectors(None)
+    if active:
+        mesh[active] = np.ones((mesh.n_points, 3))
+    mesh.set_active_scalars(active)
+    mesh.set_active_vectors(active)
 
     stream = mesh.streamlines_from_source(pv.PolyData([[1.0, 1.0, 1.0]]), vectors)
-    assert mesh.active_scalars_name is None
-    assert mesh.active_vectors_name is None
+    assert mesh.active_scalars_name == active
+    assert mesh.active_vectors_name == active
     assert stream.n_points
 
 
@@ -2329,16 +2333,19 @@ def test_streamlines_evenly_spaced_2d_vectors():
     assert all([streams.n_points, streams.n_cells])
 
 
-@pytest.mark.parametrize('vectors', ['velocity', None])
-def test_streamlines_evenly_spaced_2d_does_not_modify_input_active_arrays(vectors):
+@pytest.mark.parametrize(
+    ('vectors', 'active'), [('velocity', None), ('velocity', 'Normals'), (None, None)]
+)
+def test_streamlines_evenly_spaced_2d_does_not_modify_input_active_arrays(vectors, active):
     mesh = mesh_2d_velocity()
-    del mesh.point_data['Normals']
-    mesh.set_active_scalars(None)
-    mesh.set_active_vectors(None)
+    if active is None:
+        del mesh.point_data['Normals']
+    mesh.set_active_scalars(active)
+    mesh.set_active_vectors(active)
 
     streams = mesh.streamlines_evenly_spaced_2D(vectors=vectors)
-    assert mesh.active_scalars_name is None
-    assert mesh.active_vectors_name is None
+    assert mesh.active_scalars_name == active
+    assert mesh.active_vectors_name == active
     assert streams.n_points
 
 
