@@ -2061,6 +2061,18 @@ def test_cast_to_rectilinear_commutes_with_transform(transform):
     assert np.array_equal(cast_last.cell_data['ids'], cast_first.cell_data['ids'])
 
 
+def test_cast_reversed_image_to_rectilinear_can_be_sampled():
+    image = pv.ImageData(dimensions=(3, 3, 3), direction_matrix=np.diag([-1.0, 1.0, 1.0]))
+    image.point_data['x'] = image.points[:, 0]
+    rectilinear = image.cast_to_rectilinear_grid()
+    inside = np.array(rectilinear.center) + np.array((0.2, 0.3, 0.4))
+
+    sampled = pv.PolyData(inside).sample(rectilinear)
+
+    assert sampled['vtkValidPointMask'][0] == 1
+    assert np.isclose(sampled['x'][0], inside[0])
+
+
 @pytest.mark.parametrize('angle', [1e-4, 0.2])
 def test_cast_slightly_turned_image_to_rectilinear_raises(angle):
     direction = pv.Transform().rotate_z(angle).matrix[:3, :3]

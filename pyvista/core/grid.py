@@ -1104,9 +1104,8 @@ class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):
         """Cast this uniform grid to a rectilinear grid.
 
         .. versionchanged:: 0.50
-            A :attr:`direction_matrix` that turns the index axes onto other coordinate
-            axes is supported. The coordinates of the output always ascend, so the
-            point and cell arrays are reordered for a turned or reversed index axis.
+            The coordinates of the output always ascend, so its points and arrays are
+            reordered for an image with a reversed index axis.
 
         Returns
         -------
