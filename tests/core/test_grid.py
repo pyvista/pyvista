@@ -2008,6 +2008,86 @@ def test_cast_image_data_with_float_spacing_to_rectilinear():
     assert rectilinear.bounds == grid.bounds
 
 
+@pytest.mark.parametrize('offset', [(0, 0, 0), (1, -2, 3)])
+@pytest.mark.parametrize('axes', list(itertools.permutations(range(3))))
+@pytest.mark.parametrize('signs', [(1, 1, 1), (-1, 1, 1), (1, -1, -1), (1, 1, -1)])
+def test_cast_turned_image_to_rectilinear(axes, signs, offset):
+    direction = np.zeros((3, 3))
+    direction[list(axes), range(3)] = signs
+    image = pv.ImageData(
+        dimensions=(2, 3, 4),
+        spacing=(1, 2, 3),
+        origin=(1, 2, 3),
+        direction_matrix=direction,
+        offset=offset,
+    )
+    image.point_data['ids'] = np.arange(image.n_points)
+    image.cell_data['ids'] = np.arange(image.n_cells)
+
+    rectilinear = image.cast_to_rectilinear_grid()
+
+    coordinates = (rectilinear.x, rectilinear.y, rectilinear.z)
+    assert all(np.all(np.diff(coords) > 0) for coords in coordinates)
+    assert rectilinear.offset == offset
+    assert np.allclose(rectilinear.points, image.points[rectilinear.point_data['ids']])
+    centers = image.cell_centers().points
+    assert np.allclose(rectilinear.cell_centers().points, centers[rectilinear.cell_data['ids']])
+
+
+@pytest.mark.parametrize(
+    'transform',
+    [
+        lambda mesh: mesh.rotate_x(90),
+        lambda mesh: mesh.rotate_z(180),
+        lambda mesh: mesh.rotate_vector((1, 1, 1), 120),
+        lambda mesh: mesh.flip_x(),
+        lambda mesh: mesh.reflect((1, 1, 0)),
+    ],
+    ids=['rotate_x_90', 'rotate_z_180', 'rotate_diagonal_120', 'flip_x', 'reflect_diagonal'],
+)
+def test_cast_to_rectilinear_commutes_with_transform(transform):
+    image = pv.ImageData(
+        dimensions=(2, 3, 4), spacing=(1, 2, 3), origin=(1, 2, 3), offset=(1, -2, 3)
+    )
+    image.point_data['ids'] = np.arange(image.n_points)
+    image.cell_data['ids'] = np.arange(image.n_cells)
+
+    cast_last = transform(image).cast_to_rectilinear_grid()
+    cast_first = transform(image.cast_to_rectilinear_grid())
+
+    assert cast_last.extent == cast_first.extent
+    assert np.allclose(cast_last.points, cast_first.points)
+    assert np.array_equal(cast_last.point_data['ids'], cast_first.point_data['ids'])
+    assert np.array_equal(cast_last.cell_data['ids'], cast_first.cell_data['ids'])
+
+
+def test_cast_reversed_image_to_rectilinear_can_be_sampled():
+    image = pv.ImageData(dimensions=(3, 3, 3), direction_matrix=np.diag([-1.0, 1.0, 1.0]))
+    image.point_data['x'] = image.points[:, 0]
+    rectilinear = image.cast_to_rectilinear_grid()
+    inside = np.array(rectilinear.center) + np.array((0.2, 0.3, 0.4))
+
+    sampled = pv.PolyData(inside).sample(rectilinear)
+
+    assert sampled['vtkValidPointMask'][0] == 1
+    assert np.isclose(sampled['x'][0], inside[0])
+
+
+@pytest.mark.parametrize('angle', [1e-4, 0.2])
+def test_cast_slightly_turned_image_to_rectilinear_raises(angle):
+    direction = pv.Transform().rotate_z(angle).matrix[:3, :3]
+    image = pv.ImageData(dimensions=(3, 3, 3), direction_matrix=direction)
+    with pytest.raises(ValueError, match='does not support off-axis rotations'):
+        image.cast_to_rectilinear_grid()
+
+
+def test_cast_image_with_repeated_axis_to_rectilinear_raises():
+    direction = [[1, 0, 0], [1, 0, 0], [0, 0, 1]]
+    image = pv.ImageData(dimensions=(2, 3, 4), direction_matrix=direction)
+    with pytest.raises(ValueError, match='does not support off-axis rotations'):
+        image.cast_to_rectilinear_grid()
+
+
 _ACTIVE_ATTRIBUTES = ('scalars', 'vectors', 'normals', 'texture_coordinates')
 
 
@@ -2132,6 +2212,68 @@ def test_image_data_to_tetrahedra():
     grid = pv.ImageData(dimensions=(2, 2, 2))
     ugrid = grid.to_tetrahedra()
     assert ugrid.n_cells == 5
+
+
+@pytest.mark.parametrize(
+    'direction',
+    [np.diag([-1.0, 1.0, 1.0]), [[0, -1, 0], [1, 0, 0], [0, 0, 1]]],
+    ids=['reversed', 'turned'],
+)
+@pytest.mark.parametrize('pass_data', [True, False])
+def test_image_data_to_tetrahedra_cell_ids(direction, pass_data):
+    image = pv.ImageData(dimensions=(3, 4, 5), direction_matrix=direction)
+
+    tetrahedra = image.to_tetrahedra(pass_data=pass_data)
+
+    # Every tetrahedron lies inside the image cell that its id names
+    image_centers = image.cell_centers().points[tetrahedra.cell_data['vtkOriginalCellIds']]
+    distances = np.abs(tetrahedra.cell_centers().points - image_centers)
+    assert distances.max() < 0.5
+    assert image.cell_data.keys() == []
+    assert tetrahedra.cell_data.keys() == ['vtkOriginalCellIds']
+    grid_ids = image.cast_to_rectilinear_grid().to_tetrahedra().cell_data['vtkOriginalCellIds']
+    assert tetrahedra.cell_data['vtkOriginalCellIds'].dtype == grid_ids.dtype
+
+
+@pytest.mark.parametrize(
+    'direction',
+    [np.eye(3), np.diag([-1.0, 1.0, 1.0]), [[0, -1, 0], [1, 0, 0], [0, 0, 1]]],
+    ids=['identity', 'reversed', 'turned'],
+)
+def test_image_data_to_tetrahedra_mixed_sequence(direction):
+    image = pv.ImageData(dimensions=(3, 4, 5), direction_matrix=direction)
+    tetrahedra_per_cell = np.full(image.n_cells, 5)
+    tetrahedra_per_cell[[0, 7]] = 12
+
+    tetrahedra = image.to_tetrahedra(mixed=tetrahedra_per_cell)
+
+    cell_ids = tetrahedra.cell_data['vtkOriginalCellIds']
+    assert np.array_equal(np.bincount(cell_ids, minlength=image.n_cells), tetrahedra_per_cell)
+    # Every tetrahedron lies inside the image cell that its id names
+    image_centers = image.cell_centers().points[cell_ids]
+    assert np.abs(tetrahedra.cell_centers().points - image_centers).max() < 0.5
+
+
+@pytest.mark.parametrize(
+    'source',
+    [
+        lambda: pv.ImageData(dimensions=(3, 4, 5)),
+        lambda: pv.RectilinearGrid(range(3), range(4), range(5)),
+    ],
+    ids=['ImageData', 'RectilinearGrid'],
+)
+@pytest.mark.parametrize(
+    ('mixed', 'error', 'match'),
+    [
+        (123, TypeError, 'mixed must be an instance'),
+        ([5, 12], ValueError, 'mixed must have a length'),
+        ([5.5] * 24, ValueError, 'mixed must have integer'),
+    ],
+    ids=['not-sequence', 'wrong-length', 'not-integer'],
+)
+def test_to_tetrahedra_invalid_mixed_raises(source, mixed, error, match):
+    with pytest.raises(error, match=match):
+        source().to_tetrahedra(mixed=mixed)
 
 
 def test_fft_and_rfft(noise_2d):
