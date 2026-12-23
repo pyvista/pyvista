@@ -18,6 +18,7 @@ from typing import Literal
 from typing import ParamSpec
 from typing import Self
 from typing import TypeVar
+from typing import cast
 from typing import get_args
 import warnings
 
@@ -184,12 +185,15 @@ def _wraps(
 _F = TypeVar('_F', bound='Callable[..., Any]')
 
 
-def _wraps_overloaded(target: Callable[..., Any]) -> Callable[[_F], _F]:
-    """Give an overloaded forwarding method ``target``'s docstring, name and signature."""
+def _wraps_overloaded(target: _F) -> Callable[[Callable[..., Any]], _F]:
+    """Give a forwarding method ``target``'s docstring, name, overloads and ``self`` type.
 
-    def decorate(method: _F) -> _F:
+    The overloads of ``target`` should use ``self: Any``.
+    """
+
+    def decorate(method: Callable[..., Any]) -> _F:
         functools.update_wrapper(method, target)
-        return method
+        return cast('_F', method)
 
     return decorate
 
