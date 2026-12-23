@@ -2167,6 +2167,10 @@ class DataObjectFilters:
             :attr:`~pyvista.core._structured_data._StructuredDataMixin.offset` is unchanged.
 
         .. versionchanged:: 0.50
+            Reflecting :attr:`~pyvista.CellType.TRIANGLE_STRIP` cells emits a
+            ``RuntimeWarning``.
+
+        .. versionchanged:: 0.50
             Transforming :attr:`~pyvista.CellType.VOXEL` or :attr:`~pyvista.CellType.PIXEL`
             cells off the axes emits an :class:`~pyvista.InvalidMeshWarning`.
             Downstream computations assume these cells are axis-aligned and return
@@ -2317,15 +2321,15 @@ class DataObjectFilters:
         if isinstance(self, pv.UnstructuredGrid):
             _warn_off_axis_cells(self, t.matrix)
 
-        # vtkTransformFilter sometimes doesn't transform all vector arrays
-        # when there are active point/cell scalars. Use this workaround
-        self.set_active_scalars(None)
-
         # A non-finite matrix, or a determinant that overflows, is not a reflection
         with np.errstate(invalid='ignore', over='ignore'):
             reflects = np.linalg.det(t.matrix[:3, :3]) < 0
         if reflects:
             _warn_reflected_strips(self)
+
+        # vtkTransformFilter sometimes doesn't transform all vector arrays
+        # when there are active point/cell scalars. Use this workaround
+        self.set_active_scalars(None)
 
         try:
             if filter_needed:

@@ -223,7 +223,7 @@ def _warn_reflected_strips(mesh: DataSet) -> None:
 
 
 def _mirror_cells(mesh: DataSet) -> DataSet:
-    """Return a reflected mesh with its cells reordered so they keep their orientation."""
+    """Return a reflected mesh with cells other than strips reordered to keep their orientation."""
     if isinstance(mesh, pv.PolyData):
         output = mesh._reverse_sense(
             reverse_cells=True, reverse_normals=False, inplace=False, progress_bar=False

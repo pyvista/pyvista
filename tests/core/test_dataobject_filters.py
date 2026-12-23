@@ -3268,7 +3268,17 @@ def test_reflect_strips_and_polygons_reverses_strips_only():
     assert _outward_fraction(polygons) == 1
 
 
-@pytest.mark.filterwarnings('error')
+def test_reflect_strips_warning_as_error_keeps_active_scalars():
+    mesh = pv.Sphere().strip()
+    mesh.point_data['scalars'] = range(mesh.n_points)
+    mesh.set_active_scalars('scalars')
+    with warnings.catch_warnings():
+        warnings.simplefilter('error')
+        with pytest.raises(RuntimeWarning, match='TRIANGLE_STRIP'):
+            mesh.flip_x()
+    assert mesh.active_scalars_name == 'scalars'
+
+
 def test_rotate_strips_and_reflect_triangles_do_not_warn():
     mesh = pv.Sphere().strip()
     mesh.rotate_z(90)

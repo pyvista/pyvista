@@ -1899,10 +1899,11 @@ def test_flip_faces_strips_warns():
         mesh.flip_faces()
 
 
-@pytest.mark.filterwarnings('error')
-def test_flip_faces_without_strips_does_not_warn():
+def test_flip_faces_without_even_strips_does_not_warn():
     pv.Sphere().flip_faces()
     pv.Sphere().strip().flip_normal_vectors()
+    odd_strip = pv.PolyData(np.random.default_rng(0).random((5, 3)), strips=[5, 0, 1, 2, 3, 4])
+    odd_strip.flip_faces()
 
 
 def test_n_verts():

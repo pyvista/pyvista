@@ -3694,6 +3694,11 @@ class PolyDataFilters(DataSetFilters):
             Use :meth:`~pyvista.PolyDataFilters.triangulate` to triangulate the mesh
             first.
 
+        .. versionchanged:: 0.50
+            A ``RuntimeWarning`` is emitted for a mesh with
+            :attr:`~pyvista.CellType.TRIANGLE_STRIP` cells that have an even number of
+            points.
+
         .. versionadded:: 0.45
 
         Parameters
@@ -3744,7 +3749,8 @@ class PolyDataFilters(DataSetFilters):
         pyvista_ndarray([0., 0., 1.], dtype=float32)
 
         """
-        if self.n_strips:
+        # Reversing a strip with an even number of points does not flip it
+        if np.any(np.diff(self.strip_offsets) % 2 == 0):
             msg = (
                 '`flip_faces` does not flip every TRIANGLE_STRIP cell. '
                 'Use `triangulate` before flipping to flip them all.'
