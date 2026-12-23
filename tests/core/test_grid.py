@@ -2111,6 +2111,24 @@ def test_image_data_to_tetrahedra_cell_ids(direction, pass_data):
     assert distances.max() < 0.5
     assert image.cell_data.keys() == []
     assert tetrahedra.cell_data.keys() == ['vtkOriginalCellIds']
+    grid_ids = image.cast_to_rectilinear_grid().to_tetrahedra().cell_data['vtkOriginalCellIds']
+    assert tetrahedra.cell_data['vtkOriginalCellIds'].dtype == grid_ids.dtype
+
+
+@pytest.mark.parametrize(
+    'direction',
+    [np.eye(3), np.diag([-1.0, 1.0, 1.0]), [[0, -1, 0], [1, 0, 0], [0, 0, 1]]],
+    ids=['identity', 'reversed', 'turned'],
+)
+def test_image_data_to_tetrahedra_mixed_sequence(direction):
+    image = pv.ImageData(dimensions=(3, 4, 5), direction_matrix=direction)
+    tetrahedra_per_cell = np.full(image.n_cells, 5)
+    tetrahedra_per_cell[[0, 7]] = 12
+
+    tetrahedra = image.to_tetrahedra(mixed=tetrahedra_per_cell)
+
+    counts = np.bincount(tetrahedra.cell_data['vtkOriginalCellIds'], minlength=image.n_cells)
+    assert np.array_equal(counts, tetrahedra_per_cell)
 
 
 def test_fft_and_rfft(noise_2d):

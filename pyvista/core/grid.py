@@ -36,6 +36,7 @@ from .filters import RectilinearGridFilters
 from .filters import _get_output
 from .filters import _points_dtype
 from .utilities._reflection import _orient_structured_cells
+from .utilities._reflection import _reorder_block
 from .utilities._reflection import _reorder_structured_arrays
 from .utilities.arrays import array_from_vtkmatrix
 from .utilities.arrays import convert_array
@@ -61,10 +62,6 @@ if TYPE_CHECKING:
     from pyvista.core._typing_core import _Scalar
 
     from .filters.data_object import _NestedMeshValidationFields
-
-
-# The temporary cell array that carries an image's cell ids through a cast
-_IMAGE_CELL_IDS = '_image_cell_ids'
 
 
 @abstract_class
@@ -1177,15 +1174,21 @@ class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):
         self: Self, *args, **kwargs
     ) -> UnstructuredGrid:  # numpydoc ignore=PR01,RT01
         """Cast to a rectangular grid and then convert to tetrahedra."""
-        # The cast may reorder the cells, so the ids of this image's cells go through it
-        image = self.copy(deep=False)
-        image.cell_data[_IMAGE_CELL_IDS] = np.arange(self.n_cells)
-        grid = image.cast_to_rectilinear_grid()
-        image_cell_ids = grid.cell_data.pop(_IMAGE_CELL_IDS)
-        output = grid.to_tetrahedra(*args, **kwargs)
+        # The cast may reorder the cells, so each cell of the grid is mapped to its image cell
+        _, axes, signs = self._generate_rectilinear_coords()
+        cell_dimensions = np.maximum(np.array(self.dimensions) - 1, 1)
+        image_cell_ids = _reorder_block(
+            np.arange(self.n_cells), cell_dimensions, axes=axes, signs=signs
+        )
+        mixed = kwargs.get('mixed', False)
+        is_sequence = isinstance(mixed, (np.ndarray, Sequence)) and not isinstance(mixed, str)
+        if is_sequence and len(mixed) == self.n_cells:
+            kwargs['mixed'] = np.asarray(mixed)[image_cell_ids]
+        output = self.cast_to_rectilinear_grid().to_tetrahedra(*args, **kwargs)
         if 'vtkOriginalCellIds' in output.cell_data:
             grid_cell_ids = output.cell_data['vtkOriginalCellIds']
-            output.cell_data['vtkOriginalCellIds'] = image_cell_ids[grid_cell_ids]
+            image_ids = image_cell_ids[grid_cell_ids].astype(grid_cell_ids.dtype, copy=False)
+            output.cell_data['vtkOriginalCellIds'] = image_ids
         return output
 
     @property
