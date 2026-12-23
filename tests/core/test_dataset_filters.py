@@ -6598,3 +6598,17 @@ def test_compute_derivative_tilted_flat_grid(method, args, dimensions, mesh_type
     assert np.allclose(derivative.points, mesh.points)
     assert np.allclose(derivative['gradient'], in_plane_gradient)
     assert 'gradient' not in mesh.point_data
+
+
+@pytest.mark.parametrize('direction', [np.diag((-1.0, 1.0, 1.0)), -np.eye(3)])
+def test_mirrored_image_extract_cells_keeps_ids(direction):
+    image = pv.ImageData(dimensions=(3, 4, 5), spacing=(1, 2, 3))
+    image.direction_matrix = direction
+    image.cell_data['ids'] = np.arange(image.n_cells)
+    ids = [0, 5]
+
+    extracted = image.extract_cells(ids)
+
+    extracted.validate_mesh(action='error')
+    assert np.array_equal(extracted.cell_data['ids'], ids)
+    assert np.allclose(extracted.cell_centers().points, image.cell_centers().points[ids])
