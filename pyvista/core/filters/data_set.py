@@ -1941,6 +1941,41 @@ class DataSetFilters(DataObjectFilters):
         ... )
         >>> out.plot(color='lightblue', smooth_shading=True)
 
+        Contour multi-component scalars. Use the point coordinates as the scalars,
+        so the components are the x, y and z coordinates.
+
+        >>> mesh = pv.ImageData(dimensions=(4, 4, 4))
+        >>> mesh['coordinates'] = mesh.points
+        >>> contours = mesh.contour([1.5], scalars='coordinates')
+
+        Only the first component is contoured, so the contour is the plane
+        ``x = 1.5``.
+
+        >>> contours.bounds
+        BoundsTuple(x_min = 1.5,
+                    x_max = 1.5,
+                    y_min = 0.0,
+                    y_max = 3.0,
+                    z_min = 0.0,
+                    z_max = 3.0)
+
+        The contoured component is included in the output with the suffix ``'_0'``.
+
+        >>> contours.array_names
+        ['coordinates_0', 'coordinates']
+
+        Contour a different component by passing it as an array. The second
+        component gives the plane ``y = 1.5``.
+
+        >>> contours = mesh.contour([1.5], scalars=mesh['coordinates'][:, 1])
+        >>> contours.bounds
+        BoundsTuple(x_min = 0.0,
+                    x_max = 3.0,
+                    y_min = 1.5,
+                    y_max = 1.5,
+                    z_min = 0.0,
+                    z_max = 3.0)
+
         """
         _raise_if_pointset(
             self,
