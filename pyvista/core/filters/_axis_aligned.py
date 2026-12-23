@@ -71,7 +71,8 @@ def convert_axis_aligned_cells(  # noqa: D417  # numpydoc ignore=PR01
     downstream filters and properties return incorrect results without an error. The
     :attr:`~pyvista.DataSet.volume` is incorrect, for example.
 
-    Use this filter in pipelines where an image is first filtered into an
+    Use this filter in pipelines where an :class:`~pyvista.ImageData` or
+    :class:`~pyvista.RectilinearGrid` is first filtered into an
     :class:`~pyvista.UnstructuredGrid`, such as with
     :meth:`~pyvista.DataSetFilters.threshold`, and is then transformed, such as with
     :meth:`~pyvista.DataObjectFilters.transform`. Hexahedra and quads can take any
