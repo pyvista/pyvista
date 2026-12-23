@@ -3127,16 +3127,22 @@ class DataSetFilters(DataObjectFilters):
         """
         factor = kwargs.pop('scale_factor', factor)
         assert_empty_kwargs(**kwargs)
-        scalars_ = set_default_active_scalars(self).name if scalars is None else scalars
-        _ = get_array(self, scalars_, preference='point', err=True)
+        input_mesh = self
+        if scalars is None:
+            # Activate the default scalars on a shallow copy: the output inherits them
+            input_mesh = self.copy(deep=False)
+            scalars_ = set_default_active_scalars(input_mesh).name
+        else:
+            scalars_ = scalars
+        _ = get_array(input_mesh, scalars_, preference='point', err=True)
 
-        field = get_array_association(self, scalars_, preference='point')
+        field = get_array_association(input_mesh, scalars_, preference='point')
         if field != FieldAssociation.POINT:
             msg = 'Dataset can only by warped by a point data array.'
             raise TypeError(msg)
         # Run the algorithm
         alg = _vtk.vtkWarpScalar()
-        alg.SetInputDataObject(self)
+        alg.SetInputDataObject(input_mesh)
         alg.SetInputArrayToProcess(
             0,
             0,
@@ -3230,9 +3236,15 @@ class DataSetFilters(DataObjectFilters):
         >>> pl.show()
 
         """
-        vectors_ = set_default_active_vectors(self).name if vectors is None else vectors
-        arr = get_array(self, vectors_, preference='point')
-        field = get_array_association(self, vectors_, preference='point')
+        input_mesh = self
+        if vectors is None:
+            # Find the default vectors on a shallow copy
+            input_mesh = self.copy(deep=False)
+            vectors_ = set_default_active_vectors(input_mesh).name
+        else:
+            vectors_ = vectors
+        arr = get_array(input_mesh, vectors_, preference='point')
+        field = get_array_association(input_mesh, vectors_, preference='point')
         if arr is None:
             msg = 'No vectors present to warp by vector.'
             raise ValueError(msg)
@@ -3245,7 +3257,7 @@ class DataSetFilters(DataObjectFilters):
             )
             raise ValueError(msg)
         alg = _vtk.vtkWarpVector()
-        alg.SetInputDataObject(self)
+        alg.SetInputDataObject(input_mesh)
         alg.SetInputArrayToProcess(0, 0, 0, field.value, vectors_)
         alg.SetScaleFactor(factor)
         _update_alg(alg, progress_bar=progress_bar, message='Warping by Vector')
