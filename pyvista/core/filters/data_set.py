@@ -3238,7 +3238,7 @@ class DataSetFilters(DataObjectFilters):
         """
         input_mesh = self
         if vectors is None:
-            # Find the default vectors on a shallow copy
+            # Activate the default vectors on a shallow copy: the output inherits them
             input_mesh = self.copy(deep=False)
             vectors_ = set_default_active_vectors(input_mesh).name
         else:
