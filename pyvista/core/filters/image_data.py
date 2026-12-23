@@ -845,7 +845,7 @@ class ImageDataFilters(DataSetFilters):
         ) -> tuple[FieldAssociation, str]:
             """Return the point-data association and name of the scalars to crop with."""
             if scalars is None:
-                field, scalars = set_default_active_scalars(mesh)
+                field, scalars = _default_active_scalars_info(mesh)
             else:
                 field = mesh.get_array_association(scalars, preference='point')
             if field != FieldAssociation.POINT:
@@ -1064,6 +1064,9 @@ class ImageDataFilters(DataSetFilters):
         cropped = self.extract_subset(
             clipped_voi, rebase_coordinates=rebase_coordinates, progress_bar=progress_bar
         )
+        if mask is True:
+            # The mask scalars are the active scalars of the output
+            set_default_active_scalars(cropped)
         if not keep_dimensions:
             return cropped
 
@@ -2857,8 +2860,9 @@ class ImageDataFilters(DataSetFilters):
 
         def _get_alg_input(image: ImageData, scalars_: str | None) -> ImageData:
             if scalars_ is None:
-                set_default_active_scalars(image)
-                field, scalars_ = image.active_scalars_info
+                # Shallow copy so the default scalars can be activated without modifying the input
+                image = image.copy(deep=False)
+                field, scalars_ = set_default_active_scalars(image)
             else:
                 field = image.get_array_association(scalars_, preference='point')
 
@@ -3756,7 +3760,7 @@ class ImageDataFilters(DataSetFilters):
 
         # Validate scalars
         if scalars is None:
-            field, scalars = set_default_active_scalars(self)
+            field, scalars = _default_active_scalars_info(self)
         else:
             field = self.get_array_association(scalars, preference='point')
         if field != FieldAssociation.POINT:
@@ -3829,7 +3833,9 @@ class ImageDataFilters(DataSetFilters):
                 pad_multi_component = False
             alg = _vtk.vtkImageConstantPad()  # type: ignore[assignment]
 
-        alg.SetInputDataObject(self)
+        # Shallow copy so the active scalars can be set without modifying the input
+        input_mesh = self.copy(deep=False)
+        alg.SetInputDataObject(input_mesh)
         alg.SetOutputWholeExtent(*padded_extents)
 
         def _get_padded_output(scalars_: str) -> ImageData:
@@ -3851,7 +3857,7 @@ class ImageDataFilters(DataSetFilters):
                     return _get_output(alg, output_type=pv.ImageData)
 
             # Set scalars since the filter only operates on the active scalars
-            self.set_active_scalars(scalars_, preference='point')
+            input_mesh.set_active_scalars(scalars_, preference='point')
             if pad_multi_component is None:
                 return _update_and_get_output()
             else:
@@ -3887,9 +3893,6 @@ class ImageDataFilters(DataSetFilters):
                     output.point_data.remove(point_array)
         for cell_array in (data := output.cell_data):
             data.remove(cell_array)
-
-        # Restore active scalars
-        self.set_active_scalars(scalars, preference='point')
 
         # Make sure buggy scalars have been fixed
         _warn_if_invalid_data(output)
@@ -5017,7 +5020,7 @@ class ImageDataFilters(DataSetFilters):
             raise ValueError(msg)
 
         if scalars is None:
-            field, name = set_default_active_scalars(self)
+            field, name = _default_active_scalars_info(self)
         else:
             name = scalars
             field = self.get_array_association(scalars, preference=preference)
@@ -5440,7 +5443,7 @@ class ImageDataFilters(DataSetFilters):
         reslice_transform, transform_scale = _resolve_reslice_transform(transform)
 
         if scalars is None:
-            field, name = set_default_active_scalars(self)
+            field, name = _default_active_scalars_info(self)
         else:
             name = scalars
             field = self.get_array_association(scalars, preference=preference)
