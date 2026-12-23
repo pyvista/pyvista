@@ -856,6 +856,8 @@ class ImageDataFilters(DataSetFilters):
                 raise ValueError(msg)
             return field, scalars
 
+        crop_source = self
+
         def _voi_from_mask(
             *, mask_: str | ImageData | VectorLikeFloat | MatrixLikeFloat | bool
         ) -> NDArray[np.signedinteger]:
@@ -879,7 +881,14 @@ class ImageDataFilters(DataSetFilters):
                 scalars = 'scalars'
                 mesh[scalars] = mask_
 
+            if scalars is None:
+                # Activate the default scalars on a shallow copy to leave the mask unchanged
+                mesh = mesh.copy(deep=False)
             field, scalars_ = _validate_scalars(mesh, scalars)
+            if mask_ is True:
+                # The cropped output inherits the active scalars
+                nonlocal crop_source
+                crop_source = mesh
             array = get_array(mesh, name=scalars_, preference=field, err=True)
             num_components = 1 if array.ndim == 1 else array.shape[1]
 
@@ -1061,7 +1070,7 @@ class ImageDataFilters(DataSetFilters):
         # Crop to the part of the requested region which the image actually covers
         clipped_voi = ImageDataFilters._clip_extent(voi_array, clip_to=self.extent)
 
-        cropped = self.extract_subset(
+        cropped = crop_source.extract_subset(
             clipped_voi, rebase_coordinates=rebase_coordinates, progress_bar=progress_bar
         )
         if not keep_dimensions:
@@ -2857,8 +2866,9 @@ class ImageDataFilters(DataSetFilters):
 
         def _get_alg_input(image: ImageData, scalars_: str | None) -> ImageData:
             if scalars_ is None:
-                set_default_active_scalars(image)
-                field, scalars_ = image.active_scalars_info
+                # Activate the default scalars on a shallow copy: the filter reads them
+                image = image.copy(deep=False)
+                field, scalars_ = set_default_active_scalars(image)
             else:
                 field = image.get_array_association(scalars_, preference='point')
 
@@ -3756,7 +3766,7 @@ class ImageDataFilters(DataSetFilters):
 
         # Validate scalars
         if scalars is None:
-            field, scalars = set_default_active_scalars(self)
+            field, scalars = _default_active_scalars_info(self)
         else:
             field = self.get_array_association(scalars, preference='point')
         if field != FieldAssociation.POINT:
@@ -3829,7 +3839,9 @@ class ImageDataFilters(DataSetFilters):
                 pad_multi_component = False
             alg = _vtk.vtkImageConstantPad()  # type: ignore[assignment]
 
-        alg.SetInputDataObject(self)
+        # The filter pads the active scalars, which are set on a shallow copy
+        input_mesh = self.copy(deep=False)
+        alg.SetInputDataObject(input_mesh)
         alg.SetOutputWholeExtent(*padded_extents)
 
         def _get_padded_output(scalars_: str) -> ImageData:
@@ -3851,7 +3863,7 @@ class ImageDataFilters(DataSetFilters):
                     return _get_output(alg, output_type=pv.ImageData)
 
             # Set scalars since the filter only operates on the active scalars
-            self.set_active_scalars(scalars_, preference='point')
+            input_mesh.set_active_scalars(scalars_, preference='point')
             if pad_multi_component is None:
                 return _update_and_get_output()
             else:
@@ -3887,9 +3899,6 @@ class ImageDataFilters(DataSetFilters):
                     output.point_data.remove(point_array)
         for cell_array in (data := output.cell_data):
             data.remove(cell_array)
-
-        # Restore active scalars
-        self.set_active_scalars(scalars, preference='point')
 
         # Make sure buggy scalars have been fixed
         _warn_if_invalid_data(output)
@@ -5017,7 +5026,7 @@ class ImageDataFilters(DataSetFilters):
             raise ValueError(msg)
 
         if scalars is None:
-            field, name = set_default_active_scalars(self)
+            field, name = _default_active_scalars_info(self)
         else:
             name = scalars
             field = self.get_array_association(scalars, preference=preference)
@@ -5440,7 +5449,7 @@ class ImageDataFilters(DataSetFilters):
         reslice_transform, transform_scale = _resolve_reslice_transform(transform)
 
         if scalars is None:
-            field, name = set_default_active_scalars(self)
+            field, name = _default_active_scalars_info(self)
         else:
             name = scalars
             field = self.get_array_association(scalars, preference=preference)

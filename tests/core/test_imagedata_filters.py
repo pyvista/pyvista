@@ -2014,6 +2014,50 @@ def test_resample_is_srgb_raises(values, error, match):
         image.resample(0.5, is_srgb=True)
 
 
+def _labeled_image_without_active_scalars():
+    """Return an image with one inactive point array of labels."""
+    image = pv.ImageData(dimensions=(6, 6, 6))
+    image['data'] = (np.arange(image.n_points) % 3).astype(np.uint8)
+    image.set_active_scalars(None)
+    return image
+
+
+@pytest.mark.parametrize(
+    ('filter_', 'output_scalars'),
+    [
+        (operator.methodcaller('crop', mask=True), 'data'),
+        (operator.methodcaller('pad_image'), 'data'),
+        (operator.methodcaller('resample', 2), 'data'),
+        (lambda image: image.reslice(image), 'data'),
+        (operator.methodcaller('contour_labels'), 'boundary_labels'),
+    ],
+    ids=['crop', 'pad_image', 'resample', 'reslice', 'contour_labels'],
+)
+def test_filters_do_not_modify_input_default_active_scalars(filter_, output_scalars):
+    image = _labeled_image_without_active_scalars()
+
+    output = filter_(image)
+    assert image.active_scalars_name is None
+    assert output.active_scalars_name == output_scalars
+
+
+def test_crop_does_not_modify_mask_active_scalars():
+    mask = _labeled_image_without_active_scalars()
+
+    pv.ImageData(dimensions=mask.dimensions).crop(mask=mask)
+    assert mask.active_scalars_name is None
+
+
+def test_pad_image_does_not_modify_input_active_scalars():
+    image = _labeled_image_without_active_scalars()
+    image['other'] = np.zeros(image.n_points)
+    image.set_active_scalars('other')
+
+    output = image.pad_image(scalars='data')
+    assert image.active_scalars_name == 'other'
+    assert output.active_scalars_name == 'data'
+
+
 def test_reslice_physical_alignment():
     # The image is sampled at the physical position of the reference's points
     image = pv.ImageData(dimensions=(10, 10, 10))
