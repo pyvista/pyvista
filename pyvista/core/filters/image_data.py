@@ -5726,7 +5726,9 @@ class ImageDataFilters(DataSetFilters):
             >>> selected.plot(**plot_kwargs)
 
         """
-        validated = self._validate_extract_values(
+        # The default scalars are activated on a shallow copy: the output inherits them
+        input_mesh = self.copy(deep=False) if scalars is None else self
+        validated = input_mesh._validate_extract_values(
             values=values,
             ranges=ranges,
             scalars=scalars,
@@ -5752,14 +5754,14 @@ class ImageDataFilters(DataSetFilters):
         )
 
         if split:
-            return self._split_values(
-                method=self._select_values,
+            return input_mesh._split_values(
+                method=input_mesh._select_values,
                 value_names=validated.value_names,
                 range_names=validated.range_names,
                 **kwargs,
             )
 
-        return self._select_values(**kwargs)
+        return input_mesh._select_values(**kwargs)
 
     def _select_values(  # type: ignore[misc]
         self: ImageData,

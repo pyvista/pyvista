@@ -5341,6 +5341,30 @@ def test_merge_points_pointset(inplace):
     assert (cloud is output) == inplace
 
 
+@pytest.mark.parametrize(
+    ('filter_name', 'kwargs'),
+    [
+        ('remove_nan_cells', {}),
+        ('extract_values', dict(values=1.0)),
+        ('split_values', {}),
+        ('compute_derivative', {}),
+        ('select_values', dict(values=1.0)),
+    ],
+)
+@pytest.mark.parametrize('association', ['point', 'cell'])
+def test_filters_do_not_modify_input_default_active_scalars(filter_name, kwargs, association):
+    mesh = pv.ImageData(dimensions=(3, 3, 3))
+    n_values = mesh.n_points if association == 'point' else mesh.n_cells
+    data = getattr(mesh, f'{association}_data')
+    data['data'] = np.arange(n_values, dtype=float) % 2
+    mesh.set_active_scalars(None)
+
+    output = getattr(mesh, filter_name)(**kwargs)
+    assert mesh.active_scalars_name is None
+    block = output[0] if isinstance(output, pv.MultiBlock) else output
+    assert block.active_scalars_name == 'data'
+
+
 @pytest.fixture
 def labeled_image():
     image = pv.ImageData(dimensions=(2, 2, 2))

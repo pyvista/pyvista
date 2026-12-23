@@ -1534,24 +1534,30 @@ class DataSetFilters(DataObjectFilters):
                 )
                 .cast_to_pointset()
             )
-        scalars_ = set_default_active_scalars(self).name if scalars is None else scalars
-        arr = get_array(self, scalars_, preference=preference, err=False)
+        input_mesh = self
+        if scalars is None:
+            # Activate the default scalars on a shallow copy: the output inherits them
+            input_mesh = self.copy(deep=False)
+            scalars_ = set_default_active_scalars(input_mesh).name
+        else:
+            scalars_ = scalars
+        arr = get_array(input_mesh, scalars_, preference=preference, err=False)
         if arr is None:
             msg = f'No array {scalars_!r} found to remove NaN cells from.'
             raise ValueError(msg)
         # Integer, boolean, and non-numeric arrays cannot contain NaN values.
         if arr.dtype == bool or not np.issubdtype(arr.dtype, np.floating):
-            return self.cast_to_unstructured_grid()
+            return input_mesh.cast_to_unstructured_grid()
         if arr.size == 0 or bool(np.all(np.isnan(arr))):
             # Entire array is NaN (or empty)—no cells survive. Avoid passing
             # a (nan, nan) range into VTK's threshold filter.
-            return self.extract_cells(
+            return input_mesh.extract_cells(
                 np.array([], dtype=int),
                 pass_cell_ids=False,
                 pass_point_ids=False,
             )
         return DataSetFilters.threshold(
-            self,
+            input_mesh,
             scalars=scalars_,
             preference=preference,
             all_scalars=True,
@@ -6035,7 +6041,9 @@ class DataSetFilters(DataObjectFilters):
         >>> point_cloud.plot(**plot_kwargs)
 
         """
-        validated = self._validate_extract_values(
+        # The default scalars are activated on a shallow copy: the output inherits them
+        input_mesh = self.copy(deep=False) if scalars is None else self
+        validated = input_mesh._validate_extract_values(
             values=values,
             ranges=ranges,
             scalars=scalars,
@@ -6066,14 +6074,14 @@ class DataSetFilters(DataObjectFilters):
         )
 
         if split:
-            return self._split_values(
-                method=self._extract_values,
+            return input_mesh._split_values(
+                method=input_mesh._extract_values,
                 value_names=validated.value_names,
                 range_names=validated.range_names,
                 **kwargs,
             )
 
-        return cast('PointSet | UnstructuredGrid', self._extract_values(**kwargs))
+        return cast('PointSet | UnstructuredGrid', input_mesh._extract_values(**kwargs))
 
     def _validate_extract_values(  # type: ignore[misc]
         self: _DataSetType,
@@ -7008,8 +7016,13 @@ class DataSetFilters(DataObjectFilters):
 
         """
         alg = _vtk.vtkGradientFilter()
-        # Check if scalars array given
-        scalars_ = set_default_active_scalars(self).name if scalars is None else scalars
+        input_mesh = self
+        if scalars is None:
+            # Activate the default scalars on a shallow copy: the output inherits them
+            input_mesh = self.copy(deep=False)
+            scalars_ = set_default_active_scalars(input_mesh).name
+        else:
+            scalars_ = scalars
         if not isinstance(scalars_, str):
             msg = 'scalars array must be given as a string name'  # type: ignore[unreachable]
             raise TypeError(msg)
@@ -7031,10 +7044,10 @@ class DataSetFilters(DataObjectFilters):
         alg.SetQCriterionArrayName('qcriterion' if isinstance(qcriterion, bool) else qcriterion)
 
         alg.SetFasterApproximation(faster)
-        field = get_array_association(self, scalars_, preference=preference)
+        field = get_array_association(input_mesh, scalars_, preference=preference)
         # args: (idx, port, connection, field, name)
         alg.SetInputArrayToProcess(0, 0, 0, field.value, scalars_)
-        alg.SetInputData(self)
+        alg.SetInputData(input_mesh)
         _update_alg(alg, progress_bar=progress_bar, message='Computing Derivative')
         return _as_input_class(_get_output(alg, output_type=pv.DataSet), self)
 
