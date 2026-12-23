@@ -58,10 +58,24 @@ def convert_axis_aligned_cells(  # noqa: D417  # numpydoc ignore=PR01
 ) -> UnstructuredGrid:
     """Convert voxels to hexahedra and pixels to quads.
 
-    :attr:`~pyvista.CellType.VOXEL` and :attr:`~pyvista.CellType.PIXEL` cells must stay
-    aligned with the axes. Their :attr:`~pyvista.CellType.HEXAHEDRON` and
-    :attr:`~pyvista.CellType.QUAD` counterparts can take any orientation, for example
-    after a rotation.
+    :attr:`~pyvista.CellType.VOXEL` and :attr:`~pyvista.CellType.PIXEL` cells are
+    similar to :attr:`~pyvista.CellType.HEXAHEDRON` and :attr:`~pyvista.CellType.QUAD`
+    cells, respectively, but are assumed to be aligned with the coordinate axes. This
+    assumption makes computations with voxels and pixels faster than with their more
+    general counterparts.
+
+    The assumption always holds for an axis-aligned :class:`~pyvista.ImageData` or
+    :class:`~pyvista.RectilinearGrid`, but it can break when these cells are stored in
+    an :class:`~pyvista.UnstructuredGrid`. A rotation or a reflection, for example,
+    turns the cells off the axes or mirrors them. The cells are then invalid, and
+    downstream filters and properties return incorrect results without an error. The
+    :attr:`~pyvista.DataSet.volume` is incorrect, for example.
+
+    Use this filter in pipelines where an image is first filtered into an
+    :class:`~pyvista.UnstructuredGrid`, such as with
+    :meth:`~pyvista.DataSetFilters.threshold`, and is then transformed, such as with
+    :meth:`~pyvista.DataObjectFilters.transform`. Hexahedra and quads can take any
+    orientation.
 
     This filter is available for :class:`~pyvista.UnstructuredGrid`,
     :class:`~pyvista.ImageData` and :class:`~pyvista.RectilinearGrid` meshes, which are
@@ -128,12 +142,34 @@ def convert_axis_aligned_cells(  # noqa: D417  # numpydoc ignore=PR01
     >>> converted.distinct_cell_types
     {<CellType.HEXAHEDRON: 12>}
 
-    The hexahedra stay valid after a rotation that would turn the voxels off the
-    axes.
+    Threshold an image. The output is an :class:`~pyvista.UnstructuredGrid` with one
+    voxel of unit volume for each cell that is kept.
 
-    >>> rotated = converted.rotate_z(30)
-    >>> rotated.validate_mesh().is_valid
-    True
+    >>> from pyvista import examples
+    >>> image = examples.load_uniform()
+    >>> voxels = image.threshold(100)
+    >>> voxels.n_cells
+    311
+    >>> voxels.volume
+    311.0
+
+    Rotate the voxels off the axes. This emits an
+    :class:`~pyvista.InvalidMeshWarning`, which is ignored here, and the volume is no
+    longer correct.
+
+    >>> import warnings
+    >>> with warnings.catch_warnings():
+    ...     warnings.simplefilter('ignore', pv.InvalidMeshWarning)
+    ...     rotated = voxels.rotate_z(45)
+    >>> print(f'{rotated.volume:.1f}')
+    155.5
+
+    Convert the voxels before the rotation instead. There is no warning, and the
+    volume is unchanged.
+
+    >>> rotated = voxels.convert_axis_aligned_cells().rotate_z(45)
+    >>> print(f'{rotated.volume:.1f}')
+    311.0
 
     Convert an :class:`~pyvista.ImageData` that is turned off the axes directly.
 

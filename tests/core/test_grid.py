@@ -3616,21 +3616,27 @@ def test_imagedata_getitem_raises(uniform):
 
 @pytest.mark.parametrize('grid_type', [pv.ImageData, pv.RectilinearGrid])
 @pytest.mark.parametrize(
-    ('dimensions', 'cell_type', 'reference'),
+    ('dimensions', 'cell_type'),
     [
-        ((2, 3, 4), pv.CellType.HEXAHEDRON, 'to_hexahedra'),
-        ((2, 3, 1), pv.CellType.QUAD, 'to_quads'),
-        ((1, 3, 4), pv.CellType.QUAD, 'to_quads'),
+        ((2, 3, 4), pv.CellType.HEXAHEDRON),
+        ((2, 3, 1), pv.CellType.QUAD),
+        ((1, 3, 4), pv.CellType.QUAD),
     ],
 )
-def test_convert_axis_aligned_cells(grid_type, dimensions, cell_type, reference):
+def test_convert_axis_aligned_cells(grid_type, dimensions, cell_type):
     grid = pv.ImageData(dimensions=dimensions, spacing=(1, 2, 3))
     if grid_type is pv.RectilinearGrid:
         grid = grid.cast_to_rectilinear_grid()
     grid.cell_data['ids'] = np.arange(grid.n_cells)
     converted = grid.convert_axis_aligned_cells()
     assert converted.distinct_cell_types == {cell_type}
-    assert converted == getattr(grid, reference)()
+    converted.validate_mesh(action='error')
+    assert np.array_equal(converted.points, grid.points)
+    assert np.array_equal(converted.cell_data['ids'], grid.cell_data['ids'])
+    assert np.allclose(converted.cell_centers().points, grid.cell_centers().points)
+    cell_size = np.prod([step for step, n in zip((1, 2, 3), dimensions, strict=True) if n > 1])
+    size = 'Volume' if cell_type is pv.CellType.HEXAHEDRON else 'Area'
+    assert np.allclose(converted.compute_cell_sizes()[size], cell_size)
 
 
 @pytest.mark.parametrize('dimensions', [(2, 3, 4), (2, 3, 1)])

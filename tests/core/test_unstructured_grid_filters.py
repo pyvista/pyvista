@@ -182,17 +182,22 @@ def test_remove_unused_points_keeps_subclass(inplace):
 
 
 @pytest.mark.parametrize(
-    ('dimensions', 'grid_conversion'),
-    [((2, 3, 4), 'to_hexahedra'), ((2, 3, 1), 'to_quads'), ((1, 3, 4), 'to_quads')],
+    ('dimensions', 'cell_type', 'corners'),
+    [
+        ((2, 3, 4), pv.CellType.HEXAHEDRON, [0, 1, 3, 2, 4, 5, 7, 6]),
+        ((2, 3, 1), pv.CellType.QUAD, [0, 1, 3, 2]),
+        ((1, 3, 4), pv.CellType.QUAD, [0, 1, 3, 2]),
+    ],
 )
-def test_convert_axis_aligned_cells_matches_grid_cast(dimensions, grid_conversion):
+def test_convert_axis_aligned_cells_reorders_corners(dimensions, cell_type, corners):
     image = pv.ImageData(dimensions=dimensions)
     image.cell_data['ids'] = np.arange(image.n_cells)
     grid = image.cast_to_unstructured_grid()
     converted = grid.convert_axis_aligned_cells()
-    expected = getattr(image, grid_conversion)()
-    assert np.array_equal(converted.celltypes, expected.celltypes)
-    assert np.array_equal(converted.cell_connectivity, expected.cell_connectivity)
+    assert converted.distinct_cell_types == {cell_type}
+    expected = grid.cell_connectivity.reshape(grid.n_cells, -1)[:, corners]
+    assert np.array_equal(converted.cell_connectivity, expected.ravel())
+    assert np.array_equal(converted.points, grid.points)
     assert np.array_equal(converted.cell_data['ids'], image.cell_data['ids'])
     converted.validate_mesh(action='error')
 
@@ -284,4 +289,4 @@ def test_convert_axis_aligned_cells_mirrored_off_axis_image():
         grid = image.cast_to_unstructured_grid()
     converted = grid.convert_axis_aligned_cells()
     converted.validate_mesh(action='error')
-    assert np.isclose(converted.volume, image.to_hexahedra().volume)
+    assert np.isclose(converted.volume, np.prod(image.spacing) * image.n_cells)
