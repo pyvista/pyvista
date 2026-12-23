@@ -1956,6 +1956,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
         pset.GetPointData().DeepCopy(out.GetPointData())
         pset.GetFieldData().DeepCopy(self.GetFieldData())
         _copy_active_attributes(self, pset)
+        # The scalars of the dataset win over the point scalars copied above
         field, name = out.active_scalars_info
         if field == FieldAssociation.POINT:
             pset.active_scalars_name = name

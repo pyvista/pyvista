@@ -2080,15 +2080,30 @@ def test_cast_keeps_active_arrays(source, cast, active_scalars):
     assert _active_names(mesh) == expected
 
 
+@pytest.mark.parametrize('active_scalars', [True, False])
+def test_slice_image_along_axis_keeps_active_arrays(active_scalars):
+    mesh = _with_active_arrays(pv.ImageData(dimensions=(3, 4, 5)))
+    if not active_scalars:
+        mesh.set_active_scalars(None)
+
+    output = mesh.slice(normal='z')
+
+    assert _active_names(output) == _active_names(mesh)
+
+
 def test_cast_explicit_structured_to_unstructured_keeps_active_cell_scalars():
     mesh = _with_active_arrays(pv.ImageData(dimensions=(3, 4, 5)).cast_to_structured_grid())
     mesh = mesh.cast_to_explicit_structured_grid()
     mesh.set_active_scalars('scalars', preference='cell')
+    mesh.point_data['complex'] = np.arange(mesh.n_points) + 1j
+    mesh.cell_data['bool'] = np.arange(mesh.n_cells) % 2 == 0
 
     output = mesh.cast_to_unstructured_grid()
 
     assert output.active_scalars_info == mesh.active_scalars_info
     assert _active_names(output) == _active_names(mesh)
+    assert output.point_data['complex'].dtype == mesh.point_data['complex'].dtype
+    assert output.cell_data['bool'].dtype == mesh.cell_data['bool'].dtype
 
 
 @pytest.mark.parametrize('pass_cell_data', [True, False])
@@ -2099,6 +2114,8 @@ def test_cast_to_pointset_keeps_active_point_arrays(pass_cell_data):
     mesh.cell_data['cell_vectors'] = np.ones((mesh.n_cells, 3))
     mesh.cell_data['cell_normals'] = np.tile([0.0, 0.0, 1.0], (mesh.n_cells, 1))
     mesh.cell_data['cell_texture_coordinates'] = np.zeros((mesh.n_cells, 2))
+    mesh.cell_data['cell_tensors'] = np.zeros((mesh.n_cells, 9))
+    mesh.cell_data.VTKObject.SetActiveTensors('cell_tensors')
     mesh.cell_data.active_vectors_name = 'cell_vectors'
     mesh.cell_data.active_normals_name = 'cell_normals'
     mesh.cell_data.active_texture_coordinates_name = 'cell_texture_coordinates'
