@@ -2090,11 +2090,44 @@ def test_warp_by_vector():
     assert np.allclose(foo.points, warped.points)
 
 
+def test_warp_by_scalar_does_not_modify_input_active_scalars(sphere):
+    sphere.clear_data()
+    sphere.point_data['data'] = np.arange(sphere.n_points, dtype=float)
+    sphere.set_active_scalars(None)
+
+    warped = sphere.warp_by_scalar()
+    assert sphere.active_scalars_name is None
+    assert warped.active_scalars_name == 'data'
+    assert not np.allclose(warped.points, sphere.points)
+
+    sphere.warp_by_scalar(inplace=True)
+    assert sphere.active_scalars_name == 'data'
+    assert np.allclose(sphere.points, warped.points)
+
+
+def test_warp_by_vector_does_not_modify_input_active_vectors(sphere):
+    sphere.clear_data()
+    sphere.point_data['data'] = np.ones((sphere.n_points, 3))
+    sphere.set_active_scalars(None)
+    sphere.set_active_vectors(None)
+
+    warped = sphere.warp_by_vector()
+    assert sphere.active_vectors_name is None
+    assert warped.active_vectors_name == 'data'
+    assert np.allclose(warped.points, sphere.points + 1.0)
+
+    sphere.warp_by_vector(inplace=True)
+    assert sphere.active_vectors_name == 'data'
+    assert np.allclose(sphere.points, warped.points)
+
+
 def test_invalid_warp_scalar(sphere):
     sphere['cellscalars'] = np.random.default_rng().random(sphere.n_cells)
     sphere.point_data.clear()
+    sphere.set_active_scalars(None)
     with pytest.raises(TypeError):
         sphere.warp_by_scalar()
+    assert sphere.active_scalars_name is None
 
 
 def test_invalid_warp_scalar_inplace(uniform):
