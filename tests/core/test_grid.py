@@ -2309,6 +2309,32 @@ def test_fft_and_rfft(noise_2d):
     assert np.allclose(full_pass.active_scalars, noise_fft.rfft().active_scalars)
 
 
+@pytest.mark.parametrize(
+    ('filter_name', 'args'),
+    [('fft', ()), ('rfft', ()), ('low_pass', (1, 1, 1)), ('high_pass', (1, 1, 1))],
+)
+def test_fft_filters_do_not_modify_input_active_scalars(noise_2d, filter_name, args):
+    image = noise_2d.fft()
+    name = image.active_scalars_name
+    expected = getattr(image, filter_name)(*args)
+    image.set_active_scalars(None)
+
+    output = getattr(image, filter_name)(*args)
+    assert image.active_scalars_name is None
+    assert output.active_scalars_name == name
+    assert np.array_equal(output[name], expected[name])
+
+
+def test_fft_does_not_activate_cell_scalars_on_input():
+    image = pv.ImageData(dimensions=(10, 10, 1))
+    image.cell_data['cell_data'] = np.arange(image.n_cells)
+    image.set_active_scalars(None)
+
+    with pytest.raises(MissingDataError, match='FFT filter requires point scalars'):
+        image.fft()
+    assert image.active_scalars_name is None
+
+
 def test_fft_low_pass(noise_2d):
     name = noise_2d.active_scalars_name
     noise_no_scalars = noise_2d.copy()
