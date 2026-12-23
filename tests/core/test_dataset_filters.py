@@ -781,6 +781,22 @@ def test_threshold_percent(datasets):
         dataset.threshold_percent({18.0, 85.0})
 
 
+@pytest.mark.parametrize('association', ['point', 'cell'])
+@pytest.mark.parametrize(
+    'filter_', [pv.DataSet.threshold, pv.DataSet.threshold_percent], ids=lambda f: f.__name__
+)
+def test_threshold_keeps_input_active_scalars(sphere, association, filter_):
+    sphere.clear_data()
+    n_values = sphere.n_points if association == 'point' else sphere.n_cells
+    getattr(sphere, f'{association}_data')['data'] = np.arange(n_values, dtype=float)
+    sphere.set_active_scalars(None)
+
+    output = filter_(sphere, 50)
+    assert sphere.active_scalars_name is None
+    assert output.active_scalars_name == 'data'
+    assert output.n_cells < sphere.n_cells
+
+
 def test_threshold_paraview_consistency():
     """Validate expected results that match ParaView."""
     x = np.arange(5, dtype=float)
