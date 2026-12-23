@@ -179,6 +179,7 @@ class PolyDataFilters(DataSetFilters):
         """
         # Track the point indices on a shallow copy to leave the input unchanged
         poly_data = self.copy(deep=False)
+        poly_data.copy_meta_from(self, deep=True)
         poly_data.point_data['point_ind'] = np.arange(poly_data.n_points)
         featureEdges = _vtk.vtkFeatureEdges()
         featureEdges.SetInputData(poly_data)
@@ -2579,6 +2580,7 @@ class PolyDataFilters(DataSetFilters):
         input_mesh.cell_data.active_normals_name = None
         if split_vertices:
             # Track the original point indices
+            input_mesh.copy_meta_from(self, deep=True)
             input_mesh.point_data['pyvistaOriginalPointIds'] = np.arange(
                 input_mesh.n_points, dtype=np.dtype(pv.ID_TYPE)
             )

@@ -448,14 +448,19 @@ def test_edge_mask(sphere):
     _ = sphere.edge_mask(10, progress_bar=True)
 
 
-def test_edge_mask_does_not_modify_input(cube):
-    array_names = cube.array_names
-    active_scalars_name = cube.active_scalars_name
+@pytest.mark.parametrize('dtype', [float, bool])
+def test_edge_mask_does_not_modify_input(cube, dtype):
+    mesh = cube.triangulate().subdivide(1)
+    mesh.clear_data()
+    mesh.point_data['point_ind'] = np.ones(mesh.n_points, dtype=dtype)
+    mesh.set_active_scalars(None)
+    expected = mesh.copy()
 
-    mask = cube.edge_mask(10)
-    assert cube.array_names == array_names
-    assert cube.active_scalars_name == active_scalars_name
-    assert mask.all()
+    mask = mesh.edge_mask(45)
+    assert mesh == expected
+    assert mesh.point_data['point_ind'].dtype == dtype
+    assert mesh.active_scalars_name is None
+    assert mask.sum() == 20
 
 
 def test_boolean_union_intersection(sphere, sphere_shifted):
@@ -1409,14 +1414,18 @@ def test_compute_normals_inplace(sphere):
     assert np.shares_memory(sphere['numbers'], sphere2['numbers'])
 
 
-def test_compute_normals_split_vertices_does_not_modify_input(cube):
-    array_names = cube.array_names
-    active_scalars_name = cube.active_scalars_name
+@pytest.mark.parametrize('dtype', [float, bool])
+def test_compute_normals_split_vertices_does_not_modify_input(cube, dtype):
+    cube.clear_data()
+    cube.point_data['pyvistaOriginalPointIds'] = np.ones(cube.n_points, dtype=dtype)
+    cube.set_active_scalars(None)
+    expected = cube.copy()
 
     output = cube.compute_normals(split_vertices=True)
-    assert cube.array_names == array_names
-    assert cube.active_scalars_name == active_scalars_name
-    assert 'pyvistaOriginalPointIds' in output.point_data
+    assert cube == expected
+    assert cube.point_data['pyvistaOriginalPointIds'].dtype == dtype
+    assert cube.active_scalars_name is None
+    assert set(output.point_data['pyvistaOriginalPointIds']) == set(range(cube.n_points))
 
     cube.compute_normals(split_vertices=True, inplace=True)
     assert np.array_equal(
