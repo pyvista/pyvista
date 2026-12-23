@@ -7634,13 +7634,15 @@ def _convert_axis_aligned_cells(  # noqa: D417
         directly, and converting the output of its
         :meth:`~pyvista.DataSet.cast_to_unstructured_grid`, give the same cells with
         the same points, but a cell may list its points in a different order. Both
-        results are valid. Converting a flat image directly also keeps the side its
-        cells face, which :attr:`~pyvista.CellType.PIXEL` cells cannot store.
+        results are valid. Converting a flat image or rectilinear grid directly also
+        keeps the side its cells face, which :attr:`~pyvista.CellType.PIXEL` cells
+        cannot store.
 
     .. note::
         Converting an image before extracting cells from it, for example with
         :meth:`~pyvista.DataSetFilters.threshold`, is faster when most of the cells
-        are kept. Converting afterward is faster when few cells are kept.
+        are kept, unless its :attr:`~pyvista.ImageData.direction_matrix` mirrors the
+        image. Converting afterward is faster when few cells are kept.
 
     .. versionadded:: 0.50
 
@@ -7731,20 +7733,24 @@ def _convert_axis_aligned_cells(  # noqa: D417
     converted_types[voxels] = CellType.HEXAHEDRON
     _reorder_corners(connectivity, offsets[pixels], _QUAD_CORNERS)
 
-    # A voxel is mirrored when the three edges at its first corner are left-handed
     starts = offsets[voxels]
-    # The cells of an image or rectilinear grid all have the same handedness
-    checked = starts if isinstance(mesh, pv.UnstructuredGrid) else starts[:1]
-    points = np.asarray(output.points)
-    origin, i_end, j_end, k_end = (
-        points.take(connectivity.take(checked + corner), axis=0) for corner in (0, 1, 2, 4)
-    )
-    normal = np.cross(i_end - origin, j_end - origin)
-    mirrored = np.einsum('ij,ij->i', normal, k_end - origin) < 0
-    if checked is not starts:
-        mirrored = np.full(len(starts), mirrored.any())
-    _reorder_corners(connectivity, starts[~mirrored], _HEXAHEDRON_CORNERS)
-    _reorder_corners(connectivity, starts[mirrored], _MIRRORED_HEXAHEDRON_CORNERS)
+    if isinstance(mesh, pv.RectilinearGrid):
+        # The cast keeps the corner order of a rectilinear grid, which is mirrored here
+        mirrored_voxels = np.full(len(starts), fill_value=True)
+    else:
+        # The voxels of an image all have the same handedness
+        checked = starts if isinstance(mesh, pv.UnstructuredGrid) else starts[:1]
+        points = np.asarray(output.points)
+        origin, i_end, j_end, k_end = (
+            points.take(connectivity.take(checked + corner), axis=0) for corner in (0, 1, 2, 4)
+        )
+        # A voxel is mirrored when the three edges at its first corner are left-handed
+        normal = np.cross(i_end - origin, j_end - origin)
+        mirrored_voxels = np.einsum('ij,ij->i', normal, k_end - origin) < 0
+        if checked is not starts:
+            mirrored_voxels = np.full(len(starts), mirrored_voxels.any())
+    _reorder_corners(connectivity, starts[~mirrored_voxels], _HEXAHEDRON_CORNERS)
+    _reorder_corners(connectivity, starts[mirrored_voxels], _MIRRORED_HEXAHEDRON_CORNERS)
 
     _replace_cells(output, pv.CellArray.from_arrays(offsets, connectivity), converted_types)
     return output

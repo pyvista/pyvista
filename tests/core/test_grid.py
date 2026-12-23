@@ -3668,6 +3668,16 @@ def test_convert_axis_aligned_cells_keeps_order_of_mirrored_grid(grid_type, dime
     assert np.allclose(converted.cell_centers().points, grid.cell_centers().points)
 
 
+@pytest.mark.parametrize('reverse', list(itertools.product([False, True], repeat=3)))
+def test_convert_axis_aligned_cells_rectilinear_with_flat_first_cell(reverse):
+    coords = [np.array([0.0, 0.0, 1.0, 2.0])[::-1] if flip else np.arange(3.0) for flip in reverse]
+    grid = pv.RectilinearGrid(*coords)
+    converted = grid.convert_axis_aligned_cells()
+    assert np.array_equal(converted.points, grid.points)
+    assert converted.compute_cell_sizes()['Volume'].min() >= 0
+    assert np.isclose(converted.volume, 8.0)
+
+
 _FLAT_DIRECTIONS = {
     'plain': np.eye(3),
     'mirrored_in_plane': np.diag([-1.0, 1.0, 1.0]),

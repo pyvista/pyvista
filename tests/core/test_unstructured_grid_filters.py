@@ -264,6 +264,19 @@ def test_convert_axis_aligned_cells_valid_off_axis(dimensions, transform, conver
     assert np.isclose(getattr(converted, size), getattr(image, size))
 
 
+@pytest.mark.parametrize('mirrored_first', [True, False])
+def test_convert_axis_aligned_cells_mixed_handedness(mirrored_first):
+    voxels = pv.ImageData(dimensions=(2, 3, 4)).cast_to_unstructured_grid()
+    with pytest.warns(pv.InvalidMeshWarning, match='convert_axis_aligned_cells'):
+        mirrored = voxels.reflect((1, 2, 3))
+    parts = [mirrored, voxels] if mirrored_first else [voxels, mirrored]
+    grid = pv.merge(parts, merge_points=False)
+
+    converted = grid.convert_axis_aligned_cells()
+    converted.validate_mesh(action='error')
+    assert (converted.compute_cell_sizes()['Volume'] > 0).all()
+
+
 def test_convert_axis_aligned_cells_mirrored_off_axis_image():
     image = pv.ImageData(dimensions=(2, 3, 4), spacing=(1, 2, 3))
     image.direction_matrix = pv.Transform().rotate_z(30).matrix[:3, :3] @ np.diag([1, -1, 1])
