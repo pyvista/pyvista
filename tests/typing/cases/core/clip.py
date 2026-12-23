@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Never
+
 from type_assert import assert_types
 
 import pyvista as pv
@@ -53,6 +55,9 @@ assert_types(multiblock().clip(return_clipped=a_flag()), pv.MultiBlock | tuple[p
 assert_types(poly().clip(inplace=True), pv.PolyData)
 assert_types(pointset().clip(inplace=True), pv.PointSet)
 assert_types(unstructured().clip(inplace=True), pv.UnstructuredGrid)
+assert_types(image().clip(inplace=True), Never)
+assert_types(explicit_structured().clip(inplace=True), Never)
+assert_types(multiblock().clip(inplace=True), Never)
 
 # A declared block type follows the filter through
 assert_types(multiblock_poly().clip(), pv.MultiBlock[pv.PolyData])
