@@ -1375,6 +1375,62 @@ def test_glyph_orient_and_scale():
     assert glyph4.bounds.x_max == geom.bounds.x_max
 
 
+@pytest.mark.parametrize('tolerance', [None, 0.0])
+@pytest.mark.parametrize('orient', [False, True])
+@pytest.mark.parametrize('association', ['point', 'cell'])
+def test_glyph_scale_by_vector_without_orient(association, orient, tolerance):
+    grid = pv.ImageData(dimensions=(2, 2, 2))
+    geom = pv.Line()
+    n_values = grid.n_points if association == 'point' else grid.n_cells
+    data = getattr(grid, f'{association}_data')
+    data['z_axis'] = np.tile([0.0, 0.0, 10.0], (n_values, 1))
+    if orient:
+        # A second vector array makes the default orient ambiguous and unused
+        data['y_axis'] = np.tile([0.0, 3.0, 0.0], (n_values, 1))
+    grid.set_active_vectors(None)
+
+    if orient:
+        with pytest.warns(UserWarning, match='Multiple vector-like'):
+            glyph = grid.glyph(geom=geom, orient=True, scale='z_axis', tolerance=tolerance)
+    else:
+        glyph = grid.glyph(geom=geom, orient=False, scale='z_axis', tolerance=tolerance)
+    centers = grid.points if association == 'point' else grid.cell_centers().points
+    assert np.isclose(glyph.bounds.x_min, centers[:, 0].min() + geom.bounds.x_min * 10.0)
+    assert np.isclose(glyph.bounds.x_max, centers[:, 0].max() + geom.bounds.x_max * 10.0)
+
+
+@pytest.mark.parametrize('n_components', [2, 4])
+def test_glyph_scale_ignores_non_vector_array(n_components):
+    grid = pv.ImageData(dimensions=(2, 2, 2))
+    geom = pv.Line()
+    grid.point_data['data'] = np.full((grid.n_points, n_components), 10.0)
+
+    glyph = grid.glyph(geom=geom, orient=False, scale='data')
+    assert glyph.bounds == grid.glyph(geom=geom, orient=False, scale=False).bounds
+
+
+@pytest.mark.parametrize('association', ['point', 'cell'])
+def test_glyph_does_not_modify_input_active_arrays(association):
+    grid = pv.ImageData(dimensions=(3, 3, 3))
+    n_values = grid.n_points if association == 'point' else grid.n_cells
+    data = getattr(grid, f'{association}_data')
+    data['scale'] = np.arange(n_values, dtype=float)
+    data['orient'] = np.ones((n_values, 3))
+    grid.set_active_scalars(None)
+    grid.set_active_vectors(None)
+
+    by_name = grid.glyph(scale='scale', orient='orient')
+    assert grid.active_scalars_name is None
+    assert grid.active_vectors_name is None
+    assert by_name.active_scalars_name == 'scale'
+
+    del data['scale']
+    grid.set_active_vectors(None)
+    grid.glyph()
+    assert grid.active_scalars_name is None
+    assert grid.active_vectors_name is None
+
+
 @pytest.mark.parametrize('color_mode', ['scale', 'scalar', 'vector'])
 def test_glyph_color_mode(sphere, color_mode):
     # define vector data

@@ -2279,7 +2279,8 @@ class DataSetFilters(DataObjectFilters):
         >>> pl.show()
 
         """
-        dataset = self
+        # Set active scalars and vectors on a shallow copy to leave the input unchanged
+        dataset = self.copy(deep=False)
 
         # Make glyphing geometry if necessary
         if geom is None:
@@ -2334,7 +2335,7 @@ class DataSetFilters(DataObjectFilters):
             do_scale = True
         elif scale:
             try:
-                set_default_active_scalars(self)
+                set_default_active_scalars(dataset)
             except MissingDataError:
                 warn_external(
                     'No data to use for scale. scale will be set to False.'
@@ -2350,9 +2351,11 @@ class DataSetFilters(DataObjectFilters):
         else:
             do_scale = False
 
+        scale_by_vector = False
         if do_scale:
             if dataset.active_scalars is not None:
                 if dataset.active_scalars.ndim > 1:
+                    scale_by_vector = dataset.active_scalars.shape[1] == 3
                     alg.SetScaleModeToScaleByVector()
                 else:
                     alg.SetScaleModeToScaleByScalar()
@@ -2380,6 +2383,10 @@ class DataSetFilters(DataObjectFilters):
                     f'{err}\nIt is unclear which one to use. orient will be set to False.'
                 )
                 orient = False
+
+        if scale_by_vector and not orient:
+            # This mode scales by the active vectors, not the active scalars
+            dataset.set_active_vectors(dataset.active_scalars_name)
 
         if (
             scale
@@ -2419,7 +2426,7 @@ class DataSetFilters(DataObjectFilters):
         if set_actives_on_source_data:
             if scale:
                 source_data.set_active_scalars(dataset.active_scalars_name, preference='point')
-            if orient:
+            if orient or scale_by_vector:
                 source_data.set_active_vectors(dataset.active_vectors_name, preference='point')
 
         if color_mode == 'scale':
