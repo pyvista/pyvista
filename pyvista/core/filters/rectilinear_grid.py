@@ -24,7 +24,7 @@ if TYPE_CHECKING:
 def _validate_mixed(
     *, mixed: str | Sequence[int] | NDArray[np.integer] | bool, n_cells: int
 ) -> str | NDArray[np.integer] | bool:
-    """Return ``mixed`` as given if it is a name or bool, else as one value per cell."""
+    """Return ``mixed`` as given if it is a name or a flag, else as an array of values per cell."""
     _validation.check_instance(mixed, (str, bool, np.ndarray, Sequence), name='mixed')
     if isinstance(mixed, (str, bool)):
         return mixed
