@@ -1942,7 +1942,7 @@ class DataSetFilters(DataObjectFilters):
         >>> out.plot(color='lightblue', smooth_shading=True)
 
         Contour multi-component scalars. Use the point coordinates as the scalars,
-        so the components are the x, y and z coordinates.
+        so the components are the x, y, and z coordinates.
 
         >>> mesh = pv.ImageData(dimensions=(4, 4, 4))
         >>> mesh['coordinates'] = mesh.points
