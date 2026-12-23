@@ -1856,7 +1856,8 @@ class DataSetFilters(DataObjectFilters):
 
             .. versionchanged:: 0.50
                 The first component of multi-component scalars is contoured for
-                all mesh types and methods.
+                all mesh types and methods. With an integer ``isosurfaces``, the
+                default range is that of the first component.
 
         compute_normals : bool, default: False
             Compute normals for the dataset.
@@ -1870,7 +1871,8 @@ class DataSetFilters(DataObjectFilters):
         rng : VectorLikeFloat, optional
             If an integer number of isosurfaces is specified, this is
             the range over which to generate contours. Default is the
-            scalars array's full data range.
+            full data range of the contoured scalars, which is the first
+            component for multi-component scalars.
 
         preference : str, default: "point"
             When ``scalars`` is specified, this is the preferred array
@@ -1993,7 +1995,11 @@ class DataSetFilters(DataObjectFilters):
                 input_mesh = self.copy(deep=False)
                 input_mesh.copy_meta_from(self, deep=True)
             scalars_name = f'{scalars_name}_0'
-            input_mesh.point_data[scalars_name] = array[:, 0]
+            component = array[:, 0]
+            # A bool component is added as uint8 so its name is not registered as bool
+            input_mesh.point_data[scalars_name] = (
+                component.view(np.uint8) if component.dtype == np.bool_ else component
+            )
         alg.SetInputDataObject(input_mesh)
         alg.SetInputArrayToProcess(
             0,
@@ -2006,7 +2012,9 @@ class DataSetFilters(DataObjectFilters):
         if isinstance(isosurfaces, int):
             # generate values
             if rng is None:
-                rng_: list[float] = list(input_mesh.get_data_range(scalars_name))
+                rng_: list[float] = list(
+                    input_mesh.get_data_range(scalars_name, preference='point')
+                )
             else:
                 rng_ = list(_validation.validate_data_range(rng, name='rng'))
             alg.GenerateValues(isosurfaces, rng_)

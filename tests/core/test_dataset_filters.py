@@ -1120,6 +1120,39 @@ def test_contour_multi_component(cast, method, scalars):
     assert mesh.array_names == ['vectors']
 
 
+@pytest.mark.parametrize('method', ['contour', 'marching_cubes', 'flying_edges'])
+def test_contour_multi_component_default_rng(method):
+    mesh = pv.ImageData(dimensions=(6, 7, 8))
+    vectors = np.empty((mesh.n_points, 3))
+    vectors[:, 0] = np.linalg.norm(mesh.points - mesh.center, axis=1)
+    vectors[:, 1] = np.linspace(100.0, 200.0, mesh.n_points)
+    vectors[:, 2] = -50.0
+    mesh.point_data['vectors'] = vectors
+    mesh.cell_data['vectors_0'] = np.full(mesh.n_cells, 1000.0)
+
+    single = pv.ImageData(dimensions=(6, 7, 8))
+    single.point_data['vectors_0'] = vectors[:, 0]
+    expected = single.contour(5, method=method)
+
+    contours = mesh.contour(5, scalars='vectors', method=method)
+    assert contours.n_points > 0
+    assert np.allclose(contours.points, expected.points)
+    assert np.array_equal(contours.faces, expected.faces)
+    assert np.allclose(contours.point_data['vectors_0'], expected.point_data['vectors_0'])
+
+
+@pytest.mark.parametrize('method', ['contour', 'marching_cubes', 'flying_edges'])
+def test_contour_multi_component_bool(method):
+    mesh = pv.ImageData(dimensions=(6, 7, 8))
+    mask = mesh.points[:, 0] > 2
+    mesh.point_data['mask'] = np.column_stack([mask, ~mask, mask])
+
+    contours = mesh.contour([0.5], scalars='mask', method=method)
+    assert contours.n_points > 0
+    assert contours['mask_0'].shape == (contours.n_points,)
+    assert mesh.point_data['mask'].dtype == bool
+
+
 def test_texture_map_to_plane(airplane):
     dataset = airplane
     # Automatically decide plane
