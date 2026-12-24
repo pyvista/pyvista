@@ -229,6 +229,31 @@ def test_clip_scalar_no_active(sphere):
     assert clp.n_points < sphere.n_points
 
 
+@pytest.mark.parametrize('active', [True, False])
+@pytest.mark.parametrize('strips', [True, False])
+def test_clip_scalar_cell_scalars_raises(active, strips):
+    mesh = pv.Sphere().strip() if strips else pv.ImageData(dimensions=(5, 5, 5))
+    mesh.point_data['point'] = mesh.points[:, 2]
+    mesh.cell_data['cell'] = mesh.cell_centers().points[:, 0]
+    mesh.set_active_scalars('cell' if active else 'point')
+
+    match = 'Dataset can only be clipped by a point data array'
+    with pytest.raises(TypeError, match=match):
+        mesh.clip_scalar(scalars=None if active else 'cell', value=0.0)
+
+
+def test_clip_scalar_same_name_point_and_cell():
+    mesh = pv.ImageData(dimensions=(5, 5, 5))
+    mesh.point_data['other'] = mesh.points[:, 2]
+    mesh.point_data['data'] = mesh.points[:, 0]
+    mesh.cell_data['data'] = mesh.cell_centers().points[:, 1]
+    mesh.set_active_scalars('other')
+
+    clipped = mesh.clip_scalar(scalars='data', value=2.0)
+    assert clipped.bounds == (0.0, 2.0, 0.0, 4.0, 0.0, 4.0)
+    assert mesh.active_scalars_name == 'other'
+
+
 def test_clip_scalar_ranges_imagedata():
     mesh = pv.Wavelet()
     vol = mesh.clip_scalar(

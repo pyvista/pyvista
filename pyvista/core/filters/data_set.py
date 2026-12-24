@@ -755,7 +755,7 @@ class DataSetFilters(DataObjectFilters):
         Parameters
         ----------
         scalars : str, optional
-            Name of scalars to clip on. Defaults to currently active scalars.
+            Name of the point scalars to clip on. Defaults to currently active scalars.
 
         invert : bool, default: True
             Flag on whether to flip/invert the clip. When ``True``,
@@ -849,9 +849,15 @@ class DataSetFilters(DataObjectFilters):
         # Activate the scalars on a shallow copy so the input's active scalars are untouched
         source = _clip_input(self).copy(deep=False)
         if scalars is None:
-            set_default_active_scalars(source)
+            field = set_default_active_scalars(source).association
         else:
-            source.set_active_scalars(scalars)
+            field = source.set_active_scalars(scalars, preference='point')[0]
+        if field != FieldAssociation.POINT:
+            msg = (
+                'Dataset can only be clipped by a point data array. '
+                'Use `cell_data_to_point_data` to convert cell data to point data.'
+            )
+            raise TypeError(msg)
         alg.SetInputDataObject(source)
 
         alg.SetInsideOut(invert)  # invert the clip if needed
