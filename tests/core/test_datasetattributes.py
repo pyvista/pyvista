@@ -371,6 +371,17 @@ def test_bool_array_integrate_data_output():
         assert np.allclose(array, [mesh.area])
 
 
+def test_bool_array_name_reused_by_int8_array():
+    mesh = pv.Plane(i_resolution=2, j_resolution=2)
+    mesh.point_data['mask'] = np.ones(mesh.n_points, dtype=bool)
+    replacement = pv.convert_array(np.arange(mesh.n_points, dtype=np.int8), name='mask')
+    mesh.point_data.VTKObject.AddArray(replacement)
+
+    array = mesh.point_data['mask']
+    assert array.dtype == np.int8
+    assert np.array_equal(array, np.arange(mesh.n_points))
+
+
 def test_add_should_not_add_none_array(hexbeam_point_attributes):
     with pytest.raises(TypeError):
         hexbeam_point_attributes.set_array(None, 'sample_array')
