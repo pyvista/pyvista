@@ -2570,7 +2570,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
         Intersect a line with a 3D cell. Here we create a single
         :attr:`~pyvista.CellType.HEXAHEDRON` from :class:`~pyvista.ImageData`.
 
-        >>> mesh = pv.ImageData(dimensions=(2, 2, 2)).to_hexahedra()
+        >>> mesh = pv.ImageData(dimensions=(2, 2, 2)).convert_axis_aligned_cells()
 
         Intersecting the cell returns a single intersection point where the line first "hits" the
         cell.

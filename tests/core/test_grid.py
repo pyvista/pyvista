@@ -17,6 +17,7 @@ import pyvista as pv
 from pyvista import CellType
 from pyvista import _vtk
 from pyvista import examples
+from pyvista._version import _is_deprecation_due
 from pyvista.core._vtk_utilities import _SUPPORTS_FIXED_SIZE_STORAGE
 from pyvista.core.errors import AmbiguousDataError
 from pyvista.core.errors import CellSizeError
@@ -1625,6 +1626,7 @@ def test_cast_grid_scalars_and_cell_type(as_rectilinear):
     assert structured3d.cast_to_unstructured_grid() != unstructured3d
 
 
+@pytest.mark.filterwarnings('ignore:.*is deprecated:pyvista.PyVistaDeprecationWarning')
 @pytest.mark.parametrize('as_rectilinear', [True, False])
 def test_to_hexahedra(uniform, rectilinear, as_rectilinear):
     grid = rectilinear if as_rectilinear else uniform
@@ -1650,6 +1652,7 @@ def test_to_hexahedra(uniform, rectilinear, as_rectilinear):
         pv.ImageData(dimensions=(3, 1, 1)).to_hexahedra()
 
 
+@pytest.mark.filterwarnings('ignore:.*is deprecated:pyvista.PyVistaDeprecationWarning')
 @pytest.mark.parametrize('as_rectilinear', [True, False])
 def test_to_quads(as_rectilinear):
     # Build a 2D ImageData directly. The shared ``image`` fixture goes
@@ -1679,6 +1682,26 @@ def test_to_quads(as_rectilinear):
     match = 'Input must be 2-dimensional. Got 1-dimensional input instead.'
     with pytest.raises(ValueError, match=match):
         pv.ImageData(dimensions=(3, 1, 1)).to_quads()
+
+
+@pytest.mark.parametrize(
+    ('dimensions', 'method'), [((2, 2, 2), 'to_hexahedra'), ((2, 2, 1), 'to_quads')]
+)
+@pytest.mark.parametrize('grid_type', [pv.ImageData, pv.RectilinearGrid])
+def test_to_hexahedra_to_quads_deprecated(grid_type, dimensions, method):
+    grid = pv.ImageData(dimensions=dimensions)
+    if grid_type is pv.RectilinearGrid:
+        grid = grid.cast_to_rectilinear_grid()
+    match = f'`{method}` is deprecated. Use `convert_axis_aligned_cells` instead.'
+    with pytest.warns(pv.PyVistaDeprecationWarning, match=re.escape(match)):
+        converted = getattr(grid, method)()
+    assert converted == grid.convert_axis_aligned_cells()
+    if _is_deprecation_due((0, 53)):  # pragma: no cover
+        msg = 'Convert this deprecation warning into an error.'
+        raise RuntimeError(msg)
+    if _is_deprecation_due((0, 54)):  # pragma: no cover
+        msg = 'Remove `Grid.to_hexahedra` and `Grid.to_quads`.'
+        raise RuntimeError(msg)
 
 
 def test_create_image_data_from_specs():
@@ -1948,6 +1971,7 @@ def _ids_by_position(positions, ids):
     return ids[np.lexsort(np.round(positions, 6).T)]
 
 
+@pytest.mark.filterwarnings('ignore:.*is deprecated:pyvista.PyVistaDeprecationWarning')
 @pytest.mark.parametrize('left_handed', [_left_handed_image, _left_handed_rectilinear_grid])
 def test_left_handed_grid_to_hexahedra(left_handed):
     grid = left_handed()
@@ -2125,9 +2149,9 @@ def _active_names(mesh):
         (lambda: pv.ImageData(dimensions=(3, 4, 5)), 'cast_to_structured_grid'),
         (lambda: pv.ImageData(dimensions=(3, 4, 5)), 'cast_to_rectilinear_grid'),
         (lambda: pv.ImageData(dimensions=(3, 4, 5)), 'cast_to_unstructured_grid'),
-        (lambda: pv.ImageData(dimensions=(3, 4, 5)), 'to_hexahedra'),
+        (lambda: pv.ImageData(dimensions=(3, 4, 5)), 'convert_axis_aligned_cells'),
         (lambda: pv.ImageData(dimensions=(3, 4, 5)), 'to_tetrahedra'),
-        (lambda: pv.ImageData(dimensions=(3, 4, 1)), 'to_quads'),
+        (lambda: pv.ImageData(dimensions=(3, 4, 1)), 'convert_axis_aligned_cells'),
         (lambda: pv.RectilinearGrid(range(3), range(4), range(5)), 'cast_to_structured_grid'),
         (lambda: pv.RectilinearGrid(range(3), range(4), range(5)), 'to_tetrahedra'),
         (lambda: pv.PointSet(np.eye(3)), 'cast_to_polydata'),

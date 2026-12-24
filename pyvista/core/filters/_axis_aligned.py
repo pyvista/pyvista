@@ -123,8 +123,6 @@ def convert_axis_aligned_cells(  # noqa: D417  # numpydoc ignore=PR01
 
     See Also
     --------
-    pyvista.Grid.to_hexahedra
-    pyvista.Grid.to_quads
     pyvista.DataSet.cast_to_unstructured_grid
     pyvista.UnstructuredGrid.linear_copy
 
