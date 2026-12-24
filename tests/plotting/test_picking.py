@@ -8,6 +8,7 @@ import pytest
 
 import pyvista as pv
 from pyvista import _vtk
+from pyvista.core.errors import DeprecationError
 from pyvista.plotting.errors import PyVistaPickingError
 from pyvista.plotting.picking import PICKED_REPRESENTATION_NAMES
 from pyvista.plotting.picking import PointPickingElementHandler
@@ -442,6 +443,12 @@ def test_point_picking(left_clicking):
 
 
 @pytest.mark.skip_windows
+def test_point_picking_use_mesh_raises():
+    pl = pv.Plotter()
+    with pytest.raises(DeprecationError, match='`use_mesh` is deprecated'):
+        pl.enable_point_picking(use_mesh=True)
+
+
 @pytest.mark.parametrize('pickable_window', [False, True])
 def test_point_picking_window(pickable_window):
     class Tracker:

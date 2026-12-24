@@ -4841,8 +4841,8 @@ class DataObjectFilters:
         ----------
         use_all_points : bool, optional
             .. deprecated:: 0.47.0
-               Parameter ``use_all_points`` is deprecated since VTK < 9.2 is no
-               longer supported. This parameter has no effect and is always ``True``.
+               Parameter ``use_all_points`` is deprecated and no longer supported.
+               All points are always used.
 
         clear_data : bool, default: False
             Clear any point, cell, or field data. This is useful

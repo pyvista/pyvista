@@ -1983,7 +1983,7 @@ class PolyDataFilters(DataSetFilters):
 
         attribute_error : bool, optional
             .. deprecated:: 0.45.0
-               Use ``enable_all_attribute_error`` instead.
+               Use ``enable_all_attribute_error=True`` and ``normals=False`` instead.
 
         scalars : bool, default: False
             This flags control specifically if the **scalar** attributes
@@ -2091,7 +2091,7 @@ class PolyDataFilters(DataSetFilters):
         if attribute_error:
             msg = (
                 '`attribute_error=True` is deprecated and no longer supported. '
-                'Use `enable_all_attribute_error` instead.'
+                'Use `enable_all_attribute_error=True, normals=False` instead.'
             )
             raise DeprecationError(msg)
         if pv.version_info >= (0, 51):  # pragma: no cover

@@ -23,6 +23,7 @@ import numpy as np
 import pyvista as pv
 from pyvista import _vtk
 from pyvista._warn_external import warn_external
+from pyvista.core.errors import DeprecationError
 from pyvista.core.utilities.misc import _NoNewAttrMixin
 from pyvista.core.utilities.misc import try_callback
 
@@ -647,6 +648,13 @@ class PickingComponent(_NoNewAttrMixin):
 
         """
         self._validate_picker_not_in_use()
+        # Deprecated on v0.40.0, error on v0.50.0, remove on v0.51.0
+        if 'use_mesh' in kwargs:
+            msg = '`use_mesh` is deprecated and no longer supported. Use `use_picker` instead.'
+            raise DeprecationError(msg)
+        if pv.version_info >= (0, 51):  # pragma: no cover
+            msg = 'Remove the `use_mesh` check.'
+            raise RuntimeError(msg)
         self_ = weakref.ref(self)
 
         def _end_pick_event(picker: _vtk.vtkAbstractPicker, _event: str) -> None:
