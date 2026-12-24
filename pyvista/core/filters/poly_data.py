@@ -4849,8 +4849,8 @@ class PolyDataFilters(DataSetFilters):
             Number of contours.
 
         rng : VectorLikeFloat, optional
-            Range of the scalars. Optional and defaults to the minimum and
-            maximum of the active scalars of ``scalars``.
+            Range of the scalars. Defaults to the minimum and maximum of the
+            ``component`` of ``scalars``.
 
         scalars : str, optional
             The name of the scalar array to use for contouring. If ``None``,
@@ -4957,7 +4957,7 @@ class PolyDataFilters(DataSetFilters):
             raise ValueError(msg)
 
         if rng is None:
-            rng = input_mesh.get_data_range(input_mesh.active_scalars)
+            rng = input_mesh.get_data_range(arr if arr.ndim == 1 else arr[:, component])
 
         alg = _vtk.vtkBandedPolyDataContourFilter()
         alg.SetInputArrayToProcess(
