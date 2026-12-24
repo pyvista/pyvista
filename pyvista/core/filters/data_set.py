@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 from typing import Any
 from typing import Literal
 from typing import NamedTuple
+from typing import Never
 from typing import NoReturn
 from typing import TypeVar
 from typing import cast
@@ -729,7 +730,7 @@ class DataSetFilters(DataObjectFilters):
     @overload  # UnstructuredGrid, both not known
     def clip_scalar(self: UnstructuredGrid, *, scalars: str | None = ..., invert: bool = ..., value: float | VectorLikeFloat = ..., inplace: bool = ..., progress_bar: bool = ..., both: bool = ...) -> UnstructuredGrid | tuple[UnstructuredGrid, UnstructuredGrid]: ...  # type: ignore[misc]
     @overload  # a structured dataset in place, which raises
-    def clip_scalar(self: _StructuredDataSet, *, scalars: str | None = ..., invert: bool = ..., value: float | VectorLikeFloat = ..., inplace: Literal[True], progress_bar: bool = ..., both: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    def clip_scalar(self: _StructuredDataSet, *, scalars: str | None = ..., invert: bool = ..., value: float | VectorLikeFloat = ..., inplace: Literal[True], progress_bar: bool = ..., both: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # DataSet, both=False
     def clip_scalar(self: DataSet, *, scalars: str | None = ..., invert: bool = ..., value: float | VectorLikeFloat = ..., inplace: Literal[False] = ..., progress_bar: bool = ..., both: Literal[False] = ...) -> UnstructuredGrid: ...  # type: ignore[misc]
     @overload  # DataSet, both=True
@@ -3064,7 +3065,7 @@ class DataSetFilters(DataObjectFilters):
     # fmt: off
     # ruff: disable[E501]
     @overload  # ImageData or RectilinearGrid in place, which raises
-    def warp_by_scalar(self: ImageData | RectilinearGrid, scalars: str | None = ..., *, factor: float = ..., normal: VectorLikeFloat | None = ..., inplace: Literal[True], progress_bar: bool = ..., **kwargs) -> NoReturn: ...  # type: ignore[misc]
+    def warp_by_scalar(self: ImageData | RectilinearGrid, scalars: str | None = ..., *, factor: float = ..., normal: VectorLikeFloat | None = ..., inplace: Literal[True], progress_bar: bool = ..., **kwargs) -> Never: ...  # type: ignore[misc]
     @overload  # ImageData or RectilinearGrid
     def warp_by_scalar(self: ImageData | RectilinearGrid, scalars: str | None = ..., *, factor: float = ..., normal: VectorLikeFloat | None = ..., inplace: bool = ..., progress_bar: bool = ..., **kwargs) -> StructuredGrid: ...  # type: ignore[misc]
     @overload  # every other dataset
@@ -3193,7 +3194,7 @@ class DataSetFilters(DataObjectFilters):
     # fmt: off
     # ruff: disable[E501]
     @overload  # ImageData or RectilinearGrid in place, which raises
-    def warp_by_vector(self: ImageData | RectilinearGrid, vectors: str | None = ..., *, factor: float = ..., inplace: Literal[True], progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    def warp_by_vector(self: ImageData | RectilinearGrid, vectors: str | None = ..., *, factor: float = ..., inplace: Literal[True], progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # ImageData or RectilinearGrid
     def warp_by_vector(self: ImageData | RectilinearGrid, vectors: str | None = ..., *, factor: float = ..., inplace: bool = ..., progress_bar: bool = ...) -> StructuredGrid: ...  # type: ignore[misc]
     @overload  # every other dataset
@@ -5348,7 +5349,7 @@ class DataSetFilters(DataObjectFilters):
     @overload  # PolyData
     def remove_cells(self: PolyData, ind: int | VectorLikeInt | VectorLikeBool, *, inplace: bool = ..., invert: bool = ..., pass_point_ids: bool = ..., pass_cell_ids: bool = ..., progress_bar: bool = ...) -> PolyData: ...  # type: ignore[misc, overload-overlap]
     @overload  # a structured dataset in place, which raises
-    def remove_cells(self: _StructuredDataSet, ind: int | VectorLikeInt | VectorLikeBool, *, inplace: Literal[True], invert: bool = ..., pass_point_ids: bool = ..., pass_cell_ids: bool = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    def remove_cells(self: _StructuredDataSet, ind: int | VectorLikeInt | VectorLikeBool, *, inplace: Literal[True], invert: bool = ..., pass_point_ids: bool = ..., pass_cell_ids: bool = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # DataSet
     def remove_cells(self: DataSet, ind: int | VectorLikeInt | VectorLikeBool, *, inplace: bool = ..., invert: bool = ..., pass_point_ids: bool = ..., pass_cell_ids: bool = ..., progress_bar: bool = ...) -> UnstructuredGrid: ...  # type: ignore[misc]
     # ruff: enable[E501]
@@ -5458,7 +5459,7 @@ class DataSetFilters(DataObjectFilters):
     @overload  # PointSet
     def remove_points(self: PointSet, ind: int | VectorLikeInt | VectorLikeBool, mode: Literal['any', 'all'] = ..., *, invert: bool = ..., pass_point_ids: bool = ..., pass_cell_ids: bool = ..., inplace: bool = ..., progress_bar: bool = ...) -> PointSet: ...  # type: ignore[misc, overload-overlap]
     @overload  # a structured dataset in place, which raises
-    def remove_points(self: _StructuredDataSet, ind: int | VectorLikeInt | VectorLikeBool, mode: Literal['any', 'all'] = ..., *, invert: bool = ..., pass_point_ids: bool = ..., pass_cell_ids: bool = ..., inplace: Literal[True], progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    def remove_points(self: _StructuredDataSet, ind: int | VectorLikeInt | VectorLikeBool, mode: Literal['any', 'all'] = ..., *, invert: bool = ..., pass_point_ids: bool = ..., pass_cell_ids: bool = ..., inplace: Literal[True], progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # DataSet
     def remove_points(self: DataSet, ind: int | VectorLikeInt | VectorLikeBool, mode: Literal['any', 'all'] = ..., *, invert: bool = ..., pass_point_ids: bool = ..., pass_cell_ids: bool = ..., inplace: bool = ..., progress_bar: bool = ...) -> UnstructuredGrid: ...  # type: ignore[misc]
     # ruff: enable[E501]
@@ -6594,7 +6595,7 @@ class DataSetFilters(DataObjectFilters):
     @overload  # PointSet
     def merge_points(self: PointSet, *, tolerance: float = ..., inplace: bool = ..., progress_bar: bool = ...) -> PointSet: ...  # type: ignore[misc, overload-overlap]
     @overload  # a structured dataset in place, which raises
-    def merge_points(self: _StructuredDataSet, *, tolerance: float = ..., inplace: Literal[True], progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    def merge_points(self: _StructuredDataSet, *, tolerance: float = ..., inplace: Literal[True], progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # DataSet
     def merge_points(self: DataSet, *, tolerance: float = ..., inplace: bool = ..., progress_bar: bool = ...) -> UnstructuredGrid: ...  # type: ignore[misc]
     # ruff: enable[E501]
@@ -6669,7 +6670,7 @@ class DataSetFilters(DataObjectFilters):
     @overload  # PointSet with anything else
     def merge(self: PointSet, grid: DataSet | _vtk.vtkDataSet | Sequence[DataSet | _vtk.vtkDataSet] | None = ..., *, merge_points: bool = ..., tolerance: float = ..., inplace: bool = ..., main_has_priority: bool | None = ..., progress_bar: bool = ...) -> UnstructuredGrid: ...  # type: ignore[misc]
     @overload  # a structured dataset in place, which raises
-    def merge(self: _StructuredDataSet, grid: DataSet | _vtk.vtkDataSet | MultiBlock[Any] | Sequence[DataSet | _vtk.vtkDataSet] | None = ..., *, merge_points: bool = ..., tolerance: float = ..., inplace: Literal[True], main_has_priority: bool | None = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    def merge(self: _StructuredDataSet, grid: DataSet | _vtk.vtkDataSet | MultiBlock[Any] | Sequence[DataSet | _vtk.vtkDataSet] | None = ..., *, merge_points: bool = ..., tolerance: float = ..., inplace: Literal[True], main_has_priority: bool | None = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # DataSet
     def merge(self: DataSet, grid: DataSet | _vtk.vtkDataSet | MultiBlock[Any] | Sequence[DataSet | _vtk.vtkDataSet] | None = ..., *, merge_points: bool = ..., tolerance: float = ..., inplace: bool = ..., main_has_priority: bool | None = ..., progress_bar: bool = ...) -> UnstructuredGrid: ...  # type: ignore[misc]
     # ruff: enable[E501]

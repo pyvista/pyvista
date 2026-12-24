@@ -20,6 +20,7 @@ from typing import Any
 from typing import Generic
 from typing import Literal
 from typing import NamedTuple
+from typing import Never
 from typing import NoReturn
 from typing import TypeVar
 from typing import cast
@@ -3554,7 +3555,7 @@ class DataObjectFilters:
     @overload  # MultiBlock
     def clip(self: MultiBlock[Any], normal: VectorLikeFloat | _NormalsLiteral | None = ..., *, origin: VectorLikeFloat | None = ..., invert: bool = ..., value: float = ..., inplace: Literal[False] = ..., return_clipped: bool = ..., progress_bar: bool = ..., crinkle: bool = ..., plane: PolyData | None = ...) -> MultiBlock | tuple[MultiBlock, MultiBlock]: ...  # type: ignore[misc]
     @overload  # a structured dataset or MultiBlock in place, which raises
-    def clip(self: _StructuredDataSet | MultiBlock[Any], normal: VectorLikeFloat | _NormalsLiteral | None = ..., *, origin: VectorLikeFloat | None = ..., invert: bool = ..., value: float = ..., inplace: Literal[True], return_clipped: bool = ..., progress_bar: bool = ..., crinkle: bool = ..., plane: PolyData | None = ...) -> NoReturn: ...  # type: ignore[misc]
+    def clip(self: _StructuredDataSet | MultiBlock[Any], normal: VectorLikeFloat | _NormalsLiteral | None = ..., *, origin: VectorLikeFloat | None = ..., invert: bool = ..., value: float = ..., inplace: Literal[True], return_clipped: bool = ..., progress_bar: bool = ..., crinkle: bool = ..., plane: PolyData | None = ...) -> Never: ...  # type: ignore[misc]
     @overload  # DataSet, return_clipped=False
     def clip(self: DataSet, normal: VectorLikeFloat | _NormalsLiteral | None = ..., *, origin: VectorLikeFloat | None = ..., invert: bool = ..., value: float = ..., inplace: Literal[False] = ..., return_clipped: Literal[False] = ..., progress_bar: bool = ..., crinkle: bool = ..., plane: PolyData | None = ...) -> UnstructuredGrid: ...  # type: ignore[misc]
     @overload  # DataSet, return_clipped=True
@@ -5886,7 +5887,7 @@ class DataObjectFilters:
     @overload  # PointSet, which raises
     def triangulate(self: PointSet, *, inplace: bool = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
     @overload  # a structured dataset in place, which raises
-    def triangulate(self: _StructuredDataSet, *, inplace: Literal[True], progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    def triangulate(self: _StructuredDataSet, *, inplace: Literal[True], progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # DataSet
     def triangulate(self: DataSet, *, inplace: bool = ..., progress_bar: bool = ...) -> UnstructuredGrid: ...  # type: ignore[misc]
     # ruff: enable[E501]
