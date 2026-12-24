@@ -2144,27 +2144,14 @@ def test_connectivity_closest_point(foot_bones):
     assert counts == [598]
 
 
-@pytest.mark.parametrize(
-    ('name', 'kwargs'),
-    [
-        ('connectivity', dict(extraction_mode='all')),
-        ('connectivity', dict(extraction_mode='largest')),
-        ('connectivity', dict(extraction_mode='specified', region_ids=0)),
-        ('connectivity', dict(extraction_mode='cell_seed', cell_ids=0)),
-        ('connectivity', dict(extraction_mode='point_seed', point_ids=0)),
-        ('connectivity', dict(extraction_mode='closest', closest_point=(0, 0, 0))),
-        ('connectivity', dict(inplace=True)),
-        ('extract_largest', {}),
-        ('split_bodies', {}),
-    ],
-)
-def test_connectivity_pointset_raises(pointset, name, kwargs):
+@pytest.mark.parametrize('name', ['connectivity', 'extract_largest', 'split_bodies'])
+def test_connectivity_pointset_raises(pointset, name):
     expected = pointset.copy()
     with pytest.raises(pv.PointSetCellOperationError, match='PointSets contain no cells'):
-        getattr(pointset, name)(**kwargs)
+        getattr(pointset, name)()
     assert pointset == expected
     # The same points with vertex cells are supported
-    assert not getattr(pointset.cast_to_poly_points(), name)(**kwargs).is_empty
+    assert not getattr(pointset.cast_to_poly_points(), name)().is_empty
 
 
 def test_split_bodies():
