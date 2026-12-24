@@ -1,4 +1,4 @@
-"""Voxels and pixels, which are only valid with their edges along the axes."""
+"""Filter methods relating to axis-aligned VOXEL and PIXEL cells."""
 
 from __future__ import annotations
 
