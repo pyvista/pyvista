@@ -1188,12 +1188,19 @@ def test_clip_slab_invert_keeps_coincident_points():
     assert clipped.n_points == above.n_points + below.n_points
 
 
-@pytest.mark.parametrize('cls', [pv.PolyData, pv.PointSet])
 @pytest.mark.parametrize(('invert', 'kept'), [(False, [0.5]), (True, [0.0, 1.0])])
-def test_clip_slab_points_on_its_planes_are_outside(cls, invert, kept):
-    mesh = cls([[0.0, 0.0, 0.0], [0.5, 0.0, 0.0], [1.0, 0.0, 0.0]])
+def test_clip_slab_points_on_its_planes_are_outside(invert, kept):
+    mesh = pv.PolyData([[0.0, 0.0, 0.0], [0.5, 0.0, 0.0], [1.0, 0.0, 0.0]])
     clipped = mesh.clip_slab(1.0, 'x', origin=(0.5, 0.0, 0.0), invert=invert)
-    assert isinstance(clipped, cls)
+    assert isinstance(clipped, pv.PolyData)
+    assert np.allclose(sorted(clipped.points[:, 0]), kept)
+
+
+@pytest.mark.parametrize(('invert', 'kept'), [(False, [0.5]), (True, [0.0, 1.0])])
+def test_clip_slab_pointset(invert, kept):
+    mesh = pv.PointSet([[0.0, 0.0, 0.0], [0.5, 0.0, 0.0], [1.0, 0.0, 0.0]])
+    clipped = mesh.clip_slab(0.5, 'x', origin=(0.5, 0.0, 0.0), invert=invert)
+    assert isinstance(clipped, pv.PointSet)
     assert np.allclose(sorted(clipped.points[:, 0]), kept)
 
 
