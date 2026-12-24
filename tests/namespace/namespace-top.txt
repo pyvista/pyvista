@@ -330,7 +330,7 @@ threaded, <function threaded at 0x163f40dc0>
 transform_vectors_sph_to_cart, <function transform_vectors_sph_to_cart at 0x1641b38b0>  # DEPRECATED
 # transformations, <module 'pyvista.utilities.transformations' from 'pyvista/pyvista/utilities/transformations.py'>
 # try_callback, <function try_callback at 0x163f40ca0>
-# utilities, <module 'pyvista.utilities' from 'pyvista/pyvista/utilities/__init__.py'>
+utilities, <module 'pyvista.utilities' from 'pyvista/pyvista/utilities/__init__.py'>
 vector_poly_data, <function vector_poly_data at 0x163f405e0>
 # volume, <module 'pyvista.plotting.volume' from 'pyvista/pyvista/plotting/volume.py'>
 # volume_property, <module 'pyvista.plotting.volume_property' from 'pyvista/pyvista/plotting/volume_property.py'>
