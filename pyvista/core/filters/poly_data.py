@@ -4938,10 +4938,9 @@ class PolyDataFilters(DataSetFilters):
         _validation.check_contains(
             get_args(_BandedScalarModeOptions), must_contain=scalar_mode, name='scalar_mode'
         )
-        input_mesh = self
+        # VTK < 9.5 contours the active point scalars, so activate them on a shallow copy
+        input_mesh = self.copy(deep=False)
         if scalars is None:
-            # Activate the default scalars on a shallow copy to leave the input unchanged
-            input_mesh = self.copy(deep=False)
             set_default_active_scalars(input_mesh)
             scalars = input_mesh.active_scalars_name
             if input_mesh.point_data.active_scalars_name is None or scalars is None:
@@ -4955,6 +4954,7 @@ class PolyDataFilters(DataSetFilters):
         if field != FieldAssociation.POINT:
             msg = 'Only point data can be contoured.'
             raise ValueError(msg)
+        input_mesh.set_active_scalars(scalars, preference='point')
 
         if rng is None:
             rng = input_mesh.get_data_range(arr if arr.ndim == 1 else arr[:, component])
