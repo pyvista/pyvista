@@ -244,11 +244,7 @@ def _mirrored_axes(
     # A line has no orientation, and a mesh that was left-handed is right-handed once reflected
     if np.count_nonzero(flat) > 1 or (right_handed and not flat.any()):
         return None
-    axes, signs = _closest_mirror(frame, matrix, flat)
-    if flat.any() and np.linalg.det(_unit_columns(frame)[:, axes] * signs) < 0:
-        # Reversing the flat axis of an image makes its direction matrix right-handed
-        signs = np.where(flat, -1.0, signs)
-    return axes, signs
+    return _closest_mirror(frame, matrix, flat)
 
 
 def _has_right_handed_cells(block: NDArray[np.float64]) -> bool:

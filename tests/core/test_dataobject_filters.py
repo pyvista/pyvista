@@ -3519,17 +3519,37 @@ def test_reflect_image_along_axes_keeps_direction(load, reflection):
 
 @pytest.mark.parametrize('flat_direction', [1.0, -1.0])
 @pytest.mark.parametrize('reflection', _REFLECTIONS)
-def test_reflect_flat_image_gives_right_handed_direction(reflection, flat_direction):
+def test_reflect_flat_image_keeps_handedness(reflection, flat_direction):
     image = _image_2d()
     image.direction_matrix = np.diag([1.0, 1.0, flat_direction])
 
     reflected = image.transform(_REFLECTIONS[reflection], inplace=False)
 
-    assert np.linalg.det(reflected.direction_matrix) > 0
+    assert np.sign(np.linalg.det(reflected.direction_matrix)) == flat_direction
     quads = image.cast_to_structured_grid().cast_to_unstructured_grid()
     expected = quads.transform(_REFLECTIONS[reflection], inplace=False)
     reflected_quads = reflected.cast_to_structured_grid().cast_to_unstructured_grid()
     assert np.allclose(_total_normal(reflected_quads), _total_normal(expected))
+
+
+@pytest.mark.parametrize('dimensions', [(3, 4, 1), (3, 1, 4), (1, 3, 4)])
+@pytest.mark.parametrize('mirrored_axis', [None, 0, 1, 2])
+@pytest.mark.parametrize('reflection', _REFLECTIONS)
+def test_reflect_flat_image_commutes_with_convert(reflection, mirrored_axis, dimensions):
+    image = pv.ImageData(dimensions=dimensions, spacing=(1, 2, 3))
+    direction = np.eye(3)
+    if mirrored_axis is not None:
+        direction[mirrored_axis, mirrored_axis] = -1
+    image.direction_matrix = direction
+
+    reflected = image.transform(_REFLECTIONS[reflection], inplace=False)
+
+    expected = image.convert_axis_aligned_cells().transform(
+        _REFLECTIONS[reflection], inplace=False
+    )
+    converted = reflected.convert_axis_aligned_cells()
+    assert np.allclose(_total_normal(converted), _total_normal(expected))
+    assert np.allclose(converted.bounds, expected.bounds)
 
 
 def test_mirror_reorders_undo_themselves():
