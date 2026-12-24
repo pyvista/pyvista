@@ -4311,9 +4311,7 @@ class DataSetFilters(DataObjectFilters):
         if isinstance(vectors, str):
             input_mesh.set_active_scalars(vectors)
             input_mesh.set_active_vectors(vectors)
-        elif vectors is None:
-            set_default_active_vectors(input_mesh)
-        field, vectors_name = input_mesh.active_vectors_info
+        field, vectors_name = set_default_active_vectors(input_mesh)
 
         loop_angle = loop_angle * np.pi / 180
 
@@ -4321,7 +4319,7 @@ class DataSetFilters(DataObjectFilters):
         alg = _vtk.vtkEvenlySpacedStreamlines2D()
         # Inputs
         alg.SetInputDataObject(input_mesh)
-        alg.SetInputArrayToProcess(0, 0, 0, field.value, cast('str', vectors_name))
+        alg.SetInputArrayToProcess(0, 0, 0, field.value, vectors_name)
 
         # Seed for starting position
         if start_position is not None:
