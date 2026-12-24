@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import sys
 from typing import TYPE_CHECKING
+from typing import get_args
 import weakref
 
 from hypothesis import given
@@ -17,6 +18,8 @@ import pyvista as pv
 from pyvista import CellType
 from pyvista import _vtk
 from pyvista import examples
+from pyvista.core._structured_data import _StructuredDataMixin
+from pyvista.core._typing_core import _StructuredDataSet
 from pyvista.core._vtk_utilities import _SUPPORTS_FIXED_SIZE_STORAGE
 from pyvista.core.errors import AmbiguousDataError
 from pyvista.core.errors import CellSizeError
@@ -3612,3 +3615,12 @@ def test_imagedata_getitem_raises(uniform):
     )
     with pytest.raises(IndexError, match=re.escape(match)):
         uniform.slice_index(uniform.dimensions[0] + uniform.offset[0], 0, 0, index_mode='extent')
+
+
+def test_structured_dataset_alias_matches_mixin():
+    def subclasses(cls):
+        own = [sub for sub in cls.__subclasses__() if sub.__module__.startswith('pyvista.')]
+        return {cls.__name__} if not own else set().union(*map(subclasses, own))
+
+    alias = {arg.__forward_arg__ for arg in get_args(_StructuredDataSet)}
+    assert alias == subclasses(_StructuredDataMixin)
