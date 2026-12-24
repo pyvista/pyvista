@@ -4458,6 +4458,7 @@ class DataObjectFilters:
                 z=z,
                 generate_triangles=generate_triangles,
                 contour=contour,
+                progress_bar=progress_bar,
             )
         output = pv.MultiBlock()
         output.append(
@@ -4649,6 +4650,7 @@ class DataObjectFilters:
                 contour=contour,
                 bounds=bounds,
                 center=origin,
+                progress_bar=progress_bar,
             )
         output = pv.MultiBlock()
         for i in range(n):

@@ -1633,6 +1633,20 @@ def test_slice_along_axis_composite(multiblock_all_no_pointset):
     assert output.n_blocks == multiblock_all_no_pointset.n_blocks
 
 
+@pytest.mark.parametrize(('name', 'n_slices'), [('slice_orthogonal', 3), ('slice_along_axis', 5)])
+@pytest.mark.parametrize(('kwargs', 'expected'), [({}, False), ({'progress_bar': True}, True)])
+def test_slice_composite_progress_bar(mocker, name, n_slices, kwargs, expected):
+    """Test a MultiBlock forwards ``progress_bar`` to every slice of every block."""
+    multi = pv.MultiBlock([pv.Sphere(), pv.Cube()])
+    update_alg = mocker.patch(
+        'pyvista.core.filters.data_object._update_alg',
+        side_effect=lambda alg, **_: alg.Update(),
+    )
+    getattr(multi, name)(**kwargs)
+    assert update_alg.call_count == multi.n_blocks * n_slices
+    assert all(call.kwargs['progress_bar'] is expected for call in update_alg.call_args_list)
+
+
 def test_extract_all_edges(datasets_no_pointset):
     for dataset in datasets_no_pointset:
         edges = dataset.extract_all_edges()
