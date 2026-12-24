@@ -755,7 +755,8 @@ class DataSetFilters(DataObjectFilters):
         Parameters
         ----------
         scalars : str, optional
-            Name of the point scalars to clip on. Defaults to currently active scalars.
+            Name of the point scalars to clip on. Defaults to the active scalars,
+            which must be point data.
 
         invert : bool, default: True
             Flag on whether to flip/invert the clip. When ``True``,
