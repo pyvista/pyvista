@@ -5018,7 +5018,8 @@ class PolyDataFilters(DataSetFilters):
 
         sample_spacing : float, optional
             The spacing of the 3D sampling grid. If not set, a
-            reasonable guess will be made.
+            reasonable guess will be made. It must be set when the
+            bounds of the points have zero size along any axis.
 
         progress_bar : bool, default: False
             Display a progress bar to indicate progress.
@@ -5046,6 +5047,14 @@ class PolyDataFilters(DataSetFilters):
         >>> pl.show()
 
         """
+        estimate_spacing = sample_spacing is None or sample_spacing <= 0
+        if estimate_spacing and self.n_points and 0 in self.bounds_size:
+            msg = (
+                'The sample spacing cannot be estimated because the bounds of the points '
+                f'have zero size along at least one axis: {self.bounds_size}.\n'
+                'Set `sample_spacing` to a positive value.'
+            )
+            raise ValueError(msg)
         alg = _vtk.vtkSurfaceReconstructionFilter()
         alg.SetInputDataObject(self)
         if nbr_sz is not None:

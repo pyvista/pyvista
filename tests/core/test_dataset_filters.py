@@ -5076,6 +5076,29 @@ def test_reconstruct_surface_poly(sphere):
     assert surf.is_all_triangles
 
 
+@pytest.mark.parametrize('sample_spacing', [None, 0, -1])
+@pytest.mark.parametrize(
+    'points',
+    [
+        pv.Plane().points,
+        pv.ImageData(dimensions=(5, 1, 5)).points,
+        [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [2.0, 0.0, 0.0]],
+        [[1.0, 2.0, 3.0]] * 3,
+    ],
+    ids=['plane', 'image_2d', 'line', 'repeated_point'],
+)
+def test_reconstruct_surface_zero_size_bounds(points, sample_spacing):
+    match = 'sample spacing cannot be estimated'
+    with pytest.raises(ValueError, match=match):
+        pv.PolyData(points).reconstruct_surface(sample_spacing=sample_spacing)
+
+
+def test_reconstruct_surface_zero_size_bounds_sample_spacing(plane):
+    surf = pv.PolyData(plane.points).reconstruct_surface(sample_spacing=0.05)
+    assert surf.n_cells
+    assert surf.is_all_triangles
+
+
 def test_is_manifold(sphere, plane):
     assert sphere.is_manifold
     assert not plane.is_manifold
