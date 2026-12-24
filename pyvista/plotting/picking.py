@@ -650,7 +650,10 @@ class PickingComponent(_NoNewAttrMixin):
         self._validate_picker_not_in_use()
         # Deprecated on v0.40.0, error on v0.50.0, remove on v0.51.0
         if 'use_mesh' in kwargs:
-            msg = '`use_mesh` is deprecated and no longer supported. Use `use_picker` instead.'
+            msg = (
+                '`use_mesh` is deprecated and no longer supported. Use `use_picker=True` '
+                'and read the dataset and point id from the picker passed to the callback.'
+            )
             raise DeprecationError(msg)
         if pv.version_info >= (0, 51):  # pragma: no cover
             msg = 'Remove the `use_mesh` check.'

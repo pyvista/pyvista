@@ -442,13 +442,13 @@ def test_point_picking(left_clicking):
     assert picked
 
 
-@pytest.mark.skip_windows
 def test_point_picking_use_mesh_raises():
     pl = pv.Plotter()
     with pytest.raises(DeprecationError, match='`use_mesh` is deprecated'):
         pl.enable_point_picking(use_mesh=True)
 
 
+@pytest.mark.skip_windows
 @pytest.mark.parametrize('pickable_window', [False, True])
 def test_point_picking_window(pickable_window):
     class Tracker:
