@@ -1503,6 +1503,24 @@ def test_slice_orthogonal_filter_composite(multiblock_all_no_pointset):
     assert output.n_blocks == multiblock_all_no_pointset.n_blocks
 
 
+@pytest.mark.parametrize('composite', [True, False])
+def test_slice_orthogonal_contour(composite):
+    image = pv.Wavelet()
+    mesh = pv.MultiBlock([image]) if composite else image
+    origin = (1.0, 2.0, 3.0)
+    x, y, z = origin
+
+    slices = mesh.slice_orthogonal(x=x, y=y, z=z, contour=True)
+    slices = slices[0] if composite else slices
+
+    assert slices.keys() == ['YZ', 'XZ', 'XY']
+    for block, normal in zip(slices, 'xyz', strict=True):
+        expected = image.slice(normal, origin=origin, contour=True)
+        assert expected.n_lines
+        assert expected.n_faces == 0
+        assert block == expected
+
+
 def test_slice_along_axis(datasets_no_pointset):
     """Test the many slices along axis filter"""
     axii = ['x', 'y', 'z', 'y', 0]
