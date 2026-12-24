@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 from typing import Any
 from typing import ClassVar
 from typing import Literal
-from typing import NoReturn
+from typing import Never
 from typing import Self
 from typing import Union
 from typing import cast
@@ -847,7 +847,7 @@ class MultiBlock(
 
                     def raise_key_error(
                         duplicate_key: str, block_name_: str, index_: tuple[int, ...]
-                    ) -> NoReturn:
+                    ) -> Never:
                         index_fmt = _format_nested_index(index_)
                         msg = (
                             f'The root user dict cannot be updated with data from nested '
