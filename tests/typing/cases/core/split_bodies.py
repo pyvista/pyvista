@@ -22,3 +22,4 @@ def poly() -> pv.PolyData:
 assert_types(poly().split_bodies(), pv.MultiBlock)
 assert_types(as_data_set().split_bodies(), pv.MultiBlock)
 assert_types(examples.load_hexbeam().split_bodies(label=True), pv.MultiBlock)
+assert_types(pv.PointSet([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]]).split_bodies(), pv.MultiBlock)

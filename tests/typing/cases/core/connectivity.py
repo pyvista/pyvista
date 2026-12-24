@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Never
+
 import numpy as np
 from type_assert import assert_types
 
@@ -70,3 +72,8 @@ assert_types(poly().connectivity(progress_bar=True), pv.PolyData)
 # A mode and a keyword together, for the two non-PolyData overloads
 assert_types(as_data_set().connectivity('largest', label_regions=False), pv.UnstructuredGrid)
 assert_types(point_set().connectivity('all', inplace=True), pv.PointSet)
+
+# A PointSet has no cells to seed from
+assert_types(point_set().connectivity('point_seed', 0), pv.PointSet)
+assert_types(point_set().connectivity('cell_seed', 0), Never)
+assert_types(point_set().connectivity(extraction_mode='cell_seed', cell_ids=0), Never)
