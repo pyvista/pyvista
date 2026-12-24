@@ -15,6 +15,8 @@ This example uses :meth:`~pyvista.Plotter.open_movie` and
 
 """
 
+import imageio
+import imageio_ffmpeg
 import numpy as np
 import pyvista as pv
 

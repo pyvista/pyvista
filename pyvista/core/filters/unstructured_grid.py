@@ -10,9 +10,11 @@ import pyvista as pv
 from pyvista import _vtk
 from pyvista.core.filters import _get_output
 from pyvista.core.filters import _update_alg
+from pyvista.core.filters._axis_aligned import convert_axis_aligned_cells
 from pyvista.core.filters.data_set import DataSetFilters
 from pyvista.core.filters.poly_data import PolyDataFilters
 from pyvista.core.utilities.misc import _wraps
+from pyvista.core.utilities.misc import _wraps_overloaded
 from pyvista.core.utilities.misc import abstract_class
 
 if TYPE_CHECKING:
@@ -92,7 +94,7 @@ class UnstructuredGridFilters(DataSetFilters):
             process datasets with no cells (and just points). If on in this
             case, and there are no cells, the output will be empty.
 
-        produce_merge_map : bool, default: False
+        produce_merge_map : bool, default: True
             Indicate whether a merge map should be produced on output.
             The merge map, if requested, maps each input point to its
             output point id, or provides a value of -1 if the input point
@@ -166,6 +168,13 @@ class UnstructuredGridFilters(DataSetFilters):
         alg.SetAveragePointData(average_point_data)
         _update_alg(alg, progress_bar=progress_bar, message='Cleaning Unstructured Grid')
         return _get_output(alg, output_type=pv.UnstructuredGrid)
+
+    @_wraps_overloaded(convert_axis_aligned_cells)
+    def convert_axis_aligned_cells(
+        self: _UnstructuredGridType, *args, **kwargs
+    ) -> _UnstructuredGridType:  # numpydoc ignore=PR01,RT01
+        """Wrap ``convert_axis_aligned_cells``."""
+        return convert_axis_aligned_cells(self, *args, **kwargs)
 
     def remove_unused_points(  # type: ignore[misc]
         self: _UnstructuredGridType,

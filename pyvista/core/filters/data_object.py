@@ -40,13 +40,22 @@ from pyvista.core.celltype import CellType
 from pyvista.core.errors import AmbiguousDataError
 from pyvista.core.errors import DeprecationError
 from pyvista.core.errors import MissingDataError
+from pyvista.core.errors import PointSetDimensionReductionError
+from pyvista.core.errors import PointSetNotSupported
 from pyvista.core.errors import PyVistaDeprecationWarning
 from pyvista.core.errors import VTKVersionError
 from pyvista.core.filters import _get_output
 from pyvista.core.filters import _match_points_dtype
 from pyvista.core.filters import _points_dtype
+from pyvista.core.filters import _raise_if_pointset
 from pyvista.core.filters import _update_alg
 from pyvista.core.utilities._cell_lengths import _cell_length_percentile
+from pyvista.core.utilities._reflection import _align_voxels_and_pixels
+from pyvista.core.utilities._reflection import _mirror_cells
+from pyvista.core.utilities._reflection import _mirror_structured
+from pyvista.core.utilities._reflection import _reorder_structured_arrays
+from pyvista.core.utilities._reflection import _warn_off_axis_cells
+from pyvista.core.utilities._reflection import _warn_reflected_strips
 from pyvista.core.utilities.helpers import _NormalsLiteral
 from pyvista.core.utilities.helpers import _validate_plane_origin_and_normal
 from pyvista.core.utilities.helpers import generate_plane
@@ -212,45 +221,6 @@ def _transform_rectilinear_axes(
         array[::-1] if factor < 0 else array
         for array, factor in zip(transformed, scale, strict=True)
     )
-
-
-def _transform_rectilinear_offset(
-    offset: tuple[int, int, int],
-    dimensions: tuple[int, int, int],
-    components: _RectilinearComponents,
-) -> list[int]:
-    """Return a grid's offset permuted and reflected with its axes."""
-    _, scale, axes = components
-    # A reversed axis mirrors its extent about index zero
-    return [
-        offset[axis] if factor > 0 else -(offset[axis] + dimensions[axis] - 1)
-        for axis, factor in zip(axes, scale, strict=True)
-    ]
-
-
-def _permute_rectilinear_arrays(
-    output: RectilinearGrid,
-    dimensions: tuple[int, int, int],
-    components: _RectilinearComponents,
-) -> None:
-    """Reorder a grid's arrays to match the permutation and reversal of its axes."""
-    _, scale, axes = components
-    reversed_axes = np.flatnonzero(scale < 0)
-    if np.array_equal(axes, [0, 1, 2]) and reversed_axes.size == 0:
-        return
-
-    # Arrays are ordered with the first axis varying fastest, so the array's axes are reversed
-    order = (*(2 - axes[::-1]), 3)
-    flip = tuple(int(axis) for axis in 2 - reversed_axes)
-    point_dimensions = np.array(dimensions)
-    cell_dimensions = np.maximum(point_dimensions - 1, 1)
-    for attributes, dims in (
-        (output.point_data, point_dimensions),
-        (output.cell_data, cell_dimensions),
-    ):
-        for name, array in attributes.items():
-            permuted = np.flip(array.reshape(*dims[::-1], -1).transpose(order), axis=flip)
-            attributes[name] = permuted.reshape(array.shape)
 
 
 class _CellStatusTuple(NamedTuple):
@@ -1748,6 +1718,20 @@ class DataObjectFilters:
         validation_fields = None if validate is True else validate
         self.validate_mesh(validation_fields, action='error')
 
+    # fmt: off
+    # ruff: disable[E501]
+    @overload  # MultiBlock
+    def cell_validator(self: MultiBlock, *, tolerance: float | None = ..., planarity_tolerance: float | None = ..., size_tolerance: float | None = ...) -> MultiBlock: ...  # type: ignore[misc]
+    @overload  # MultiBlock[PointSet | None], which raises
+    def cell_validator(self: MultiBlock[PointSet | None], *, tolerance: float | None = ..., planarity_tolerance: float | None = ..., size_tolerance: float | None = ...) -> NoReturn: ...  # type: ignore[misc]
+    @overload  # MultiBlock[PointSet], which raises
+    def cell_validator(self: MultiBlock[PointSet], *, tolerance: float | None = ..., planarity_tolerance: float | None = ..., size_tolerance: float | None = ...) -> NoReturn: ...  # type: ignore[misc]
+    @overload  # PointSet, which raises
+    def cell_validator(self: PointSet, *, tolerance: float | None = ..., planarity_tolerance: float | None = ..., size_tolerance: float | None = ...) -> NoReturn: ...  # type: ignore[misc]
+    @overload  # DataSet or MultiBlock
+    def cell_validator(self: _DataSetOrMultiBlockType, *, tolerance: float | None = ..., planarity_tolerance: float | None = ..., size_tolerance: float | None = ...) -> _DataSetOrMultiBlockType: ...  # type: ignore[misc]
+    # ruff: enable[E501]
+    # fmt: on
     def cell_validator(  # type:ignore[misc]
         self: _DataSetOrMultiBlockType,
         *,
@@ -1847,6 +1831,7 @@ class DataObjectFilters:
         --------
         Load a mesh with invalid cells.
 
+        >>> import colorcet
         >>> import numpy as np
         >>> import pyvista as pv
         >>> from pyvista import examples
@@ -1942,6 +1927,7 @@ class DataObjectFilters:
         >>> pl.show()
 
         """
+        _raise_if_pointset(self)
         # Use single-precision eps by default (even if points have double precision)
         tol = tolerance if tolerance is not None else float(np.finfo(np.float32).eps)
 
@@ -2155,6 +2141,12 @@ class DataObjectFilters:
             is raised. To fully support these transformations, the input should be cast to
             :class:`~pyvista.StructuredGrid` `before` applying this filter.
 
+        .. warning::
+            A reflection reverses the orientation of
+            :attr:`~pyvista.CellType.TRIANGLE_STRIP` cells and emits a ``RuntimeWarning``.
+            Use :meth:`~pyvista.DataObjectFilters.triangulate` `before` applying this
+            filter to preserve it.
+
         .. note::
             Transforming :class:`~pyvista.ImageData` modifies its
             :class:`~pyvista.ImageData.origin`,
@@ -2163,10 +2155,28 @@ class DataObjectFilters:
 
         .. versionchanged:: 0.50
             Rotations which map each axis onto a coordinate axis are supported for
-            :class:`~pyvista.RectilinearGrid`. Its coordinates always ascend, and its
-            :attr:`~pyvista.core._structured_data._StructuredDataMixin.dimensions`,
-            :attr:`~pyvista.core._structured_data._StructuredDataMixin.offset`, points and
-            arrays are ordered to match.
+            :class:`~pyvista.RectilinearGrid`, whose coordinates always ascend. A
+            reflection reverses or swaps index axes of an :class:`~pyvista.ImageData`,
+            :class:`~pyvista.StructuredGrid` or :class:`~pyvista.ExplicitStructuredGrid` so
+            its cells stay valid. In each case the
+            :attr:`~pyvista.core._structured_data._StructuredDataMixin.dimensions` may be
+            permuted. The points and arrays of an :class:`~pyvista.ImageData`,
+            :class:`~pyvista.RectilinearGrid` or :class:`~pyvista.StructuredGrid` are
+            ordered to match. An :class:`~pyvista.ExplicitStructuredGrid` keeps the order of
+            its points, and its cells and cell arrays are ordered instead. The
+            :attr:`~pyvista.core._structured_data._StructuredDataMixin.offset` is unchanged.
+
+        .. versionchanged:: 0.50
+            Reflecting :attr:`~pyvista.CellType.TRIANGLE_STRIP` cells emits a
+            ``RuntimeWarning``.
+
+        .. versionchanged:: 0.50
+            Transforming :attr:`~pyvista.CellType.VOXEL` or :attr:`~pyvista.CellType.PIXEL`
+            cells off the axes emits an :class:`~pyvista.InvalidMeshWarning`.
+            Downstream computations assume these cells are axis-aligned and return
+            incorrect results for them, e.g. a wrong :attr:`~pyvista.DataSet.volume`.
+            Convert them to hexahedra and quads with
+            :meth:`~pyvista.UnstructuredGridFilters.convert_axis_aligned_cells`.
 
         .. versionchanged:: 0.48.0
             The parameter ``inplace`` must be specified whereas it previously
@@ -2310,6 +2320,15 @@ class DataObjectFilters:
             point_vectors, cell_vectors
         )
 
+        if isinstance(self, pv.UnstructuredGrid):
+            _warn_off_axis_cells(self, t.matrix)
+
+        # A non-finite matrix, or a determinant that overflows, is not a reflection
+        with np.errstate(invalid='ignore', over='ignore'):
+            reflects = np.linalg.det(t.matrix[:3, :3]) < 0
+        if reflects:
+            _warn_reflected_strips(self)
+
         # vtkTransformFilter sometimes doesn't transform all vector arrays
         # when there are active point/cell scalars. Use this workaround
         self.set_active_scalars(None)
@@ -2323,6 +2342,10 @@ class DataObjectFilters:
 
                 _update_alg(alg, progress_bar=progress_bar, message='Transforming')
                 vtk_filter_output = _get_output(alg, output_type=pv.DataSet)
+                if reflects:
+                    vtk_filter_output = _mirror_cells(vtk_filter_output)
+                if isinstance(vtk_filter_output, pv.UnstructuredGrid):
+                    _align_voxels_and_pixels(vtk_filter_output, t.matrix)
             else:
                 vtk_filter_output = self
 
@@ -2336,19 +2359,24 @@ class DataObjectFilters:
                 and isinstance(self, pv.RectilinearGrid)
                 and rectilinear_components is not None
             ):
-                components = rectilinear_components
+                _, scale, axes = rectilinear_components
                 # Captured before the axes are permuted, which is in place when inplace=True
                 dimensions = self.dimensions
                 offset = self.offset
-                _transform_rectilinear_axes(output, self, components)
-                output.offset = _transform_rectilinear_offset(offset, dimensions, components)
+                _transform_rectilinear_axes(output, self, rectilinear_components)
+                output.offset = offset
                 if filter_needed or not inplace:
                     _copy_transformed_arrays(output, vtk_filter_output, copy=not inplace)
-                _permute_rectilinear_arrays(output, dimensions, components)
+                _reorder_structured_arrays(output, dimensions, axes=axes, signs=scale)
             else:
                 # A shallow copy leaves the output sharing everything but the points with
                 # the filter's own output, which is only safe when transforming in place
                 output.copy_from(vtk_filter_output, deep=not inplace)
+
+            if reflects and isinstance(
+                output, (pv.ImageData, pv.StructuredGrid, pv.ExplicitStructuredGrid)
+            ):
+                _mirror_structured(output, t.matrix)
 
             # Make the previously active scalars of the output active again
             if output is not self:
@@ -2373,6 +2401,16 @@ class DataObjectFilters:
         progress_bar: bool = False,
     ) -> _MeshType_co:
         """Reflect a dataset across a plane.
+
+        .. warning::
+            A reflection reverses the orientation of
+            :attr:`~pyvista.CellType.TRIANGLE_STRIP` cells and emits a ``RuntimeWarning``.
+            Use :meth:`~pyvista.DataObjectFilters.triangulate` `before` applying this
+            filter to preserve it.
+
+        .. note::
+            See also the notes at :func:`transform` which is used by this filter
+            under the hood.
 
         Parameters
         ----------
@@ -4026,6 +4064,8 @@ class DataObjectFilters:
     def slice_implicit(self: MultiBlock[_DataSetType], implicit_function: _vtk.vtkImplicitFunction, *, generate_triangles: bool = ..., contour: bool = ..., progress_bar: bool = ...) -> MultiBlock[PolyData]: ...  # type: ignore[misc]
     @overload  # MultiBlock
     def slice_implicit(self: MultiBlock[Any], implicit_function: _vtk.vtkImplicitFunction, *, generate_triangles: bool = ..., contour: bool = ..., progress_bar: bool = ...) -> MultiBlock: ...  # type: ignore[misc]
+    @overload  # PointSet, which raises
+    def slice_implicit(self: PointSet, implicit_function: _vtk.vtkImplicitFunction, *, generate_triangles: bool = ..., contour: bool = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
     @overload  # DataSet
     def slice_implicit(self: DataSet, implicit_function: _vtk.vtkImplicitFunction, *, generate_triangles: bool = ..., contour: bool = ..., progress_bar: bool = ...) -> PolyData: ...  # type: ignore[misc]
     # ruff: enable[E501]
@@ -4114,6 +4154,7 @@ class DataObjectFilters:
         >>> slice.plot(show_edges=True, line_width=5)
 
         """
+        _raise_if_pointset(self, PointSetDimensionReductionError)
         if isinstance(self, pv.MultiBlock):
             return self.generic_filter(
                 'slice_implicit',
@@ -4148,6 +4189,8 @@ class DataObjectFilters:
     def slice(self: MultiBlock[_DataSetType], normal: VectorLikeFloat | _NormalsLiteral | None = ..., *, origin: VectorLikeFloat | None = ..., generate_triangles: bool = ..., contour: bool = ..., progress_bar: bool = ..., plane: PolyData | None = ...) -> MultiBlock[PolyData]: ...  # type: ignore[misc]
     @overload  # MultiBlock
     def slice(self: MultiBlock[Any], normal: VectorLikeFloat | _NormalsLiteral | None = ..., *, origin: VectorLikeFloat | None = ..., generate_triangles: bool = ..., contour: bool = ..., progress_bar: bool = ..., plane: PolyData | None = ...) -> MultiBlock: ...  # type: ignore[misc]
+    @overload  # PointSet, which raises
+    def slice(self: PointSet, normal: VectorLikeFloat | _NormalsLiteral | None = ..., *, origin: VectorLikeFloat | None = ..., generate_triangles: bool = ..., contour: bool = ..., progress_bar: bool = ..., plane: PolyData | None = ...) -> NoReturn: ...  # type: ignore[misc]
     @overload  # DataSet
     def slice(self: DataSet, normal: VectorLikeFloat | _NormalsLiteral | None = ..., *, origin: VectorLikeFloat | None = ..., generate_triangles: bool = ..., contour: bool = ..., progress_bar: bool = ..., plane: PolyData | None = ...) -> PolyData: ...  # type: ignore[misc]
     # ruff: enable[E501]
@@ -4268,6 +4311,7 @@ class DataObjectFilters:
         >>> slices.plot(line_width=5)
 
         """
+        _raise_if_pointset(self, PointSetDimensionReductionError)
         origin_, normal_ = _validate_plane_origin_and_normal(
             self, origin, normal, plane, default_normal='x'
         )
@@ -4301,6 +4345,20 @@ class DataObjectFilters:
             progress_bar=progress_bar,
         )
 
+    # fmt: off
+    # ruff: disable[E501]
+    @overload  # MultiBlock
+    def slice_orthogonal(self: MultiBlock, *, x: float | None = ..., y: float | None = ..., z: float | None = ..., generate_triangles: bool = ..., contour: bool = ..., progress_bar: bool = ...) -> MultiBlock: ...  # type: ignore[misc]
+    @overload  # MultiBlock[PointSet | None], which raises
+    def slice_orthogonal(self: MultiBlock[PointSet | None], *, x: float | None = ..., y: float | None = ..., z: float | None = ..., generate_triangles: bool = ..., contour: bool = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    @overload  # MultiBlock[PointSet], which raises
+    def slice_orthogonal(self: MultiBlock[PointSet], *, x: float | None = ..., y: float | None = ..., z: float | None = ..., generate_triangles: bool = ..., contour: bool = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    @overload  # PointSet, which raises
+    def slice_orthogonal(self: PointSet, *, x: float | None = ..., y: float | None = ..., z: float | None = ..., generate_triangles: bool = ..., contour: bool = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    @overload  # DataSet or MultiBlock
+    def slice_orthogonal(self: _DataSetOrMultiBlockType, *, x: float | None = ..., y: float | None = ..., z: float | None = ..., generate_triangles: bool = ..., contour: bool = ..., progress_bar: bool = ...) -> MultiBlock: ...  # type: ignore[misc]
+    # ruff: enable[E501]
+    # fmt: on
     def slice_orthogonal(  # type: ignore[misc]
         self: _DataSetOrMultiBlockType,
         *,
@@ -4378,6 +4436,7 @@ class DataObjectFilters:
         >>> slices.plot(line_width=5)
 
         """
+        _raise_if_pointset(self, PointSetDimensionReductionError)
         # Create the three slices
         if x is None:
             x = self.center[0]
@@ -4424,6 +4483,20 @@ class DataObjectFilters:
         )
         return output
 
+    # fmt: off
+    # ruff: disable[E501]
+    @overload  # MultiBlock
+    def slice_along_axis(self: MultiBlock, n: int = ..., axis: Literal['x', 'y', 'z', 0, 1, 2] = ..., *, tolerance: float | None = ..., generate_triangles: bool = ..., contour: bool = ..., bounds: VectorLikeFloat | None = ..., center: VectorLikeFloat | None = ..., progress_bar: bool = ...) -> MultiBlock: ...  # type: ignore[misc]
+    @overload  # MultiBlock[PointSet | None], which raises
+    def slice_along_axis(self: MultiBlock[PointSet | None], n: int = ..., axis: Literal['x', 'y', 'z', 0, 1, 2] = ..., *, tolerance: float | None = ..., generate_triangles: bool = ..., contour: bool = ..., bounds: VectorLikeFloat | None = ..., center: VectorLikeFloat | None = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    @overload  # MultiBlock[PointSet], which raises
+    def slice_along_axis(self: MultiBlock[PointSet], n: int = ..., axis: Literal['x', 'y', 'z', 0, 1, 2] = ..., *, tolerance: float | None = ..., generate_triangles: bool = ..., contour: bool = ..., bounds: VectorLikeFloat | None = ..., center: VectorLikeFloat | None = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    @overload  # PointSet, which raises
+    def slice_along_axis(self: PointSet, n: int = ..., axis: Literal['x', 'y', 'z', 0, 1, 2] = ..., *, tolerance: float | None = ..., generate_triangles: bool = ..., contour: bool = ..., bounds: VectorLikeFloat | None = ..., center: VectorLikeFloat | None = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    @overload  # DataSet or MultiBlock
+    def slice_along_axis(self: _DataSetOrMultiBlockType, n: int = ..., axis: Literal['x', 'y', 'z', 0, 1, 2] = ..., *, tolerance: float | None = ..., generate_triangles: bool = ..., contour: bool = ..., bounds: VectorLikeFloat | None = ..., center: VectorLikeFloat | None = ..., progress_bar: bool = ...) -> MultiBlock: ...  # type: ignore[misc]
+    # ruff: enable[E501]
+    # fmt: on
     def slice_along_axis(  # type: ignore[misc]
         self: _DataSetOrMultiBlockType,
         n: int = 5,
@@ -4524,6 +4597,7 @@ class DataObjectFilters:
         >>> slices.plot(line_width=5)
 
         """
+        _raise_if_pointset(self, PointSetDimensionReductionError)
         # parse axis input
         XYZLiteral = Literal['x', 'y', 'z']
         labels: list[XYZLiteral] = ['x', 'y', 'z']
@@ -4594,6 +4668,8 @@ class DataObjectFilters:
     def slice_along_line(self: MultiBlock[_DataSetType], line: PolyData, *, generate_triangles: bool = ..., contour: bool = ..., progress_bar: bool = ...) -> MultiBlock[PolyData]: ...  # type: ignore[misc]
     @overload  # MultiBlock
     def slice_along_line(self: MultiBlock[Any], line: PolyData, *, generate_triangles: bool = ..., contour: bool = ..., progress_bar: bool = ...) -> MultiBlock: ...  # type: ignore[misc]
+    @overload  # PointSet, which raises
+    def slice_along_line(self: PointSet, line: PolyData, *, generate_triangles: bool = ..., contour: bool = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
     @overload  # DataSet
     def slice_along_line(self: DataSet, line: PolyData, *, generate_triangles: bool = ..., contour: bool = ..., progress_bar: bool = ...) -> PolyData: ...  # type: ignore[misc]
     # ruff: enable[E501]
@@ -4687,6 +4763,7 @@ class DataObjectFilters:
         >>> pl.show()
 
         """
+        _raise_if_pointset(self, PointSetDimensionReductionError)
         # check that we have a PolyLine cell in the input line
         if line.GetNumberOfCells() != 1:
             msg = 'Input line must have only one cell.'
@@ -4734,6 +4811,8 @@ class DataObjectFilters:
     def extract_all_edges(self: MultiBlock[_DataSetType], *, use_all_points: bool | None = ..., clear_data: bool = ..., progress_bar: bool = ...) -> MultiBlock[PolyData]: ...  # type: ignore[misc]
     @overload  # MultiBlock
     def extract_all_edges(self: MultiBlock[Any], *, use_all_points: bool | None = ..., clear_data: bool = ..., progress_bar: bool = ...) -> MultiBlock: ...  # type: ignore[misc]
+    @overload  # PointSet, which raises
+    def extract_all_edges(self: PointSet, *, use_all_points: bool | None = ..., clear_data: bool = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
     @overload  # DataSet
     def extract_all_edges(self: DataSet, *, use_all_points: bool | None = ..., clear_data: bool = ..., progress_bar: bool = ...) -> PolyData: ...  # type: ignore[misc]
     # ruff: enable[E501]
@@ -4791,6 +4870,7 @@ class DataObjectFilters:
         >>> edges.plot(line_width=5, color='k')
 
         """
+        _raise_if_pointset(self)
         if use_all_points is not None:
             warn_external(
                 "Parameter 'use_all_points' is deprecated since VTK < 9.2 is no longer "
@@ -4816,6 +4896,20 @@ class DataObjectFilters:
             output.clear_data()
         return output
 
+    # fmt: off
+    # ruff: disable[E501]
+    @overload  # MultiBlock
+    def extract_surface(self: MultiBlock, *, pass_pointid: bool = ..., pass_cellid: bool = ..., nonlinear_subdivision: int | None = ..., algorithm: _ExtractSurfaceOptions | type[_SENTINEL] = ..., progress_bar: bool = ...) -> PolyData: ...  # type: ignore[misc]
+    @overload  # MultiBlock[PointSet | None], which raises
+    def extract_surface(self: MultiBlock[PointSet | None], *, pass_pointid: bool = ..., pass_cellid: bool = ..., nonlinear_subdivision: int | None = ..., algorithm: _ExtractSurfaceOptions | type[_SENTINEL] = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    @overload  # MultiBlock[PointSet], which raises
+    def extract_surface(self: MultiBlock[PointSet], *, pass_pointid: bool = ..., pass_cellid: bool = ..., nonlinear_subdivision: int | None = ..., algorithm: _ExtractSurfaceOptions | type[_SENTINEL] = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    @overload  # PointSet, which raises
+    def extract_surface(self: PointSet, *, pass_pointid: bool = ..., pass_cellid: bool = ..., nonlinear_subdivision: int | None = ..., algorithm: _ExtractSurfaceOptions | type[_SENTINEL] = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    @overload  # DataSet or MultiBlock
+    def extract_surface(self: DataSet | MultiBlock[Any], *, pass_pointid: bool = ..., pass_cellid: bool = ..., nonlinear_subdivision: int | None = ..., algorithm: _ExtractSurfaceOptions | type[_SENTINEL] = ..., progress_bar: bool = ...) -> PolyData: ...  # type: ignore[misc]
+    # ruff: enable[E501]
+    # fmt: on
     def extract_surface(  # type: ignore[misc]
         self: DataSet | MultiBlock[Any],
         *,
@@ -4936,6 +5030,7 @@ class DataObjectFilters:
         each surface cell extracted.
 
         """
+        _raise_if_pointset(self)
 
         def warn_future() -> None:
             # Deprecated v0.47, convert to error in v0.50, remove v0.51
@@ -5237,6 +5332,20 @@ class DataObjectFilters:
             output.point_data.active_scalars_name = self.point_data.active_scalars_name
         return output
 
+    # fmt: off
+    # ruff: disable[E501]
+    @overload  # MultiBlock
+    def compute_cell_sizes(self: MultiBlock, *, length: bool = ..., area: bool = ..., volume: bool = ..., progress_bar: bool = ..., vertex_count: bool = ...) -> MultiBlock: ...  # type: ignore[misc]
+    @overload  # MultiBlock[PointSet | None], which raises
+    def compute_cell_sizes(self: MultiBlock[PointSet | None], *, length: bool = ..., area: bool = ..., volume: bool = ..., progress_bar: bool = ..., vertex_count: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    @overload  # MultiBlock[PointSet], which raises
+    def compute_cell_sizes(self: MultiBlock[PointSet], *, length: bool = ..., area: bool = ..., volume: bool = ..., progress_bar: bool = ..., vertex_count: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    @overload  # PointSet, which raises
+    def compute_cell_sizes(self: PointSet, *, length: bool = ..., area: bool = ..., volume: bool = ..., progress_bar: bool = ..., vertex_count: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    @overload  # DataSet or MultiBlock
+    def compute_cell_sizes(self: _DataSetOrMultiBlockType, *, length: bool = ..., area: bool = ..., volume: bool = ..., progress_bar: bool = ..., vertex_count: bool = ...) -> _DataSetOrMultiBlockType: ...  # type: ignore[misc]
+    # ruff: enable[E501]
+    # fmt: on
     def compute_cell_sizes(  # type: ignore[misc]
         self: _DataSetOrMultiBlockType,
         *,
@@ -5316,6 +5425,7 @@ class DataObjectFilters:
         pyvista_ndarray([0., 0., 0., 1.])
 
         """
+        _raise_if_pointset(self)
 
         def ensure_arrays_if_empty(dataset: DataSet) -> None:
             if vertex_count:
@@ -5427,6 +5537,20 @@ class DataObjectFilters:
         )
         return _get_output(alg, output_type=(pv.PolyData, pv.MultiBlock))
 
+    # fmt: off
+    # ruff: disable[E501]
+    @overload  # MultiBlock
+    def cell_data_to_point_data(self: MultiBlock, *, pass_cell_data: bool = ..., progress_bar: bool = ...) -> MultiBlock: ...  # type: ignore[misc]
+    @overload  # MultiBlock[PointSet | None], which raises
+    def cell_data_to_point_data(self: MultiBlock[PointSet | None], *, pass_cell_data: bool = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    @overload  # MultiBlock[PointSet], which raises
+    def cell_data_to_point_data(self: MultiBlock[PointSet], *, pass_cell_data: bool = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    @overload  # PointSet, which raises
+    def cell_data_to_point_data(self: PointSet, *, pass_cell_data: bool = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    @overload  # DataSet or MultiBlock
+    def cell_data_to_point_data(self: _DataSetOrMultiBlockType, *, pass_cell_data: bool = ..., progress_bar: bool = ...) -> _DataSetOrMultiBlockType: ...  # type: ignore[misc]
+    # ruff: enable[E501]
+    # fmt: on
     def cell_data_to_point_data(  # type: ignore[misc]
         self: _DataSetOrMultiBlockType,
         *,
@@ -5487,6 +5611,7 @@ class DataObjectFilters:
         >>> surf.plot(scalars='Area')
 
         """
+        _raise_if_pointset(self, PointSetNotSupported, 'PointSets contain no cells or cell data.')
         # Convert block by block so each block takes the path for its own type
         if isinstance(self, pv.MultiBlock):
             return cast(
@@ -5512,6 +5637,20 @@ class DataObjectFilters:
             output.cell_data.VTKObject.ShallowCopy(self.cell_data.VTKObject)
         return output
 
+    # fmt: off
+    # ruff: disable[E501]
+    @overload  # MultiBlock
+    def ctp(self: MultiBlock, *, pass_cell_data: bool = ..., progress_bar: bool = ..., **kwargs: Any) -> MultiBlock: ...  # type: ignore[misc]
+    @overload  # MultiBlock[PointSet | None], which raises
+    def ctp(self: MultiBlock[PointSet | None], *, pass_cell_data: bool = ..., progress_bar: bool = ..., **kwargs: Any) -> NoReturn: ...  # type: ignore[misc]
+    @overload  # MultiBlock[PointSet], which raises
+    def ctp(self: MultiBlock[PointSet], *, pass_cell_data: bool = ..., progress_bar: bool = ..., **kwargs: Any) -> NoReturn: ...  # type: ignore[misc]
+    @overload  # PointSet, which raises
+    def ctp(self: PointSet, *, pass_cell_data: bool = ..., progress_bar: bool = ..., **kwargs: Any) -> NoReturn: ...  # type: ignore[misc]
+    @overload  # DataSet or MultiBlock
+    def ctp(self: _DataSetOrMultiBlockType, *, pass_cell_data: bool = ..., progress_bar: bool = ..., **kwargs: Any) -> _DataSetOrMultiBlockType: ...  # type: ignore[misc]
+    # ruff: enable[E501]
+    # fmt: on
     def ctp(  # type: ignore[misc]
         self: _DataSetOrMultiBlockType,
         *,
@@ -5554,6 +5693,20 @@ class DataObjectFilters:
             ),
         )
 
+    # fmt: off
+    # ruff: disable[E501]
+    @overload  # MultiBlock
+    def point_data_to_cell_data(self: MultiBlock, *, pass_point_data: bool = ..., categorical: bool = ..., progress_bar: bool = ...) -> MultiBlock: ...  # type: ignore[misc]
+    @overload  # MultiBlock[PointSet | None], which raises
+    def point_data_to_cell_data(self: MultiBlock[PointSet | None], *, pass_point_data: bool = ..., categorical: bool = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    @overload  # MultiBlock[PointSet], which raises
+    def point_data_to_cell_data(self: MultiBlock[PointSet], *, pass_point_data: bool = ..., categorical: bool = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    @overload  # PointSet, which raises
+    def point_data_to_cell_data(self: PointSet, *, pass_point_data: bool = ..., categorical: bool = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    @overload  # DataSet or MultiBlock
+    def point_data_to_cell_data(self: _DataSetOrMultiBlockType, *, pass_point_data: bool = ..., categorical: bool = ..., progress_bar: bool = ...) -> _DataSetOrMultiBlockType: ...  # type: ignore[misc]
+    # ruff: enable[E501]
+    # fmt: on
     def point_data_to_cell_data(  # type: ignore[misc]
         self: _DataSetOrMultiBlockType,
         *,
@@ -5627,6 +5780,7 @@ class DataObjectFilters:
         >>> sphere.plot()
 
         """
+        _raise_if_pointset(self, PointSetNotSupported, 'PointSets contain no cells or cell data.')
         # Convert block by block so each block takes the path for its own type
         if isinstance(self, pv.MultiBlock):
             return cast(
@@ -5654,6 +5808,20 @@ class DataObjectFilters:
             output.point_data.VTKObject.ShallowCopy(self.point_data.VTKObject)
         return output
 
+    # fmt: off
+    # ruff: disable[E501]
+    @overload  # MultiBlock
+    def ptc(self: MultiBlock, *, pass_point_data: bool = ..., progress_bar: bool = ..., **kwargs: Any) -> MultiBlock: ...  # type: ignore[misc]
+    @overload  # MultiBlock[PointSet | None], which raises
+    def ptc(self: MultiBlock[PointSet | None], *, pass_point_data: bool = ..., progress_bar: bool = ..., **kwargs: Any) -> NoReturn: ...  # type: ignore[misc]
+    @overload  # MultiBlock[PointSet], which raises
+    def ptc(self: MultiBlock[PointSet], *, pass_point_data: bool = ..., progress_bar: bool = ..., **kwargs: Any) -> NoReturn: ...  # type: ignore[misc]
+    @overload  # PointSet, which raises
+    def ptc(self: PointSet, *, pass_point_data: bool = ..., progress_bar: bool = ..., **kwargs: Any) -> NoReturn: ...  # type: ignore[misc]
+    @overload  # DataSet or MultiBlock
+    def ptc(self: _DataSetOrMultiBlockType, *, pass_point_data: bool = ..., progress_bar: bool = ..., **kwargs: Any) -> _DataSetOrMultiBlockType: ...  # type: ignore[misc]
+    # ruff: enable[E501]
+    # fmt: on
     def ptc(  # type: ignore[misc]
         self: _DataSetOrMultiBlockType,
         *,
@@ -5714,6 +5882,8 @@ class DataObjectFilters:
     def triangulate(self: MultiBlock[_DataSetType], *, inplace: bool = ..., progress_bar: bool = ...) -> MultiBlock[UnstructuredGrid]: ...  # type: ignore[misc]
     @overload  # MultiBlock
     def triangulate(self: MultiBlock[Any], *, inplace: bool = ..., progress_bar: bool = ...) -> MultiBlock: ...  # type: ignore[misc]
+    @overload  # PointSet, which raises
+    def triangulate(self: PointSet, *, inplace: bool = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
     @overload  # DataSet
     def triangulate(self: DataSet, *, inplace: bool = ..., progress_bar: bool = ...) -> UnstructuredGrid: ...  # type: ignore[misc]
     # ruff: enable[E501]
@@ -5761,6 +5931,7 @@ class DataObjectFilters:
         >>> mesh.plot(show_edges=True, line_width=5)
 
         """
+        _raise_if_pointset(self)
         # Triangulate block by block so each block takes the path for its own type
         if isinstance(self, pv.MultiBlock):
             return self.generic_filter('triangulate', inplace=inplace, progress_bar=progress_bar)
@@ -6012,6 +6183,20 @@ class DataObjectFilters:
         )
         return _get_output(alg, output_type=type(self))
 
+    # fmt: off
+    # ruff: disable[E501]
+    @overload  # MultiBlock
+    def cell_quality(self: MultiBlock, quality_measure: Literal['all', 'all_valid'] | _CellQualityLiteral | Sequence[_CellQualityLiteral] = ..., *, null_value: float = ..., progress_bar: bool = ...) -> MultiBlock: ...  # type: ignore[misc]
+    @overload  # MultiBlock[PointSet | None], which raises
+    def cell_quality(self: MultiBlock[PointSet | None], quality_measure: Literal['all', 'all_valid'] | _CellQualityLiteral | Sequence[_CellQualityLiteral] = ..., *, null_value: float = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    @overload  # MultiBlock[PointSet], which raises
+    def cell_quality(self: MultiBlock[PointSet], quality_measure: Literal['all', 'all_valid'] | _CellQualityLiteral | Sequence[_CellQualityLiteral] = ..., *, null_value: float = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    @overload  # PointSet, which raises
+    def cell_quality(self: PointSet, quality_measure: Literal['all', 'all_valid'] | _CellQualityLiteral | Sequence[_CellQualityLiteral] = ..., *, null_value: float = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    @overload  # DataSet or MultiBlock
+    def cell_quality(self: _DataSetOrMultiBlockType, quality_measure: Literal['all', 'all_valid'] | _CellQualityLiteral | Sequence[_CellQualityLiteral] = ..., *, null_value: float = ..., progress_bar: bool = ...) -> _DataSetOrMultiBlockType: ...  # type: ignore[misc]
+    # ruff: enable[E501]
+    # fmt: on
     def cell_quality(  # type: ignore[misc]
         self: _DataSetOrMultiBlockType,
         quality_measure: Literal['all', 'all_valid']
@@ -6115,6 +6300,7 @@ class DataObjectFilters:
          'shape_and_size']
 
         """
+        _raise_if_pointset(self)
         # Validate measures
         _validation.check_instance(quality_measure, (str, list, tuple), name='quality_measure')
         keep_valid_only = quality_measure == 'all_valid'
@@ -6132,15 +6318,8 @@ class DataObjectFilters:
                 )
             measures_requested = cast('list[_CellQualityLiteral]', measures)
 
-        def _call_dataset_cell_quality(dataset: DataSet, **kwargs: Any) -> DataSet:
-            # Dispatch through the instance (rather than binding directly to
-            # `DataObjectFilters._dataset_cell_quality`) so that a block-level
-            # override, e.g. PointSet's, is honored when this runs per-block
-            # through `generic_filter`.
-            return dataset._dataset_cell_quality(**kwargs)
-
         cell_quality = functools.partial(
-            _call_dataset_cell_quality,
+            DataObjectFilters._dataset_cell_quality,
             measures_requested=measures_requested,
             measures_available=measures_available,
             keep_valid_only=keep_valid_only,
@@ -6163,6 +6342,7 @@ class DataObjectFilters:
         progress_bar: bool,
     ) -> _DataSetType:
         """Compute cell quality of a DataSet (internal method)."""
+        _raise_if_pointset(self)
         CELL_QUALITY = 'CellQuality'
 
         alg = _vtk.vtkCellQuality()
@@ -6923,6 +7103,10 @@ def _copy_active_attributes(source: DataSet, target: DataSet) -> None:
         (source.point_data, target.point_data),
         (source.cell_data, target.cell_data),
     ):
+        # Adding arrays makes the first one the scalars, so having none active is copied too
+        scalars = attributes_in.active_scalars_name
+        if scalars is None or scalars in attributes_out:
+            attributes_out.active_scalars_name = scalars
         for attr in (
             'active_vectors_name',
             'active_normals_name',

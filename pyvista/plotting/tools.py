@@ -643,11 +643,11 @@ def normalize(x: NDArray[_FloatingT], minimum: float | None = ..., maximum: floa
 @overload
 def normalize(x: NDArray[np.integer], minimum: float | None = ..., maximum: float | None = ...) -> NDArray[np.float64]: ...
 @overload
-def normalize(x: NDArray[np.integer | np.floating], minimum: float | None = ..., maximum: float | None = ...) -> NDArray[np.floating]: ...
+def normalize(x: NDArray[np.bool_ | np.integer | np.floating], minimum: float | None = ..., maximum: float | None = ...) -> NDArray[np.floating]: ...
 # ruff: enable[E501]
 # fmt: on
 def normalize(
-    x: NDArray[np.integer | np.floating],
+    x: NDArray[np.bool_ | np.integer | np.floating],
     minimum: float | None = None,
     maximum: float | None = None,
 ) -> NDArray[np.floating]:
@@ -831,7 +831,7 @@ def opacity_transfer_function(
                 f'This has {values.size} elements'
             )
             raise RuntimeError(msg)
-        return values
+        return values  # type: ignore[return-value]
     msg = f'Transfer function type ({type(mapping)}) not understood'
     raise TypeError(msg)
 

@@ -144,6 +144,7 @@ _CORE_MODULES: dict[str, tuple[str, ...]] = {
         'vtkLogger',
         'vtkLookupTable',
         'vtkMath',
+        'vtkMultiThreader',
         'vtkObjectBase',
         'vtkOutputWindow',
         'vtkPoints',
@@ -396,6 +397,7 @@ _CORE_MODULES: dict[str, tuple[str, ...]] = {
     ),
     'vtkFiltersGeneral': (
         'vtkAxes',
+        'vtkAxisAlignedReflectionFilter',
         'vtkBooleanOperationPolyDataFilter',
         'vtkBoxClipDataSet',
         'vtkCellValidator',
@@ -409,6 +411,7 @@ _CORE_MODULES: dict[str, tuple[str, ...]] = {
         'vtkOBBTree',
         'vtkRectilinearGridToPointSet',
         'vtkRectilinearGridToTetrahedra',
+        'vtkReflectionFilter',
         'vtkShrinkFilter',
         'vtkShrinkPolyData',
         'vtkTableBasedClipDataSet',
@@ -824,7 +827,6 @@ _OPENGL_MODULES: dict[str, tuple[str, ...]] = {
         'vtkPBRIrradianceTexture',
         'vtkPBRLUTTexture',
         'vtkPBRPrefilterTexture',
-        'vtkSSAAPass',
         'vtkSSAOPass',
         'vtkShader',
         'vtkShadowMapPass',
@@ -1005,6 +1007,7 @@ _MOVED_TO_RENDERING_CORE = (
     'vtkCameraPass',
     'vtkRenderPassCollection',
     'vtkRenderStepsPass',
+    'vtkSSAAPass',
     'vtkSequencePass',
 )
 

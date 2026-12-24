@@ -880,7 +880,7 @@ class DataObject(
         """
         self.CopyAttributes(dataset)
 
-    def __getstate__(  # type: ignore[return]  # noqa: RET503
+    def __getstate__(  # noqa: RET503
         self: Self,
     ) -> tuple[FunctionType, tuple[dict[str, Any]]] | dict[str, Any]:
         """Support pickle."""
@@ -890,7 +890,7 @@ class DataObject(
         elif pickle_format in ['xml', 'legacy']:
             return self._serialize_pyvista_pickle_format()
         # Invalid format, use the validator to raise an error
-        _validate_pickle_format(pickle_format)
+        _validate_pickle_format(pickle_format)  # type: ignore[unreachable]
 
     def _serialize_vtk_pickle_format(
         self: Self,

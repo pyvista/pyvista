@@ -316,6 +316,19 @@ def test_contour_labels_not_3d_raises(dimensions, dimensionality, boundary_style
         image.contour_labels(boundary_style)
 
 
+@pytest.mark.parametrize('active', ['other', None])
+def test_contour_labels_scalars_not_active(labeled_image, active):
+    expected = labeled_image.contour_labels()
+    name = labeled_image.active_scalars_name
+    labeled_image.point_data['other'] = np.zeros(labeled_image.n_points, dtype=np.uint8)
+    labeled_image.cell_data[name] = np.ones(labeled_image.n_cells)
+    labeled_image.set_active_scalars(active)
+
+    contours = labeled_image.contour_labels(scalars=name)
+    assert contours == expected
+    assert labeled_image.active_scalars_name == active
+
+
 def test_contour_labels_not_3d_cell_data_raises():
     # Cell scalars are re-meshed to points, so a single cell layer is 2-dimensional
     image = pv.ImageData(dimensions=(21, 21, 2))
@@ -898,6 +911,26 @@ def test_pad_image_wrap_mirror(uniform, pad_value):
         assert np.array_equal(padded_scalars3D[1:-1, 0, 0], scalars3D[:, -1, -1])
     else:
         assert np.array_equal(padded_scalars3D[1:-1, 0, 0], scalars3D[:, 0, 0])
+
+
+def test_pad_image_wrap_offset():
+    image = pv.ImageData(dimensions=(4, 5, 6), spacing=(1, 2, 3), origin=(5, 6, 7))
+    image.point_data['a'] = np.arange(image.n_points)
+    image.point_data['b'] = -np.arange(image.n_points)
+    offset = (2, 3, 4)
+    shifted = image.copy()
+    shifted.offset = offset
+
+    kwargs = dict(pad_size=(1, 2, 3, 1, 0, 2), pad_all_scalars=True)
+    expected = image.pad_image('wrap', **kwargs)
+    padded = shifted.pad_image('wrap', **kwargs)
+
+    assert padded.offset == tuple(np.add(expected.offset, offset))
+    assert padded.dimensions == expected.dimensions
+    assert padded.array_names == expected.array_names
+    assert np.array_equal(padded['a'], expected['a'])
+    assert np.array_equal(padded['b'], expected['b'])
+    assert shifted.offset == offset
 
 
 def test_pad_image_multi_component(zero_dimensionality_image):
@@ -2015,6 +2048,54 @@ def test_resample_is_srgb_raises(values, error, match):
         image.resample(0.5, is_srgb=True)
 
 
+def _labeled_image_without_active_scalars():
+    """Return an image with one inactive point array of labels."""
+    image = pv.ImageData(dimensions=(6, 6, 6))
+    image['data'] = (np.arange(image.n_points) % 3).astype(np.uint8)
+    image.set_active_scalars(None)
+    return image
+
+
+@pytest.mark.parametrize(
+    ('filter_', 'output_scalars'),
+    [
+        (operator.methodcaller('crop', mask=True), 'data'),
+        (operator.methodcaller('pad_image'), 'data'),
+        (operator.methodcaller('resample', 2), 'data'),
+        (lambda image: image.reslice(image), 'data'),
+        (operator.methodcaller('contour_labels'), 'boundary_labels'),
+    ],
+    ids=['crop', 'pad_image', 'resample', 'reslice', 'contour_labels'],
+)
+def test_filters_do_not_modify_input_default_active_scalars(filter_, output_scalars):
+    image = _labeled_image_without_active_scalars()
+
+    output = filter_(image)
+    assert image.active_scalars_name is None
+    assert output.active_scalars_name == output_scalars
+
+
+def test_crop_does_not_modify_mask_active_scalars():
+    mask = _labeled_image_without_active_scalars()
+
+    pv.ImageData(dimensions=mask.dimensions).crop(mask=mask)
+    assert mask.active_scalars_name is None
+
+    output = mask.crop(mask=mask)
+    assert mask.active_scalars_name is None
+    assert output.active_scalars_name is None
+
+
+def test_pad_image_does_not_modify_input_active_scalars():
+    image = _labeled_image_without_active_scalars()
+    image['other'] = np.zeros(image.n_points)
+    image.set_active_scalars('other')
+
+    output = image.pad_image(scalars='data')
+    assert image.active_scalars_name == 'other'
+    assert output.active_scalars_name == 'data'
+
+
 def test_reslice_physical_alignment():
     # The image is sampled at the physical position of the reference's points
     image = pv.ImageData(dimensions=(10, 10, 10))
@@ -3062,6 +3143,66 @@ def test_close():
     reshaped = volume_closed.point_data['point_data'].reshape((10, 10, 10), order='F')
     # Check that hole is filled (at least partially)
     assert reshaped[5, 5, 5] == 1
+
+
+IMAGE_FILTERS_WITH_SCALARS = [
+    ('gaussian_smooth', ()),
+    ('median_smooth', ()),
+    ('dilate', ()),
+    ('erode', ()),
+    ('open', ()),
+    ('close', ()),
+    ('image_dilate_erode', ()),
+    ('image_threshold', (0.5,)),
+]
+
+
+def _run_image_filter(image, filter_name, args, **kwargs):
+    """Run an image filter, expecting a warning from the deprecated one."""
+    if filter_name == 'image_dilate_erode':
+        with pytest.warns(pv.PyVistaDeprecationWarning, match='image_dilate_erode is deprecated'):
+            return image.image_dilate_erode(*args, **kwargs)
+    return getattr(image, filter_name)(*args, **kwargs)
+
+
+@pytest.mark.parametrize(('filter_name', 'args'), IMAGE_FILTERS_WITH_SCALARS)
+def test_image_filters_do_not_modify_input_active_scalars(filter_name, args):
+    volume = pv.ImageData(dimensions=(5, 5, 5))
+    volume.point_data['data'] = np.arange(volume.n_points, dtype=float) % 2
+    volume.set_active_scalars(None)
+
+    output = _run_image_filter(volume, filter_name, args)
+    assert volume.active_scalars_name is None
+    assert output.active_scalars_name == 'data'
+    if filter_name != 'image_threshold':
+        assert not np.array_equal(output.point_data['data'], volume.point_data['data'])
+
+
+@pytest.mark.parametrize(('filter_name', 'args'), IMAGE_FILTERS_WITH_SCALARS)
+@pytest.mark.parametrize('active', [None, 'other'])
+def test_image_filters_named_scalars_not_active(filter_name, args, active):
+    volume = pv.ImageData(dimensions=(5, 5, 5))
+    volume.point_data['data'] = np.arange(volume.n_points, dtype=float) % 2
+    expected = _run_image_filter(volume, filter_name, args)
+    volume.point_data['other'] = np.zeros(volume.n_points)
+    volume.set_active_scalars(active)
+
+    output = _run_image_filter(volume, filter_name, args, scalars='data')
+    assert volume.active_scalars_name == active
+    assert np.array_equal(output.point_data['data'], expected.point_data['data'])
+
+
+@pytest.mark.parametrize(
+    'filter_name', ['gaussian_smooth', 'dilate', 'erode', 'open', 'close', 'image_dilate_erode']
+)
+def test_image_filters_do_not_activate_cell_scalars_on_input(filter_name):
+    volume = pv.ImageData(dimensions=(5, 5, 5))
+    volume.cell_data['data'] = np.zeros(volume.n_cells)
+    volume.set_active_scalars(None)
+
+    with pytest.raises(ValueError, match='active scalars must be point array'):
+        _run_image_filter(volume, filter_name, ())
+    assert volume.active_scalars_name is None
 
 
 @pytest.mark.parametrize('binary', [True, False, None])

@@ -2300,15 +2300,8 @@ class Transform(
         nevertheless valid and can be used to re-compose the original transformation.
 
         >>> T, R, N, S, K = transform.decompose(homogeneous=True)
-        >>> T @ R @ N @ S @ K
-        array([[-5.76153045e-17, -2.00000000e+00,  0.00000000e+00,
-                 4.00000000e+00],
-               [ 1.00000000e+00,  1.00000000e-01,  0.00000000e+00,
-                 5.00000000e+00],
-               [ 0.00000000e+00,  0.00000000e+00,  3.00000000e+00,
-                 6.00000000e+00],
-               [ 0.00000000e+00,  0.00000000e+00,  0.00000000e+00,
-                 1.00000000e+00]])
+        >>> np.allclose(T @ R @ N @ S @ K, transform.matrix)
+        True
 
         Alternatively, re-compose the transformation as a new
         :class:`~pyvista.Transform` with pre-multiplication.
@@ -2525,7 +2518,7 @@ class Transform(
 
         Compose a second translation and get the component again.
 
-        >>> trans += (4, 5, 6)
+        >>> trans = trans + (4, 5, 6)
         >>> trans.translation
         (5.0, 7.0, 9.0)
 
@@ -2671,7 +2664,7 @@ class Transform(
 
         Compose a second scale matrix and get the factors again.
 
-        >>> trans *= (4, 5, 6)
+        >>> trans = trans * (4, 5, 6)
         >>> trans.scale_factors
         (4.0, 10.0, 18.0)
 
@@ -2872,6 +2865,7 @@ class Transform(
         --------
         Create a rotation matrix and initialize a :class:`Transform` from it.
 
+        >>> import scipy
         >>> import numpy as np
         >>> import pyvista as pv
         >>> matrix = [[0, -1, 0], [1, 0, 0], [0, 0, 1]]

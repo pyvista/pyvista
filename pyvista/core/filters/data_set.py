@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 from typing import Any
 from typing import Literal
 from typing import NamedTuple
+from typing import NoReturn
 from typing import TypeVar
 from typing import cast
 from typing import get_args
@@ -29,11 +30,13 @@ from pyvista.core._vtk_utilities import vtk_version_info
 from pyvista.core.errors import AmbiguousDataError
 from pyvista.core.errors import DeprecationError
 from pyvista.core.errors import MissingDataError
+from pyvista.core.errors import PointSetNotSupported
 from pyvista.core.errors import PyVistaDeprecationWarning
 from pyvista.core.errors import VTKVersionError
 from pyvista.core.filters import _apply_points_dtype
 from pyvista.core.filters import _get_output
 from pyvista.core.filters import _match_points_dtype
+from pyvista.core.filters import _raise_if_pointset
 from pyvista.core.filters import _update_alg
 from pyvista.core.filters.data_object import DataObjectFilters
 from pyvista.core.filters.data_object import _cast_output_to_match_input_type
@@ -45,6 +48,7 @@ from pyvista.core.filters.data_object import _remove_unused_points_post_clip
 from pyvista.core.filters.data_object import _validate_clip_inplace
 from pyvista.core.filters.data_object import _validate_reference_volume_options
 from pyvista.core.utilities.arrays import FieldAssociation
+from pyvista.core.utilities.arrays import _default_active_scalars_info
 from pyvista.core.utilities.arrays import convert_array
 from pyvista.core.utilities.arrays import get_array
 from pyvista.core.utilities.arrays import get_array_association
@@ -987,7 +991,7 @@ class DataSetFilters(DataObjectFilters):
             and value == 0
             and self.n_cells
             and surface_.n_faces
-            and surface_.n_open_edges == 0
+            and surface_.is_manifold
         ):
             # Optimization: vtkImplicitPolyDataDistance evaluates serially (VTK 9.7), so
             # classify the points with a stencil and evaluate the distance only where the
@@ -1016,6 +1020,14 @@ class DataSetFilters(DataObjectFilters):
                 clipped.set_active_scalars(info.name, preference=info.association)
         return _clip_output(clipped, self)
 
+    # fmt: off
+    # ruff: disable[E501]
+    @overload  # PointSet
+    def threshold(self: PointSet, value: float | VectorLikeFloat | None = ..., *, scalars: str | None = ..., invert: bool = ..., continuous: bool = ..., preference: PointLiteral | CellLiteral = ..., all_scalars: bool = ..., component_mode: Literal['component', 'all', 'any'] = ..., component: int = ..., method: Literal['upper', 'lower'] = ..., progress_bar: bool = ...) -> PointSet: ...  # type: ignore[misc, overload-overlap]
+    @overload  # DataSet
+    def threshold(self: DataSet, value: float | VectorLikeFloat | None = ..., *, scalars: str | None = ..., invert: bool = ..., continuous: bool = ..., preference: PointLiteral | CellLiteral = ..., all_scalars: bool = ..., component_mode: Literal['component', 'all', 'any'] = ..., component: int = ..., method: Literal['upper', 'lower'] = ..., progress_bar: bool = ...) -> UnstructuredGrid: ...  # type: ignore[misc]
+    # ruff: enable[E501]
+    # fmt: on
     def threshold(  # type: ignore[misc]
         self: _DataSetType,
         value: float | VectorLikeFloat | None = None,
@@ -1029,7 +1041,7 @@ class DataSetFilters(DataObjectFilters):
         component: int = 0,
         method: Literal['upper', 'lower'] = 'upper',
         progress_bar: bool = False,
-    ) -> UnstructuredGrid:
+    ) -> PointSet | UnstructuredGrid:
         """Apply a :vtk:`vtkThreshold` filter to the input dataset.
 
         This filter will apply a :vtk:`vtkThreshold` filter to the input
@@ -1127,8 +1139,9 @@ class DataSetFilters(DataObjectFilters):
 
         Returns
         -------
-        pyvista.UnstructuredGrid
-            Dataset containing geometry that meets the threshold requirements.
+        pyvista.UnstructuredGrid | pyvista.PointSet
+            Dataset containing geometry that meets the threshold requirements. A
+            :class:`~pyvista.PointSet` input returns a ``PointSet``.
 
         Examples
         --------
@@ -1176,19 +1189,43 @@ class DataSetFilters(DataObjectFilters):
         ... )
 
         """
+        # Cell-wise operations fail for a point cloud, so use its vertex cells
+        if isinstance(self, pv.PointSet):
+            return (
+                self.cast_to_polydata(deep=False)
+                .threshold(
+                    value,
+                    scalars=scalars,
+                    invert=invert,
+                    continuous=continuous,
+                    preference=preference,
+                    all_scalars=all_scalars,
+                    component_mode=component_mode,
+                    component=component,
+                    method=method,
+                    progress_bar=progress_bar,
+                )
+                .cast_to_pointset()
+            )
         # set the scalars to threshold on
-        scalars_ = set_default_active_scalars(self).name if scalars is None else scalars
-        arr = get_array(self, scalars_, preference=preference, err=False)
+        input_mesh = self
+        if scalars is None:
+            # Activate the default scalars on a shallow copy: the output inherits them
+            input_mesh = self.copy(deep=False)
+            scalars_ = set_default_active_scalars(input_mesh).name
+        else:
+            scalars_ = scalars
+        arr = get_array(input_mesh, scalars_, preference=preference, err=False)
         if arr is None:
             msg = 'No arrays present to threshold.'
             raise ValueError(msg)
 
-        field = get_array_association(self, scalars_, preference=preference)
+        field = get_array_association(input_mesh, scalars_, preference=preference)
 
         # Run a standard threshold algorithm
         alg = _vtk.vtkThreshold()
         alg.SetAllScalars(all_scalars)
-        alg.SetInputDataObject(self)
+        alg.SetInputDataObject(input_mesh)
         alg.SetInputArrayToProcess(
             0,
             0,
@@ -1200,7 +1237,7 @@ class DataSetFilters(DataObjectFilters):
         alg.SetUseContinuousCellRange(continuous)
         # use valid range if no value given
         if value is None:
-            value = self.get_data_range(scalars)
+            value = input_mesh.get_data_range(scalars)
 
         _set_threshold_limit(alg, value=value, method=method, invert=invert)
 
@@ -1226,6 +1263,14 @@ class DataSetFilters(DataObjectFilters):
         _update_alg(alg, progress_bar=progress_bar, message='Thresholding')
         return _get_output(alg, output_type=pv.UnstructuredGrid)
 
+    # fmt: off
+    # ruff: disable[E501]
+    @overload  # PointSet
+    def threshold_percent(self: PointSet, percent: float = ..., *, scalars: str | None = ..., invert: bool = ..., continuous: bool = ..., preference: PointLiteral | CellLiteral = ..., method: Literal['upper', 'lower'] = ..., progress_bar: bool = ...) -> PointSet: ...  # type: ignore[misc, overload-overlap]
+    @overload  # DataSet
+    def threshold_percent(self: DataSet, percent: float = ..., *, scalars: str | None = ..., invert: bool = ..., continuous: bool = ..., preference: PointLiteral | CellLiteral = ..., method: Literal['upper', 'lower'] = ..., progress_bar: bool = ...) -> UnstructuredGrid: ...  # type: ignore[misc]
+    # ruff: enable[E501]
+    # fmt: on
     def threshold_percent(  # type: ignore[misc]
         self: _DataSetType,
         percent: float = 0.50,
@@ -1236,7 +1281,7 @@ class DataSetFilters(DataObjectFilters):
         preference: PointLiteral | CellLiteral = 'cell',
         method: Literal['upper', 'lower'] = 'upper',
         progress_bar: bool = False,
-    ) -> UnstructuredGrid:
+    ) -> PointSet | UnstructuredGrid:
         """Threshold the dataset by a percentage of its range on the active scalars array.
 
         .. warning::
@@ -1287,8 +1332,9 @@ class DataSetFilters(DataObjectFilters):
 
         Returns
         -------
-        pyvista.UnstructuredGrid
-            Dataset containing geometry that meets the threshold requirements.
+        pyvista.UnstructuredGrid | pyvista.PointSet
+            Dataset containing geometry that meets the threshold requirements. A
+            :class:`~pyvista.PointSet` input returns a ``PointSet``.
 
         See Also
         --------
@@ -1323,7 +1369,22 @@ class DataSetFilters(DataObjectFilters):
         See :ref:`using_filters_example` for more examples using a similar filter.
 
         """
-        tscalars = set_default_active_scalars(self).name if scalars is None else scalars
+        # Cell-wise operations fail for a point cloud, so use its vertex cells
+        if isinstance(self, pv.PointSet):
+            return (
+                self.cast_to_polydata(deep=False)
+                .threshold_percent(
+                    percent,
+                    scalars=scalars,
+                    invert=invert,
+                    continuous=continuous,
+                    preference=preference,
+                    method=method,
+                    progress_bar=progress_bar,
+                )
+                .cast_to_pointset()
+            )
+        tscalars = _default_active_scalars_info(self).name if scalars is None else scalars
         dmin, dmax = self.get_data_range(arr_var=tscalars, preference=preference)
 
         def _check_percent(percent: float) -> float:
@@ -1473,24 +1534,30 @@ class DataSetFilters(DataObjectFilters):
                 )
                 .cast_to_pointset()
             )
-        scalars_ = set_default_active_scalars(self).name if scalars is None else scalars
-        arr = get_array(self, scalars_, preference=preference, err=False)
+        input_mesh = self
+        if scalars is None:
+            # Activate the default scalars on a shallow copy: the output inherits them
+            input_mesh = self.copy(deep=False)
+            scalars_ = set_default_active_scalars(input_mesh).name
+        else:
+            scalars_ = scalars
+        arr = get_array(input_mesh, scalars_, preference=preference, err=False)
         if arr is None:
             msg = f'No array {scalars_!r} found to remove NaN cells from.'
             raise ValueError(msg)
         # Integer, boolean, and non-numeric arrays cannot contain NaN values.
         if arr.dtype == bool or not np.issubdtype(arr.dtype, np.floating):
-            return self.cast_to_unstructured_grid()
+            return input_mesh.cast_to_unstructured_grid()
         if arr.size == 0 or bool(np.all(np.isnan(arr))):
             # Entire array is NaN (or empty)—no cells survive. Avoid passing
             # a (nan, nan) range into VTK's threshold filter.
-            return self.extract_cells(
+            return input_mesh.extract_cells(
                 np.array([], dtype=int),
                 pass_cell_ids=False,
                 pass_point_ids=False,
             )
         return DataSetFilters.threshold(
-            self,
+            input_mesh,
             scalars=scalars_,
             preference=preference,
             all_scalars=True,
@@ -1745,6 +1812,14 @@ class DataSetFilters(DataObjectFilters):
         _update_alg(alg, progress_bar=progress_bar, message=message)
         return _get_output(alg, output_type=pv.PolyData)
 
+    # fmt: off
+    # ruff: disable[E501]
+    @overload  # PointSet, which raises
+    def contour(self: PointSet, isosurfaces: int | Sequence[float] = ..., scalars: str | VectorLikeFloat | None = ..., *, compute_normals: bool = ..., compute_gradients: bool = ..., compute_scalars: bool = ..., rng: VectorLikeFloat | None = ..., preference: PointLiteral | CellLiteral = ..., method: Literal['contour', 'marching_cubes', 'flying_edges'] = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    @overload  # DataSet
+    def contour(self: DataSet, isosurfaces: int | Sequence[float] = ..., scalars: str | VectorLikeFloat | None = ..., *, compute_normals: bool = ..., compute_gradients: bool = ..., compute_scalars: bool = ..., rng: VectorLikeFloat | None = ..., preference: PointLiteral | CellLiteral = ..., method: Literal['contour', 'marching_cubes', 'flying_edges'] = ..., progress_bar: bool = ...) -> PolyData: ...  # type: ignore[misc]
+    # ruff: enable[E501]
+    # fmt: on
     def contour(  # type: ignore[misc]
         self: _DataSetType,
         isosurfaces: int | Sequence[float] = 10,
@@ -1775,6 +1850,15 @@ class DataSetFilters(DataObjectFilters):
             output of this filter will save them as ``"Contour Data"``.
             Defaults to currently active scalars.
 
+            For scalars with more than one component, only the first component
+            is contoured. It is included in the output as a separate array with
+            the suffix ``'_0'``.
+
+            .. versionchanged:: 0.50
+                The first component of multi-component scalars is contoured for
+                all mesh types and methods. With an integer ``isosurfaces``, the
+                default range is that of the first component.
+
         compute_normals : bool, default: False
             Compute normals for the dataset.
 
@@ -1787,7 +1871,8 @@ class DataSetFilters(DataObjectFilters):
         rng : VectorLikeFloat, optional
             If an integer number of isosurfaces is specified, this is
             the range over which to generate contours. Default is the
-            scalars array's full data range.
+            full data range of the contoured scalars, which is the first
+            component for multi-component scalars.
 
         preference : str, default: "point"
             When ``scalars`` is specified, this is the preferred array
@@ -1856,7 +1941,47 @@ class DataSetFilters(DataObjectFilters):
         ... )
         >>> out.plot(color='lightblue', smooth_shading=True)
 
+        Contour multi-component scalars. Use the point coordinates as the scalars,
+        so the components are the x, y, and z coordinates.
+
+        >>> mesh = pv.ImageData(dimensions=(4, 4, 4))
+        >>> mesh['coordinates'] = mesh.points
+        >>> contours = mesh.contour([1.5], scalars='coordinates')
+
+        Only the first component is contoured, so the contour is the plane
+        ``x = 1.5``.
+
+        >>> contours.bounds
+        BoundsTuple(x_min = 1.5,
+                    x_max = 1.5,
+                    y_min = 0.0,
+                    y_max = 3.0,
+                    z_min = 0.0,
+                    z_max = 3.0)
+
+        The contoured component is included in the output with the suffix ``'_0'``.
+
+        >>> contours.array_names
+        ['coordinates_0', 'coordinates']
+
+        Contour a different component by passing it as an array. The second
+        component gives the plane ``y = 1.5``.
+
+        >>> contours = mesh.contour([1.5], scalars=mesh['coordinates'][:, 1])
+        >>> contours.bounds
+        BoundsTuple(x_min = 0.0,
+                    x_max = 3.0,
+                    y_min = 1.5,
+                    y_max = 1.5,
+                    z_min = 0.0,
+                    z_max = 3.0)
+
         """
+        _raise_if_pointset(
+            self,
+            PointSetNotSupported,
+            'Contour and other dimension reducing filters are not supported on PointSets',
+        )
         if method == 'contour':
             alg = _vtk.vtkContourFilter()
         elif method == 'marching_cubes':
@@ -1867,13 +1992,18 @@ class DataSetFilters(DataObjectFilters):
             msg = f"Method '{method}' is not supported"  # type: ignore[unreachable]
             raise ValueError(msg)
 
+        input_mesh = self
         if isinstance(scalars, str):
             scalars_name = scalars
         elif isinstance(scalars, (Sequence, np.ndarray)) and not isinstance(scalars, str):
             scalars_name = 'Contour Data'
-            self[scalars_name] = scalars
+            # Add the array to a shallow copy: the output inherits it
+            input_mesh = self.copy(deep=False)
+            # A shallow copy shares the input's registry of bool and complex array names
+            input_mesh.copy_meta_from(self, deep=True)
+            input_mesh[scalars_name] = scalars
         elif scalars is None:
-            scalars_name = set_default_active_scalars(self).name
+            scalars_name = _default_active_scalars_info(self).name
         else:
             msg = (
                 f'Invalid type for `scalars` ({type(scalars)}). Should be either '
@@ -1882,19 +2012,30 @@ class DataSetFilters(DataObjectFilters):
             raise TypeError(msg)
 
         # Make sure the input has scalars to contour on
-        if self.n_arrays < 1:
+        if input_mesh.n_arrays < 1:
             msg = 'Input dataset for the contour filter must have scalar.'
             raise ValueError(msg)
 
-        alg.SetInputDataObject(self)
         alg.SetComputeNormals(compute_normals)
         alg.SetComputeGradients(compute_gradients)
         alg.SetComputeScalars(compute_scalars)
         # NOTE: only point data is allowed? well cells works but seems buggy?
-        field = get_array_association(self, scalars_name, preference=preference)
+        field = get_array_association(input_mesh, scalars_name, preference=preference)
         if field != FieldAssociation.POINT:
             msg = 'Contour filter only works on point data.'
             raise TypeError(msg)
+        if (array := input_mesh.point_data[scalars_name]).ndim > 1:
+            # Contour the first component, added as its own array to a shallow copy
+            if input_mesh is self:
+                input_mesh = self.copy(deep=False)
+                input_mesh.copy_meta_from(self, deep=True)
+            scalars_name = f'{scalars_name}_0'
+            component = array[:, 0]
+            # A bool component is added as uint8 so its name is not registered as bool
+            input_mesh.point_data[scalars_name] = (
+                component.view(np.uint8) if component.dtype == np.bool_ else component
+            )
+        alg.SetInputDataObject(input_mesh)
         alg.SetInputArrayToProcess(
             0,
             0,
@@ -1906,7 +2047,9 @@ class DataSetFilters(DataObjectFilters):
         if isinstance(isosurfaces, int):
             # generate values
             if rng is None:
-                rng_: list[float] = list(self.get_data_range(scalars_name))
+                rng_: list[float] = list(
+                    input_mesh.get_data_range(scalars_name, preference='point')
+                )
             else:
                 rng_ = list(_validation.validate_data_range(rng, name='rng'))
             alg.GenerateValues(isosurfaces, rng_)
@@ -2200,7 +2343,8 @@ class DataSetFilters(DataObjectFilters):
         >>> pl.show()
 
         """
-        dataset = self
+        # Set active scalars and vectors on a shallow copy to leave the input unchanged
+        dataset = self.copy(deep=False)
 
         # Make glyphing geometry if necessary
         if geom is None:
@@ -2255,7 +2399,7 @@ class DataSetFilters(DataObjectFilters):
             do_scale = True
         elif scale:
             try:
-                set_default_active_scalars(self)
+                set_default_active_scalars(dataset)
             except MissingDataError:
                 warn_external(
                     'No data to use for scale. scale will be set to False.'
@@ -2271,9 +2415,11 @@ class DataSetFilters(DataObjectFilters):
         else:
             do_scale = False
 
+        scale_by_vector = False
         if do_scale:
             if dataset.active_scalars is not None:
                 if dataset.active_scalars.ndim > 1:
+                    scale_by_vector = dataset.active_scalars.shape[1] == 3
                     alg.SetScaleModeToScaleByVector()
                 else:
                     alg.SetScaleModeToScaleByScalar()
@@ -2301,6 +2447,10 @@ class DataSetFilters(DataObjectFilters):
                     f'{err}\nIt is unclear which one to use. orient will be set to False.'
                 )
                 orient = False
+
+        if scale_by_vector and not orient:
+            # This mode scales by the active vectors, not the active scalars
+            dataset.set_active_vectors(dataset.active_scalars_name)
 
         if (
             scale
@@ -2340,7 +2490,7 @@ class DataSetFilters(DataObjectFilters):
         if set_actives_on_source_data:
             if scale:
                 source_data.set_active_scalars(dataset.active_scalars_name, preference='point')
-            if orient:
+            if orient or scale_by_vector:
                 source_data.set_active_vectors(dataset.active_vectors_name, preference='point')
 
         if color_mode == 'scale':
@@ -3053,16 +3203,22 @@ class DataSetFilters(DataObjectFilters):
         """
         factor = kwargs.pop('scale_factor', factor)
         assert_empty_kwargs(**kwargs)
-        scalars_ = set_default_active_scalars(self).name if scalars is None else scalars
-        _ = get_array(self, scalars_, preference='point', err=True)
+        input_mesh = self
+        if scalars is None:
+            # Activate the default scalars on a shallow copy: the output inherits them
+            input_mesh = self.copy(deep=False)
+            scalars_ = set_default_active_scalars(input_mesh).name
+        else:
+            scalars_ = scalars
+        _ = get_array(input_mesh, scalars_, preference='point', err=True)
 
-        field = get_array_association(self, scalars_, preference='point')
+        field = get_array_association(input_mesh, scalars_, preference='point')
         if field != FieldAssociation.POINT:
             msg = 'Dataset can only by warped by a point data array.'
             raise TypeError(msg)
         # Run the algorithm
         alg = _vtk.vtkWarpScalar()
-        alg.SetInputDataObject(self)
+        alg.SetInputDataObject(input_mesh)
         alg.SetInputArrayToProcess(
             0,
             0,
@@ -3156,9 +3312,15 @@ class DataSetFilters(DataObjectFilters):
         >>> pl.show()
 
         """
-        vectors_ = set_default_active_vectors(self).name if vectors is None else vectors
-        arr = get_array(self, vectors_, preference='point')
-        field = get_array_association(self, vectors_, preference='point')
+        input_mesh = self
+        if vectors is None:
+            # Activate the default vectors on a shallow copy: the output inherits them
+            input_mesh = self.copy(deep=False)
+            vectors_ = set_default_active_vectors(input_mesh).name
+        else:
+            vectors_ = vectors
+        arr = get_array(input_mesh, vectors_, preference='point')
+        field = get_array_association(input_mesh, vectors_, preference='point')
         if arr is None:
             msg = 'No vectors present to warp by vector.'
             raise ValueError(msg)
@@ -3171,7 +3333,7 @@ class DataSetFilters(DataObjectFilters):
             )
             raise ValueError(msg)
         alg = _vtk.vtkWarpVector()
-        alg.SetInputDataObject(self)
+        alg.SetInputDataObject(input_mesh)
         alg.SetInputArrayToProcess(0, 0, 0, field.value, vectors_)
         alg.SetScaleFactor(factor)
         _update_alg(alg, progress_bar=progress_bar, message='Warping by Vector')
@@ -3243,7 +3405,7 @@ class DataSetFilters(DataObjectFilters):
         alg.SetTolerance(tol)
         alg.SetOffset(offset)
         _update_alg(alg, progress_bar=progress_bar, message='Computing 3D Triangulation')
-        return _get_output(alg, output_type=pv.UnstructuredGrid)
+        return _get_output(alg, output_type=pv.UnstructuredGrid, keep_pointset=False)
 
     def select_enclosed_points(  # type: ignore[misc]
         self: _DataSetType,
@@ -3342,7 +3504,7 @@ class DataSetFilters(DataObjectFilters):
         if not isinstance(surface, pv.PolyData):
             msg = '`surface` must be `pyvista.PolyData`'  # type: ignore[unreachable]
             raise TypeError(msg)
-        if check_surface and surface.n_open_edges > 0:
+        if check_surface and not surface.is_manifold:
             msg = (
                 'Surface is not closed. Please read the warning in the '
                 'documentation for this function and either pass '
@@ -3694,6 +3856,8 @@ class DataSetFilters(DataObjectFilters):
 
     # fmt: off
     # ruff: disable[E501]
+    @overload  # PointSet, which raises
+    def streamlines(self: PointSet, vectors: str | None = ..., *, source_center: VectorLikeFloat | None = ..., source_radius: float | None = ..., n_points: int = ..., start_position: VectorLikeFloat | None = ..., return_source: bool = ..., pointa: VectorLikeFloat | None = ..., pointb: VectorLikeFloat | None = ..., progress_bar: bool = ..., **kwargs: Any) -> NoReturn: ...  # type: ignore[misc]
     @overload  # return_source=False
     def streamlines(self: _DataSetType, vectors: str | None = ..., *, source_center: VectorLikeFloat | None = ..., source_radius: float | None = ..., n_points: int = ..., start_position: VectorLikeFloat | None = ..., return_source: Literal[False] = ..., pointa: VectorLikeFloat | None = ..., pointb: VectorLikeFloat | None = ..., progress_bar: bool = ..., **kwargs) -> PolyData: ...  # type: ignore[misc]
     @overload  # return_source=True
@@ -3779,6 +3943,7 @@ class DataSetFilters(DataObjectFilters):
             Only returned if ``return_source=True``.
 
         """
+        _raise_if_pointset(self)
         if source_center is None:
             source_center = self.center
         if source_radius is None:
@@ -3820,6 +3985,14 @@ class DataSetFilters(DataObjectFilters):
             return output, input_source
         return output
 
+    # fmt: off
+    # ruff: disable[E501]
+    @overload  # PointSet, which raises
+    def streamlines_from_source(self: PointSet, source: DataSet | _vtk.vtkDataSet, vectors: str | None = ..., *, integrator_type: Literal[45, 2, 4] = ..., integration_direction: Literal['both', 'backward', 'forward'] = ..., surface_streamlines: bool = ..., initial_step_length: float = ..., step_unit: Literal['cl', 'l'] = ..., min_step_length: float = ..., max_step_length: float = ..., max_steps: int = ..., terminal_speed: float = ..., max_error: float = ..., max_time: float | None = ..., compute_vorticity: bool = ..., rotation_scale: float = ..., interpolator_type: Literal['point', 'cell', 'p', 'c'] = ..., progress_bar: bool = ..., max_length: float | None = ...) -> NoReturn: ...  # type: ignore[misc]
+    @overload  # DataSet
+    def streamlines_from_source(self: DataSet, source: DataSet | _vtk.vtkDataSet, vectors: str | None = ..., *, integrator_type: Literal[45, 2, 4] = ..., integration_direction: Literal['both', 'backward', 'forward'] = ..., surface_streamlines: bool = ..., initial_step_length: float = ..., step_unit: Literal['cl', 'l'] = ..., min_step_length: float = ..., max_step_length: float = ..., max_steps: int = ..., terminal_speed: float = ..., max_error: float = ..., max_time: float | None = ..., compute_vorticity: bool = ..., rotation_scale: float = ..., interpolator_type: Literal['point', 'cell', 'p', 'c'] = ..., progress_bar: bool = ..., max_length: float | None = ...) -> PolyData: ...  # type: ignore[misc]
+    # ruff: enable[E501]
+    # fmt: on
     def streamlines_from_source(  # type: ignore[misc]
         self: _DataSetType,
         source: DataSet | _vtk.vtkDataSet,
@@ -3941,6 +4114,7 @@ class DataSetFilters(DataObjectFilters):
             streamline-points are stored in the point data.
 
         """
+        _raise_if_pointset(self)
         integration_direction_lower = str(integration_direction).strip().lower()
         if integration_direction_lower not in ['both', 'back', 'backward', 'forward']:
             msg = (
@@ -3953,23 +4127,25 @@ class DataSetFilters(DataObjectFilters):
                 'Literal["both", "back", "backward", "forward"]', integration_direction
             )
         if integrator_type not in [2, 4, 45]:
-            msg = 'Integrator type must be one of `2`, `4`, or `45`.'
+            msg = 'Integrator type must be one of `2`, `4`, or `45`.'  # type: ignore[unreachable]
             raise ValueError(msg)
         if interpolator_type not in ['c', 'cell', 'p', 'point']:
-            msg = "Interpolator type must be either 'cell' or 'point'"
+            msg = "Interpolator type must be either 'cell' or 'point'"  # type: ignore[unreachable]
             raise ValueError(msg)
         if step_unit not in ['l', 'cl']:
-            msg = "Step unit must be either 'l' or 'cl'"
+            msg = "Step unit must be either 'l' or 'cl'"  # type: ignore[unreachable]
             raise ValueError(msg)
         step_unit_val = {
             'cl': _vtk.vtkStreamTracer.CELL_LENGTH_UNIT,
             'l': _vtk.vtkStreamTracer.LENGTH_UNIT,
         }[step_unit]
+        # Set the active arrays on a shallow copy to leave the input unchanged
+        input_mesh = self.copy(deep=False)
         if isinstance(vectors, str):
-            self.set_active_scalars(vectors)
-            self.set_active_vectors(vectors)
+            input_mesh.set_active_scalars(vectors)
+            input_mesh.set_active_vectors(vectors)
         elif vectors is None:
-            set_default_active_vectors(self)
+            set_default_active_vectors(input_mesh)
 
         if max_time is not None:
             msg = (
@@ -3990,7 +4166,7 @@ class DataSetFilters(DataObjectFilters):
         # Build the algorithm
         alg = _vtk.vtkStreamTracer()
         # Inputs
-        alg.SetInputDataObject(self)
+        alg.SetInputDataObject(input_mesh)
         alg.SetSourceData(source)
 
         # general parameters
@@ -4035,6 +4211,14 @@ class DataSetFilters(DataObjectFilters):
         _update_alg(alg, progress_bar=progress_bar, message='Generating Streamlines')
         return _get_output(alg, output_type=pv.PolyData, keep_pointset=False)
 
+    # fmt: off
+    # ruff: disable[E501]
+    @overload  # PointSet, which raises
+    def streamlines_evenly_spaced_2D(self: PointSet, vectors: str | None = ..., *, start_position: VectorLikeFloat | None = ..., integrator_type: Literal[2, 4] = ..., step_length: float = ..., step_unit: Literal['cl', 'l'] = ..., max_steps: int = ..., terminal_speed: float = ..., interpolator_type: Literal['point', 'cell', 'p', 'c'] = ..., separating_distance: float = ..., separating_distance_ratio: float = ..., closed_loop_maximum_distance: float = ..., loop_angle: float = ..., minimum_number_of_loop_points: int = ..., compute_vorticity: bool = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    @overload  # DataSet
+    def streamlines_evenly_spaced_2D(self: DataSet, vectors: str | None = ..., *, start_position: VectorLikeFloat | None = ..., integrator_type: Literal[2, 4] = ..., step_length: float = ..., step_unit: Literal['cl', 'l'] = ..., max_steps: int = ..., terminal_speed: float = ..., interpolator_type: Literal['point', 'cell', 'p', 'c'] = ..., separating_distance: float = ..., separating_distance_ratio: float = ..., closed_loop_maximum_distance: float = ..., loop_angle: float = ..., minimum_number_of_loop_points: int = ..., compute_vorticity: bool = ..., progress_bar: bool = ...) -> PolyData: ...  # type: ignore[misc]
+    # ruff: enable[E501]
+    # fmt: on
     def streamlines_evenly_spaced_2D(  # type: ignore[misc]  # noqa: N802
         self: _DataSetType,
         vectors: str | None = None,
@@ -4065,6 +4249,13 @@ class DataSetFilters(DataObjectFilters):
         ----------
         vectors : str, optional
             The string name of the active vector field to integrate across.
+            Cell vectors are constant within each cell, and the vorticity
+            outputs are zero for them. Use
+            :meth:`~pyvista.DataObjectFilters.cell_data_to_point_data` first to
+            interpolate them instead.
+
+            .. versionchanged:: 0.50
+                Cell vectors are supported.
 
         start_position : VectorLikeFloat, optional
             The seed point for generating evenly spaced streamlines.
@@ -4151,14 +4342,15 @@ class DataSetFilters(DataObjectFilters):
         >>> pl.show()
 
         """
+        _raise_if_pointset(self)
         if integrator_type not in [2, 4]:
-            msg = 'Integrator type must be one of `2` or `4`.'
+            msg = 'Integrator type must be one of `2` or `4`.'  # type: ignore[unreachable]
             raise ValueError(msg)
         if interpolator_type not in ['c', 'cell', 'p', 'point']:
-            msg = "Interpolator type must be either 'cell' or 'point'"
+            msg = "Interpolator type must be either 'cell' or 'point'"  # type: ignore[unreachable]
             raise ValueError(msg)
         if step_unit not in ['l', 'cl']:
-            msg = "Step unit must be either 'l' or 'cl'"
+            msg = "Step unit must be either 'l' or 'cl'"  # type: ignore[unreachable]
             raise ValueError(msg)
         bounds = self.bounds
         # vtkEvenlySpacedStreamlines2D compares the z bounds with this same tolerance.
@@ -4172,18 +4364,20 @@ class DataSetFilters(DataObjectFilters):
             'cl': _vtk.vtkStreamTracer.CELL_LENGTH_UNIT,
             'l': _vtk.vtkStreamTracer.LENGTH_UNIT,
         }[step_unit]
+        # Set the active arrays on a shallow copy to leave the input unchanged
+        input_mesh = self.copy(deep=False)
         if isinstance(vectors, str):
-            self.set_active_scalars(vectors)
-            self.set_active_vectors(vectors)
-        elif vectors is None:
-            set_default_active_vectors(self)
+            input_mesh.set_active_scalars(vectors)
+            input_mesh.set_active_vectors(vectors)
+        field, vectors_name = set_default_active_vectors(input_mesh)
 
         loop_angle = loop_angle * np.pi / 180
 
         # Build the algorithm
         alg = _vtk.vtkEvenlySpacedStreamlines2D()
         # Inputs
-        alg.SetInputDataObject(self)
+        alg.SetInputDataObject(input_mesh)
+        alg.SetInputArrayToProcess(0, 0, 0, field.value, vectors_name)
 
         # Seed for starting position
         if start_position is not None:
@@ -4231,6 +4425,14 @@ class DataSetFilters(DataObjectFilters):
         )
         return _get_output(alg, output_type=pv.PolyData, keep_pointset=False)
 
+    # fmt: off
+    # ruff: disable[E501]
+    @overload  # PointSet, which raises
+    def decimate_boundary(self: PointSet, target_reduction: float = ..., *, progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    @overload  # DataSet
+    def decimate_boundary(self: DataSet, target_reduction: float = ..., *, progress_bar: bool = ...) -> PolyData: ...  # type: ignore[misc]
+    # ruff: enable[E501]
+    # fmt: on
     def decimate_boundary(  # type: ignore[misc]
         self: _DataSetType,
         target_reduction: float = 0.5,
@@ -4258,6 +4460,7 @@ class DataSetFilters(DataObjectFilters):
             Decimated boundary.
 
         """
+        _raise_if_pointset(self)
         return (
             self.extract_surface(
                 algorithm=None,
@@ -4416,7 +4619,7 @@ class DataSetFilters(DataObjectFilters):
         )
 
         # Get variable of interest
-        scalars_ = set_default_active_scalars(self).name if scalars is None else scalars
+        scalars_ = _default_active_scalars_info(self).name if scalars is None else scalars
         values: NDArray[Any] = sampled.get_array(scalars_)
         distance = sampled['Distance']
         if component is not None:
@@ -4789,7 +4992,7 @@ class DataSetFilters(DataObjectFilters):
         )
 
         # Get variable of interest
-        scalars_ = set_default_active_scalars(self).name if scalars is None else scalars
+        scalars_ = _default_active_scalars_info(self).name if scalars is None else scalars
         values = sampled.get_array(scalars_)
         distance = sampled['Distance']
 
@@ -4927,7 +5130,7 @@ class DataSetFilters(DataObjectFilters):
         )
 
         # Get variable of interest
-        scalars_ = set_default_active_scalars(self).name if scalars is None else scalars
+        scalars_ = _default_active_scalars_info(self).name if scalars is None else scalars
         values = sampled.get_array(scalars_)
         distance = sampled['Distance']
 
@@ -4955,6 +5158,14 @@ class DataSetFilters(DataObjectFilters):
         if show:  # pragma: no cover
             plt.show()
 
+    # fmt: off
+    # ruff: disable[E501]
+    @overload  # PointSet, which raises
+    def extract_cells(self: PointSet, ind: int | VectorLikeInt | VectorLikeBool, *, invert: bool = ..., pass_cell_ids: bool = ..., pass_point_ids: bool = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    @overload  # DataSet
+    def extract_cells(self: DataSet, ind: int | VectorLikeInt | VectorLikeBool, *, invert: bool = ..., pass_cell_ids: bool = ..., pass_point_ids: bool = ..., progress_bar: bool = ...) -> UnstructuredGrid: ...  # type: ignore[misc]
+    # ruff: enable[E501]
+    # fmt: on
     def extract_cells(  # type: ignore[misc]
         self: _DataSetType,
         ind: int | VectorLikeInt | VectorLikeBool,
@@ -5025,6 +5236,7 @@ class DataSetFilters(DataObjectFilters):
         >>> pl.show()
 
         """
+        _raise_if_pointset(self)
         mask = _validate_extraction_ids(ind, n_items=self.n_cells, name='cells', invert=invert)
         indices = np.flatnonzero(mask).astype(pv.ID_TYPE, copy=False)
 
@@ -5189,6 +5401,8 @@ class DataSetFilters(DataObjectFilters):
 
     # fmt: off
     # ruff: disable[E501]
+    @overload  # PointSet, which raises
+    def remove_cells(self: PointSet, ind: int | VectorLikeInt | VectorLikeBool, *, inplace: bool = ..., invert: bool = ..., pass_point_ids: bool = ..., pass_cell_ids: bool = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
     @overload  # PolyData
     def remove_cells(self: PolyData, ind: int | VectorLikeInt | VectorLikeBool, *, inplace: bool = ..., invert: bool = ..., pass_point_ids: bool = ..., pass_cell_ids: bool = ..., progress_bar: bool = ...) -> PolyData: ...  # type: ignore[misc, overload-overlap]
     @overload  # DataSet
@@ -5280,6 +5494,7 @@ class DataSetFilters(DataObjectFilters):
         <class 'pyvista.core.pointset.PolyData'>
 
         """
+        _raise_if_pointset(self)
         output = self.extract_cells(
             ind,
             invert=not invert,
@@ -5891,7 +6106,9 @@ class DataSetFilters(DataObjectFilters):
         >>> point_cloud.plot(**plot_kwargs)
 
         """
-        validated = self._validate_extract_values(
+        # The default scalars are activated on a shallow copy: the output inherits them
+        input_mesh = self.copy(deep=False) if scalars is None else self
+        validated = input_mesh._validate_extract_values(
             values=values,
             ranges=ranges,
             scalars=scalars,
@@ -5922,14 +6139,14 @@ class DataSetFilters(DataObjectFilters):
         )
 
         if split:
-            return self._split_values(
-                method=self._extract_values,
+            return input_mesh._split_values(
+                method=input_mesh._extract_values,
                 value_names=validated.value_names,
                 range_names=validated.range_names,
                 **kwargs,
             )
 
-        return cast('PointSet | UnstructuredGrid', self._extract_values(**kwargs))
+        return cast('PointSet | UnstructuredGrid', input_mesh._extract_values(**kwargs))
 
     def _validate_extract_values(  # type: ignore[misc]
         self: _DataSetType,
@@ -6284,6 +6501,14 @@ class DataSetFilters(DataObjectFilters):
             message=message,
         )
 
+    # fmt: off
+    # ruff: disable[E501]
+    @overload  # PointSet, which raises
+    def surface_indices(self: PointSet, *, progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    @overload  # DataSet
+    def surface_indices(self: DataSet, *, progress_bar: bool = ...) -> NDArray[np.signedinteger]: ...  # type: ignore[misc]
+    # ruff: enable[E501]
+    # fmt: on
     def surface_indices(  # type: ignore[misc]
         self: _DataSetType,
         *,
@@ -6316,11 +6541,20 @@ class DataSetFilters(DataObjectFilters):
         pyvista_ndarray([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]...)
 
         """
+        _raise_if_pointset(self)
         surf = DataObjectFilters.extract_surface(
             self, algorithm=None, pass_cellid=False, progress_bar=progress_bar
         )
         return surf.point_data['vtkOriginalPointIds']
 
+    # fmt: off
+    # ruff: disable[E501]
+    @overload  # PointSet, which raises
+    def extract_feature_edges(self: PointSet, feature_angle: float = ..., *, boundary_edges: bool = ..., non_manifold_edges: bool = ..., feature_edges: bool = ..., manifold_edges: bool = ..., clear_data: bool = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    @overload  # DataSet
+    def extract_feature_edges(self: DataSet, feature_angle: float = ..., *, boundary_edges: bool = ..., non_manifold_edges: bool = ..., feature_edges: bool = ..., manifold_edges: bool = ..., clear_data: bool = ..., progress_bar: bool = ...) -> PolyData: ...  # type: ignore[misc]
+    # ruff: enable[E501]
+    # fmt: on
     def extract_feature_edges(  # type: ignore[misc]
         self: _DataSetType,
         feature_angle: float = 30.0,
@@ -6387,6 +6621,7 @@ class DataSetFilters(DataObjectFilters):
         >>> feat_edges.plot(line_width=10)
 
         """
+        _raise_if_pointset(self)
         dataset: DataSet = self
         if not isinstance(dataset, _vtk.vtkPolyData):
             dataset = DataObjectFilters.extract_surface(
@@ -6693,6 +6928,12 @@ class DataSetFilters(DataObjectFilters):
             raise TypeError(msg) from None
         return self
 
+    # fmt: off
+    @overload  # PointSet, which raises
+    def compute_boundary_mesh_quality(self: PointSet, *, progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    @overload  # DataSet
+    def compute_boundary_mesh_quality(self: DataSet, *, progress_bar: bool = ...) -> PolyData: ...  # type: ignore[misc]
+    # fmt: on
     def compute_boundary_mesh_quality(  # type: ignore[misc]
         self: _DataSetType, *, progress_bar: bool = False
     ) -> PolyData:
@@ -6744,6 +6985,7 @@ class DataSetFilters(DataObjectFilters):
         >>> pl.show()
 
         """
+        _raise_if_pointset(self)
         if (dimensionality := self.max_cell_dimensionality) < 3:
             msg = (
                 'Boundary faces are only defined for 3D cells, but the input has none. '
@@ -6839,8 +7081,13 @@ class DataSetFilters(DataObjectFilters):
 
         """
         alg = _vtk.vtkGradientFilter()
-        # Check if scalars array given
-        scalars_ = set_default_active_scalars(self).name if scalars is None else scalars
+        input_mesh = self
+        if scalars is None:
+            # Activate the default scalars on a shallow copy: the output inherits them
+            input_mesh = self.copy(deep=False)
+            scalars_ = set_default_active_scalars(input_mesh).name
+        else:
+            scalars_ = scalars
         if not isinstance(scalars_, str):
             msg = 'scalars array must be given as a string name'  # type: ignore[unreachable]
             raise TypeError(msg)
@@ -6862,15 +7109,17 @@ class DataSetFilters(DataObjectFilters):
         alg.SetQCriterionArrayName('qcriterion' if isinstance(qcriterion, bool) else qcriterion)
 
         alg.SetFasterApproximation(faster)
-        field = get_array_association(self, scalars_, preference=preference)
+        field = get_array_association(input_mesh, scalars_, preference=preference)
         # args: (idx, port, connection, field, name)
         alg.SetInputArrayToProcess(0, 0, 0, field.value, scalars_)
-        alg.SetInputData(self)
+        alg.SetInputData(input_mesh)
         _update_alg(alg, progress_bar=progress_bar, message='Computing Derivative')
         return _as_input_class(_get_output(alg, output_type=pv.DataSet), self)
 
     # fmt: off
     # ruff: disable[E501]
+    @overload  # PointSet, which raises
+    def shrink(self: PointSet, shrink_factor: float = ..., *, progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
     @overload  # PolyData
     def shrink(self: PolyData, shrink_factor: float = ..., *, progress_bar: bool = ...) -> PolyData: ...  # type: ignore[misc, overload-overlap]
     @overload  # DataSet
@@ -6918,6 +7167,7 @@ class DataSetFilters(DataObjectFilters):
         >>> shrunk.plot(show_edges=True, line_width=5)
 
         """
+        _raise_if_pointset(self)
         shrink_factor = _validation.validate_number(
             shrink_factor,
             must_have_dtype=float,
@@ -6934,6 +7184,14 @@ class DataSetFilters(DataObjectFilters):
             )
         return output
 
+    # fmt: off
+    # ruff: disable[E501]
+    @overload  # PointSet, which raises
+    def tessellate(self: PointSet, *, max_n_subdivide: int = ..., merge_points: bool = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    @overload  # DataSet
+    def tessellate(self: DataSet, *, max_n_subdivide: int = ..., merge_points: bool = ..., progress_bar: bool = ...) -> UnstructuredGrid: ...  # type: ignore[misc]
+    # ruff: enable[E501]
+    # fmt: on
     def tessellate(  # type: ignore[misc]
         self: _DataSetType,
         *,
@@ -6995,6 +7253,7 @@ class DataSetFilters(DataObjectFilters):
         >>> tessellated.plot(show_edges=True, line_width=5)
 
         """
+        _raise_if_pointset(self)
         if isinstance(self, _vtk.vtkPolyData):
             msg = 'Tessellate filter is not supported for PolyData objects.'  # type: ignore[unreachable]
             raise TypeError(msg)
@@ -7629,9 +7888,15 @@ class DataSetFilters(DataObjectFilters):
             return alg_output, point, axes  # type: ignore[return-value]
         return alg_output
 
+    # fmt: off
+    @overload  # PointSet
+    def explode(self: PointSet, factor: float = ...) -> PointSet: ...  # type: ignore[misc, overload-overlap]
+    @overload  # DataSet
+    def explode(self: DataSet, factor: float = ...) -> UnstructuredGrid: ...  # type: ignore[misc]
+    # fmt: on
     def explode(  # type: ignore[misc]
         self: _DataSetType, factor: float = 0.1
-    ) -> UnstructuredGrid:
+    ) -> PointSet | UnstructuredGrid:
         """Push each individual cell away from the center of the dataset.
 
         Parameters
@@ -7643,8 +7908,9 @@ class DataSetFilters(DataObjectFilters):
 
         Returns
         -------
-        pyvista.UnstructuredGrid
-            UnstructuredGrid containing the exploded cells.
+        pyvista.UnstructuredGrid | pyvista.PointSet
+            UnstructuredGrid containing the exploded cells. A :class:`~pyvista.PointSet`
+            input returns a ``PointSet``.
 
         Notes
         -----
@@ -7663,6 +7929,9 @@ class DataSetFilters(DataObjectFilters):
         >>> exploded.plot(show_edges=True)
 
         """
+        # Cell-wise operations fail for a point cloud, so use its vertex cells
+        if isinstance(self, pv.PointSet):
+            return self.cast_to_polydata(deep=False).explode(factor).cast_to_pointset()
         split: DataSet = self.separate_cells()
         if not isinstance(split, pv.UnstructuredGrid):
             split = split.cast_to_unstructured_grid()
@@ -7672,6 +7941,8 @@ class DataSetFilters(DataObjectFilters):
         return split
 
     # fmt: off
+    @overload  # PointSet, which raises
+    def separate_cells(self: PointSet) -> NoReturn: ...  # type: ignore[misc]
     @overload  # PolyData
     def separate_cells(self: PolyData) -> PolyData: ...  # type: ignore[misc, overload-overlap]
     @overload  # DataSet
@@ -7707,8 +7978,17 @@ class DataSetFilters(DataObjectFilters):
         320
 
         """
+        _raise_if_pointset(self)
         return self.shrink(1.0)
 
+    # fmt: off
+    # ruff: disable[E501]
+    @overload  # PointSet, which raises
+    def extract_cells_by_type(self: PointSet, cell_types: int | VectorLikeInt, *, progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    @overload  # DataSet
+    def extract_cells_by_type(self: _DataSetType, cell_types: int | VectorLikeInt, *, progress_bar: bool = ...) -> _DataSetType: ...  # type: ignore[misc]
+    # ruff: enable[E501]
+    # fmt: on
     def extract_cells_by_type(  # type: ignore[misc]
         self: _DataSetType,
         cell_types: int | VectorLikeInt,
@@ -7780,6 +8060,7 @@ class DataSetFilters(DataObjectFilters):
         >>> pl.show()
 
         """
+        _raise_if_pointset(self)
         alg = _vtk.vtkExtractCellsByType()
         alg.SetInputDataObject(self)
         valid_cell_types = _validation.validate_arrayN(
@@ -7976,7 +8257,7 @@ class DataSetFilters(DataObjectFilters):
 
         """
         # Set a input scalars
-        scalars = set_default_active_scalars(self).name if scalars is None else scalars
+        scalars = _default_active_scalars_info(self).name if scalars is None else scalars
         field = get_array_association(self, scalars, preference=preference)
 
         # Determine output scalars
@@ -8172,6 +8453,7 @@ class DataSetFilters(DataObjectFilters):
         Load labeled data and crop it with :meth:`~pyvista.ImageDataFilters.extract_subset`
         to simplify the data.
 
+        >>> import colorcet
         >>> import pyvista as pv
         >>> from pyvista import examples
         >>> import numpy as np
@@ -8365,7 +8647,7 @@ class DataSetFilters(DataObjectFilters):
             color_dtype = 'uint8'
 
         if scalars is None:
-            field, name = set_default_active_scalars(self)
+            field, name = _default_active_scalars_info(self)
         else:
             name = scalars
             field = get_array_association(self, name, preference=preference, err=True)
@@ -8520,6 +8802,14 @@ class DataSetFilters(DataObjectFilters):
             return output_mesh, mapping
         return output_mesh
 
+    # fmt: off
+    # ruff: disable[E501]
+    @overload  # PointSet, which raises
+    def voxelize_binary_mask(self: PointSet, *, background_value: int | float = ..., foreground_value: int | float = ..., reference_volume: ImageData | None = ..., dimensions: VectorLikeInt | None = ..., spacing: float | VectorLikeFloat | None = ..., target_n_points: int | None = ..., max_n_points: int | None = ..., rounding_func: Callable[[VectorLikeFloat], VectorLikeInt] | None = ..., cell_length_percentile: float | None = ..., cell_length_sample_size: int | None = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]  # noqa: PYI041
+    @overload  # DataSet
+    def voxelize_binary_mask(self: DataSet, *, background_value: int | float = ..., foreground_value: int | float = ..., reference_volume: ImageData | None = ..., dimensions: VectorLikeInt | None = ..., spacing: float | VectorLikeFloat | None = ..., target_n_points: int | None = ..., max_n_points: int | None = ..., rounding_func: Callable[[VectorLikeFloat], VectorLikeInt] | None = ..., cell_length_percentile: float | None = ..., cell_length_sample_size: int | None = ..., progress_bar: bool = ...) -> ImageData: ...  # type: ignore[misc]  # noqa: PYI041
+    # ruff: enable[E501]
+    # fmt: on
     def voxelize_binary_mask(  # type: ignore[misc]
         self: DataSet,
         *,
@@ -8587,7 +8877,8 @@ class DataSetFilters(DataObjectFilters):
 
         .. note::
             For best results, ensure the input surface is a closed surface. The
-            surface is considered closed if it has zero :attr:`~pyvista.PolyData.n_open_edges`.
+            surface has no boundary edges when :attr:`~pyvista.PolyData.n_open_edges` is zero.
+            Use :attr:`~pyvista.PolyData.is_manifold` to also check for non-manifold edges.
 
         .. note::
             This filter returns voxels represented as point data, not
@@ -8872,6 +9163,7 @@ class DataSetFilters(DataObjectFilters):
         >>> pl.show(cpos='yz')
 
         """
+        _raise_if_pointset(self)
         surface = _voxelize_surface(self)
         _validate_reference_volume_options(
             reference_volume=reference_volume,
@@ -8978,6 +9270,14 @@ class DataSetFilters(DataObjectFilters):
         )
         return binary_mask.points_to_cells(dimensionality='3D', copy=False)
 
+    # fmt: off
+    # ruff: disable[E501]
+    @overload  # PointSet, which raises
+    def voxelize_rectilinear(self: PointSet, *, background_value: int | float = ..., foreground_value: int | float = ..., reference_volume: ImageData | None = ..., dimensions: VectorLikeInt | None = ..., spacing: float | VectorLikeFloat | None = ..., target_n_points: int | None = ..., max_n_points: int | None = ..., rounding_func: Callable[[VectorLikeFloat], VectorLikeInt] | None = ..., cell_length_percentile: float | None = ..., cell_length_sample_size: int | None = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]  # noqa: PYI041
+    @overload  # DataSet
+    def voxelize_rectilinear(self: DataSet, *, background_value: int | float = ..., foreground_value: int | float = ..., reference_volume: ImageData | None = ..., dimensions: VectorLikeInt | None = ..., spacing: float | VectorLikeFloat | None = ..., target_n_points: int | None = ..., max_n_points: int | None = ..., rounding_func: Callable[[VectorLikeFloat], VectorLikeInt] | None = ..., cell_length_percentile: float | None = ..., cell_length_sample_size: int | None = ..., progress_bar: bool = ...) -> RectilinearGrid: ...  # type: ignore[misc]  # noqa: PYI041
+    # ruff: enable[E501]
+    # fmt: on
     def voxelize_rectilinear(  # type: ignore[misc]
         self: DataSet,
         *,
@@ -9193,6 +9493,7 @@ class DataSetFilters(DataObjectFilters):
         >>> slices.plot(scalars='mask', show_edges=True, cpos=cpos)
 
         """
+        _raise_if_pointset(self)
         voxel_cells = self._voxelize_binary_mask_cells(
             background_value=background_value,
             foreground_value=foreground_value,
@@ -9208,6 +9509,14 @@ class DataSetFilters(DataObjectFilters):
         )
         return voxel_cells.cast_to_rectilinear_grid()
 
+    # fmt: off
+    # ruff: disable[E501]
+    @overload  # PointSet, which raises
+    def voxelize(self: PointSet, *, reference_volume: ImageData | None = ..., dimensions: VectorLikeInt | None = ..., spacing: float | VectorLikeFloat | None = ..., rounding_func: Callable[[VectorLikeFloat], VectorLikeInt] | None = ..., cell_length_percentile: float | None = ..., cell_length_sample_size: int | None = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    @overload  # DataSet
+    def voxelize(self: DataSet, *, reference_volume: ImageData | None = ..., dimensions: VectorLikeInt | None = ..., spacing: float | VectorLikeFloat | None = ..., rounding_func: Callable[[VectorLikeFloat], VectorLikeInt] | None = ..., cell_length_percentile: float | None = ..., cell_length_sample_size: int | None = ..., progress_bar: bool = ...) -> UnstructuredGrid: ...  # type: ignore[misc]
+    # ruff: enable[E501]
+    # fmt: on
     def voxelize(  # type: ignore[misc]
         self: DataSet,
         *,
@@ -9373,6 +9682,7 @@ class DataSetFilters(DataObjectFilters):
         >>> vox.plot(show_edges=True)
 
         """
+        _raise_if_pointset(self)
         voxel_cells = self._voxelize_binary_mask_cells(
             reference_volume=reference_volume,
             dimensions=dimensions,
