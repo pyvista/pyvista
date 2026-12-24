@@ -1182,8 +1182,28 @@ def test_clip_slab_invert_keeps_coincident_points():
         for x in (0.0, 2.0)
     ]
     seam = pv.merge(blocks, merge_points=False)
-    clipped = seam.clip_slab(0.2, 'y', origin=(0.0, 10.0, 0.0), invert=True)
-    assert clipped.n_points == seam.n_points
+    clipped = seam.clip_slab(0.2, 'y', origin=(0.0, 1.0, 0.0), invert=True)
+    above = seam.clip('-y', origin=(0.0, 1.1, 0.0))
+    below = seam.clip('y', origin=(0.0, 0.9, 0.0))
+    assert clipped.n_points == above.n_points + below.n_points
+
+
+@pytest.mark.parametrize('cls', [pv.PolyData, pv.PointSet])
+@pytest.mark.parametrize(('invert', 'kept'), [(False, [0.5]), (True, [0.0, 1.0])])
+def test_clip_slab_points_on_its_planes_are_outside(cls, invert, kept):
+    mesh = cls([[0.0, 0.0, 0.0], [0.5, 0.0, 0.0], [1.0, 0.0, 0.0]])
+    clipped = mesh.clip_slab(1.0, 'x', origin=(0.5, 0.0, 0.0), invert=invert)
+    assert isinstance(clipped, cls)
+    assert np.allclose(sorted(clipped.points[:, 0]), kept)
+
+
+def test_clip_slab_invert_pointset_inside_slab_is_empty():
+    mesh = pv.PointSet([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]])
+    mesh.point_data['data'] = [1.0, 2.0]
+    clipped = mesh.clip_slab(10.0, 'x', invert=True)
+    assert isinstance(clipped, pv.PointSet)
+    assert clipped.n_points == 0
+    assert clipped.point_data.keys() == ['data']
 
 
 @pytest.mark.parametrize('invert', [True, False])
