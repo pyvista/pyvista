@@ -2870,17 +2870,16 @@ class ImageDataFilters(DataSetFilters):
 
         def _get_alg_input(image: ImageData, scalars_: str | None) -> ImageData:
             if scalars_ is None:
-                # Shallow copy so the default scalars can be activated without modifying the input
-                image = image.copy(deep=False)
-                field, scalars_ = set_default_active_scalars(image)
+                field, scalars_ = _default_active_scalars_info(image)
             else:
                 field = image.get_array_association(scalars_, preference='point')
 
-            image = (
-                image
-                if field == FieldAssociation.POINT
-                else image.cells_to_points(scalars=scalars_, copy=False)
-            )
+            if field == FieldAssociation.POINT:
+                # The filter reads the active scalars, which are set on a shallow copy
+                image = image.copy(deep=False)
+                image.set_active_scalars(scalars_, preference='point')
+            else:
+                image = image.cells_to_points(scalars=scalars_, copy=False)
             if input_ids.size > 0:
                 return image.select_values(input_ids)
             return image
