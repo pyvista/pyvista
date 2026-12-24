@@ -955,17 +955,22 @@ def test_linear_copy_storage(make_cell, dtype, deep):
     assert np.shares_memory(lgrid.points, grid.points) == (not deep)
 
 
-@pytest.mark.needs_vtk_version(9, 5, reason='Older vtk drops the polyhedron cells')
-def test_linear_copy_keeps_polyhedron():
+@pytest.mark.parametrize('deep', [True, False])
+def test_linear_copy_keeps_polyhedron(deep):
     """Test polyhedron cells and their faces are kept unchanged."""
     grid = pv.merge([cells.QuadraticTetrahedron(), cells.Polyhedron()], merge_points=False)
-    lgrid = grid.linear_copy()
+    lgrid = grid.linear_copy(deep=deep)
 
     assert lgrid.celltypes.tolist() == [CellType.TETRA, CellType.POLYHEDRON]
     assert lgrid.get_cell(0).point_ids == grid.get_cell(0).point_ids[:4]
     assert lgrid.get_cell(1).point_ids == grid.get_cell(1).point_ids
     faces = [face.point_ids for face in grid.get_cell(1).faces]
     assert [face.point_ids for face in lgrid.get_cell(1).faces] == faces
+    if pv.vtk_version_info >= (9, 4):
+        shared = np.shares_memory(
+            lgrid.polyhedron_face_connectivity, grid.polyhedron_face_connectivity
+        )
+        assert shared == (not deep)
 
 
 @pytest.mark.parametrize('invert', [True, False])
