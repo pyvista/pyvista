@@ -34,7 +34,7 @@ _DataObjectType = TypeVar('_DataObjectType', bound='DataObject')
 _OutputDataSet = Union['PolyData', 'PointSet', 'UnstructuredGrid']
 _OutputDataObject = Union[_OutputDataSet, 'MultiBlock[Any]']
 
-# The structured dataset classes, which no filter output can be copied back into
+# The structured dataset classes, which a filter's UnstructuredGrid output cannot be copied into
 _StructuredDataSet = Union[
     'ImageData', 'RectilinearGrid', 'StructuredGrid', 'ExplicitStructuredGrid'
 ]
