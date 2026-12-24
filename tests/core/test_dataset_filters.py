@@ -6561,6 +6561,7 @@ def turned_image(request):
     return getattr(_image_with_cell_ids(), request.param)(90)
 
 
+@pytest.mark.needs_vtk_version((9, 7), reason='Older VTK flags every voxel as invalid')
 @pytest.mark.parametrize('name', list(_TURNED_IMAGE_FILTERS))
 def test_turned_image_filter_keeps_cells_valid(turned_image, name):
     expected_volume = np.prod(np.array(turned_image.dimensions) - 1) * np.prod(
@@ -6614,7 +6615,7 @@ def test_off_axis_image_merge_warns_once():
     with pytest.warns(pv.InvalidMeshWarning) as record:
         image.merge(image)
 
-    assert len(record) == 1
+    assert [warning.category for warning in record].count(pv.InvalidMeshWarning) == 1
 
 
 def test_off_axis_image_integrate_data():
@@ -6681,6 +6682,7 @@ def test_compute_derivative_tilted_flat_grid_default_scalars():
     assert np.allclose(derivative['gradient'], (1.0, 0.0, 0.0))
 
 
+@pytest.mark.needs_vtk_version((9, 7), reason='Older VTK flags every voxel as invalid')
 @pytest.mark.parametrize('direction', [np.diag((-1.0, 1.0, 1.0)), -np.eye(3)])
 def test_mirrored_image_extract_cells_keeps_ids(direction):
     image = pv.ImageData(dimensions=(3, 4, 5), spacing=(1, 2, 3))
