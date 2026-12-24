@@ -28,7 +28,7 @@ def point_set() -> pv.PointSet:
 
 # Only the input class decides the return type
 assert_types(poly().connectivity(), pv.PolyData)
-assert_types(point_set().connectivity(), pv.PointSet)
+assert_types(point_set().connectivity(), Never)
 assert_types(as_data_set().connectivity(), pv.UnstructuredGrid)
 assert_types(examples.load_hexbeam().connectivity(), pv.UnstructuredGrid)
 assert_types(examples.load_uniform().connectivity(), pv.UnstructuredGrid)
@@ -71,9 +71,4 @@ assert_types(poly().connectivity(progress_bar=True), pv.PolyData)
 
 # A mode and a keyword together, for the two non-PolyData overloads
 assert_types(as_data_set().connectivity('largest', label_regions=False), pv.UnstructuredGrid)
-assert_types(point_set().connectivity('all', inplace=True), pv.PointSet)
-
-# A PointSet has no cells to seed from
-assert_types(point_set().connectivity('point_seed', 0), pv.PointSet)
-assert_types(point_set().connectivity('cell_seed', 0), Never)
-assert_types(point_set().connectivity(extraction_mode='cell_seed', cell_ids=0), Never)
+assert_types(point_set().connectivity('all', inplace=True), Never)

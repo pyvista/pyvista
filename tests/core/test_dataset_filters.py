@@ -2144,64 +2144,27 @@ def test_connectivity_closest_point(foot_bones):
     assert counts == [598]
 
 
-@pytest.mark.parametrize('inplace', [True, False])
-@pytest.mark.parametrize('label_regions', [True, False])
 @pytest.mark.parametrize(
-    ('extraction_mode', 'kwargs', 'point_ids'),
+    ('name', 'kwargs'),
     [
-        ('all', {}, range(10)),
-        ('largest', {}, [0]),
-        ('specified', dict(region_ids=[0, 3]), [6, 9]),
-        ('point_seed', dict(point_ids=[2, 5]), [2, 5]),
-        ('closest', dict(closest_point=(1.0, 1.0, 1.0)), [9]),
-        ('all', dict(scalar_range=[2, 5]), [2, 3, 4, 5]),
+        ('connectivity', dict(extraction_mode='all')),
+        ('connectivity', dict(extraction_mode='largest')),
+        ('connectivity', dict(extraction_mode='specified', region_ids=0)),
+        ('connectivity', dict(extraction_mode='cell_seed', cell_ids=0)),
+        ('connectivity', dict(extraction_mode='point_seed', point_ids=0)),
+        ('connectivity', dict(extraction_mode='closest', closest_point=(0, 0, 0))),
+        ('connectivity', dict(inplace=True)),
+        ('extract_largest', {}),
+        ('split_bodies', {}),
     ],
 )
-def test_connectivity_pointset(
-    pointset, extraction_mode, kwargs, point_ids, label_regions, inplace
-):
-    pointset['data'] = np.arange(pointset.n_points, dtype=float)
-    expected = pointset.extract_points(list(point_ids))
-
-    conn = pointset.connectivity(
-        extraction_mode, label_regions=label_regions, inplace=inplace, **kwargs
-    )
-    assert type(conn) is pv.PointSet
-    assert (conn is pointset) is inplace
-    assert np.array_equal(conn.points, expected.points)
-    assert np.array_equal(conn['data'], expected['data'])
-    if label_regions:
-        # Each point is its own region
-        assert sorted(conn.point_data['RegionId']) == list(range(conn.n_points))
-        assert conn.active_scalars_name == 'RegionId'
-    else:
-        assert conn.array_names == ['data']
-        assert conn.active_scalars_name == 'data'
-
-
-def test_connectivity_pointset_cell_seed_raises(pointset):
+def test_connectivity_pointset_raises(pointset, name, kwargs):
+    expected = pointset.copy()
     with pytest.raises(pv.PointSetCellOperationError, match='PointSets contain no cells'):
-        pointset.connectivity('cell_seed', 0)
-
-
-@pytest.mark.parametrize('inplace', [True, False])
-def test_extract_largest_pointset(pointset, inplace):
-    expected = pointset.points[:1].copy()
-    largest = pointset.extract_largest(inplace=inplace)
-    assert type(largest) is pv.PointSet
-    assert (largest is pointset) is inplace
-    assert np.array_equal(largest.points, expected)
-    assert largest.array_names == []
-
-
-@pytest.mark.parametrize('label', [True, False])
-def test_split_bodies_pointset(pointset, label):
-    bodies = pointset.split_bodies(label=label)
-    assert bodies.n_blocks == pointset.n_points
-    assert all(type(body) is pv.PointSet and body.n_points == 1 for body in bodies)
-    points = np.vstack([body.points for body in bodies])
-    assert np.array_equal(np.sort(points, axis=0), np.sort(pointset.points, axis=0))
-    assert all(body.array_names == (['RegionId'] if label else []) for body in bodies)
+        getattr(pointset, name)(**kwargs)
+    assert pointset == expected
+    # The same points with vertex cells are supported
+    assert not getattr(pointset.cast_to_poly_points(), name)(**kwargs).is_empty
 
 
 def test_split_bodies():
