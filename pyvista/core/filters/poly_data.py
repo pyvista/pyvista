@@ -4941,9 +4941,8 @@ class PolyDataFilters(DataSetFilters):
         # Activate the default scalars on a shallow copy to leave the input unchanged
         input_mesh = self.copy(deep=False)
         if scalars is None:
-            set_default_active_scalars(input_mesh)
-            scalars = input_mesh.active_scalars_name
-            if input_mesh.point_data.active_scalars_name is None or scalars is None:
+            _, scalars = set_default_active_scalars(input_mesh)
+            if input_mesh.point_data.active_scalars_name is None:
                 msg = 'No point scalars to contour.'
                 raise MissingDataError(msg)
         arr = get_array(input_mesh, scalars, preference='point', err=False)
