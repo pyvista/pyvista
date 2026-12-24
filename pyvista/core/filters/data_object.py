@@ -3881,11 +3881,12 @@ class DataObjectFilters:
 
         # Every class is clipped by the six box planes with the same clipper as ``clip``,
         # which keeps the cell types the box does not cut
-        clipped = _clip_by_box_planes(
+        clipped = _clip_by_planes(
             source,
             _box_planes(bounds_),
             invert=invert,
             progress_bar=progress_bar,
+            keep_boundary=True,
         )
 
         if crinkle:
@@ -4026,32 +4027,34 @@ class DataObjectFilters:
         unit_normal = normal_ / np.linalg.norm(normal_)
         half = thickness / 2.0
 
-        upper = _vtk.vtkPlane()
-        upper.SetOrigin(*(origin_ + unit_normal * half))
-        upper.SetNormal(*unit_normal)
+        # Clip block by block so each block takes the path for its own type
+        if isinstance(self, pv.MultiBlock):
+            return self.generic_filter(
+                'clip_slab',
+                thickness,
+                unit_normal,
+                origin=origin_,
+                invert=invert,
+                progress_bar=progress_bar,
+                crinkle=crinkle,
+            )
 
-        lower = _vtk.vtkPlane()
-        lower.SetOrigin(*(origin_ - unit_normal * half))
-        lower.SetNormal(*(-unit_normal))
+        source = self
+        if crinkle:
+            source, active_scalars_info = _Crinkler._add_cell_ids(self)
 
-        slab = _vtk.vtkImplicitBoolean()
-        # vtkImplicitBoolean follows "f < 0 inside" convention and Intersection
-        # takes max(f_a, f_b). max(f_upper, f_lower) is <= 0 only inside the
-        # slab and > 0 anywhere outside it, so clipping with InsideOut=True
-        # (i.e. invert=True to _clip_with_function) keeps the slab interior.
-        slab.SetOperationTypeToIntersection()
-        slab.AddFunction(upper)
-        slab.AddFunction(lower)
-
-        result = self._clip_with_function(
-            slab,
-            invert=not invert,
-            progress_bar=progress_bar,
-            crinkle=crinkle,
+        # Clip by one plane after the other so a cell that spans the whole slab is kept
+        planes = [
+            (unit_normal, origin_ + unit_normal * half),
+            (-unit_normal, origin_ - unit_normal * half),
+        ]
+        clipped = _clip_by_planes(
+            source, planes, invert=invert, progress_bar=progress_bar, keep_boundary=False
         )
 
-        clipped = _clip_output(result, self)
-        return _remove_unused_points_post_clip(clipped, self)
+        if crinkle:
+            clipped = _Crinkler._extract_crinkle_cells(source, clipped, None, active_scalars_info)
+        return _clip_output(_remove_unused_points_post_clip(clipped, self), self)
 
     # fmt: off
     # ruff: disable[E501]
@@ -7534,47 +7537,53 @@ def _weld_points(mesh: DataSet) -> DataSet:
     return _get_output(alg, output_type=pv.UnstructuredGrid)
 
 
-def _clip_by_box_planes(
+def _clip_by_planes(
     dataset: DataSet,
     planes: Sequence[tuple[VectorLikeFloat, VectorLikeFloat]],
     *,
     invert: bool,
     progress_bar: bool,
+    keep_boundary: bool,
 ) -> DataSet:
-    """Clip by each plane in turn, keeping the inside or appending the outside pieces."""
-    # Each plane keeps the box side of the mesh; with ``invert`` the pieces cut away are
+    """Clip by each outward-facing plane in turn, keeping the inside or the outside pieces."""
+    # Each plane keeps the inner side of the mesh; with ``invert`` the pieces cut away are
     # collected and appended instead
-    # A clip keeps the side its normal points to, boundary included, so clipping from the
-    # inside keeps a cell lying flat in a box plane
+    # A clip keeps the boundary on the side its normal points to, so ``keep_boundary`` clips
+    # from the inside to keep a cell lying flat in a plane
     inside: DataSet = dataset
     outside = []
     for normal, origin in planes:
-        inward = -np.asarray(normal, dtype=float)
+        outward = np.asarray(normal, dtype=float)
+        clip_normal = -outward if keep_boundary else outward
         if invert:
             inside, piece = inside.clip(
-                normal=inward,
+                normal=clip_normal,
                 origin=origin,
-                invert=False,
+                invert=not keep_boundary,
                 return_clipped=True,
                 progress_bar=progress_bar,
             )
-            if piece.n_cells:
+            if not piece.is_empty:
                 outside.append(piece)
         else:
             inside = inside.clip(
-                normal=inward, origin=origin, invert=False, progress_bar=progress_bar
+                normal=clip_normal,
+                origin=origin,
+                invert=not keep_boundary,
+                progress_bar=progress_bar,
             )
     if not invert:
         return inside
     if not outside:
-        # Nothing lay outside the box
-        return dataset.extract_cells([], pass_cell_ids=False, pass_point_ids=False)
+        # Nothing lay outside the planes; a PointSet has no cells to extract
+        source = dataset.cast_to_poly_points() if isinstance(dataset, pv.PointSet) else dataset
+        return source.extract_cells([], pass_cell_ids=False, pass_point_ids=False)
     # The pieces are merged afterwards if asked, in one pass with everything else
     append = _vtk.vtkAppendFilter()
     append.MergePointsOff()
     for piece in outside:
         append.AddInputData(piece)
-    _update_alg(append, progress_bar=progress_bar, message='Clipping a Dataset by a Bounding Box')
+    _update_alg(append, progress_bar=progress_bar, message='Appending Clipped Pieces')
     return _get_output(append, output_type=pv.UnstructuredGrid)
 
 

@@ -1107,14 +1107,7 @@ def _two_clip_reference(mesh, normal, origin, thickness):
     ],
 )
 def test_clip_slab_matches_two_clip_workaround(normal, thickness):
-    """``clip_slab`` must match the historical two-clip chain geometrically.
-
-    Only geometric equivalence (same region, same volume, same bounds) is
-    asserted — not topological equivalence. The single-pass
-    ``vtkImplicitBoolean`` clipper and the two-pass chain produce different
-    cell decompositions on some VTK versions (notably 9.2), but both are valid
-    discretizations of the same slab region.
-    """
+    """``clip_slab`` must match clipping by its two planes in turn."""
     mesh = pv.ImageData(dimensions=(21, 21, 21), spacing=(0.1, 0.1, 0.1), origin=(-1, -1, -1))
     origin = (0.0, 0.0, 0.0)
     new = mesh.clip_slab(thickness=thickness, normal=normal, origin=origin)
@@ -1134,6 +1127,104 @@ def test_clip_slab_matches_two_clip_workaround_polydata():
     assert old.n_cells > 0
     assert np.allclose(new.bounds, old.bounds, atol=1e-6)
     assert new.area == pytest.approx(old.area, rel=1e-6)
+
+
+@pytest.mark.parametrize('invert', [True, False])
+@pytest.mark.parametrize(
+    ('normal', 'slab_volume'),
+    [('x', 0.8), ((1.0, 1.0, 0.0), 2 * (2 * np.sqrt(2) * 0.2 - 0.2**2 / 2))],
+)
+def test_clip_slab_thinner_than_cells(normal, slab_volume, invert):
+    mesh = pv.ImageData(dimensions=(3, 3, 3))
+    origin = (0.5, 1.0, 1.0) if normal == 'x' else mesh.center
+
+    clipped = mesh.clip_slab(0.2, normal, origin=origin, invert=invert)
+    expected = mesh.volume - slab_volume if invert else slab_volume
+    assert np.isclose(clipped.volume, expected)
+
+
+@pytest.mark.parametrize('invert', [True, False])
+def test_clip_slab_thinner_than_cells_polydata(invert):
+    mesh = pv.Cube()
+    clipped = mesh.clip_slab(0.3, invert=invert)
+    assert isinstance(clipped, pv.PolyData)
+    assert np.isclose(clipped.area, 4.8 if invert else 1.2)
+
+
+def test_clip_slab_thinner_than_cells_crinkle():
+    mesh = pv.ImageData(dimensions=(3, 3, 3))
+    clipped = mesh.clip_slab(0.2, 'x', origin=(0.5, 1.0, 1.0), crinkle=True)
+    assert np.array_equal(clipped['cell_ids'], [0, 2, 4, 6])
+    assert np.isclose(clipped.volume, 4.0)
+
+
+def test_clip_slab_crinkle_polydata_preserves_type():
+    assert isinstance(pv.Cube().clip_slab(0.3, crinkle=True), pv.PolyData)
+
+
+def test_clip_slab_invert_keeps_active_arrays():
+    mesh = pv.Plane()
+    mesh.point_data['scalars'] = mesh.points[:, 0]
+    mesh.point_data['vectors'] = mesh.points
+    mesh.set_active_scalars('scalars')
+    mesh.set_active_vectors('vectors')
+
+    clipped = mesh.clip_slab(0.35, 'x', invert=True)
+    assert clipped.active_scalars_name == 'scalars'
+    assert clipped.active_vectors_name == 'vectors'
+    assert clipped.active_texture_coordinates is not None
+    assert clipped.active_normals is not None
+
+
+def test_clip_slab_invert_keeps_coincident_points():
+    blocks = [
+        pv.ImageData(dimensions=(3, 3, 3), origin=(x, 0.0, 0.0)).cast_to_unstructured_grid()
+        for x in (0.0, 2.0)
+    ]
+    seam = pv.merge(blocks, merge_points=False)
+    clipped = seam.clip_slab(0.2, 'y', origin=(0.0, 1.0, 0.0), invert=True)
+    above = seam.clip('-y', origin=(0.0, 1.1, 0.0))
+    below = seam.clip('y', origin=(0.0, 0.9, 0.0))
+    assert clipped.n_points == above.n_points + below.n_points
+
+
+@pytest.mark.parametrize(('invert', 'kept'), [(False, [0.5]), (True, [0.0, 1.0])])
+def test_clip_slab_points_on_its_planes_are_outside(invert, kept):
+    mesh = pv.PolyData([[0.0, 0.0, 0.0], [0.5, 0.0, 0.0], [1.0, 0.0, 0.0]])
+    clipped = mesh.clip_slab(1.0, 'x', origin=(0.5, 0.0, 0.0), invert=invert)
+    assert isinstance(clipped, pv.PolyData)
+    assert np.allclose(sorted(clipped.points[:, 0]), kept)
+
+
+@pytest.mark.parametrize(('invert', 'kept'), [(False, [0.5]), (True, [0.0, 1.0])])
+def test_clip_slab_pointset(invert, kept):
+    mesh = pv.PointSet([[0.0, 0.0, 0.0], [0.5, 0.0, 0.0], [1.0, 0.0, 0.0]])
+    clipped = mesh.clip_slab(0.5, 'x', origin=(0.5, 0.0, 0.0), invert=invert)
+    assert isinstance(clipped, pv.PointSet)
+    assert np.allclose(sorted(clipped.points[:, 0]), kept)
+
+
+def test_clip_slab_invert_pointset_inside_slab_is_empty():
+    mesh = pv.PointSet([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]])
+    mesh.point_data['data'] = [1.0, 2.0]
+    clipped = mesh.clip_slab(10.0, 'x', invert=True)
+    assert isinstance(clipped, pv.PointSet)
+    assert clipped.n_points == 0
+    assert clipped.point_data.keys() == ['data']
+
+
+@pytest.mark.parametrize('invert', [True, False])
+def test_clip_slab_composite_origin_is_composite_center(invert):
+    near = pv.ImageData(dimensions=(3, 3, 3))
+    far = pv.ImageData(dimensions=(3, 3, 3), origin=(10.0, 0.0, 0.0))
+    clipped = pv.MultiBlock([near, far]).clip_slab(0.2, 'x', invert=invert)
+    assert [block.n_cells for block in clipped] == ([8, 8] if invert else [0, 0])
+
+
+def test_clip_slab_composite_crinkle():
+    composite = pv.MultiBlock([pv.ImageData(dimensions=(3, 3, 3))])
+    clipped = composite.clip_slab(0.2, 'x', origin=(0.5, 1.0, 1.0), crinkle=True)
+    assert np.isclose(clipped[0].volume, 4.0)
 
 
 def _image_for_slicing():
