@@ -25,6 +25,7 @@ from pyvista.core.errors import MissingDataError
 from pyvista.core.errors import PyVistaDeprecationWarning
 from pyvista.core.filters import _get_output
 from pyvista.core.filters import _update_alg
+from pyvista.core.filters._axis_aligned import convert_axis_aligned_cells
 from pyvista.core.filters.data_object import _round_dimensions
 from pyvista.core.filters.data_object import _validate_spacing
 from pyvista.core.filters.data_set import DataSetFilters
@@ -37,6 +38,7 @@ from pyvista.core.utilities.helpers import _warn_if_invalid_data
 from pyvista.core.utilities.helpers import wrap
 from pyvista.core.utilities.misc import _linear_to_srgb
 from pyvista.core.utilities.misc import _srgb_to_linear
+from pyvista.core.utilities.misc import _wraps_overloaded
 from pyvista.core.utilities.misc import abstract_class
 
 if TYPE_CHECKING:
@@ -48,6 +50,7 @@ if TYPE_CHECKING:
     from pyvista import ImageData
     from pyvista import MultiBlock
     from pyvista import PolyData
+    from pyvista import UnstructuredGrid
     from pyvista import pyvista_ndarray
     from pyvista.core._typing_core import MatrixLikeFloat
     from pyvista.core._typing_core import TransformLike
@@ -95,6 +98,13 @@ _ConcatenateComponentPolicyOptions = Literal['strict', 'promote_rgba']
 @abstract_class
 class ImageDataFilters(DataSetFilters):
     """An internal class to manage filters/algorithms for uniform grid datasets."""
+
+    @_wraps_overloaded(convert_axis_aligned_cells)
+    def convert_axis_aligned_cells(
+        self: ImageData, *args, **kwargs
+    ) -> UnstructuredGrid:  # numpydoc ignore=PR01,RT01
+        """Wrap ``convert_axis_aligned_cells``."""
+        return convert_axis_aligned_cells(self, *args, **kwargs)
 
     def gaussian_smooth(  # type: ignore[misc]
         self: ImageData,
@@ -845,7 +855,7 @@ class ImageDataFilters(DataSetFilters):
         ) -> tuple[FieldAssociation, str]:
             """Return the point-data association and name of the scalars to crop with."""
             if scalars is None:
-                field, scalars = set_default_active_scalars(mesh)
+                field, scalars = _default_active_scalars_info(mesh)
             else:
                 field = mesh.get_array_association(scalars, preference='point')
             if field != FieldAssociation.POINT:
@@ -1064,6 +1074,9 @@ class ImageDataFilters(DataSetFilters):
         cropped = self.extract_subset(
             clipped_voi, rebase_coordinates=rebase_coordinates, progress_bar=progress_bar
         )
+        if mask is True:
+            # The mask scalars are the active scalars of the output
+            set_default_active_scalars(cropped)
         if not keep_dimensions:
             return cropped
 
@@ -2857,16 +2870,16 @@ class ImageDataFilters(DataSetFilters):
 
         def _get_alg_input(image: ImageData, scalars_: str | None) -> ImageData:
             if scalars_ is None:
-                set_default_active_scalars(image)
-                field, scalars_ = image.active_scalars_info
+                field, scalars_ = _default_active_scalars_info(image)
             else:
                 field = image.get_array_association(scalars_, preference='point')
 
-            image = (
-                image
-                if field == FieldAssociation.POINT
-                else image.cells_to_points(scalars=scalars_, copy=False)
-            )
+            if field == FieldAssociation.POINT:
+                # The filter reads the active scalars, which are set on a shallow copy
+                image = image.copy(deep=False)
+                image.set_active_scalars(scalars_, preference='point')
+            else:
+                image = image.cells_to_points(scalars=scalars_, copy=False)
             if input_ids.size > 0:
                 return image.select_values(input_ids)
             return image
@@ -3756,7 +3769,7 @@ class ImageDataFilters(DataSetFilters):
 
         # Validate scalars
         if scalars is None:
-            field, scalars = set_default_active_scalars(self)
+            field, scalars = _default_active_scalars_info(self)
         else:
             field = self.get_array_association(scalars, preference='point')
         if field != FieldAssociation.POINT:
@@ -3775,7 +3788,7 @@ class ImageDataFilters(DataSetFilters):
             operation_size=(all_pad_sizes[::2] + all_pad_sizes[1::2]).tolist(),
         )
         all_pad_sizes = all_pad_sizes * np.repeat(dims_mask, 2)
-        padded_extents = _pad_extent(self.GetExtent(), all_pad_sizes)
+        padded_extents = _pad_extent(self.extent, all_pad_sizes)
 
         # Validate pad value
         pad_multi_component = None  # Flag for multi-component constants
@@ -3829,7 +3842,14 @@ class ImageDataFilters(DataSetFilters):
                 pad_multi_component = False
             alg = _vtk.vtkImageConstantPad()  # type: ignore[assignment]
 
-        alg.SetInputDataObject(self)
+        # Shallow copy so the active scalars can be set without modifying the input
+        input_mesh = self.copy(deep=False)
+        wrap = isinstance(pad_value, str) and pad_value == 'wrap'
+        if wrap:
+            # Work around vtkImageWrapPad assuming no offset: https://gitlab.kitware.com/vtk/vtk/-/work_items/20114
+            input_mesh.offset = (0, 0, 0)
+            padded_extents = _pad_extent(input_mesh.extent, all_pad_sizes)
+        alg.SetInputDataObject(input_mesh)
         alg.SetOutputWholeExtent(*padded_extents)
 
         def _get_padded_output(scalars_: str) -> ImageData:
@@ -3851,7 +3871,7 @@ class ImageDataFilters(DataSetFilters):
                     return _get_output(alg, output_type=pv.ImageData)
 
             # Set scalars since the filter only operates on the active scalars
-            self.set_active_scalars(scalars_, preference='point')
+            input_mesh.set_active_scalars(scalars_, preference='point')
             if pad_multi_component is None:
                 return _update_and_get_output()
             else:
@@ -3887,9 +3907,8 @@ class ImageDataFilters(DataSetFilters):
                     output.point_data.remove(point_array)
         for cell_array in (data := output.cell_data):
             data.remove(cell_array)
-
-        # Restore active scalars
-        self.set_active_scalars(scalars, preference='point')
+        if wrap:
+            output.offset = np.add(output.offset, self.offset)
 
         # Make sure buggy scalars have been fixed
         _warn_if_invalid_data(output)
@@ -5017,7 +5036,7 @@ class ImageDataFilters(DataSetFilters):
             raise ValueError(msg)
 
         if scalars is None:
-            field, name = set_default_active_scalars(self)
+            field, name = _default_active_scalars_info(self)
         else:
             name = scalars
             field = self.get_array_association(scalars, preference=preference)
@@ -5440,7 +5459,7 @@ class ImageDataFilters(DataSetFilters):
         reslice_transform, transform_scale = _resolve_reslice_transform(transform)
 
         if scalars is None:
-            field, name = set_default_active_scalars(self)
+            field, name = _default_active_scalars_info(self)
         else:
             name = scalars
             field = self.get_array_association(scalars, preference=preference)

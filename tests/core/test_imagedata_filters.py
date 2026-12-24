@@ -316,6 +316,19 @@ def test_contour_labels_not_3d_raises(dimensions, dimensionality, boundary_style
         image.contour_labels(boundary_style)
 
 
+@pytest.mark.parametrize('active', ['other', None])
+def test_contour_labels_scalars_not_active(labeled_image, active):
+    expected = labeled_image.contour_labels()
+    name = labeled_image.active_scalars_name
+    labeled_image.point_data['other'] = np.zeros(labeled_image.n_points, dtype=np.uint8)
+    labeled_image.cell_data[name] = np.ones(labeled_image.n_cells)
+    labeled_image.set_active_scalars(active)
+
+    contours = labeled_image.contour_labels(scalars=name)
+    assert contours == expected
+    assert labeled_image.active_scalars_name == active
+
+
 def test_contour_labels_not_3d_cell_data_raises():
     # Cell scalars are re-meshed to points, so a single cell layer is 2-dimensional
     image = pv.ImageData(dimensions=(21, 21, 2))
@@ -898,6 +911,26 @@ def test_pad_image_wrap_mirror(uniform, pad_value):
         assert np.array_equal(padded_scalars3D[1:-1, 0, 0], scalars3D[:, -1, -1])
     else:
         assert np.array_equal(padded_scalars3D[1:-1, 0, 0], scalars3D[:, 0, 0])
+
+
+def test_pad_image_wrap_offset():
+    image = pv.ImageData(dimensions=(4, 5, 6), spacing=(1, 2, 3), origin=(5, 6, 7))
+    image.point_data['a'] = np.arange(image.n_points)
+    image.point_data['b'] = -np.arange(image.n_points)
+    offset = (2, 3, 4)
+    shifted = image.copy()
+    shifted.offset = offset
+
+    kwargs = dict(pad_size=(1, 2, 3, 1, 0, 2), pad_all_scalars=True)
+    expected = image.pad_image('wrap', **kwargs)
+    padded = shifted.pad_image('wrap', **kwargs)
+
+    assert padded.offset == tuple(np.add(expected.offset, offset))
+    assert padded.dimensions == expected.dimensions
+    assert padded.array_names == expected.array_names
+    assert np.array_equal(padded['a'], expected['a'])
+    assert np.array_equal(padded['b'], expected['b'])
+    assert shifted.offset == offset
 
 
 def test_pad_image_multi_component(zero_dimensionality_image):
@@ -1661,6 +1694,7 @@ def test_resample_dtype(dtype, interpolation):
     resampled = image.resample(2, interpolation)
     array = resampled['data']
     assert array.dtype == dtype
+    assert array.shape == (resampled.n_points,)
     if interpolation == 'linear':
         assert array.min() == values.min()
         assert array.max() == values.max()
@@ -2012,6 +2046,54 @@ def test_resample_is_srgb_raises(values, error, match):
     image['rgb'] = values
     with pytest.raises(error, match=re.escape(match)):
         image.resample(0.5, is_srgb=True)
+
+
+def _labeled_image_without_active_scalars():
+    """Return an image with one inactive point array of labels."""
+    image = pv.ImageData(dimensions=(6, 6, 6))
+    image['data'] = (np.arange(image.n_points) % 3).astype(np.uint8)
+    image.set_active_scalars(None)
+    return image
+
+
+@pytest.mark.parametrize(
+    ('filter_', 'output_scalars'),
+    [
+        (operator.methodcaller('crop', mask=True), 'data'),
+        (operator.methodcaller('pad_image'), 'data'),
+        (operator.methodcaller('resample', 2), 'data'),
+        (lambda image: image.reslice(image), 'data'),
+        (operator.methodcaller('contour_labels'), 'boundary_labels'),
+    ],
+    ids=['crop', 'pad_image', 'resample', 'reslice', 'contour_labels'],
+)
+def test_filters_do_not_modify_input_default_active_scalars(filter_, output_scalars):
+    image = _labeled_image_without_active_scalars()
+
+    output = filter_(image)
+    assert image.active_scalars_name is None
+    assert output.active_scalars_name == output_scalars
+
+
+def test_crop_does_not_modify_mask_active_scalars():
+    mask = _labeled_image_without_active_scalars()
+
+    pv.ImageData(dimensions=mask.dimensions).crop(mask=mask)
+    assert mask.active_scalars_name is None
+
+    output = mask.crop(mask=mask)
+    assert mask.active_scalars_name is None
+    assert output.active_scalars_name is None
+
+
+def test_pad_image_does_not_modify_input_active_scalars():
+    image = _labeled_image_without_active_scalars()
+    image['other'] = np.zeros(image.n_points)
+    image.set_active_scalars('other')
+
+    output = image.pad_image(scalars='data')
+    assert image.active_scalars_name == 'other'
+    assert output.active_scalars_name == 'data'
 
 
 def test_reslice_physical_alignment():

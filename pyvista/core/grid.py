@@ -15,6 +15,9 @@ import pyvista_validation as _validation
 
 import pyvista as pv
 from pyvista import _vtk
+from pyvista._version import _is_deprecation_due
+from pyvista._warn_external import warn_external
+from pyvista.core.errors import PyVistaDeprecationWarning
 from pyvista.core.utilities.fileio import _map_extensions
 from pyvista.core.utilities.writer import BaseWriter
 from pyvista.core.utilities.writer import BMPWriter
@@ -66,6 +69,19 @@ if TYPE_CHECKING:
     from .filters.data_object import _NestedMeshValidationFields
 
 
+def _deprecate_grid_conversion(name: str) -> None:
+    """Warn that a conversion method of a grid is deprecated."""
+    # deprecated 0.50.0, convert to error in 0.53.0, remove 0.54.0
+    if _is_deprecation_due((0, 53)):  # pragma: no cover
+        msg = 'Convert this deprecation warning into an error.'
+        raise RuntimeError(msg)
+    if _is_deprecation_due((0, 54)):  # pragma: no cover
+        msg = 'Remove `Grid.to_hexahedra` and `Grid.to_quads`.'
+        raise RuntimeError(msg)
+    msg = f'`{name}` is deprecated. Use `convert_axis_aligned_cells` instead.'
+    warn_external(msg, PyVistaDeprecationWarning)
+
+
 @abstract_class
 class Grid(_StructuredDataMixin, DataSet):
     """A class full of common methods for non-pointset grids."""
@@ -97,6 +113,11 @@ class Grid(_StructuredDataMixin, DataSet):
 
         .. versionadded:: 0.48
 
+        .. deprecated:: 0.50
+            Use :meth:`~pyvista.UnstructuredGridFilters.convert_axis_aligned_cells`
+            instead. It accepts a mesh of any dimensionality and keeps the points,
+            cells, and arrays of a mirrored mesh in their order.
+
         Returns
         -------
         pyvista.UnstructuredGrid
@@ -112,23 +133,15 @@ class Grid(_StructuredDataMixin, DataSet):
         to_quads
         pyvista.ImageData.to_tetrahedra
         pyvista.RectilinearGrid.to_tetrahedra
+        pyvista.UnstructuredGridFilters.convert_axis_aligned_cells
         pyvista.DataSet.cast_to_unstructured_grid
 
-        Examples
-        --------
-        Convert a 3D :class:`~pyvista.ImageData` to hexahedra.
-
-        >>> import pyvista as pv
-        >>> image = pv.ImageData(dimensions=(2, 2, 2))
-        >>> hexes = image.to_hexahedra()
-        >>> hexes.distinct_cell_types == {pv.CellType.HEXAHEDRON}
-        True
-
         """
+        _deprecate_grid_conversion('to_hexahedra')
         if (dim := self.dimensionality) != 3:
             msg = f'Input must be 3-dimensional. Got {dim}-dimensional input instead.'
             if dim == 2:
-                msg += '\nUse `to_quads` for 2D inputs.'
+                msg += '\nUse `convert_axis_aligned_cells` instead.'
             raise ValueError(msg)
         return self.cast_to_structured_grid().cast_to_unstructured_grid()
 
@@ -141,6 +154,11 @@ class Grid(_StructuredDataMixin, DataSet):
         quads instead of :attr:`~pyvista.CellType.PIXEL` cells.
 
         .. versionadded:: 0.48
+
+        .. deprecated:: 0.50
+            Use :meth:`~pyvista.UnstructuredGridFilters.convert_axis_aligned_cells`
+            instead. It accepts a mesh of any dimensionality, and the quads of a
+            mirrored mesh face the opposite side.
 
         Returns
         -------
@@ -157,23 +175,15 @@ class Grid(_StructuredDataMixin, DataSet):
         to_hexahedra
         pyvista.ImageData.to_tetrahedra
         pyvista.RectilinearGrid.to_tetrahedra
+        pyvista.UnstructuredGridFilters.convert_axis_aligned_cells
         pyvista.DataSet.cast_to_unstructured_grid
 
-        Examples
-        --------
-        Convert a 2D :class:`~pyvista.ImageData` to quads.
-
-        >>> import pyvista as pv
-        >>> image = pv.ImageData(dimensions=(3, 2, 1))
-        >>> quads = image.to_quads()
-        >>> quads.distinct_cell_types == {pv.CellType.QUAD}
-        True
-
         """
+        _deprecate_grid_conversion('to_quads')
         if (dim := self.dimensionality) != 2:
             msg = f'Input must be 2-dimensional. Got {dim}-dimensional input instead.'
             if dim == 3:
-                msg += '\nUse `to_hexahedra` for 3D inputs.'
+                msg += '\nUse `convert_axis_aligned_cells` instead.'
             raise ValueError(msg)
         return self.cast_to_structured_grid().cast_to_unstructured_grid()
 

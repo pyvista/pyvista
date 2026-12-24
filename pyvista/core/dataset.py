@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 from typing import Any
 from typing import Literal
 from typing import NamedTuple
-from typing import NoReturn
+from typing import Never
 from typing import TypeVar
 from typing import cast
 from typing import overload
@@ -36,13 +36,13 @@ from .filters import DataSetFilters
 from .filters import _get_output
 from .filters import _raise_if_pointset
 from .filters import _update_alg
+from .filters._axis_aligned import _align_voxels_and_pixels
+from .filters._axis_aligned import _warn_off_axis_cells
 from .filters.data_object import _copy_active_attributes
 from .formatting_html import _data_array_section
 from .formatting_html import _fmt_memory
 from .formatting_html import build_repr_html
 from .pyvista_ndarray import pyvista_ndarray
-from .utilities._reflection import _align_voxels_and_pixels
-from .utilities._reflection import _warn_off_axis_cells
 from .utilities.accessor_registry import _resolve_pending_accessor
 from .utilities.arrays import CellLiteral
 from .utilities.arrays import FieldAssociation
@@ -1847,15 +1847,15 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
             Casting preserves the cell types of the input. This means that any
             :class:`~pyvista.CellType.PIXEL` and :class:`~pyvista.CellType.VOXEL` cells from
             :class:`~pyvista.ImageData` or :class:`~pyvista.RectilinearGrid` are preserved.
-            Use ``to_quads`` or ``to_hexahedra`` instead to convert the cell
-            type for these cases.
+            Use :meth:`~pyvista.UnstructuredGridFilters.convert_axis_aligned_cells`
+            to convert the cell type for these cases.
 
         .. versionchanged:: 0.50
             Casting an :class:`~pyvista.ImageData` whose direction matrix is off the axes
             emits an :class:`~pyvista.InvalidMeshWarning`. Downstream computations assume
             these cells are axis-aligned and return incorrect results for them, e.g. a wrong
-            :attr:`~pyvista.DataSet.volume`. Use ``to_quads`` (2D) or ``to_hexahedra`` (3D)
-            instead.
+            :attr:`~pyvista.DataSet.volume`. Use
+            :meth:`~pyvista.UnstructuredGridFilters.convert_axis_aligned_cells` instead.
 
         Returns
         -------
@@ -1891,6 +1891,13 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
         <class 'pyvista.core.pointset.UnstructuredGrid'>
 
         """
+        grid = self._cast_to_unstructured_grid()
+        if isinstance(self, pv.ImageData):
+            _warn_off_axis_cells(grid, self.index_to_physical_matrix)
+        return grid
+
+    def _cast_to_unstructured_grid(self: Self) -> UnstructuredGrid:
+        """Cast to an unstructured grid without warning about voxels or pixels off the axes."""
         alg = _vtk.vtkAppendFilter()
         alg.AddInputData(self)
         # vtkAppendFilter falls back to single precision for datasets without
@@ -1911,13 +1918,12 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
         grid = _get_output(alg, output_type=pv.UnstructuredGrid)
         if isinstance(self, pv.ImageData):
             # Voxels and pixels are only valid along the axes, with their corners along x first
-            _warn_off_axis_cells(grid, self.index_to_physical_matrix)
             _align_voxels_and_pixels(grid, self.index_to_physical_matrix)
         return grid
 
     # fmt: off
     @overload  # PointSet with cell data, which raises
-    def cast_to_pointset(self: PointSet, *, pass_cell_data: Literal[True]) -> NoReturn: ...  # type: ignore[misc]
+    def cast_to_pointset(self: PointSet, *, pass_cell_data: Literal[True]) -> Never: ...  # type: ignore[misc]
     @overload  # DataSet
     def cast_to_pointset(self: DataSet, *, pass_cell_data: bool = ...) -> PointSet: ...
     # fmt: on
@@ -1964,7 +1970,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
 
     # fmt: off
     @overload  # PointSet with cell data, which raises
-    def cast_to_poly_points(self: PointSet, *, pass_cell_data: Literal[True]) -> NoReturn: ...  # type: ignore[misc]
+    def cast_to_poly_points(self: PointSet, *, pass_cell_data: Literal[True]) -> Never: ...  # type: ignore[misc]
     @overload  # DataSet
     def cast_to_poly_points(self: DataSet, *, pass_cell_data: bool = ...) -> PolyData: ...
     # fmt: on
@@ -2345,7 +2351,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
     # fmt: off
     # ruff: disable[E501]
     @overload  # PointSet, which raises
-    def find_cells_along_line(self: PointSet, pointa: VectorLikeFloat, pointb: VectorLikeFloat, tolerance: float | None = ...) -> NoReturn: ...  # type: ignore[misc]
+    def find_cells_along_line(self: PointSet, pointa: VectorLikeFloat, pointb: VectorLikeFloat, tolerance: float | None = ...) -> Never: ...  # type: ignore[misc]
     @overload  # DataSet
     def find_cells_along_line(self: DataSet, pointa: VectorLikeFloat, pointb: VectorLikeFloat, tolerance: float | None = ...) -> NDArray[np.int_]: ...
     # ruff: enable[E501]
@@ -2564,7 +2570,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
         Intersect a line with a 3D cell. Here we create a single
         :attr:`~pyvista.CellType.HEXAHEDRON` from :class:`~pyvista.ImageData`.
 
-        >>> mesh = pv.ImageData(dimensions=(2, 2, 2)).to_hexahedra()
+        >>> mesh = pv.ImageData(dimensions=(2, 2, 2)).convert_axis_aligned_cells()
 
         Intersecting the cell returns a single intersection point where the line first "hits" the
         cell.
@@ -3258,7 +3264,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
     # fmt: off
     # ruff: disable[E501]
     @overload  # PointSet, which raises
-    def point_is_inside_cell(self: PointSet, ind: int, point: VectorLikeFloat | MatrixLikeFloat) -> NoReturn: ...  # type: ignore[misc]
+    def point_is_inside_cell(self: PointSet, ind: int, point: VectorLikeFloat | MatrixLikeFloat) -> Never: ...  # type: ignore[misc]
     @overload
     def point_is_inside_cell(self: DataSet, ind: int, point: Sequence[float] | _VectorSequence) -> bool: ...
     @overload
