@@ -4938,7 +4938,7 @@ class PolyDataFilters(DataSetFilters):
         _validation.check_contains(
             get_args(_BandedScalarModeOptions), must_contain=scalar_mode, name='scalar_mode'
         )
-        # VTK < 9.5 contours the active point scalars, so activate them on a shallow copy
+        # Activate the scalars on a shallow copy to leave the input unchanged
         input_mesh = self.copy(deep=False)
         if scalars is None:
             set_default_active_scalars(input_mesh)
