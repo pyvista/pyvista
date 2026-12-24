@@ -1078,6 +1078,81 @@ def test_contour_errors(uniform, airplane):
         airplane.contour(rng={})
 
 
+@pytest.mark.parametrize('scalars', ['vectors', None])
+@pytest.mark.parametrize(
+    ('cast', 'method'),
+    [
+        (None, 'contour'),
+        (None, 'marching_cubes'),
+        (None, 'flying_edges'),
+        ('cast_to_rectilinear_grid', 'contour'),
+        ('cast_to_structured_grid', 'contour'),
+        ('cast_to_unstructured_grid', 'contour'),
+        ('extract_surface', 'contour'),
+    ],
+)
+def test_contour_multi_component(cast, method, scalars):
+    mesh = pv.ImageData(dimensions=(6, 7, 8))
+    if cast == 'extract_surface':
+        mesh = mesh.extract_surface(algorithm=None).triangulate()
+    elif cast:
+        mesh = getattr(mesh, cast)()
+    mesh.clear_data()
+    rng = np.random.default_rng(0)
+    vectors = rng.random((mesh.n_points, 3))
+    vectors[:, 0] = np.linalg.norm(mesh.points - mesh.center, axis=1)
+    mesh.point_data['vectors'] = vectors
+
+    single = mesh.copy()
+    single.clear_data()
+    single.point_data['vectors_0'] = vectors[:, 0]
+    isosurfaces = [1.5, 2.5, 3.5]
+    expected = single.contour(isosurfaces, method=method)
+
+    contours = mesh.contour(isosurfaces, scalars=scalars, method=method)
+    assert contours.n_points > 0
+    assert np.allclose(contours.points, expected.points)
+    assert np.array_equal(contours.faces, expected.faces)
+    assert np.array_equal(contours.lines, expected.lines)
+    assert np.allclose(contours['vectors_0'], expected['vectors_0'])
+    expected_names = ['vectors', 'vectors_0'] if method == 'contour' else ['vectors_0']
+    assert sorted(set(contours.array_names) - {'Normals'}) == expected_names
+    assert mesh.array_names == ['vectors']
+
+
+@pytest.mark.parametrize('method', ['contour', 'marching_cubes', 'flying_edges'])
+def test_contour_multi_component_default_rng(method):
+    mesh = pv.ImageData(dimensions=(6, 7, 8))
+    vectors = np.empty((mesh.n_points, 3))
+    vectors[:, 0] = np.linalg.norm(mesh.points - mesh.center, axis=1)
+    vectors[:, 1] = np.linspace(100.0, 200.0, mesh.n_points)
+    vectors[:, 2] = -50.0
+    mesh.point_data['vectors'] = vectors
+    mesh.cell_data['vectors_0'] = np.full(mesh.n_cells, 1000.0)
+
+    single = pv.ImageData(dimensions=(6, 7, 8))
+    single.point_data['vectors_0'] = vectors[:, 0]
+    expected = single.contour(5, method=method)
+
+    contours = mesh.contour(5, scalars='vectors', method=method)
+    assert contours.n_points > 0
+    assert np.allclose(contours.points, expected.points)
+    assert np.array_equal(contours.faces, expected.faces)
+    assert np.allclose(contours.point_data['vectors_0'], expected.point_data['vectors_0'])
+
+
+@pytest.mark.parametrize('method', ['contour', 'marching_cubes', 'flying_edges'])
+def test_contour_multi_component_bool(method):
+    mesh = pv.ImageData(dimensions=(6, 7, 8))
+    mask = mesh.points[:, 0] > 2
+    mesh.point_data['mask'] = np.column_stack([mask, ~mask, mask])
+
+    contours = mesh.contour([0.5], scalars='mask', method=method)
+    assert contours.n_points > 0
+    assert contours['mask_0'].shape == (contours.n_points,)
+    assert mesh.point_data['mask'].dtype == bool
+
+
 def test_texture_map_to_plane(airplane):
     dataset = airplane
     # Automatically decide plane
@@ -2464,6 +2539,44 @@ def test_streamlines_evenly_spaced_2d_errors():
 
     with pytest.raises(ValueError, match='requires a 2D dataset in the XY plane'):
         mesh.rotate_x(45).streamlines_evenly_spaced_2D()
+
+
+@pytest.mark.parametrize('interpolator_type', ['point', 'cell'])
+@pytest.mark.parametrize('vectors', ['vectors', None])
+def test_streamlines_evenly_spaced_2d_cell_vectors(vectors, interpolator_type):
+    direction = [1.0, 0.5, 0.0]
+    mesh = pv.ImageData(dimensions=(11, 11, 1))
+    mesh.cell_data['vectors'] = np.tile(direction, (mesh.n_cells, 1))
+
+    streams = mesh.streamlines_evenly_spaced_2D(
+        vectors, start_position=(5, 5, 0), interpolator_type=interpolator_type
+    )
+    assert streams.n_lines > 0
+    assert np.allclose(streams.point_data['vectors'], direction)
+    segments = np.diff(streams.get_cell(0).points, axis=0)
+    assert np.allclose(np.cross(segments, direction), 0.0, atol=1e-6)
+    assert mesh.active_vectors_name is None
+
+
+def test_streamlines_evenly_spaced_2d_named_cell_vectors():
+    mesh = mesh_2d_velocity()
+    direction = [0.0, 1.0, 0.0]
+    mesh.cell_data['cell_velocity'] = np.tile(direction, (mesh.n_cells, 1))
+
+    streams = mesh.streamlines_evenly_spaced_2D('cell_velocity')
+    assert streams.n_lines > 0
+    assert np.allclose(streams.point_data['cell_velocity'], direction)
+    assert mesh.active_vectors_name == 'velocity'
+
+
+def test_streamlines_evenly_spaced_2d_prefers_point_vectors():
+    mesh = mesh_2d_velocity()
+    expected = mesh.streamlines_evenly_spaced_2D('velocity')
+    mesh.cell_data['velocity'] = np.tile([0.0, 1.0, 0.0], (mesh.n_cells, 1))
+
+    streams = mesh.streamlines_evenly_spaced_2D('velocity')
+    assert streams.n_lines > 0
+    assert np.allclose(streams.points, expected.points)
 
 
 @pytest.mark.expect_vtk_output(

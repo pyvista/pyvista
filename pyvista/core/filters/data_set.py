@@ -1854,6 +1854,15 @@ class DataSetFilters(DataObjectFilters):
             output of this filter will save them as ``"Contour Data"``.
             Defaults to currently active scalars.
 
+            For scalars with more than one component, only the first component
+            is contoured. It is included in the output as a separate array with
+            the suffix ``'_0'``.
+
+            .. versionchanged:: 0.50
+                The first component of multi-component scalars is contoured for
+                all mesh types and methods. With an integer ``isosurfaces``, the
+                default range is that of the first component.
+
         compute_normals : bool, default: False
             Compute normals for the dataset.
 
@@ -1866,7 +1875,8 @@ class DataSetFilters(DataObjectFilters):
         rng : VectorLikeFloat, optional
             If an integer number of isosurfaces is specified, this is
             the range over which to generate contours. Default is the
-            scalars array's full data range.
+            full data range of the contoured scalars, which is the first
+            component for multi-component scalars.
 
         preference : str, default: "point"
             When ``scalars`` is specified, this is the preferred array
@@ -1935,6 +1945,41 @@ class DataSetFilters(DataObjectFilters):
         ... )
         >>> out.plot(color='lightblue', smooth_shading=True)
 
+        Contour multi-component scalars. Use the point coordinates as the scalars,
+        so the components are the x, y, and z coordinates.
+
+        >>> mesh = pv.ImageData(dimensions=(4, 4, 4))
+        >>> mesh['coordinates'] = mesh.points
+        >>> contours = mesh.contour([1.5], scalars='coordinates')
+
+        Only the first component is contoured, so the contour is the plane
+        ``x = 1.5``.
+
+        >>> contours.bounds
+        BoundsTuple(x_min = 1.5,
+                    x_max = 1.5,
+                    y_min = 0.0,
+                    y_max = 3.0,
+                    z_min = 0.0,
+                    z_max = 3.0)
+
+        The contoured component is included in the output with the suffix ``'_0'``.
+
+        >>> contours.array_names
+        ['coordinates_0', 'coordinates']
+
+        Contour a different component by passing it as an array. The second
+        component gives the plane ``y = 1.5``.
+
+        >>> contours = mesh.contour([1.5], scalars=mesh['coordinates'][:, 1])
+        >>> contours.bounds
+        BoundsTuple(x_min = 0.0,
+                    x_max = 3.0,
+                    y_min = 1.5,
+                    y_max = 1.5,
+                    z_min = 0.0,
+                    z_max = 3.0)
+
         """
         _raise_if_pointset(
             self,
@@ -1975,7 +2020,6 @@ class DataSetFilters(DataObjectFilters):
             msg = 'Input dataset for the contour filter must have scalar.'
             raise ValueError(msg)
 
-        alg.SetInputDataObject(input_mesh)
         alg.SetComputeNormals(compute_normals)
         alg.SetComputeGradients(compute_gradients)
         alg.SetComputeScalars(compute_scalars)
@@ -1984,6 +2028,18 @@ class DataSetFilters(DataObjectFilters):
         if field != FieldAssociation.POINT:
             msg = 'Contour filter only works on point data.'
             raise TypeError(msg)
+        if (array := input_mesh.point_data[scalars_name]).ndim > 1:
+            # Contour the first component, added as its own array to a shallow copy
+            if input_mesh is self:
+                input_mesh = self.copy(deep=False)
+                input_mesh.copy_meta_from(self, deep=True)
+            scalars_name = f'{scalars_name}_0'
+            component = array[:, 0]
+            # A bool component is added as uint8 so its name is not registered as bool
+            input_mesh.point_data[scalars_name] = (
+                component.view(np.uint8) if component.dtype == np.bool_ else component
+            )
+        alg.SetInputDataObject(input_mesh)
         alg.SetInputArrayToProcess(
             0,
             0,
@@ -1995,7 +2051,9 @@ class DataSetFilters(DataObjectFilters):
         if isinstance(isosurfaces, int):
             # generate values
             if rng is None:
-                rng_: list[float] = list(input_mesh.get_data_range(scalars_name))
+                rng_: list[float] = list(
+                    input_mesh.get_data_range(scalars_name, preference='point')
+                )
             else:
                 rng_ = list(_validation.validate_data_range(rng, name='rng'))
             alg.GenerateValues(isosurfaces, rng_)
@@ -4199,6 +4257,13 @@ class DataSetFilters(DataObjectFilters):
         ----------
         vectors : str, optional
             The string name of the active vector field to integrate across.
+            Cell vectors are constant within each cell, and the vorticity
+            outputs are zero for them. Use
+            :meth:`~pyvista.DataObjectFilters.cell_data_to_point_data` first to
+            interpolate them instead.
+
+            .. versionchanged:: 0.50
+                Cell vectors are supported.
 
         start_position : VectorLikeFloat, optional
             The seed point for generating evenly spaced streamlines.
@@ -4312,8 +4377,7 @@ class DataSetFilters(DataObjectFilters):
         if isinstance(vectors, str):
             input_mesh.set_active_scalars(vectors)
             input_mesh.set_active_vectors(vectors)
-        elif vectors is None:
-            set_default_active_vectors(input_mesh)
+        field, vectors_name = set_default_active_vectors(input_mesh)
 
         loop_angle = loop_angle * np.pi / 180
 
@@ -4321,6 +4385,7 @@ class DataSetFilters(DataObjectFilters):
         alg = _vtk.vtkEvenlySpacedStreamlines2D()
         # Inputs
         alg.SetInputDataObject(input_mesh)
+        alg.SetInputArrayToProcess(0, 0, 0, field.value, vectors_name)
 
         # Seed for starting position
         if start_position is not None:

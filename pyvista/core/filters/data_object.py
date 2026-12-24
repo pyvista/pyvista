@@ -50,12 +50,12 @@ from pyvista.core.filters import _match_points_dtype
 from pyvista.core.filters import _points_dtype
 from pyvista.core.filters import _raise_if_pointset
 from pyvista.core.filters import _update_alg
+from pyvista.core.filters._axis_aligned import _align_voxels_and_pixels
+from pyvista.core.filters._axis_aligned import _warn_off_axis_cells
 from pyvista.core.utilities._cell_lengths import _cell_length_percentile
-from pyvista.core.utilities._reflection import _align_voxels_and_pixels
 from pyvista.core.utilities._reflection import _mirror_cells
 from pyvista.core.utilities._reflection import _mirror_structured
 from pyvista.core.utilities._reflection import _reorder_structured_arrays
-from pyvista.core.utilities._reflection import _warn_off_axis_cells
 from pyvista.core.utilities._reflection import _warn_reflected_strips
 from pyvista.core.utilities.helpers import _NormalsLiteral
 from pyvista.core.utilities.helpers import _validate_plane_origin_and_normal
@@ -2177,6 +2177,8 @@ class DataObjectFilters:
             cells off the axes emits an :class:`~pyvista.InvalidMeshWarning`.
             Downstream computations assume these cells are axis-aligned and return
             incorrect results for them, e.g. a wrong :attr:`~pyvista.DataSet.volume`.
+            Convert them to hexahedra and quads with
+            :meth:`~pyvista.UnstructuredGridFilters.convert_axis_aligned_cells`.
 
         .. versionchanged:: 0.48.0
             The parameter ``inplace`` must be specified whereas it previously
@@ -4461,6 +4463,7 @@ class DataObjectFilters:
                 normal='x',
                 origin=[x, y, z],
                 generate_triangles=generate_triangles,
+                contour=contour,
                 progress_bar=progress_bar,
             ),
             'YZ',
@@ -4470,6 +4473,7 @@ class DataObjectFilters:
                 normal='y',
                 origin=[x, y, z],
                 generate_triangles=generate_triangles,
+                contour=contour,
                 progress_bar=progress_bar,
             ),
             'XZ',
@@ -4479,6 +4483,7 @@ class DataObjectFilters:
                 normal='z',
                 origin=[x, y, z],
                 generate_triangles=generate_triangles,
+                contour=contour,
                 progress_bar=progress_bar,
             ),
             'XY',

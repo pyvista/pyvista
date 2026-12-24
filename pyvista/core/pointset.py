@@ -3625,6 +3625,11 @@ class UnstructuredGrid(PointGrid, UnstructuredGridFilters, _vtk.vtkUnstructuredG
             UnstructuredGrid containing only linear cells when
             ``deep=False``.
 
+        See Also
+        --------
+        pyvista.UnstructuredGridFilters.convert_axis_aligned_cells
+            Convert voxels and pixels to hexahedra and quads.
+
         """
         lgrid = self.copy(deep=deep)
 
@@ -3658,15 +3663,7 @@ class UnstructuredGrid(PointGrid, UnstructuredGridFilters, _vtk.vtkUnstructuredG
             indices += np.arange(linear_offsets[-1], dtype=offsets.dtype)
             cells = CellArray.from_arrays(linear_offsets, connectivity[indices])
 
-        vtk_cell_type = _vtk.numpy_to_vtk(linear_types, deep=True)
-        if pv.vtk_version_info >= (9, 5):
-            face_locations = self.GetPolyhedronFaceLocations()
-            faces = self.GetPolyhedronFaces()
-            lgrid.SetPolyhedralCells(vtk_cell_type, cells, face_locations, faces)
-        else:
-            vtk_offset = self.GetCellLocationsArray()
-            lgrid.SetCells(vtk_cell_type, vtk_offset, cells)
-
+        lgrid._replace_cells(cells, linear_types)
         return lgrid
 
     @property
@@ -3701,6 +3698,17 @@ class UnstructuredGrid(PointGrid, UnstructuredGridFilters, _vtk.vtkUnstructuredG
 
         """
         return _vtk.vtk_to_numpy(self._get_cell_types_array())
+
+    def _replace_cells(self, cells: _vtk.vtkCellArray, celltypes: NDArray[np.uint8]) -> None:
+        """Give the mesh new cells and cell types, keeping its polyhedron faces."""
+        types = _vtk.numpy_to_vtk(celltypes, deep=True)
+        if _SUPPORTS_POLYHEDRON_FACE_CELL_ARRAYS:
+            faces = (self.GetPolyhedronFaceLocations(), self.GetPolyhedronFaces())
+            self.SetPolyhedralCells(types, cells, *faces)
+        else:
+            offsets = _get_offset_array(cells)[:-1].astype(pv.ID_TYPE)
+            locations = _vtk.numpy_to_vtkIdTypeArray(offsets, deep=True)
+            self.SetCells(types, locations, cells, self.GetFaceLocations(), self.GetFaces())
 
     def _get_cell_types_array(self) -> _vtk.vtkUnsignedCharArray:
         array = (

@@ -25,6 +25,7 @@ from pyvista.core.errors import MissingDataError
 from pyvista.core.errors import PyVistaDeprecationWarning
 from pyvista.core.filters import _get_output
 from pyvista.core.filters import _update_alg
+from pyvista.core.filters._axis_aligned import convert_axis_aligned_cells
 from pyvista.core.filters.data_object import _round_dimensions
 from pyvista.core.filters.data_object import _validate_spacing
 from pyvista.core.filters.data_set import DataSetFilters
@@ -37,6 +38,7 @@ from pyvista.core.utilities.helpers import _warn_if_invalid_data
 from pyvista.core.utilities.helpers import wrap
 from pyvista.core.utilities.misc import _linear_to_srgb
 from pyvista.core.utilities.misc import _srgb_to_linear
+from pyvista.core.utilities.misc import _wraps_overloaded
 from pyvista.core.utilities.misc import abstract_class
 
 if TYPE_CHECKING:
@@ -48,6 +50,7 @@ if TYPE_CHECKING:
     from pyvista import ImageData
     from pyvista import MultiBlock
     from pyvista import PolyData
+    from pyvista import UnstructuredGrid
     from pyvista import pyvista_ndarray
     from pyvista.core._typing_core import MatrixLikeFloat
     from pyvista.core._typing_core import TransformLike
@@ -95,6 +98,13 @@ _ConcatenateComponentPolicyOptions = Literal['strict', 'promote_rgba']
 @abstract_class
 class ImageDataFilters(DataSetFilters):
     """An internal class to manage filters/algorithms for uniform grid datasets."""
+
+    @_wraps_overloaded(convert_axis_aligned_cells)
+    def convert_axis_aligned_cells(
+        self: ImageData, *args, **kwargs
+    ) -> UnstructuredGrid:  # numpydoc ignore=PR01,RT01
+        """Wrap ``convert_axis_aligned_cells``."""
+        return convert_axis_aligned_cells(self, *args, **kwargs)
 
     def gaussian_smooth(  # type: ignore[misc]
         self: ImageData,
@@ -2860,17 +2870,16 @@ class ImageDataFilters(DataSetFilters):
 
         def _get_alg_input(image: ImageData, scalars_: str | None) -> ImageData:
             if scalars_ is None:
-                # Shallow copy so the default scalars can be activated without modifying the input
-                image = image.copy(deep=False)
-                field, scalars_ = set_default_active_scalars(image)
+                field, scalars_ = _default_active_scalars_info(image)
             else:
                 field = image.get_array_association(scalars_, preference='point')
 
-            image = (
-                image
-                if field == FieldAssociation.POINT
-                else image.cells_to_points(scalars=scalars_, copy=False)
-            )
+            if field == FieldAssociation.POINT:
+                # The filter reads the active scalars, which are set on a shallow copy
+                image = image.copy(deep=False)
+                image.set_active_scalars(scalars_, preference='point')
+            else:
+                image = image.cells_to_points(scalars=scalars_, copy=False)
             if input_ids.size > 0:
                 return image.select_values(input_ids)
             return image

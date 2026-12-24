@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 import pyvista as pv
+from pyvista import examples
 
 
 def test_clean_points():
@@ -178,3 +179,114 @@ def test_remove_unused_points_keeps_subclass(inplace):
     mesh = _Grid(pv.Cube(clean=False).cast_to_unstructured_grid())
     assert type(mesh.remove_unused_points(inplace=inplace)) is _Grid
     assert type(_Grid().remove_unused_points(inplace=inplace)) is _Grid
+
+
+@pytest.mark.parametrize(
+    ('dimensions', 'cell_type', 'corners'),
+    [
+        ((2, 3, 4), pv.CellType.HEXAHEDRON, [0, 1, 3, 2, 4, 5, 7, 6]),
+        ((2, 3, 1), pv.CellType.QUAD, [0, 1, 3, 2]),
+        ((1, 3, 4), pv.CellType.QUAD, [0, 1, 3, 2]),
+    ],
+)
+def test_convert_axis_aligned_cells_reorders_corners(dimensions, cell_type, corners):
+    image = pv.ImageData(dimensions=dimensions)
+    image.cell_data['ids'] = np.arange(image.n_cells)
+    grid = image.cast_to_unstructured_grid()
+    converted = grid.convert_axis_aligned_cells()
+    assert converted.distinct_cell_types == {cell_type}
+    expected = grid.cell_connectivity.reshape(grid.n_cells, -1)[:, corners]
+    assert np.array_equal(converted.cell_connectivity, expected.ravel())
+    assert np.array_equal(converted.points, grid.points)
+    assert np.array_equal(converted.cell_data['ids'], image.cell_data['ids'])
+    converted.validate_mesh(action='error')
+
+
+@pytest.mark.parametrize('inplace', [True, False])
+def test_convert_axis_aligned_cells_leaves_other_cells_alone(inplace):
+    cells = [
+        examples.cells.Voxel(),
+        examples.cells.Polyhedron(),
+        examples.cells.Tetrahedron(),
+        examples.cells.Pixel(),
+    ]
+    grid = pv.merge(cells, merge_points=False)
+    sibling = grid.copy(deep=False)
+    before = grid.copy()
+
+    converted = grid.convert_axis_aligned_cells(inplace=inplace)
+
+    assert (converted is grid) == inplace
+    conversions = {
+        pv.CellType.VOXEL: pv.CellType.HEXAHEDRON,
+        pv.CellType.PIXEL: pv.CellType.QUAD,
+    }
+    expected = [conversions.get(cell_type, cell_type) for cell_type in before.celltypes]
+    assert np.array_equal(converted.celltypes, expected)
+    for cell_id in np.flatnonzero(~np.isin(before.celltypes, list(conversions))):
+        assert converted.get_cell(cell_id) == before.get_cell(cell_id)
+    assert np.array_equal(converted.points, before.points)
+    assert set(converted.validate_mesh().invalid_fields) <= set(
+        before.validate_mesh().invalid_fields
+    )
+    assert sibling == before
+    if not inplace:
+        assert grid == before
+        # The output does not share its points with the input
+        converted.points += 1
+        assert grid == before
+
+
+def test_convert_axis_aligned_cells_without_voxels_or_pixels():
+    grid = examples.load_tetbeam()
+    converted = grid.convert_axis_aligned_cells()
+    assert converted == grid
+    assert converted is not grid
+    assert grid.convert_axis_aligned_cells(inplace=True) is grid
+
+
+_OFF_AXIS_TRANSFORMS = {
+    'rotate': lambda mesh: mesh.rotate_z(30),
+    'reflect': lambda mesh: mesh.reflect((1, 2, 3)),
+}
+
+
+@pytest.mark.parametrize('dimensions', [(2, 3, 4), (2, 3, 1)])
+@pytest.mark.parametrize('transform', _OFF_AXIS_TRANSFORMS)
+@pytest.mark.parametrize('convert_first', [True, False])
+def test_convert_axis_aligned_cells_valid_off_axis(dimensions, transform, convert_first):
+    image = pv.ImageData(dimensions=dimensions, spacing=(1, 2, 3))
+    grid = image.cast_to_unstructured_grid()
+    if convert_first:
+        converted = _OFF_AXIS_TRANSFORMS[transform](grid.convert_axis_aligned_cells())
+    else:
+        match = 'convert_axis_aligned_cells'
+        with pytest.warns(pv.InvalidMeshWarning, match=match):
+            transformed = _OFF_AXIS_TRANSFORMS[transform](grid)
+        converted = transformed.convert_axis_aligned_cells()
+    converted.validate_mesh(action='error')
+    size = 'volume' if image.dimensionality == 3 else 'area'
+    assert np.isclose(getattr(converted, size), getattr(image, size))
+
+
+@pytest.mark.parametrize('mirrored_first', [True, False])
+def test_convert_axis_aligned_cells_mixed_handedness(mirrored_first):
+    voxels = pv.ImageData(dimensions=(2, 3, 4)).cast_to_unstructured_grid()
+    with pytest.warns(pv.InvalidMeshWarning, match='convert_axis_aligned_cells'):
+        mirrored = voxels.reflect((1, 2, 3))
+    parts = [mirrored, voxels] if mirrored_first else [voxels, mirrored]
+    grid = pv.merge(parts, merge_points=False)
+
+    converted = grid.convert_axis_aligned_cells()
+    converted.validate_mesh(action='error')
+    assert (converted.compute_cell_sizes()['Volume'] > 0).all()
+
+
+def test_convert_axis_aligned_cells_mirrored_off_axis_image():
+    image = pv.ImageData(dimensions=(2, 3, 4), spacing=(1, 2, 3))
+    image.direction_matrix = pv.Transform().rotate_z(30).matrix[:3, :3] @ np.diag([1, -1, 1])
+    with pytest.warns(pv.InvalidMeshWarning, match='convert_axis_aligned_cells'):
+        grid = image.cast_to_unstructured_grid()
+    converted = grid.convert_axis_aligned_cells()
+    converted.validate_mesh(action='error')
+    assert np.isclose(converted.volume, np.prod(image.spacing) * image.n_cells)

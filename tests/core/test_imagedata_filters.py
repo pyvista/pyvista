@@ -316,6 +316,19 @@ def test_contour_labels_not_3d_raises(dimensions, dimensionality, boundary_style
         image.contour_labels(boundary_style)
 
 
+@pytest.mark.parametrize('active', ['other', None])
+def test_contour_labels_scalars_not_active(labeled_image, active):
+    expected = labeled_image.contour_labels()
+    name = labeled_image.active_scalars_name
+    labeled_image.point_data['other'] = np.zeros(labeled_image.n_points, dtype=np.uint8)
+    labeled_image.cell_data[name] = np.ones(labeled_image.n_cells)
+    labeled_image.set_active_scalars(active)
+
+    contours = labeled_image.contour_labels(scalars=name)
+    assert contours == expected
+    assert labeled_image.active_scalars_name == active
+
+
 def test_contour_labels_not_3d_cell_data_raises():
     # Cell scalars are re-meshed to points, so a single cell layer is 2-dimensional
     image = pv.ImageData(dimensions=(21, 21, 2))
@@ -1681,6 +1694,7 @@ def test_resample_dtype(dtype, interpolation):
     resampled = image.resample(2, interpolation)
     array = resampled['data']
     assert array.dtype == dtype
+    assert array.shape == (resampled.n_points,)
     if interpolation == 'linear':
         assert array.min() == values.min()
         assert array.max() == values.max()
