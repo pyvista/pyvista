@@ -1247,7 +1247,7 @@ class DataSetFilters(DataObjectFilters):
         alg.SetUseContinuousCellRange(continuous)
         # use valid range if no value given
         if value is None:
-            value = input_mesh.get_data_range(scalars)
+            value = input_mesh.get_data_range(arr)
 
         _set_threshold_limit(alg, value=value, method=method, invert=invert)
 
