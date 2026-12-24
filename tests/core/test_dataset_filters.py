@@ -1078,6 +1078,81 @@ def test_contour_errors(uniform, airplane):
         airplane.contour(rng={})
 
 
+@pytest.mark.parametrize('scalars', ['vectors', None])
+@pytest.mark.parametrize(
+    ('cast', 'method'),
+    [
+        (None, 'contour'),
+        (None, 'marching_cubes'),
+        (None, 'flying_edges'),
+        ('cast_to_rectilinear_grid', 'contour'),
+        ('cast_to_structured_grid', 'contour'),
+        ('cast_to_unstructured_grid', 'contour'),
+        ('extract_surface', 'contour'),
+    ],
+)
+def test_contour_multi_component(cast, method, scalars):
+    mesh = pv.ImageData(dimensions=(6, 7, 8))
+    if cast == 'extract_surface':
+        mesh = mesh.extract_surface(algorithm=None).triangulate()
+    elif cast:
+        mesh = getattr(mesh, cast)()
+    mesh.clear_data()
+    rng = np.random.default_rng(0)
+    vectors = rng.random((mesh.n_points, 3))
+    vectors[:, 0] = np.linalg.norm(mesh.points - mesh.center, axis=1)
+    mesh.point_data['vectors'] = vectors
+
+    single = mesh.copy()
+    single.clear_data()
+    single.point_data['vectors_0'] = vectors[:, 0]
+    isosurfaces = [1.5, 2.5, 3.5]
+    expected = single.contour(isosurfaces, method=method)
+
+    contours = mesh.contour(isosurfaces, scalars=scalars, method=method)
+    assert contours.n_points > 0
+    assert np.allclose(contours.points, expected.points)
+    assert np.array_equal(contours.faces, expected.faces)
+    assert np.array_equal(contours.lines, expected.lines)
+    assert np.allclose(contours['vectors_0'], expected['vectors_0'])
+    expected_names = ['vectors', 'vectors_0'] if method == 'contour' else ['vectors_0']
+    assert sorted(set(contours.array_names) - {'Normals'}) == expected_names
+    assert mesh.array_names == ['vectors']
+
+
+@pytest.mark.parametrize('method', ['contour', 'marching_cubes', 'flying_edges'])
+def test_contour_multi_component_default_rng(method):
+    mesh = pv.ImageData(dimensions=(6, 7, 8))
+    vectors = np.empty((mesh.n_points, 3))
+    vectors[:, 0] = np.linalg.norm(mesh.points - mesh.center, axis=1)
+    vectors[:, 1] = np.linspace(100.0, 200.0, mesh.n_points)
+    vectors[:, 2] = -50.0
+    mesh.point_data['vectors'] = vectors
+    mesh.cell_data['vectors_0'] = np.full(mesh.n_cells, 1000.0)
+
+    single = pv.ImageData(dimensions=(6, 7, 8))
+    single.point_data['vectors_0'] = vectors[:, 0]
+    expected = single.contour(5, method=method)
+
+    contours = mesh.contour(5, scalars='vectors', method=method)
+    assert contours.n_points > 0
+    assert np.allclose(contours.points, expected.points)
+    assert np.array_equal(contours.faces, expected.faces)
+    assert np.allclose(contours.point_data['vectors_0'], expected.point_data['vectors_0'])
+
+
+@pytest.mark.parametrize('method', ['contour', 'marching_cubes', 'flying_edges'])
+def test_contour_multi_component_bool(method):
+    mesh = pv.ImageData(dimensions=(6, 7, 8))
+    mask = mesh.points[:, 0] > 2
+    mesh.point_data['mask'] = np.column_stack([mask, ~mask, mask])
+
+    contours = mesh.contour([0.5], scalars='mask', method=method)
+    assert contours.n_points > 0
+    assert contours['mask_0'].shape == (contours.n_points,)
+    assert mesh.point_data['mask'].dtype == bool
+
+
 def test_texture_map_to_plane(airplane):
     dataset = airplane
     # Automatically decide plane
