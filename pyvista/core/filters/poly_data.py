@@ -4822,8 +4822,8 @@ class PolyDataFilters(DataSetFilters):
             Number of contours.
 
         rng : VectorLikeFloat, optional
-            Range of the scalars. Optional and defaults to the minimum and
-            maximum of the active scalars of ``scalars``.
+            Range of the scalars. Defaults to the minimum and maximum of the
+            ``component`` of ``scalars``.
 
         scalars : str, optional
             The name of the scalar array to use for contouring. If ``None``,
@@ -4911,13 +4911,11 @@ class PolyDataFilters(DataSetFilters):
         _validation.check_contains(
             get_args(_BandedScalarModeOptions), must_contain=scalar_mode, name='scalar_mode'
         )
-        input_mesh = self
+        # Activate the default scalars on a shallow copy to leave the input unchanged
+        input_mesh = self.copy(deep=False)
         if scalars is None:
-            # Activate the default scalars on a shallow copy to leave the input unchanged
-            input_mesh = self.copy(deep=False)
-            set_default_active_scalars(input_mesh)
-            scalars = input_mesh.active_scalars_name
-            if input_mesh.point_data.active_scalars_name is None or scalars is None:
+            _, scalars = set_default_active_scalars(input_mesh)
+            if input_mesh.point_data.active_scalars_name is None:
                 msg = 'No point scalars to contour.'
                 raise MissingDataError(msg)
         arr = get_array(input_mesh, scalars, preference='point', err=False)
@@ -4928,9 +4926,10 @@ class PolyDataFilters(DataSetFilters):
         if field != FieldAssociation.POINT:
             msg = 'Only point data can be contoured.'
             raise ValueError(msg)
+        input_mesh.set_active_scalars(scalars, preference='point')
 
         if rng is None:
-            rng = input_mesh.get_data_range(input_mesh.active_scalars)
+            rng = input_mesh.get_data_range(arr if arr.ndim == 1 else arr[:, component])
 
         alg = _vtk.vtkBandedPolyDataContourFilter()
         alg.SetInputArrayToProcess(

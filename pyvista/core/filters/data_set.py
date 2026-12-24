@@ -2535,7 +2535,7 @@ class DataSetFilters(DataObjectFilters):
     @overload
     def connectivity(self: PolyData, extraction_mode: _ConnectivityMode = ..., variable_input: float | VectorLikeFloat | None = ..., *, scalar_range: VectorLikeFloat | None = ..., scalars: str | None = ..., label_regions: bool = ..., region_assignment_mode: _RegionAssignmentMode = ..., region_ids: int | VectorLikeInt | None = ..., point_ids: int | VectorLikeInt | VectorLikeBool | None = ..., cell_ids: int | VectorLikeInt | VectorLikeBool | None = ..., closest_point: VectorLikeFloat | None = ..., inplace: bool = ..., progress_bar: bool = ...) -> PolyData: ...  # type: ignore[misc]  # noqa: E501
     @overload
-    def connectivity(self: PointSet, extraction_mode: _ConnectivityMode = ..., variable_input: float | VectorLikeFloat | None = ..., *, scalar_range: VectorLikeFloat | None = ..., scalars: str | None = ..., label_regions: bool = ..., region_assignment_mode: _RegionAssignmentMode = ..., region_ids: int | VectorLikeInt | None = ..., point_ids: int | VectorLikeInt | VectorLikeBool | None = ..., cell_ids: int | VectorLikeInt | VectorLikeBool | None = ..., closest_point: VectorLikeFloat | None = ..., inplace: bool = ..., progress_bar: bool = ...) -> PointSet: ...  # type: ignore[misc]  # noqa: E501
+    def connectivity(self: PointSet, extraction_mode: _ConnectivityMode = ..., variable_input: float | VectorLikeFloat | None = ..., *, scalar_range: VectorLikeFloat | None = ..., scalars: str | None = ..., label_regions: bool = ..., region_assignment_mode: _RegionAssignmentMode = ..., region_ids: int | VectorLikeInt | None = ..., point_ids: int | VectorLikeInt | VectorLikeBool | None = ..., cell_ids: int | VectorLikeInt | VectorLikeBool | None = ..., closest_point: VectorLikeFloat | None = ..., inplace: bool = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]  # noqa: E501
     @overload
     def connectivity(self: DataSet, extraction_mode: _ConnectivityMode = ..., variable_input: float | VectorLikeFloat | None = ..., *, scalar_range: VectorLikeFloat | None = ..., scalars: str | None = ..., label_regions: bool = ..., region_assignment_mode: _RegionAssignmentMode = ..., region_ids: int | VectorLikeInt | None = ..., point_ids: int | VectorLikeInt | VectorLikeBool | None = ..., cell_ids: int | VectorLikeInt | VectorLikeBool | None = ..., closest_point: VectorLikeFloat | None = ..., inplace: bool = ..., progress_bar: bool = ...) -> UnstructuredGrid: ...  # type: ignore[misc]  # noqa: E501
     # fmt: on
@@ -2685,9 +2685,9 @@ class DataSetFilters(DataObjectFilters):
         Returns
         -------
         pyvista.DataSet
-            Dataset with labeled connected regions. The return type matches the
-            input for :class:`~pyvista.PolyData` and :class:`~pyvista.PointSet`,
-            and is :class:`~pyvista.UnstructuredGrid` for any other input.
+            Dataset with labeled connected regions. The return type is
+            :class:`~pyvista.PolyData` for a ``PolyData`` input and
+            :class:`~pyvista.UnstructuredGrid` for any other input.
 
         See Also
         --------
@@ -2771,6 +2771,7 @@ class DataSetFilters(DataObjectFilters):
         >>> pl.show()
 
         """
+        _raise_if_pointset(self)
 
         def _extract_and_cast(mesh: _ExtractedT, **extract_kwargs: Any) -> _ExtractedT:
             """Extract a subset of a mesh and cast the result back to the mesh's type."""
@@ -2992,7 +2993,7 @@ class DataSetFilters(DataObjectFilters):
     @overload
     def extract_largest(self: PolyData, *, inplace: bool = ..., progress_bar: bool = ...) -> PolyData: ...  # type: ignore[misc, overload-overlap]  # noqa: E501
     @overload
-    def extract_largest(self: PointSet, *, inplace: bool = ..., progress_bar: bool = ...) -> PointSet: ...  # type: ignore[misc, overload-overlap]  # noqa: E501
+    def extract_largest(self: PointSet, *, inplace: bool = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]  # noqa: E501
     @overload
     def extract_largest(self: DataSet, *, inplace: bool = ..., progress_bar: bool = ...) -> UnstructuredGrid: ...  # type: ignore[misc]  # noqa: E501
     # fmt: on
@@ -3045,6 +3046,12 @@ class DataSetFilters(DataObjectFilters):
             progress_bar=progress_bar,
         )
 
+    # fmt: off
+    @overload  # PointSet, which raises
+    def split_bodies(self: PointSet, *, label: bool = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
+    @overload  # every other dataset
+    def split_bodies(self: DataSet, *, label: bool = ..., progress_bar: bool = ...) -> MultiBlock: ...  # type: ignore[misc]  # noqa: E501
+    # fmt: on
     def split_bodies(  # type: ignore[misc]
         self: _DataSetType,
         *,

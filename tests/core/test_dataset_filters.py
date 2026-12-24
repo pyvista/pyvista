@@ -2181,6 +2181,16 @@ def test_connectivity_closest_point(foot_bones):
     assert counts == [598]
 
 
+@pytest.mark.parametrize('name', ['connectivity', 'extract_largest', 'split_bodies'])
+def test_connectivity_pointset_raises(pointset, name):
+    expected = pointset.copy()
+    with pytest.raises(pv.PointSetCellOperationError, match='PointSets contain no cells'):
+        getattr(pointset, name)()
+    assert pointset == expected
+    # The same points with vertex cells are supported
+    assert not getattr(pointset.cast_to_poly_points(), name)().is_empty
+
+
 def test_split_bodies():
     # Load a simple example mesh
     dataset = examples.load_uniform()
