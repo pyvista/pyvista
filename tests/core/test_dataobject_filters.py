@@ -1155,6 +1155,49 @@ def test_clip_slab_thinner_than_cells_crinkle():
     mesh = pv.ImageData(dimensions=(3, 3, 3))
     clipped = mesh.clip_slab(0.2, 'x', origin=(0.5, 1.0, 1.0), crinkle=True)
     assert np.array_equal(clipped['cell_ids'], [0, 2, 4, 6])
+    assert np.isclose(clipped.volume, 4.0)
+
+
+def test_clip_slab_crinkle_polydata_preserves_type():
+    assert isinstance(pv.Cube().clip_slab(0.3, crinkle=True), pv.PolyData)
+
+
+def test_clip_slab_invert_keeps_active_arrays():
+    mesh = pv.Plane()
+    mesh.point_data['scalars'] = mesh.points[:, 0]
+    mesh.point_data['vectors'] = mesh.points
+    mesh.set_active_scalars('scalars')
+    mesh.set_active_vectors('vectors')
+
+    clipped = mesh.clip_slab(0.35, 'x', invert=True)
+    assert clipped.active_scalars_name == 'scalars'
+    assert clipped.active_vectors_name == 'vectors'
+    assert clipped.active_texture_coordinates is not None
+    assert clipped.active_normals is not None
+
+
+def test_clip_slab_invert_keeps_coincident_points():
+    blocks = [
+        pv.ImageData(dimensions=(3, 3, 3), origin=(x, 0.0, 0.0)).cast_to_unstructured_grid()
+        for x in (0.0, 2.0)
+    ]
+    seam = pv.merge(blocks, merge_points=False)
+    clipped = seam.clip_slab(0.2, 'y', origin=(0.0, 10.0, 0.0), invert=True)
+    assert clipped.n_points == seam.n_points
+
+
+@pytest.mark.parametrize('invert', [True, False])
+def test_clip_slab_composite_origin_is_composite_center(invert):
+    near = pv.ImageData(dimensions=(3, 3, 3))
+    far = pv.ImageData(dimensions=(3, 3, 3), origin=(10.0, 0.0, 0.0))
+    clipped = pv.MultiBlock([near, far]).clip_slab(0.2, 'x', invert=invert)
+    assert [block.n_cells for block in clipped] == ([8, 8] if invert else [0, 0])
+
+
+def test_clip_slab_composite_crinkle():
+    composite = pv.MultiBlock([pv.ImageData(dimensions=(3, 3, 3))])
+    clipped = composite.clip_slab(0.2, 'x', origin=(0.5, 1.0, 1.0), crinkle=True)
+    assert np.isclose(clipped[0].volume, 4.0)
 
 
 def _image_for_slicing():

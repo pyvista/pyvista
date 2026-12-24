@@ -4052,7 +4052,14 @@ class DataObjectFilters:
             return_clipped=True,
             progress_bar=progress_bar,
         )
-        clipped = pv.merge([above, below], merge_points=False) if invert else inside
+        clipped = inside
+        if invert:
+            append = _vtk.vtkAppendFilter()
+            append.MergePointsOff()
+            append.AddInputData(above)
+            append.AddInputData(below)
+            _update_alg(append, progress_bar=progress_bar, message='Appending Clipped Pieces')
+            clipped = _get_output(append, output_type=pv.UnstructuredGrid)
 
         if crinkle:
             clipped = _Crinkler._extract_crinkle_cells(source, clipped, None, active_scalars_info)
