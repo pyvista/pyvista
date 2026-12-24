@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 from typing import Any
 from typing import ClassVar
 from typing import Literal
-from typing import NoReturn
+from typing import Never
 from typing import TypeAlias
 from typing import Union
 from typing import cast
@@ -4941,7 +4941,7 @@ class ChartMPL(_NoNewAttrMixin, DisableVtkSnakeCase, _Chart, _vtk.vtkImageItem):
             plt.close(self._fig)
 
     @property
-    def legend(self) -> NoReturn:  # numpydoc ignore=RT01
+    def legend(self) -> Never:  # numpydoc ignore=RT01
         """Access the legend of the underlying matplotlib axes.
 
         Notes

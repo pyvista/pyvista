@@ -594,6 +594,7 @@ pyvista = "pv"
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 "numpy.typing.ArrayLike".msg = "Use `pyvista.typing.ArrayLikeFloat`, `ArrayLikeInt` or `ArrayLikeBool` instead, with a scalar type added where scalars are accepted"
 "pyvista_validation.typing".msg = "Import validation types from `pyvista.core._typing_core` instead"
+"typing.NoReturn".msg = "Use `typing.Never` instead"
 "vtk".msg = "Use `pyvista._vtk` instead to lazily load from vtkmodules, and avoid pulling in the entire VTK package"
 "vtkmodules".msg = "Use `pyvista._vtk` instead to lazily load from vtkmodules"
 

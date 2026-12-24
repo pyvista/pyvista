@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 from typing import Literal
-from typing import NoReturn
+from typing import Never
 from typing import overload
 
 import numpy as np
@@ -156,7 +156,7 @@ def _is_mirrored_grid(mesh: ImageData | RectilinearGrid) -> bool:
 @overload  # UnstructuredGrid
 def convert_axis_aligned_cells(mesh: _UnstructuredGridType, *, inplace: bool = ...) -> _UnstructuredGridType: ...
 @overload  # ImageData, RectilinearGrid in place
-def convert_axis_aligned_cells(mesh: ImageData | RectilinearGrid, *, inplace: Literal[True]) -> NoReturn: ...
+def convert_axis_aligned_cells(mesh: ImageData | RectilinearGrid, *, inplace: Literal[True]) -> Never: ...
 @overload  # ImageData, RectilinearGrid
 def convert_axis_aligned_cells(mesh: ImageData | RectilinearGrid, *, inplace: bool = ...) -> UnstructuredGrid: ...
 # ruff: enable[E501]

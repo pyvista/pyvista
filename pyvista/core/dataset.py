@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 from typing import Any
 from typing import Literal
 from typing import NamedTuple
-from typing import NoReturn
+from typing import Never
 from typing import TypeVar
 from typing import cast
 from typing import overload
@@ -1923,7 +1923,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
 
     # fmt: off
     @overload  # PointSet with cell data, which raises
-    def cast_to_pointset(self: PointSet, *, pass_cell_data: Literal[True]) -> NoReturn: ...  # type: ignore[misc]
+    def cast_to_pointset(self: PointSet, *, pass_cell_data: Literal[True]) -> Never: ...  # type: ignore[misc]
     @overload  # DataSet
     def cast_to_pointset(self: DataSet, *, pass_cell_data: bool = ...) -> PointSet: ...
     # fmt: on
@@ -1970,7 +1970,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
 
     # fmt: off
     @overload  # PointSet with cell data, which raises
-    def cast_to_poly_points(self: PointSet, *, pass_cell_data: Literal[True]) -> NoReturn: ...  # type: ignore[misc]
+    def cast_to_poly_points(self: PointSet, *, pass_cell_data: Literal[True]) -> Never: ...  # type: ignore[misc]
     @overload  # DataSet
     def cast_to_poly_points(self: DataSet, *, pass_cell_data: bool = ...) -> PolyData: ...
     # fmt: on
@@ -2351,7 +2351,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
     # fmt: off
     # ruff: disable[E501]
     @overload  # PointSet, which raises
-    def find_cells_along_line(self: PointSet, pointa: VectorLikeFloat, pointb: VectorLikeFloat, tolerance: float | None = ...) -> NoReturn: ...  # type: ignore[misc]
+    def find_cells_along_line(self: PointSet, pointa: VectorLikeFloat, pointb: VectorLikeFloat, tolerance: float | None = ...) -> Never: ...  # type: ignore[misc]
     @overload  # DataSet
     def find_cells_along_line(self: DataSet, pointa: VectorLikeFloat, pointb: VectorLikeFloat, tolerance: float | None = ...) -> NDArray[np.int_]: ...
     # ruff: enable[E501]
@@ -3264,7 +3264,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
     # fmt: off
     # ruff: disable[E501]
     @overload  # PointSet, which raises
-    def point_is_inside_cell(self: PointSet, ind: int, point: VectorLikeFloat | MatrixLikeFloat) -> NoReturn: ...  # type: ignore[misc]
+    def point_is_inside_cell(self: PointSet, ind: int, point: VectorLikeFloat | MatrixLikeFloat) -> Never: ...  # type: ignore[misc]
     @overload
     def point_is_inside_cell(self: DataSet, ind: int, point: Sequence[float] | _VectorSequence) -> bool: ...
     @overload

@@ -12,7 +12,7 @@ import threading
 import traceback
 from typing import TYPE_CHECKING
 from typing import NamedTuple
-from typing import NoReturn
+from typing import Never
 
 from pyvista import _vtk
 from pyvista._warn_external import warn_external
@@ -184,7 +184,7 @@ class VtkErrorCatcher:
         """List of VTK error events formatted as runtime errors."""
         return '\n'.join([str(e) for e in self.warning_events])
 
-    def _raise_error(self, message: str) -> NoReturn:
+    def _raise_error(self, message: str) -> Never:
         raise VTKExecutionError(message)
 
     def _emit_warning(self, message: str) -> None:
