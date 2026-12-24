@@ -27,11 +27,7 @@ import pyvista as pv
 from pyvista import _vtk
 from pyvista import demos
 from pyvista import examples
-from pyvista.core.errors import DeprecationError
 from pyvista.core.errors import PyVistaDeprecationWarning
-from pyvista.plotting import BackgroundPlotter
-from pyvista.plotting import QtDeprecationError
-from pyvista.plotting import QtInteractor
 from pyvista.plotting._plotting import process_opacity
 from pyvista.plotting._property import _HAS_NATIVE_POINT_SHAPES
 from pyvista.plotting._typing import OpacityOptions
@@ -141,32 +137,6 @@ def multicomp_poly():
     data['vector_values_points'] = vector_values_points
     data['vector_values_cells'] = vector_values_cells
     return data
-
-
-@pytest.mark.usefixtures('no_images_to_verify')
-def test_pyvista_qt_raises():
-    match = re.escape(QtDeprecationError.message.format(*[BackgroundPlotter.__name__] * 4))
-    with pytest.raises(QtDeprecationError, match=match):
-        BackgroundPlotter()
-
-    match = re.escape(QtDeprecationError.message.format(*[QtInteractor.__name__] * 4))
-    with pytest.raises(QtDeprecationError, match=match):
-        QtInteractor()
-
-
-@pytest.mark.usefixtures('no_images_to_verify')
-def test_plotting_module_raises(mocker: MockerFixture):
-    from pyvista.plotting import plotting
-
-    m = mocker.patch.object(plotting, 'inspect')
-    m.getattr_static.side_effect = AttributeError
-
-    match = re.escape(
-        'Module `pyvista.plotting.plotting` has been deprecated and we could not automatically '
-        'find `foo`'
-    )
-    with pytest.raises(AttributeError, match=match):
-        plotting.foo  # noqa: B018
 
 
 def test_import_gltf(verify_image_cache):
@@ -668,12 +638,6 @@ def test_interactor_style(sphere, interaction, kwargs):
     getattr(pl, f'enable_{interaction}_style')(**kwargs)
     assert pl.iren._style_class is not None
     pl.close()
-
-
-@pytest.mark.usefixtures('no_images_to_verify')
-def test_lighting_disable_3_lights():
-    with pytest.raises(DeprecationError):
-        pv.Plotter().disable_3_lights()
 
 
 def test_lighting_enable_three_lights(sphere):

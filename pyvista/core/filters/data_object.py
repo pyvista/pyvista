@@ -4840,7 +4840,7 @@ class DataObjectFilters:
         Parameters
         ----------
         use_all_points : bool, optional
-            .. deprecated:: 0.44.0
+            .. deprecated:: 0.47.0
                Parameter ``use_all_points`` is deprecated since VTK < 9.2 is no
                longer supported. This parameter has no effect and is always ``True``.
 
@@ -4880,12 +4880,16 @@ class DataObjectFilters:
 
         """
         _raise_if_pointset(self)
+        # Deprecated on v0.47.0, error on v0.50.0, remove on v0.51.0
         if use_all_points is not None:
-            warn_external(
-                "Parameter 'use_all_points' is deprecated since VTK < 9.2 is no longer "
-                'supported. This parameter has no effect and is always `True`.',
-                PyVistaDeprecationWarning,
+            msg = (
+                "Parameter 'use_all_points' is deprecated and no longer supported. "
+                'All points are always used.'
             )
+            raise DeprecationError(msg)
+        if pv.version_info >= (0, 51):  # pragma: no cover
+            msg = 'Remove the `use_all_points` parameter.'
+            raise RuntimeError(msg)
 
         # Extract block by block so each block takes the path for its own type
         if isinstance(self, pv.MultiBlock):

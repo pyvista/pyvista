@@ -1978,16 +1978,12 @@ class PolyDataFilters(DataSetFilters):
         volume_preservation : bool, default: False
             Decide whether to activate volume preservation which greatly
             reduces errors in triangle normal direction. If ``False``,
-            volume preservation is disabled and if ``attribute_error``
+            volume preservation is disabled and if ``enable_all_attribute_error``
             is active, these errors can be large.
 
-        attribute_error : bool, default: False
-            Decide whether to include data attributes in the error metric. If
-            ``False``, then only geometric error is used to control the
-            decimation. If ``True``, the following flags are used to specify
-            which attributes are to be included in the error calculation.
-
+        attribute_error : bool, optional
             .. deprecated:: 0.45.0
+               Use ``enable_all_attribute_error`` instead.
 
         scalars : bool, default: False
             This flags control specifically if the **scalar** attributes
@@ -2091,18 +2087,18 @@ class PolyDataFilters(DataSetFilters):
         ... )
 
         """
-        _check_all_triangles(self, operation='decimation')
-
-        has_attribute_error = False if attribute_error is None else attribute_error
-        if has_attribute_error:  # pragma: no cover
-            warn_external(
-                'Since 0.45, use of `attribute_error=True` is deprecated.'
-                "Use 'enable_all_attribute_error' instead.",
-                PyVistaDeprecationWarning,
+        # Deprecated on v0.45.0, error on v0.50.0, remove on v0.51.0
+        if attribute_error:
+            msg = (
+                '`attribute_error=True` is deprecated and no longer supported. '
+                'Use `enable_all_attribute_error` instead.'
             )
-            enable_all_attribute_error = True
-            if normals is None:
-                normals = False
+            raise DeprecationError(msg)
+        if pv.version_info >= (0, 51):  # pragma: no cover
+            msg = 'Remove the `attribute_error` parameter.'
+            raise RuntimeError(msg)
+
+        _check_all_triangles(self, operation='decimation')
 
         # Get each attributes if defined, otherwise fallback to the
         # enable_all_attribute_error value
@@ -3617,32 +3613,6 @@ class PolyDataFilters(DataSetFilters):
             self.copy_from(newmesh, deep=False)
             return self, ridx
         return newmesh, ridx
-
-    def flip_normals(self: PolyData) -> None:  # type: ignore[misc]
-        """Flip normals of a triangular mesh by reversing the point ordering.
-
-        .. deprecated:: 0.45
-
-            This filter is deprecated. Use ``flip_faces(inplace=True)`` instead.
-
-        Examples
-        --------
-        Flip the normals of a sphere and plot the normals before and
-        after the flip.
-
-        >>> import pyvista as pv
-        >>> sphere = pv.Sphere()
-        >>> sphere.plot_normals(mag=0.1)
-        >>> sphere.flip_normals()  # doctest:+SKIP
-        >>> sphere.plot_normals(mag=0.1, opacity=0.5)  # doctest:+SKIP
-
-        """
-        # Deprecated on v0.45.0, error on v0.49.0
-        msg = (
-            '`flip_normals` is deprecated. Use `flip_faces` instead. '
-            'Note that `inplace` is now `False` by default for the new filter.'
-        )
-        raise DeprecationError(msg)
 
     def _reverse_sense(  # type: ignore[misc]
         self: PolyData,

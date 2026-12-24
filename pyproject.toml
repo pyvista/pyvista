@@ -693,7 +693,6 @@ pyvista = "pv"
 'pyvista/plotting/themes.py' = ['ICN001']
 'pyvista/plotting/tools.py' = ['S607'] # pgrep and xset come from PATH
 'pyvista/plotting/utilities/algorithms.py' = ['N802', 'N803']
-'pyvista/utilities/*' = ['ANN', 'F401'] # deprecated modules
 'tests/*' = ['ANN', 'D', 'FBT', 'INP', 'PLC0415', 'PLR0917', 'S101', 'T20']
 'tests/core/test_accessor_registry.py' = ['S301'] # unpickles its own objects
 'tests/core/test_dataobject.py' = ['S301'] # unpickles its own objects

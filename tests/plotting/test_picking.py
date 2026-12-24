@@ -8,7 +8,6 @@ import pytest
 
 import pyvista as pv
 from pyvista import _vtk
-from pyvista.core.errors import PyVistaDeprecationWarning
 from pyvista.plotting.errors import PyVistaPickingError
 from pyvista.plotting.picking import PICKED_REPRESENTATION_NAMES
 from pyvista.plotting.picking import PointPickingElementHandler
@@ -440,29 +439,6 @@ def test_point_picking(left_clicking):
         pl.iren._mouse_right_button_click(width // 2, height // 2)
 
     assert picked
-
-
-def test_point_picking_use_mesh_passes_dataset_and_point_id():
-    """The deprecated ``use_mesh`` mode hands the callback a dataset and a point id."""
-    picked = []
-
-    sphere = pv.Sphere()
-    pl = pv.Plotter(window_size=(100, 100))
-    pl.add_mesh(sphere)
-    match = re.escape('`use_mesh` is deprecated. See `use_picker` instead.')
-    with pytest.warns(PyVistaDeprecationWarning, match=match):
-        pl.enable_point_picking(callback=lambda *args: picked.append(args), use_mesh=True)
-    pl.show(auto_close=False)
-
-    width, height = pl.window_size
-    pl.iren._mouse_right_button_click(width // 2, height // 2)
-
-    pl.close()
-
-    assert len(picked) == 1
-    dataset, point_id = picked[0]
-    assert dataset is sphere
-    assert np.allclose(dataset.points[point_id], pl.picked_point)
 
 
 @pytest.mark.skip_windows

@@ -935,6 +935,13 @@ def test_extract_feature_edges_no_data():
     assert edges.n_arrays == 0
 
 
+def test_decimate_attribute_error_raises(sphere):
+    with pytest.raises(
+        pv.core.errors.DeprecationError, match='`attribute_error=True` is deprecated'
+    ):
+        sphere.decimate(0.5, attribute_error=True)
+
+
 def test_decimate(sphere):
     mesh = sphere.decimate(0.5, progress_bar=True)
     assert mesh.n_points < sphere.n_points
@@ -1887,14 +1894,6 @@ def test_extrude_capping_warnings():
         arc.extrude([0, 0, 1])
     with pytest.warns(PyVistaFutureWarning, match='default value of the ``capping`` keyword'):
         arc.extrude_rotate()
-
-
-def test_flip_normals_removed(sphere):
-    with pytest.raises(
-        pv.core.errors.DeprecationError,
-        match=r'`flip_normals` is deprecated\. Use `flip_faces` instead',
-    ):
-        sphere.flip_normals()
 
 
 @pytest.mark.parametrize('mesh', [pv.Sphere(), pv.Plane()])

@@ -21,6 +21,7 @@ import pyvista as pv
 from pyvista import _vtk
 from pyvista._warn_external import warn_external
 from pyvista.core.errors import AmbiguousDataError
+from pyvista.core.errors import DeprecationError
 from pyvista.core.errors import MissingDataError
 from pyvista.core.errors import PyVistaDeprecationWarning
 from pyvista.core.filters import _get_output
@@ -1110,12 +1111,12 @@ class ImageDataFilters(DataSetFilters):
 
     def image_dilate_erode(  # type: ignore[misc]
         self: ImageData,
-        dilate_value: float = 1.0,
-        erode_value: float = 0.0,
+        dilate_value: float = 1.0,  # noqa: ARG002
+        erode_value: float = 0.0,  # noqa: ARG002
         *,
-        kernel_size: VectorLikeInt = (3, 3, 3),
-        scalars: str | None = None,
-        progress_bar: bool = False,
+        kernel_size: VectorLikeInt = (3, 3, 3),  # noqa: ARG002
+        scalars: str | None = None,  # noqa: ARG002
+        progress_bar: bool = False,  # noqa: ARG002
     ) -> ImageData:
         """Dilates one value and erodes another.
 
@@ -1181,28 +1182,12 @@ class ImageDataFilters(DataSetFilters):
         >>> iclosed.plot()
 
         """
-        warn_external(
-            'image_dilate_erode is deprecated. Use dilate, erode, open, or close instead.',
-            PyVistaDeprecationWarning,
-        )
-
-        alg = _vtk.vtkImageDilateErode3D()
-        # The filter reads the active scalars, which are set on a shallow copy
-        input_mesh = self.copy(deep=False)
-        field, scalars = input_mesh._validate_point_scalars(scalars)
-        alg.SetInputDataObject(input_mesh)
-        alg.SetInputArrayToProcess(
-            0,
-            0,
-            0,
-            field.value,
-            scalars,
-        )  # args: (idx, port, connection, field, name)
-        alg.SetKernelSize(*kernel_size)
-        alg.SetDilateValue(dilate_value)
-        alg.SetErodeValue(erode_value)
-        _update_alg(alg, progress_bar=progress_bar, message='Performing Dilation and Erosion')
-        return _get_output(alg, output_type=pv.ImageData)
+        # Deprecated on v0.47.0, error on v0.50.0, remove on v0.51.0
+        if pv.version_info >= (0, 51):  # pragma: no cover
+            msg = 'Remove this deprecated filter.'
+            raise RuntimeError(msg)
+        msg = 'image_dilate_erode is deprecated. Use dilate, erode, open, or close instead.'
+        raise DeprecationError(msg)
 
     def _get_binary_values(  # type: ignore[misc]
         self: ImageData,

@@ -37,7 +37,6 @@ import scooby
 import pyvista as pv
 from pyvista import _vtk
 from pyvista._warn_external import warn_external
-from pyvista.core.errors import DeprecationError
 from pyvista.core.errors import MissingDataError
 from pyvista.core.errors import PyVistaDeprecationWarning
 from pyvista.core.filters import _update_alg
@@ -788,16 +787,6 @@ class BasePlotter(_BoundsSizeMixin):
         """
         return self._theme
 
-    @theme.setter
-    def theme(self, theme: Theme) -> None:  # noqa: ARG002
-        # Deprecated on 0.47.0, error in v0.49, estimated removal on v0.50
-        msg = (
-            'Assigning a theme for a plotter instance is deprecated '
-            'and will removed in a future version of PyVista. '
-            'Set the theme when initializing the plotter instance instead.'
-        )
-        raise DeprecationError(msg)
-
     def import_gltf(self, filename: str | Path, *, set_camera: bool = True) -> None:
         """Import a glTF file into the plotter.
 
@@ -1506,11 +1495,6 @@ class BasePlotter(_BoundsSizeMixin):
             light.position = _to_pos(*angles)
             for renderer in renderers:
                 renderer.add_light(light)
-
-    def disable_3_lights(self) -> None:
-        """Please use ``enable_lightkit``, this method has been deprecated."""
-        msg = 'DEPRECATED: Please use ``enable_lightkit``'
-        raise DeprecationError(msg)
 
     def enable_lightkit(self, *, only_active: bool = False) -> None:
         """Enable the default light-kit lighting.
