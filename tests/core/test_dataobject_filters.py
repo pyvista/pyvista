@@ -6789,6 +6789,17 @@ def test_triangulate_flat_structured_mesh(dimensions, mesh_type):
     expected_size = mesh.compute_cell_sizes()[size].sum()
     assert np.isclose(triangulated.compute_cell_sizes()[size].sum(), expected_size)
     assert np.allclose(triangulated.point_data['field'], triangulated.points @ _FIELD_GRADIENT)
+    assert triangulated.points.dtype == np.float32
+
+
+@pytest.mark.parametrize('dimensions', [(4, 5, 1), (4, 1, 5), (1, 4, 5)])
+def test_triangulate_flat_image_off_axis(dimensions):
+    image = _flat_mesh(dimensions, 'ImageData').rotate_vector((1, 2, 3), 40)
+
+    triangulated = image.triangulate()
+
+    assert triangulated.distinct_cell_types == {pv.CellType.TRIANGLE}
+    assert np.isclose(triangulated.area, image.cast_to_structured_grid().area)
 
 
 @pytest.mark.parametrize('mesh_type', list(_STRUCTURED_CASTS))

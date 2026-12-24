@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import functools
 import itertools
 from pathlib import Path
@@ -302,8 +303,15 @@ def _clip_surface_case(kind):
 def test_clip_surface_closed_surface_matches_exact_clip(kind, kwargs):
     mesh, surface = _clip_surface_case(kind)
     assert surface.n_open_edges == 0
-    clipped = mesh.clip_surface(surface, **kwargs)
-    expected = _clip_surface_exact(mesh, surface, **kwargs)
+    # A crinkle clip returns the voxels of the image, which are invalid off the axes
+    keeps_off_axis_voxels = kind == 'rotated_image' and kwargs.get('crinkle')
+    with (
+        pytest.warns(pv.InvalidMeshWarning, match='convert_axis_aligned_cells')
+        if keeps_off_axis_voxels
+        else contextlib.nullcontext()
+    ):
+        clipped = mesh.clip_surface(surface, **kwargs)
+        expected = _clip_surface_exact(mesh, surface, **kwargs)
     assert type(clipped) is type(expected)
     assert clipped.n_points == expected.n_points
     assert clipped.n_cells == expected.n_cells
@@ -6535,14 +6543,17 @@ _TURNED_IMAGE_FILTERS = {
 }
 
 
-@pytest.fixture(params=[('rotate_z', 90), ('rotate_x', 90), ('rotate_vector', 40)])
-def turned_image(request):
-    """Return an image turned by a quarter turn or off the coordinate axes."""
-    method, angle = request.param
+def _image_with_cell_ids():
+    """Return an image with a cell data array of its cell ids."""
     image = pv.ImageData(dimensions=(3, 4, 5), spacing=(1, 2, 3))
     image.cell_data['ids'] = np.arange(image.n_cells, dtype=float)
-    args = ((1, 2, 3), angle) if method == 'rotate_vector' else (angle,)
-    return getattr(image, method)(*args)
+    return image
+
+
+@pytest.fixture(params=['rotate_z', 'rotate_x'])
+def turned_image(request):
+    """Return an image turned by a quarter turn."""
+    return getattr(_image_with_cell_ids(), request.param)(90)
 
 
 @pytest.mark.parametrize('name', list(_TURNED_IMAGE_FILTERS))
@@ -6557,6 +6568,20 @@ def test_turned_image_filter_keeps_cells_valid(turned_image, name):
     assert output.n_cells == turned_image.n_cells
     assert np.isclose(output.volume, expected_volume)
     assert np.array_equal(output.cell_data['ids'], turned_image.cell_data['ids'])
+
+
+@pytest.mark.parametrize('mirror', [np.eye(3), np.diag((-1.0, 1.0, 1.0))])
+@pytest.mark.parametrize('name', list(_TURNED_IMAGE_FILTERS))
+def test_off_axis_image_filter_warns_and_keeps_cells(name, mirror):
+    image = _image_with_cell_ids()
+    image.direction_matrix = pv.Transform().rotate_vector((1, 2, 3), 40).matrix[:3, :3] @ mirror
+
+    with pytest.warns(pv.InvalidMeshWarning, match='convert_axis_aligned_cells'):
+        output = _TURNED_IMAGE_FILTERS[name](image)
+
+    assert output.distinct_cell_types == {pv.CellType.VOXEL}
+    assert np.array_equal(output.cell_data['ids'], image.cell_data['ids'])
+    assert np.allclose(output.cell_centers().points, image.cell_centers().points, atol=1e-5)
 
 
 def test_turned_image_integrate_data(turned_image):
@@ -6598,6 +6623,20 @@ def test_compute_derivative_tilted_flat_grid(method, args, dimensions, mesh_type
     assert np.allclose(derivative.points, mesh.points)
     assert np.allclose(derivative['gradient'], in_plane_gradient)
     assert 'gradient' not in mesh.point_data
+
+
+def test_compute_derivative_tilted_flat_grid_default_scalars():
+    mesh = pv.ImageData(dimensions=(4, 5, 1)).rotate_x(40)
+    mesh.point_data['field'] = mesh.points[:, 0]
+    mesh.set_active_scalars(None)
+    plain = pv.ImageData(dimensions=(4, 5, 1))
+    plain.point_data['field'] = plain.points[:, 0]
+    plain.set_active_scalars(None)
+
+    derivative = mesh.compute_derivative()
+
+    assert derivative.active_scalars_name == plain.compute_derivative().active_scalars_name
+    assert np.allclose(derivative['gradient'], (1.0, 0.0, 0.0))
 
 
 @pytest.mark.parametrize('direction', [np.diag((-1.0, 1.0, 1.0)), -np.eye(3)])

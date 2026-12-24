@@ -5945,7 +5945,11 @@ class DataObjectFilters:
 
         alg = _vtk.vtkDataSetTriangleFilter()
         # The filter returns no cells for a structured mesh with one layer of points in x or y
-        alg.SetInputData(self.cast_to_unstructured_grid() if _is_flat_in_x_or_y(self) else self)
+        alg.SetInputData(
+            _with_filter_points_dtype(_flat_grid_as_unstructured(self))
+            if _is_flat_in_x_or_y(self)
+            else self
+        )
         _update_alg(alg, progress_bar=progress_bar, message='Converting to triangle mesh')
 
         mesh = _get_output(alg, output_type=pv.UnstructuredGrid)
@@ -7582,11 +7586,26 @@ def _is_flat_in_x_or_y(mesh: object) -> TypeGuard[ImageData | RectilinearGrid | 
     return isinstance(mesh, structured) and 1 in mesh.dimensions[:2]
 
 
+def _flat_grid_as_unstructured(mesh: DataSet) -> UnstructuredGrid:
+    """Return a flat structured mesh as an unstructured grid of quads or lines."""
+    is_grid = isinstance(mesh, (pv.ImageData, pv.RectilinearGrid))
+    grid = mesh.cast_to_structured_grid() if is_grid else mesh
+    return grid.cast_to_unstructured_grid()
+
+
+def _with_filter_points_dtype(mesh: UnstructuredGrid) -> UnstructuredGrid:
+    """Give a mesh cast from a grid the point precision a VTK filter gives its output."""
+    # VTK filters build single precision points from a grid unless double is configured
+    if _points_dtype() != np.float64:
+        mesh.points = mesh.points.astype(np.float32)
+    return mesh
+
+
 def _with_flat_grids_structured(
     target: DataSet | MultiBlock[Any] | PartitionedDataSet,
 ) -> DataSet | MultiBlock[Any] | PartitionedDataSet:
     """Return a sampling target with grids that are flat in x or y cast to structured grids."""
-    # No point is found in an image or rectilinear grid with one layer of points in x or y
+    # Points are missed or misread in an image or rectilinear grid with one layer in x or y
     if isinstance(target, pv.PartitionedDataSet):
         return pv.PartitionedDataSet([_with_flat_grids_structured(block) for block in target])
     if isinstance(target, pv.MultiBlock):

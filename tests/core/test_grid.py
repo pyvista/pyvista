@@ -2506,7 +2506,8 @@ def test_imagedata_direction_matrix():
 
     # Check that filters make use of the direction matrix internally
     image['data'] = np.ones((image.n_points,))
-    filtered = image.threshold()
+    with pytest.warns(pv.InvalidMeshWarning, match='convert_axis_aligned_cells'):
+        filtered = image.threshold()
     assert filtered.bounds == expected_bounds
 
     # Check that points make use of the direction matrix internally

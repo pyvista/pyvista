@@ -21,7 +21,7 @@ from pyvista.core.filters import _update_alg
 from pyvista.core.filters.data_object import DataObjectFilters
 from pyvista.core.filters.data_set import DataSetFilters
 from pyvista.core.filters.data_set import _outline_corners_filter
-from pyvista.core.filters.data_set import _turned_image_with_valid_cells
+from pyvista.core.filters.data_set import _turned_image_as_unstructured
 from pyvista.core.utilities.helpers import wrap
 from pyvista.core.utilities.misc import abstract_class
 
@@ -331,7 +331,7 @@ class CompositeFilters(DataObjectFilters):
         alg = _vtk.vtkAppendFilter()
         n_inputs = 0
         for block in self.recursive_iterator(skip_none=True):
-            alg.AddInputData(_turned_image_with_valid_cells(block))
+            alg.AddInputData(_turned_image_as_unstructured(block))
             n_inputs += 1
         if n_inputs == 0:
             # Nothing to append, so give back an empty grid
