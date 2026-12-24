@@ -3441,7 +3441,7 @@ def _to_quads_or_hexahedra(mesh):
     """Return a structured mesh as an unstructured grid of quads or hexahedra."""
     if isinstance(mesh, (pv.StructuredGrid, pv.ExplicitStructuredGrid)):
         return mesh.cast_to_unstructured_grid()
-    return mesh.to_hexahedra() if mesh.dimensionality == 3 else mesh.to_quads()
+    return mesh.convert_axis_aligned_cells()
 
 
 _REFLECTIONS = {
@@ -3526,8 +3526,10 @@ def test_reflect_flat_image_gives_right_handed_direction(reflection, flat_direct
     reflected = image.transform(_REFLECTIONS[reflection], inplace=False)
 
     assert np.linalg.det(reflected.direction_matrix) > 0
-    expected = image.to_quads().transform(_REFLECTIONS[reflection], inplace=False)
-    assert np.allclose(_total_normal(reflected.to_quads()), _total_normal(expected))
+    quads = image.cast_to_structured_grid().cast_to_unstructured_grid()
+    expected = quads.transform(_REFLECTIONS[reflection], inplace=False)
+    reflected_quads = reflected.cast_to_structured_grid().cast_to_unstructured_grid()
+    assert np.allclose(_total_normal(reflected_quads), _total_normal(expected))
 
 
 def test_mirror_reorders_undo_themselves():
@@ -3549,7 +3551,7 @@ def test_reflect_line_keeps_point_order(reflection):
     assert np.allclose(reflected.points, expected.points)
 
 
-@pytest.mark.parametrize('cast', ['to_hexahedra', 'cast_to_structured_grid'])
+@pytest.mark.parametrize('cast', ['convert_axis_aligned_cells', 'cast_to_structured_grid'])
 def test_reflect_left_handed_image_gives_right_handed(cast):
     image = _image_3d()
     image.direction_matrix = np.diag([1.0, 1.0, -1.0])
@@ -3898,7 +3900,7 @@ def test_reflect_voxels_along_axes(dimensions, reflect):
 def test_reflect_voxels_and_pixels_with_other_cells(normal):
     voxels = pv.ImageData(dimensions=(2, 3, 4)).cast_to_unstructured_grid()
     pixels = pv.ImageData(dimensions=(2, 3, 1), origin=(5, 0, 0)).cast_to_unstructured_grid()
-    hexahedra = pv.ImageData(dimensions=(2, 3, 4), origin=(0, 5, 0)).to_hexahedra()
+    hexahedra = pv.ImageData(dimensions=(2, 3, 4), origin=(0, 5, 0)).convert_axis_aligned_cells()
     grid = pv.merge([voxels, pixels, hexahedra], merge_points=False)
 
     reflected = grid.reflect(normal)
