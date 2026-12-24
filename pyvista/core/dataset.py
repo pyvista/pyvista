@@ -36,13 +36,13 @@ from .filters import DataSetFilters
 from .filters import _get_output
 from .filters import _raise_if_pointset
 from .filters import _update_alg
+from .filters._axis_aligned import _align_voxels_and_pixels
+from .filters._axis_aligned import _warn_off_axis_cells
 from .filters.data_object import _copy_active_attributes
 from .formatting_html import _data_array_section
 from .formatting_html import _fmt_memory
 from .formatting_html import build_repr_html
 from .pyvista_ndarray import pyvista_ndarray
-from .utilities._reflection import _align_voxels_and_pixels
-from .utilities._reflection import _warn_off_axis_cells
 from .utilities.accessor_registry import _resolve_pending_accessor
 from .utilities.arrays import CellLiteral
 from .utilities.arrays import FieldAssociation
