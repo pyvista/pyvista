@@ -5946,7 +5946,7 @@ class DataObjectFilters:
         alg = _vtk.vtkDataSetTriangleFilter()
         # The filter returns no cells for a structured mesh with one layer of points in x or y
         alg.SetInputData(
-            _with_filter_points_dtype(_flat_grid_as_unstructured(self))
+            _with_filter_points_dtype(_flat_grid_as_unstructured(self), self)
             if _is_flat_in_x_or_y(self)
             else self
         )
@@ -7593,10 +7593,10 @@ def _flat_grid_as_unstructured(mesh: DataSet) -> UnstructuredGrid:
     return grid.cast_to_unstructured_grid()
 
 
-def _with_filter_points_dtype(mesh: UnstructuredGrid) -> UnstructuredGrid:
-    """Give a mesh cast from a grid the point precision a VTK filter gives its output."""
+def _with_filter_points_dtype(mesh: UnstructuredGrid, source: DataSet) -> UnstructuredGrid:
+    """Give a mesh cast from a source grid the point precision a VTK filter gives its output."""
     # VTK filters build single precision points from a grid unless double is configured
-    if _points_dtype() != np.float64:
+    if _points_dtype(source) != np.float64:
         mesh.points = mesh.points.astype(np.float32)
     return mesh
 

@@ -6792,6 +6792,15 @@ def test_triangulate_flat_structured_mesh(dimensions, mesh_type):
     assert triangulated.points.dtype == np.float32
 
 
+@pytest.mark.parametrize('dimensions', [(4, 1, 5), (1, 4, 5)])
+def test_triangulate_flat_structured_grid_preserves_points_dtype(dimensions, monkeypatch):
+    monkeypatch.setattr(pv.global_config, 'points_dtype', 'preserve')
+    mesh = _flat_mesh(dimensions, 'StructuredGrid')
+    assert mesh.points.dtype == np.float64
+
+    assert mesh.triangulate().points.dtype == np.float64
+
+
 @pytest.mark.parametrize('dimensions', [(4, 5, 1), (4, 1, 5), (1, 4, 5)])
 def test_triangulate_flat_image_off_axis(dimensions):
     image = _flat_mesh(dimensions, 'ImageData').rotate_vector((1, 2, 3), 40)

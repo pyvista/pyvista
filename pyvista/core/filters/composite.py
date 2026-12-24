@@ -22,6 +22,7 @@ from pyvista.core.filters.data_object import DataObjectFilters
 from pyvista.core.filters.data_set import DataSetFilters
 from pyvista.core.filters.data_set import _outline_corners_filter
 from pyvista.core.filters.data_set import _turned_image_as_unstructured
+from pyvista.core.filters.data_set import _warn_off_axis_output
 from pyvista.core.utilities.helpers import wrap
 from pyvista.core.utilities.misc import abstract_class
 
@@ -340,7 +341,8 @@ class CompositeFilters(DataObjectFilters):
         alg.SetTolerance(tolerance)
         _update_alg(alg)
         output: _vtk.vtkUnstructuredGrid = alg.GetOutputDataObject(0)
-        return _apply_points_dtype(wrap(output), algorithm=alg)
+        combined = _apply_points_dtype(wrap(output), algorithm=alg)
+        return _warn_off_axis_output(combined, *self.recursive_iterator(skip_none=True))
 
     def outline(  # type: ignore[misc]
         self: MultiBlock[Any],

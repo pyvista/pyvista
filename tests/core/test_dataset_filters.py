@@ -283,6 +283,13 @@ def _clip_surface_case(kind):
     return mesh, pv.Sphere(radius=0.7)
 
 
+def _expect_off_axis_warning(*, expected):
+    """Return a context that expects the off-axis voxel warning only when it is expected."""
+    if expected:
+        return pytest.warns(pv.InvalidMeshWarning, match='convert_axis_aligned_cells')
+    return contextlib.nullcontext()
+
+
 @pytest.mark.parametrize(
     'kind',
     [
@@ -305,12 +312,9 @@ def test_clip_surface_closed_surface_matches_exact_clip(kind, kwargs):
     assert surface.n_open_edges == 0
     # A crinkle clip returns the voxels of the image, which are invalid off the axes
     keeps_off_axis_voxels = kind == 'rotated_image' and kwargs.get('crinkle')
-    with (
-        pytest.warns(pv.InvalidMeshWarning, match='convert_axis_aligned_cells')
-        if keeps_off_axis_voxels
-        else contextlib.nullcontext()
-    ):
+    with _expect_off_axis_warning(expected=keeps_off_axis_voxels):
         clipped = mesh.clip_surface(surface, **kwargs)
+    with _expect_off_axis_warning(expected=keeps_off_axis_voxels):
         expected = _clip_surface_exact(mesh, surface, **kwargs)
     assert type(clipped) is type(expected)
     assert clipped.n_points == expected.n_points
@@ -6539,6 +6543,7 @@ _TURNED_IMAGE_FILTERS = {
     'separate_cells': lambda image: image.separate_cells(),
     'merge': lambda image: image.merge(pv.UnstructuredGrid()),
     'merge_other': lambda image: pv.UnstructuredGrid().merge(image),
+    'merge_list': lambda image: pv.UnstructuredGrid().merge([image]),
     'combine': lambda image: pv.MultiBlock([image]).combine(),
 }
 
@@ -6582,6 +6587,43 @@ def test_off_axis_image_filter_warns_and_keeps_cells(name, mirror):
     assert output.distinct_cell_types == {pv.CellType.VOXEL}
     assert np.array_equal(output.cell_data['ids'], image.cell_data['ids'])
     assert np.allclose(output.cell_centers().points, image.cell_centers().points, atol=1e-5)
+
+
+def _off_axis_image():
+    """Return an image with cell ids that is turned off the coordinate axes."""
+    return _image_with_cell_ids().rotate_vector((1, 2, 3), 40)
+
+
+@pytest.mark.parametrize(
+    'filter_without_voxels',
+    [
+        lambda image: image.extract_points(3, adjacent_cells=False, include_cells=False),
+        lambda image: image.extract_cells([]),
+        lambda image: image.threshold(np.inf, scalars='ids'),
+    ],
+)
+def test_off_axis_image_filter_without_voxels_does_not_warn(filter_without_voxels):
+    output = filter_without_voxels(_off_axis_image())
+
+    assert pv.CellType.VOXEL not in output.distinct_cell_types
+
+
+def test_off_axis_image_merge_warns_once():
+    image = _off_axis_image()
+
+    with pytest.warns(pv.InvalidMeshWarning) as record:
+        image.merge(image)
+
+    assert len(record) == 1
+
+
+def test_off_axis_image_integrate_data():
+    image = _off_axis_image()
+
+    integrated = image.integrate_data()
+
+    assert np.isclose(integrated['Volume'][0], _image_with_cell_ids().volume)
+    assert np.isclose(integrated['ids'][0], _image_with_cell_ids().integrate_data()['ids'][0])
 
 
 def test_turned_image_integrate_data(turned_image):

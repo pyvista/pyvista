@@ -38,6 +38,8 @@ from pyvista.core.filters import _get_output
 from pyvista.core.filters import _match_points_dtype
 from pyvista.core.filters import _raise_if_pointset
 from pyvista.core.filters import _update_alg
+from pyvista.core.filters._axis_aligned import _keeps_axes
+from pyvista.core.filters._axis_aligned import _warn_off_axis_cells
 from pyvista.core.filters.data_object import DataObjectFilters
 from pyvista.core.filters.data_object import _cast_output_to_match_input_type
 from pyvista.core.filters.data_object import _clip_input
@@ -65,6 +67,8 @@ from pyvista.core.utilities.misc import assert_empty_kwargs
 from pyvista.core.utilities.transform import Transform
 
 if TYPE_CHECKING:
+    from typing import TypeGuard
+
     from numpy.typing import NDArray
 
     from pyvista import Color
@@ -93,6 +97,7 @@ if TYPE_CHECKING:
     from pyvista.plotting._typing import ColormapOptions
 
 
+_T = TypeVar('_T')
 _VtkDataSetType = TypeVar('_VtkDataSetType', bound=_vtk.vtkDataSet)
 
 _SelectInteriorPointsOptions = Literal['signed_distance', 'cell_locator']
@@ -1274,7 +1279,7 @@ class DataSetFilters(DataObjectFilters):
 
         # Run the threshold
         _update_alg(alg, progress_bar=progress_bar, message='Thresholding')
-        return _get_output(alg, output_type=pv.UnstructuredGrid)
+        return _warn_off_axis_output(_get_output(alg, output_type=pv.UnstructuredGrid), self)
 
     # fmt: off
     # ruff: disable[E501]
@@ -2952,6 +2957,7 @@ class DataSetFilters(DataObjectFilters):
                 category=pv.InvalidMeshWarning,
             )
             output = _get_output(alg, output_type=(pv.PolyData, pv.UnstructuredGrid))
+        _warn_off_axis_output(output, self)
 
         if extraction_mode == 'specified':
             output = _extract_and_cast(
@@ -5272,7 +5278,7 @@ class DataSetFilters(DataObjectFilters):
         extract.SetPassThroughCellIds(False)
         _update_alg(extract, progress_bar=progress_bar, message='Extracting Cells')
         output = _finish_extraction(
-            _get_output(extract, output_type=pv.UnstructuredGrid),
+            _warn_off_axis_output(_get_output(extract, output_type=pv.UnstructuredGrid), self),
             pass_point_ids=pass_point_ids,
             pass_cell_ids=pass_cell_ids,
         )
@@ -5403,7 +5409,9 @@ class DataSetFilters(DataObjectFilters):
         extract_sel.SetInputData(0, _turned_image_as_unstructured(self).copy(deep=False))
         extract_sel.SetInputData(1, selection)
         _update_alg(extract_sel, progress_bar=progress_bar, message='Extracting Points')
-        output = _get_output(extract_sel, output_type=pv.UnstructuredGrid)
+        output = _warn_off_axis_output(
+            _get_output(extract_sel, output_type=pv.UnstructuredGrid), self
+        )
         if not pass_point_ids:
             output.point_data.pop('vtkOriginalPointIds', None)
         if not pass_cell_ids:
@@ -6875,11 +6883,12 @@ class DataSetFilters(DataObjectFilters):
         merged: PointSet | UnstructuredGrid = _get_output(
             append_filter, output_type=pv.UnstructuredGrid, keep_pointset=False
         )
+        others = (
+            [] if grid is None else [grid] if isinstance(grid, _vtk.vtkDataSet) else list(grid)
+        )
+        _warn_off_axis_output(merged, self, *others)
         # Only a merge of point clouds is still a point cloud
         if isinstance(self, pv.PointSet):
-            others = (
-                [] if grid is None else [grid] if isinstance(grid, _vtk.vtkDataSet) else list(grid)
-            )
             if all(isinstance(other, pv.PointSet) for other in others):
                 merged = merged.cast_to_pointset()
 
@@ -7198,7 +7207,7 @@ class DataSetFilters(DataObjectFilters):
         alg.SetInputData(_turned_image_as_unstructured(self))
         alg.SetShrinkFactor(shrink_factor)
         _update_alg(alg, progress_bar=progress_bar, message='Shrinking Mesh')
-        output = _get_output(alg, output_type=pv.UnstructuredGrid)
+        output = _warn_off_axis_output(_get_output(alg, output_type=pv.UnstructuredGrid), self)
         if isinstance(self, _vtk.vtkPolyData):
             return output.extract_surface(  # type: ignore[unreachable]
                 algorithm=None, pass_cellid=False, pass_pointid=False
@@ -7326,7 +7335,8 @@ class DataSetFilters(DataObjectFilters):
 
         """
         alg = _vtk.vtkIntegrateAttributes()
-        alg.SetInputData(_turned_image_as_unstructured(self))
+        # A structured grid has valid cells for any direction matrix
+        alg.SetInputData(self.cast_to_structured_grid() if _is_turned_image(self) else self)
         alg.SetDivideAllCellDataByVolume(False)
         _update_alg(alg, progress_bar=progress_bar, message='Integrating Variables')
         return _get_output(alg, output_type=pv.UnstructuredGrid, keep_pointset=False)
@@ -9847,9 +9857,24 @@ def _turned_image_as_unstructured(
 ) -> _VtkDataSetType | UnstructuredGrid:
     """Return an image with a direction matrix as an unstructured grid, or the mesh as is."""
     # VTK filters build voxels and pixels from an image without its direction matrix
-    if not isinstance(mesh, pv.ImageData) or np.array_equal(mesh.direction_matrix, np.eye(3)):
+    if not _is_turned_image(mesh):
         return mesh
-    return _with_filter_points_dtype(mesh.cast_to_unstructured_grid())
+    return _with_filter_points_dtype(mesh._cast_to_unstructured_grid(), mesh)
+
+
+def _is_turned_image(mesh: object) -> TypeGuard[ImageData]:
+    """Return whether a mesh is an image with a direction matrix."""
+    return isinstance(mesh, pv.ImageData) and not np.array_equal(mesh.direction_matrix, np.eye(3))
+
+
+def _warn_off_axis_output(output: _T, *sources: object) -> _T:
+    """Warn if a filter output holds the voxels or pixels of an image turned off the axes."""
+    if isinstance(output, pv.UnstructuredGrid):
+        for source in sources:
+            if _is_turned_image(source) and not _keeps_axes(source.index_to_physical_matrix):
+                _warn_off_axis_cells(output, source.index_to_physical_matrix)
+                break
+    return output
 
 
 def _is_flat_off_axis(mesh: DataSet) -> bool:
