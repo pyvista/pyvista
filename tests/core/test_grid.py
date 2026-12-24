@@ -961,11 +961,15 @@ def test_linear_copy_keeps_polyhedron(deep):
     grid = pv.merge([cells.QuadraticTetrahedron(), cells.Polyhedron()], merge_points=False)
     lgrid = grid.linear_copy(deep=deep)
 
-    assert lgrid.celltypes.tolist() == [CellType.TETRA, CellType.POLYHEDRON]
-    assert lgrid.get_cell(0).point_ids == grid.get_cell(0).point_ids[:4]
-    assert lgrid.get_cell(1).point_ids == grid.get_cell(1).point_ids
-    faces = [face.point_ids for face in grid.get_cell(1).faces]
-    assert [face.point_ids for face in lgrid.get_cell(1).faces] == faces
+    # The order of the merged cells depends on the VTK version
+    tetra = grid.celltypes.tolist().index(CellType.QUADRATIC_TETRA)
+    polyhedron = 1 - tetra
+    assert lgrid.celltypes[tetra] == CellType.TETRA
+    assert lgrid.celltypes[polyhedron] == CellType.POLYHEDRON
+    assert lgrid.get_cell(tetra).point_ids == grid.get_cell(tetra).point_ids[:4]
+    assert lgrid.get_cell(polyhedron).point_ids == grid.get_cell(polyhedron).point_ids
+    faces = [face.point_ids for face in grid.get_cell(polyhedron).faces]
+    assert [face.point_ids for face in lgrid.get_cell(polyhedron).faces] == faces
     if pv.vtk_version_info >= (9, 4):
         shared = np.shares_memory(
             lgrid.polyhedron_face_connectivity, grid.polyhedron_face_connectivity
