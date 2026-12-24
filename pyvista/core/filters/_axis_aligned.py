@@ -1,4 +1,4 @@
-"""Conversion of voxels and pixels to hexahedra and quads."""
+"""Voxels and pixels, which are only valid with their edges along the axes."""
 
 from __future__ import annotations
 
@@ -10,16 +10,23 @@ from typing import overload
 import numpy as np
 
 import pyvista as pv
+from pyvista import _vtk
+from pyvista._warn_external import warn_external
 from pyvista.core.celltype import CellType
-from pyvista.core.utilities._reflection import _AXIS_ALIGNED_TYPES
-from pyvista.core.utilities._reflection import _reorder_corners
-from pyvista.core.utilities._reflection import _replace_cells
 
 if TYPE_CHECKING:
+    from numpy.typing import NDArray
+
     from pyvista import ImageData
     from pyvista import RectilinearGrid
     from pyvista import UnstructuredGrid
     from pyvista.core._typing_core._dataset_types import _UnstructuredGridType
+
+# Cells that are only valid with their edges along the axes
+_AXIS_ALIGNED_TYPES = (CellType.VOXEL, CellType.PIXEL)
+
+# Size of a matrix component, relative to the largest of its axis, below which it is rounding
+_AXIS_RTOL = float(np.finfo(np.float32).eps)
 
 # The corners of a pixel in the order of a quad
 _QUAD_CORNERS = np.array([0, 1, 3, 2])
@@ -32,6 +39,109 @@ _HEXAHEDRON_CORNERS = np.array([0, 1, 3, 2, 4, 5, 7, 6])
 
 # The corners of a mirrored voxel, with the two opposite faces of the hexahedron swapped
 _MIRRORED_HEXAHEDRON_CORNERS = _HEXAHEDRON_CORNERS[[4, 5, 6, 7, 0, 1, 2, 3]]
+
+
+def _axis_images(matrix: NDArray[np.float64]) -> NDArray[np.bool_]:
+    """Return which axes the transformation maps each axis onto, ignoring rounding error."""
+    linear = np.abs(matrix[:3, :3])
+    # An axis scaled to zero maps onto no axis
+    return linear > _AXIS_RTOL * linear.max(axis=0)
+
+
+def _keeps_axes(matrix: NDArray[np.float64]) -> bool:
+    """Return whether a transformation maps each axis onto at most one axis."""
+    return bool(np.all(np.count_nonzero(_axis_images(matrix), axis=0) <= 1))
+
+
+def _warn_off_axis_cells(mesh: UnstructuredGrid, matrix: NDArray[np.float64]) -> None:
+    """Warn if a transformation puts voxels or pixels off the axes."""
+    if _keeps_axes(matrix) or mesh.distinct_cell_types.isdisjoint(_AXIS_ALIGNED_TYPES):
+        return
+    msg = (
+        'VOXEL or PIXEL cells are turned off the coordinate axes, where they are invalid. '
+        'Downstream computations assume axis-aligned cells and return incorrect results, '
+        'e.g. a wrong volume or area.\nConvert them to HEXAHEDRON and QUAD cells with '
+        '`convert_axis_aligned_cells`.'
+    )
+    warn_external(msg, pv.InvalidMeshWarning)
+
+
+def _unshare_cells(mesh: UnstructuredGrid) -> None:
+    """Give the mesh its own copy of its cells, which it may share with another mesh."""
+    structure = pv.UnstructuredGrid()
+    structure.copy_structure(mesh)
+    structure.SetPoints(_vtk.vtkPoints())
+    copied = pv.UnstructuredGrid()
+    copied.DeepCopy(structure)
+    points = mesh.GetPoints()
+    mesh.copy_structure(copied)
+    mesh.SetPoints(points)
+
+
+def _corner_order(
+    targets: NDArray[np.intp], positive: NDArray[np.bool_], axes: list[int]
+) -> NDArray[np.intp]:
+    """Return the order that lists a cell's corners along x first once its axes are moved."""
+    n_corners = 1 << len(axes)
+    # A corner's index holds one bit for each axis, set at the upper end of that axis
+    upper = (np.arange(n_corners)[:, np.newaxis] >> np.arange(len(axes))) & 1
+    upper = np.where(positive[axes], upper, 1 - upper)
+    moved = upper @ (1 << np.argsort(np.argsort(targets[axes])))
+    order = np.empty(n_corners, dtype=int)
+    order[moved] = np.arange(n_corners)
+    return order
+
+
+def _reorder_corners(
+    connectivity: NDArray[np.integer], starts: NDArray[np.integer], order: NDArray[np.integer]
+) -> None:
+    """Reorder in place the corners of the cells that start at the given offsets."""
+    n_corners = order.shape[-1]
+    if order.ndim == 1 and len(starts) * n_corners == len(connectivity):
+        # Every cell is one of these, so the connectivity is one row per cell
+        connectivity[:] = connectivity.reshape(-1, n_corners)[:, order].ravel()
+    elif len(starts):
+        starts = starts[:, np.newaxis]
+        connectivity[starts + np.arange(n_corners)] = connectivity[starts + order]
+
+
+def _align_voxels_and_pixels(mesh: UnstructuredGrid, matrix: NDArray[np.float64]) -> None:
+    """Reorder the corners of voxels and pixels whose axes a transformation swaps or reverses."""
+    images = _axis_images(matrix)
+    one_to_one = (images.sum(axis=0) == 1).all() and (images.sum(axis=1) == 1).all()
+    targets = np.argmax(images, axis=0)
+    positive = matrix[targets, range(3)] > 0
+    if not one_to_one or (np.array_equal(targets, range(3)) and positive.all()):
+        return
+    if mesh.distinct_cell_types.isdisjoint(_AXIS_ALIGNED_TYPES):
+        return
+    celltypes = mesh.celltypes
+    offsets = mesh.cell_offsets
+    connectivity = mesh.cell_connectivity.copy()
+
+    voxels = offsets[np.flatnonzero(celltypes == CellType.VOXEL)]
+    _reorder_corners(connectivity, voxels, _corner_order(targets, positive, [0, 1, 2]))
+
+    pixels = offsets[np.flatnonzero(celltypes == CellType.PIXEL)]
+    if len(pixels):
+        extent = np.ptp(np.reshape(mesh.bounds, (3, 2)), axis=1)
+        flat_axis: np.intp | NDArray[np.intp]
+        if np.any(extent == 0):
+            # Every pixel of a flat mesh is flat along the same axis
+            flat_axis = np.argmin(extent)
+        else:
+            # A pixel is flat along the axis that its diagonal does not span
+            points = mesh.points
+            diagonal = points[connectivity[pixels + 3]] - points[connectivity[pixels]]
+            flat_axis = np.argmin(np.abs(diagonal), axis=1)
+        orders = np.array(
+            [_corner_order(targets, positive, axes) for axes in ([1, 2], [0, 2], [0, 1])]
+        )
+        _reorder_corners(connectivity, pixels, orders[np.argsort(targets)[flat_axis]])
+
+    _unshare_cells(mesh)
+    # The cell array is replaced in place, which keeps the faces of polyhedra
+    mesh.GetCells().DeepCopy(pv.CellArray.from_arrays(offsets.copy(), connectivity))
 
 
 def _is_mirrored_grid(mesh: ImageData | RectilinearGrid) -> bool:
@@ -201,7 +311,7 @@ def convert_axis_aligned_cells(  # noqa: D417  # numpydoc ignore=PR01
             connectivity = output.cell_connectivity.copy()
             _reorder_corners(connectivity, output.cell_offsets[:-1], _REVERSED_QUAD_CORNERS)
             cells = pv.CellArray.from_arrays(output.cell_offsets, connectivity)
-            _replace_cells(output, cells, output.celltypes)
+            output._replace_cells(cells, output.celltypes)
         return output
     else:
         # Cast without the warning about cells off the axes, since they are converted below
@@ -238,5 +348,5 @@ def convert_axis_aligned_cells(  # noqa: D417  # numpydoc ignore=PR01
     _reorder_corners(connectivity, starts[~mirrored_voxels], _HEXAHEDRON_CORNERS)
     _reorder_corners(connectivity, starts[mirrored_voxels], _MIRRORED_HEXAHEDRON_CORNERS)
 
-    _replace_cells(output, pv.CellArray.from_arrays(offsets, connectivity), converted_types)
+    output._replace_cells(pv.CellArray.from_arrays(offsets, connectivity), converted_types)
     return output
