@@ -1626,7 +1626,9 @@ def test_cast_grid_scalars_and_cell_type(as_rectilinear):
     assert structured3d.cast_to_unstructured_grid() != unstructured3d
 
 
-@pytest.mark.filterwarnings('ignore:.*is deprecated:pyvista.PyVistaDeprecationWarning')
+@pytest.mark.filterwarnings(
+    'ignore:`to_hexahedra` is deprecated:pyvista.PyVistaDeprecationWarning'
+)
 @pytest.mark.parametrize('as_rectilinear', [True, False])
 def test_to_hexahedra(uniform, rectilinear, as_rectilinear):
     grid = rectilinear if as_rectilinear else uniform
@@ -1642,7 +1644,7 @@ def test_to_hexahedra(uniform, rectilinear, as_rectilinear):
 
     match = (
         'Input must be 3-dimensional. Got 2-dimensional input instead.\n'
-        'Use `to_quads` for 2D inputs.'
+        'Use `convert_axis_aligned_cells` instead.'
     )
     with pytest.raises(ValueError, match=match):
         pv.ImageData(dimensions=(2, 2, 1)).to_hexahedra()
@@ -1652,7 +1654,7 @@ def test_to_hexahedra(uniform, rectilinear, as_rectilinear):
         pv.ImageData(dimensions=(3, 1, 1)).to_hexahedra()
 
 
-@pytest.mark.filterwarnings('ignore:.*is deprecated:pyvista.PyVistaDeprecationWarning')
+@pytest.mark.filterwarnings('ignore:`to_quads` is deprecated:pyvista.PyVistaDeprecationWarning')
 @pytest.mark.parametrize('as_rectilinear', [True, False])
 def test_to_quads(as_rectilinear):
     # Build a 2D ImageData directly. The shared ``image`` fixture goes
@@ -1674,7 +1676,7 @@ def test_to_quads(as_rectilinear):
 
     match = (
         'Input must be 2-dimensional. Got 3-dimensional input instead.\n'
-        'Use `to_hexahedra` for 3D inputs.'
+        'Use `convert_axis_aligned_cells` instead.'
     )
     with pytest.raises(ValueError, match=match):
         pv.ImageData(dimensions=(2, 2, 2)).to_quads()
@@ -1971,7 +1973,9 @@ def _ids_by_position(positions, ids):
     return ids[np.lexsort(np.round(positions, 6).T)]
 
 
-@pytest.mark.filterwarnings('ignore:.*is deprecated:pyvista.PyVistaDeprecationWarning')
+@pytest.mark.filterwarnings(
+    'ignore:`to_hexahedra` is deprecated:pyvista.PyVistaDeprecationWarning'
+)
 @pytest.mark.parametrize('left_handed', [_left_handed_image, _left_handed_rectilinear_grid])
 def test_left_handed_grid_to_hexahedra(left_handed):
     grid = left_handed()

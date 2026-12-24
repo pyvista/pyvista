@@ -115,7 +115,8 @@ class Grid(_StructuredDataMixin, DataSet):
 
         .. deprecated:: 0.50
             Use :meth:`~pyvista.UnstructuredGridFilters.convert_axis_aligned_cells`
-            instead.
+            instead. It accepts a mesh of any dimensionality and keeps the points,
+            cells, and arrays of a mirrored mesh in their order.
 
         Returns
         -------
@@ -140,7 +141,7 @@ class Grid(_StructuredDataMixin, DataSet):
         if (dim := self.dimensionality) != 3:
             msg = f'Input must be 3-dimensional. Got {dim}-dimensional input instead.'
             if dim == 2:
-                msg += '\nUse `to_quads` for 2D inputs.'
+                msg += '\nUse `convert_axis_aligned_cells` instead.'
             raise ValueError(msg)
         return self.cast_to_structured_grid().cast_to_unstructured_grid()
 
@@ -156,7 +157,8 @@ class Grid(_StructuredDataMixin, DataSet):
 
         .. deprecated:: 0.50
             Use :meth:`~pyvista.UnstructuredGridFilters.convert_axis_aligned_cells`
-            instead.
+            instead. It accepts a mesh of any dimensionality, and the quads of a
+            mirrored mesh face the opposite side.
 
         Returns
         -------
@@ -181,7 +183,7 @@ class Grid(_StructuredDataMixin, DataSet):
         if (dim := self.dimensionality) != 2:
             msg = f'Input must be 2-dimensional. Got {dim}-dimensional input instead.'
             if dim == 3:
-                msg += '\nUse `to_hexahedra` for 3D inputs.'
+                msg += '\nUse `convert_axis_aligned_cells` instead.'
             raise ValueError(msg)
         return self.cast_to_structured_grid().cast_to_unstructured_grid()
 
