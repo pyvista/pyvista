@@ -1636,6 +1636,7 @@ def test_slice_along_axis_composite(multiblock_all_no_pointset):
 @pytest.mark.parametrize(('name', 'n_slices'), [('slice_orthogonal', 3), ('slice_along_axis', 5)])
 @pytest.mark.parametrize(('kwargs', 'expected'), [({}, False), ({'progress_bar': True}, True)])
 def test_slice_composite_progress_bar(mocker, name, n_slices, kwargs, expected):
+    """Test a MultiBlock forwards ``progress_bar`` to every slice of every block."""
     multi = pv.MultiBlock([pv.Sphere(), pv.Cube()])
     update_alg = mocker.patch(
         'pyvista.core.filters.data_object._update_alg',
