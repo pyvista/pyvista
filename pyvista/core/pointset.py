@@ -12,7 +12,7 @@ import textwrap
 from typing import TYPE_CHECKING
 from typing import ClassVar
 from typing import Literal
-from typing import NoReturn
+from typing import Never
 from typing import cast
 from typing import overload
 
@@ -461,7 +461,7 @@ class PointSet(_PointSetBase, _vtk.vtkPointSet):
         """Return 0.0 since a PointSet has no volume."""
         return 0.0
 
-    def extract_geometry(self, *args, **kwargs) -> NoReturn:  # noqa: ARG002  # numpydoc ignore=PR01
+    def extract_geometry(self, *args, **kwargs) -> Never:  # noqa: ARG002  # numpydoc ignore=PR01
         """Raise extract geometry are not supported.
 
         ..deprecated:: 0.47

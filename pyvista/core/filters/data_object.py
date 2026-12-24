@@ -21,7 +21,6 @@ from typing import Generic
 from typing import Literal
 from typing import NamedTuple
 from typing import Never
-from typing import NoReturn
 from typing import TypeVar
 from typing import cast
 from typing import get_args
@@ -1725,11 +1724,11 @@ class DataObjectFilters:
     @overload  # MultiBlock
     def cell_validator(self: MultiBlock, *, tolerance: float | None = ..., planarity_tolerance: float | None = ..., size_tolerance: float | None = ...) -> MultiBlock: ...  # type: ignore[misc]
     @overload  # MultiBlock[PointSet | None], which raises
-    def cell_validator(self: MultiBlock[PointSet | None], *, tolerance: float | None = ..., planarity_tolerance: float | None = ..., size_tolerance: float | None = ...) -> NoReturn: ...  # type: ignore[misc]
+    def cell_validator(self: MultiBlock[PointSet | None], *, tolerance: float | None = ..., planarity_tolerance: float | None = ..., size_tolerance: float | None = ...) -> Never: ...  # type: ignore[misc]
     @overload  # MultiBlock[PointSet], which raises
-    def cell_validator(self: MultiBlock[PointSet], *, tolerance: float | None = ..., planarity_tolerance: float | None = ..., size_tolerance: float | None = ...) -> NoReturn: ...  # type: ignore[misc]
+    def cell_validator(self: MultiBlock[PointSet], *, tolerance: float | None = ..., planarity_tolerance: float | None = ..., size_tolerance: float | None = ...) -> Never: ...  # type: ignore[misc]
     @overload  # PointSet, which raises
-    def cell_validator(self: PointSet, *, tolerance: float | None = ..., planarity_tolerance: float | None = ..., size_tolerance: float | None = ...) -> NoReturn: ...  # type: ignore[misc]
+    def cell_validator(self: PointSet, *, tolerance: float | None = ..., planarity_tolerance: float | None = ..., size_tolerance: float | None = ...) -> Never: ...  # type: ignore[misc]
     @overload  # DataSet or MultiBlock
     def cell_validator(self: _DataSetOrMultiBlockType, *, tolerance: float | None = ..., planarity_tolerance: float | None = ..., size_tolerance: float | None = ...) -> _DataSetOrMultiBlockType: ...  # type: ignore[misc]
     # ruff: enable[E501]
@@ -4059,9 +4058,9 @@ class DataObjectFilters:
     @overload  # MultiBlock
     def slice_implicit(self: MultiBlock, implicit_function: _vtk.vtkImplicitFunction, *, generate_triangles: bool = ..., contour: bool = ..., progress_bar: bool = ...) -> MultiBlock: ...  # type: ignore[misc]
     @overload  # MultiBlock[PointSet | None], which raises
-    def slice_implicit(self: MultiBlock[PointSet | None], implicit_function: _vtk.vtkImplicitFunction, *, generate_triangles: bool = ..., contour: bool = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    def slice_implicit(self: MultiBlock[PointSet | None], implicit_function: _vtk.vtkImplicitFunction, *, generate_triangles: bool = ..., contour: bool = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # MultiBlock[PointSet], which raises
-    def slice_implicit(self: MultiBlock[PointSet], implicit_function: _vtk.vtkImplicitFunction, *, generate_triangles: bool = ..., contour: bool = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    def slice_implicit(self: MultiBlock[PointSet], implicit_function: _vtk.vtkImplicitFunction, *, generate_triangles: bool = ..., contour: bool = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # MultiBlock[DataSet | None]
     def slice_implicit(self: MultiBlock[_DataSetType | None], implicit_function: _vtk.vtkImplicitFunction, *, generate_triangles: bool = ..., contour: bool = ..., progress_bar: bool = ...) -> MultiBlock[PolyData | None]: ...  # type: ignore[misc]
     @overload  # MultiBlock[DataSet]
@@ -4069,7 +4068,7 @@ class DataObjectFilters:
     @overload  # MultiBlock
     def slice_implicit(self: MultiBlock[Any], implicit_function: _vtk.vtkImplicitFunction, *, generate_triangles: bool = ..., contour: bool = ..., progress_bar: bool = ...) -> MultiBlock: ...  # type: ignore[misc]
     @overload  # PointSet, which raises
-    def slice_implicit(self: PointSet, implicit_function: _vtk.vtkImplicitFunction, *, generate_triangles: bool = ..., contour: bool = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    def slice_implicit(self: PointSet, implicit_function: _vtk.vtkImplicitFunction, *, generate_triangles: bool = ..., contour: bool = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # DataSet
     def slice_implicit(self: DataSet, implicit_function: _vtk.vtkImplicitFunction, *, generate_triangles: bool = ..., contour: bool = ..., progress_bar: bool = ...) -> PolyData: ...  # type: ignore[misc]
     # ruff: enable[E501]
@@ -4184,9 +4183,9 @@ class DataObjectFilters:
     @overload  # MultiBlock
     def slice(self: MultiBlock, normal: VectorLikeFloat | _NormalsLiteral | None = ..., *, origin: VectorLikeFloat | None = ..., generate_triangles: bool = ..., contour: bool = ..., progress_bar: bool = ..., plane: PolyData | None = ...) -> MultiBlock: ...  # type: ignore[misc]
     @overload  # MultiBlock[PointSet | None], which raises
-    def slice(self: MultiBlock[PointSet | None], normal: VectorLikeFloat | _NormalsLiteral | None = ..., *, origin: VectorLikeFloat | None = ..., generate_triangles: bool = ..., contour: bool = ..., progress_bar: bool = ..., plane: PolyData | None = ...) -> NoReturn: ...  # type: ignore[misc]
+    def slice(self: MultiBlock[PointSet | None], normal: VectorLikeFloat | _NormalsLiteral | None = ..., *, origin: VectorLikeFloat | None = ..., generate_triangles: bool = ..., contour: bool = ..., progress_bar: bool = ..., plane: PolyData | None = ...) -> Never: ...  # type: ignore[misc]
     @overload  # MultiBlock[PointSet], which raises
-    def slice(self: MultiBlock[PointSet], normal: VectorLikeFloat | _NormalsLiteral | None = ..., *, origin: VectorLikeFloat | None = ..., generate_triangles: bool = ..., contour: bool = ..., progress_bar: bool = ..., plane: PolyData | None = ...) -> NoReturn: ...  # type: ignore[misc]
+    def slice(self: MultiBlock[PointSet], normal: VectorLikeFloat | _NormalsLiteral | None = ..., *, origin: VectorLikeFloat | None = ..., generate_triangles: bool = ..., contour: bool = ..., progress_bar: bool = ..., plane: PolyData | None = ...) -> Never: ...  # type: ignore[misc]
     @overload  # MultiBlock[DataSet | None]
     def slice(self: MultiBlock[_DataSetType | None], normal: VectorLikeFloat | _NormalsLiteral | None = ..., *, origin: VectorLikeFloat | None = ..., generate_triangles: bool = ..., contour: bool = ..., progress_bar: bool = ..., plane: PolyData | None = ...) -> MultiBlock[PolyData | None]: ...  # type: ignore[misc]
     @overload  # MultiBlock[DataSet]
@@ -4194,7 +4193,7 @@ class DataObjectFilters:
     @overload  # MultiBlock
     def slice(self: MultiBlock[Any], normal: VectorLikeFloat | _NormalsLiteral | None = ..., *, origin: VectorLikeFloat | None = ..., generate_triangles: bool = ..., contour: bool = ..., progress_bar: bool = ..., plane: PolyData | None = ...) -> MultiBlock: ...  # type: ignore[misc]
     @overload  # PointSet, which raises
-    def slice(self: PointSet, normal: VectorLikeFloat | _NormalsLiteral | None = ..., *, origin: VectorLikeFloat | None = ..., generate_triangles: bool = ..., contour: bool = ..., progress_bar: bool = ..., plane: PolyData | None = ...) -> NoReturn: ...  # type: ignore[misc]
+    def slice(self: PointSet, normal: VectorLikeFloat | _NormalsLiteral | None = ..., *, origin: VectorLikeFloat | None = ..., generate_triangles: bool = ..., contour: bool = ..., progress_bar: bool = ..., plane: PolyData | None = ...) -> Never: ...  # type: ignore[misc]
     @overload  # DataSet
     def slice(self: DataSet, normal: VectorLikeFloat | _NormalsLiteral | None = ..., *, origin: VectorLikeFloat | None = ..., generate_triangles: bool = ..., contour: bool = ..., progress_bar: bool = ..., plane: PolyData | None = ...) -> PolyData: ...  # type: ignore[misc]
     # ruff: enable[E501]
@@ -4354,11 +4353,11 @@ class DataObjectFilters:
     @overload  # MultiBlock
     def slice_orthogonal(self: MultiBlock, *, x: float | None = ..., y: float | None = ..., z: float | None = ..., generate_triangles: bool = ..., contour: bool = ..., progress_bar: bool = ...) -> MultiBlock: ...  # type: ignore[misc]
     @overload  # MultiBlock[PointSet | None], which raises
-    def slice_orthogonal(self: MultiBlock[PointSet | None], *, x: float | None = ..., y: float | None = ..., z: float | None = ..., generate_triangles: bool = ..., contour: bool = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    def slice_orthogonal(self: MultiBlock[PointSet | None], *, x: float | None = ..., y: float | None = ..., z: float | None = ..., generate_triangles: bool = ..., contour: bool = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # MultiBlock[PointSet], which raises
-    def slice_orthogonal(self: MultiBlock[PointSet], *, x: float | None = ..., y: float | None = ..., z: float | None = ..., generate_triangles: bool = ..., contour: bool = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    def slice_orthogonal(self: MultiBlock[PointSet], *, x: float | None = ..., y: float | None = ..., z: float | None = ..., generate_triangles: bool = ..., contour: bool = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # PointSet, which raises
-    def slice_orthogonal(self: PointSet, *, x: float | None = ..., y: float | None = ..., z: float | None = ..., generate_triangles: bool = ..., contour: bool = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    def slice_orthogonal(self: PointSet, *, x: float | None = ..., y: float | None = ..., z: float | None = ..., generate_triangles: bool = ..., contour: bool = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # DataSet or MultiBlock
     def slice_orthogonal(self: _DataSetOrMultiBlockType, *, x: float | None = ..., y: float | None = ..., z: float | None = ..., generate_triangles: bool = ..., contour: bool = ..., progress_bar: bool = ...) -> MultiBlock: ...  # type: ignore[misc]
     # ruff: enable[E501]
@@ -4495,11 +4494,11 @@ class DataObjectFilters:
     @overload  # MultiBlock
     def slice_along_axis(self: MultiBlock, n: int = ..., axis: Literal['x', 'y', 'z', 0, 1, 2] = ..., *, tolerance: float | None = ..., generate_triangles: bool = ..., contour: bool = ..., bounds: VectorLikeFloat | None = ..., center: VectorLikeFloat | None = ..., progress_bar: bool = ...) -> MultiBlock: ...  # type: ignore[misc]
     @overload  # MultiBlock[PointSet | None], which raises
-    def slice_along_axis(self: MultiBlock[PointSet | None], n: int = ..., axis: Literal['x', 'y', 'z', 0, 1, 2] = ..., *, tolerance: float | None = ..., generate_triangles: bool = ..., contour: bool = ..., bounds: VectorLikeFloat | None = ..., center: VectorLikeFloat | None = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    def slice_along_axis(self: MultiBlock[PointSet | None], n: int = ..., axis: Literal['x', 'y', 'z', 0, 1, 2] = ..., *, tolerance: float | None = ..., generate_triangles: bool = ..., contour: bool = ..., bounds: VectorLikeFloat | None = ..., center: VectorLikeFloat | None = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # MultiBlock[PointSet], which raises
-    def slice_along_axis(self: MultiBlock[PointSet], n: int = ..., axis: Literal['x', 'y', 'z', 0, 1, 2] = ..., *, tolerance: float | None = ..., generate_triangles: bool = ..., contour: bool = ..., bounds: VectorLikeFloat | None = ..., center: VectorLikeFloat | None = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    def slice_along_axis(self: MultiBlock[PointSet], n: int = ..., axis: Literal['x', 'y', 'z', 0, 1, 2] = ..., *, tolerance: float | None = ..., generate_triangles: bool = ..., contour: bool = ..., bounds: VectorLikeFloat | None = ..., center: VectorLikeFloat | None = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # PointSet, which raises
-    def slice_along_axis(self: PointSet, n: int = ..., axis: Literal['x', 'y', 'z', 0, 1, 2] = ..., *, tolerance: float | None = ..., generate_triangles: bool = ..., contour: bool = ..., bounds: VectorLikeFloat | None = ..., center: VectorLikeFloat | None = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    def slice_along_axis(self: PointSet, n: int = ..., axis: Literal['x', 'y', 'z', 0, 1, 2] = ..., *, tolerance: float | None = ..., generate_triangles: bool = ..., contour: bool = ..., bounds: VectorLikeFloat | None = ..., center: VectorLikeFloat | None = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # DataSet or MultiBlock
     def slice_along_axis(self: _DataSetOrMultiBlockType, n: int = ..., axis: Literal['x', 'y', 'z', 0, 1, 2] = ..., *, tolerance: float | None = ..., generate_triangles: bool = ..., contour: bool = ..., bounds: VectorLikeFloat | None = ..., center: VectorLikeFloat | None = ..., progress_bar: bool = ...) -> MultiBlock: ...  # type: ignore[misc]
     # ruff: enable[E501]
@@ -4666,9 +4665,9 @@ class DataObjectFilters:
     @overload  # MultiBlock
     def slice_along_line(self: MultiBlock, line: PolyData, *, generate_triangles: bool = ..., contour: bool = ..., progress_bar: bool = ...) -> MultiBlock: ...  # type: ignore[misc]
     @overload  # MultiBlock[PointSet | None], which raises
-    def slice_along_line(self: MultiBlock[PointSet | None], line: PolyData, *, generate_triangles: bool = ..., contour: bool = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    def slice_along_line(self: MultiBlock[PointSet | None], line: PolyData, *, generate_triangles: bool = ..., contour: bool = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # MultiBlock[PointSet], which raises
-    def slice_along_line(self: MultiBlock[PointSet], line: PolyData, *, generate_triangles: bool = ..., contour: bool = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    def slice_along_line(self: MultiBlock[PointSet], line: PolyData, *, generate_triangles: bool = ..., contour: bool = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # MultiBlock[DataSet | None]
     def slice_along_line(self: MultiBlock[_DataSetType | None], line: PolyData, *, generate_triangles: bool = ..., contour: bool = ..., progress_bar: bool = ...) -> MultiBlock[PolyData | None]: ...  # type: ignore[misc]
     @overload  # MultiBlock[DataSet]
@@ -4676,7 +4675,7 @@ class DataObjectFilters:
     @overload  # MultiBlock
     def slice_along_line(self: MultiBlock[Any], line: PolyData, *, generate_triangles: bool = ..., contour: bool = ..., progress_bar: bool = ...) -> MultiBlock: ...  # type: ignore[misc]
     @overload  # PointSet, which raises
-    def slice_along_line(self: PointSet, line: PolyData, *, generate_triangles: bool = ..., contour: bool = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    def slice_along_line(self: PointSet, line: PolyData, *, generate_triangles: bool = ..., contour: bool = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # DataSet
     def slice_along_line(self: DataSet, line: PolyData, *, generate_triangles: bool = ..., contour: bool = ..., progress_bar: bool = ...) -> PolyData: ...  # type: ignore[misc]
     # ruff: enable[E501]
@@ -4809,9 +4808,9 @@ class DataObjectFilters:
     @overload  # MultiBlock
     def extract_all_edges(self: MultiBlock, *, use_all_points: bool | None = ..., clear_data: bool = ..., progress_bar: bool = ...) -> MultiBlock: ...  # type: ignore[misc]
     @overload  # MultiBlock[PointSet | None], which raises
-    def extract_all_edges(self: MultiBlock[PointSet | None], *, use_all_points: bool | None = ..., clear_data: bool = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    def extract_all_edges(self: MultiBlock[PointSet | None], *, use_all_points: bool | None = ..., clear_data: bool = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # MultiBlock[PointSet], which raises
-    def extract_all_edges(self: MultiBlock[PointSet], *, use_all_points: bool | None = ..., clear_data: bool = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    def extract_all_edges(self: MultiBlock[PointSet], *, use_all_points: bool | None = ..., clear_data: bool = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # MultiBlock[DataSet | None]
     def extract_all_edges(self: MultiBlock[_DataSetType | None], *, use_all_points: bool | None = ..., clear_data: bool = ..., progress_bar: bool = ...) -> MultiBlock[PolyData | None]: ...  # type: ignore[misc]
     @overload  # MultiBlock[DataSet]
@@ -4819,7 +4818,7 @@ class DataObjectFilters:
     @overload  # MultiBlock
     def extract_all_edges(self: MultiBlock[Any], *, use_all_points: bool | None = ..., clear_data: bool = ..., progress_bar: bool = ...) -> MultiBlock: ...  # type: ignore[misc]
     @overload  # PointSet, which raises
-    def extract_all_edges(self: PointSet, *, use_all_points: bool | None = ..., clear_data: bool = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    def extract_all_edges(self: PointSet, *, use_all_points: bool | None = ..., clear_data: bool = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # DataSet
     def extract_all_edges(self: DataSet, *, use_all_points: bool | None = ..., clear_data: bool = ..., progress_bar: bool = ...) -> PolyData: ...  # type: ignore[misc]
     # ruff: enable[E501]
@@ -4908,11 +4907,11 @@ class DataObjectFilters:
     @overload  # MultiBlock
     def extract_surface(self: MultiBlock, *, pass_pointid: bool = ..., pass_cellid: bool = ..., nonlinear_subdivision: int | None = ..., algorithm: _ExtractSurfaceOptions | type[_SENTINEL] = ..., progress_bar: bool = ...) -> PolyData: ...  # type: ignore[misc]
     @overload  # MultiBlock[PointSet | None], which raises
-    def extract_surface(self: MultiBlock[PointSet | None], *, pass_pointid: bool = ..., pass_cellid: bool = ..., nonlinear_subdivision: int | None = ..., algorithm: _ExtractSurfaceOptions | type[_SENTINEL] = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    def extract_surface(self: MultiBlock[PointSet | None], *, pass_pointid: bool = ..., pass_cellid: bool = ..., nonlinear_subdivision: int | None = ..., algorithm: _ExtractSurfaceOptions | type[_SENTINEL] = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # MultiBlock[PointSet], which raises
-    def extract_surface(self: MultiBlock[PointSet], *, pass_pointid: bool = ..., pass_cellid: bool = ..., nonlinear_subdivision: int | None = ..., algorithm: _ExtractSurfaceOptions | type[_SENTINEL] = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    def extract_surface(self: MultiBlock[PointSet], *, pass_pointid: bool = ..., pass_cellid: bool = ..., nonlinear_subdivision: int | None = ..., algorithm: _ExtractSurfaceOptions | type[_SENTINEL] = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # PointSet, which raises
-    def extract_surface(self: PointSet, *, pass_pointid: bool = ..., pass_cellid: bool = ..., nonlinear_subdivision: int | None = ..., algorithm: _ExtractSurfaceOptions | type[_SENTINEL] = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    def extract_surface(self: PointSet, *, pass_pointid: bool = ..., pass_cellid: bool = ..., nonlinear_subdivision: int | None = ..., algorithm: _ExtractSurfaceOptions | type[_SENTINEL] = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # DataSet or MultiBlock
     def extract_surface(self: DataSet | MultiBlock[Any], *, pass_pointid: bool = ..., pass_cellid: bool = ..., nonlinear_subdivision: int | None = ..., algorithm: _ExtractSurfaceOptions | type[_SENTINEL] = ..., progress_bar: bool = ...) -> PolyData: ...  # type: ignore[misc]
     # ruff: enable[E501]
@@ -5344,11 +5343,11 @@ class DataObjectFilters:
     @overload  # MultiBlock
     def compute_cell_sizes(self: MultiBlock, *, length: bool = ..., area: bool = ..., volume: bool = ..., progress_bar: bool = ..., vertex_count: bool = ...) -> MultiBlock: ...  # type: ignore[misc]
     @overload  # MultiBlock[PointSet | None], which raises
-    def compute_cell_sizes(self: MultiBlock[PointSet | None], *, length: bool = ..., area: bool = ..., volume: bool = ..., progress_bar: bool = ..., vertex_count: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    def compute_cell_sizes(self: MultiBlock[PointSet | None], *, length: bool = ..., area: bool = ..., volume: bool = ..., progress_bar: bool = ..., vertex_count: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # MultiBlock[PointSet], which raises
-    def compute_cell_sizes(self: MultiBlock[PointSet], *, length: bool = ..., area: bool = ..., volume: bool = ..., progress_bar: bool = ..., vertex_count: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    def compute_cell_sizes(self: MultiBlock[PointSet], *, length: bool = ..., area: bool = ..., volume: bool = ..., progress_bar: bool = ..., vertex_count: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # PointSet, which raises
-    def compute_cell_sizes(self: PointSet, *, length: bool = ..., area: bool = ..., volume: bool = ..., progress_bar: bool = ..., vertex_count: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    def compute_cell_sizes(self: PointSet, *, length: bool = ..., area: bool = ..., volume: bool = ..., progress_bar: bool = ..., vertex_count: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # DataSet or MultiBlock
     def compute_cell_sizes(self: _DataSetOrMultiBlockType, *, length: bool = ..., area: bool = ..., volume: bool = ..., progress_bar: bool = ..., vertex_count: bool = ...) -> _DataSetOrMultiBlockType: ...  # type: ignore[misc]
     # ruff: enable[E501]
@@ -5549,11 +5548,11 @@ class DataObjectFilters:
     @overload  # MultiBlock
     def cell_data_to_point_data(self: MultiBlock, *, pass_cell_data: bool = ..., progress_bar: bool = ...) -> MultiBlock: ...  # type: ignore[misc]
     @overload  # MultiBlock[PointSet | None], which raises
-    def cell_data_to_point_data(self: MultiBlock[PointSet | None], *, pass_cell_data: bool = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    def cell_data_to_point_data(self: MultiBlock[PointSet | None], *, pass_cell_data: bool = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # MultiBlock[PointSet], which raises
-    def cell_data_to_point_data(self: MultiBlock[PointSet], *, pass_cell_data: bool = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    def cell_data_to_point_data(self: MultiBlock[PointSet], *, pass_cell_data: bool = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # PointSet, which raises
-    def cell_data_to_point_data(self: PointSet, *, pass_cell_data: bool = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    def cell_data_to_point_data(self: PointSet, *, pass_cell_data: bool = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # DataSet or MultiBlock
     def cell_data_to_point_data(self: _DataSetOrMultiBlockType, *, pass_cell_data: bool = ..., progress_bar: bool = ...) -> _DataSetOrMultiBlockType: ...  # type: ignore[misc]
     # ruff: enable[E501]
@@ -5649,11 +5648,11 @@ class DataObjectFilters:
     @overload  # MultiBlock
     def ctp(self: MultiBlock, *, pass_cell_data: bool = ..., progress_bar: bool = ..., **kwargs: Any) -> MultiBlock: ...  # type: ignore[misc]
     @overload  # MultiBlock[PointSet | None], which raises
-    def ctp(self: MultiBlock[PointSet | None], *, pass_cell_data: bool = ..., progress_bar: bool = ..., **kwargs: Any) -> NoReturn: ...  # type: ignore[misc]
+    def ctp(self: MultiBlock[PointSet | None], *, pass_cell_data: bool = ..., progress_bar: bool = ..., **kwargs: Any) -> Never: ...  # type: ignore[misc]
     @overload  # MultiBlock[PointSet], which raises
-    def ctp(self: MultiBlock[PointSet], *, pass_cell_data: bool = ..., progress_bar: bool = ..., **kwargs: Any) -> NoReturn: ...  # type: ignore[misc]
+    def ctp(self: MultiBlock[PointSet], *, pass_cell_data: bool = ..., progress_bar: bool = ..., **kwargs: Any) -> Never: ...  # type: ignore[misc]
     @overload  # PointSet, which raises
-    def ctp(self: PointSet, *, pass_cell_data: bool = ..., progress_bar: bool = ..., **kwargs: Any) -> NoReturn: ...  # type: ignore[misc]
+    def ctp(self: PointSet, *, pass_cell_data: bool = ..., progress_bar: bool = ..., **kwargs: Any) -> Never: ...  # type: ignore[misc]
     @overload  # DataSet or MultiBlock
     def ctp(self: _DataSetOrMultiBlockType, *, pass_cell_data: bool = ..., progress_bar: bool = ..., **kwargs: Any) -> _DataSetOrMultiBlockType: ...  # type: ignore[misc]
     # ruff: enable[E501]
@@ -5705,11 +5704,11 @@ class DataObjectFilters:
     @overload  # MultiBlock
     def point_data_to_cell_data(self: MultiBlock, *, pass_point_data: bool = ..., categorical: bool = ..., progress_bar: bool = ...) -> MultiBlock: ...  # type: ignore[misc]
     @overload  # MultiBlock[PointSet | None], which raises
-    def point_data_to_cell_data(self: MultiBlock[PointSet | None], *, pass_point_data: bool = ..., categorical: bool = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    def point_data_to_cell_data(self: MultiBlock[PointSet | None], *, pass_point_data: bool = ..., categorical: bool = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # MultiBlock[PointSet], which raises
-    def point_data_to_cell_data(self: MultiBlock[PointSet], *, pass_point_data: bool = ..., categorical: bool = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    def point_data_to_cell_data(self: MultiBlock[PointSet], *, pass_point_data: bool = ..., categorical: bool = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # PointSet, which raises
-    def point_data_to_cell_data(self: PointSet, *, pass_point_data: bool = ..., categorical: bool = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    def point_data_to_cell_data(self: PointSet, *, pass_point_data: bool = ..., categorical: bool = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # DataSet or MultiBlock
     def point_data_to_cell_data(self: _DataSetOrMultiBlockType, *, pass_point_data: bool = ..., categorical: bool = ..., progress_bar: bool = ...) -> _DataSetOrMultiBlockType: ...  # type: ignore[misc]
     # ruff: enable[E501]
@@ -5820,11 +5819,11 @@ class DataObjectFilters:
     @overload  # MultiBlock
     def ptc(self: MultiBlock, *, pass_point_data: bool = ..., progress_bar: bool = ..., **kwargs: Any) -> MultiBlock: ...  # type: ignore[misc]
     @overload  # MultiBlock[PointSet | None], which raises
-    def ptc(self: MultiBlock[PointSet | None], *, pass_point_data: bool = ..., progress_bar: bool = ..., **kwargs: Any) -> NoReturn: ...  # type: ignore[misc]
+    def ptc(self: MultiBlock[PointSet | None], *, pass_point_data: bool = ..., progress_bar: bool = ..., **kwargs: Any) -> Never: ...  # type: ignore[misc]
     @overload  # MultiBlock[PointSet], which raises
-    def ptc(self: MultiBlock[PointSet], *, pass_point_data: bool = ..., progress_bar: bool = ..., **kwargs: Any) -> NoReturn: ...  # type: ignore[misc]
+    def ptc(self: MultiBlock[PointSet], *, pass_point_data: bool = ..., progress_bar: bool = ..., **kwargs: Any) -> Never: ...  # type: ignore[misc]
     @overload  # PointSet, which raises
-    def ptc(self: PointSet, *, pass_point_data: bool = ..., progress_bar: bool = ..., **kwargs: Any) -> NoReturn: ...  # type: ignore[misc]
+    def ptc(self: PointSet, *, pass_point_data: bool = ..., progress_bar: bool = ..., **kwargs: Any) -> Never: ...  # type: ignore[misc]
     @overload  # DataSet or MultiBlock
     def ptc(self: _DataSetOrMultiBlockType, *, pass_point_data: bool = ..., progress_bar: bool = ..., **kwargs: Any) -> _DataSetOrMultiBlockType: ...  # type: ignore[misc]
     # ruff: enable[E501]
@@ -5876,9 +5875,9 @@ class DataObjectFilters:
     @overload  # MultiBlock
     def triangulate(self: MultiBlock, *, inplace: bool = ..., progress_bar: bool = ...) -> MultiBlock: ...  # type: ignore[misc]
     @overload  # MultiBlock[PointSet | None], which raises
-    def triangulate(self: MultiBlock[PointSet | None], *, inplace: bool = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    def triangulate(self: MultiBlock[PointSet | None], *, inplace: bool = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # MultiBlock[PointSet], which raises
-    def triangulate(self: MultiBlock[PointSet], *, inplace: bool = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    def triangulate(self: MultiBlock[PointSet], *, inplace: bool = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # MultiBlock[PolyData | None]
     def triangulate(self: MultiBlock[PolyData | None], *, inplace: bool = ..., progress_bar: bool = ...) -> MultiBlock[PolyData | None]: ...  # type: ignore[misc]
     @overload  # MultiBlock[PolyData]
@@ -5890,7 +5889,7 @@ class DataObjectFilters:
     @overload  # MultiBlock
     def triangulate(self: MultiBlock[Any], *, inplace: bool = ..., progress_bar: bool = ...) -> MultiBlock: ...  # type: ignore[misc]
     @overload  # PointSet, which raises
-    def triangulate(self: PointSet, *, inplace: bool = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    def triangulate(self: PointSet, *, inplace: bool = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # a structured dataset in place, which raises
     def triangulate(self: _StructuredDataSet, *, inplace: Literal[True], progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # DataSet
@@ -6197,11 +6196,11 @@ class DataObjectFilters:
     @overload  # MultiBlock
     def cell_quality(self: MultiBlock, quality_measure: Literal['all', 'all_valid'] | _CellQualityLiteral | Sequence[_CellQualityLiteral] = ..., *, null_value: float = ..., progress_bar: bool = ...) -> MultiBlock: ...  # type: ignore[misc]
     @overload  # MultiBlock[PointSet | None], which raises
-    def cell_quality(self: MultiBlock[PointSet | None], quality_measure: Literal['all', 'all_valid'] | _CellQualityLiteral | Sequence[_CellQualityLiteral] = ..., *, null_value: float = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    def cell_quality(self: MultiBlock[PointSet | None], quality_measure: Literal['all', 'all_valid'] | _CellQualityLiteral | Sequence[_CellQualityLiteral] = ..., *, null_value: float = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # MultiBlock[PointSet], which raises
-    def cell_quality(self: MultiBlock[PointSet], quality_measure: Literal['all', 'all_valid'] | _CellQualityLiteral | Sequence[_CellQualityLiteral] = ..., *, null_value: float = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    def cell_quality(self: MultiBlock[PointSet], quality_measure: Literal['all', 'all_valid'] | _CellQualityLiteral | Sequence[_CellQualityLiteral] = ..., *, null_value: float = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # PointSet, which raises
-    def cell_quality(self: PointSet, quality_measure: Literal['all', 'all_valid'] | _CellQualityLiteral | Sequence[_CellQualityLiteral] = ..., *, null_value: float = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    def cell_quality(self: PointSet, quality_measure: Literal['all', 'all_valid'] | _CellQualityLiteral | Sequence[_CellQualityLiteral] = ..., *, null_value: float = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # DataSet or MultiBlock
     def cell_quality(self: _DataSetOrMultiBlockType, quality_measure: Literal['all', 'all_valid'] | _CellQualityLiteral | Sequence[_CellQualityLiteral] = ..., *, null_value: float = ..., progress_bar: bool = ...) -> _DataSetOrMultiBlockType: ...  # type: ignore[misc]
     # ruff: enable[E501]

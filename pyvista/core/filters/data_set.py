@@ -13,7 +13,6 @@ from typing import Any
 from typing import Literal
 from typing import NamedTuple
 from typing import Never
-from typing import NoReturn
 from typing import TypeVar
 from typing import cast
 from typing import get_args
@@ -1819,7 +1818,7 @@ class DataSetFilters(DataObjectFilters):
     # fmt: off
     # ruff: disable[E501]
     @overload  # PointSet, which raises
-    def contour(self: PointSet, isosurfaces: int | Sequence[float] = ..., scalars: str | VectorLikeFloat | None = ..., *, compute_normals: bool = ..., compute_gradients: bool = ..., compute_scalars: bool = ..., rng: VectorLikeFloat | None = ..., preference: PointLiteral | CellLiteral = ..., method: Literal['contour', 'marching_cubes', 'flying_edges'] = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    def contour(self: PointSet, isosurfaces: int | Sequence[float] = ..., scalars: str | VectorLikeFloat | None = ..., *, compute_normals: bool = ..., compute_gradients: bool = ..., compute_scalars: bool = ..., rng: VectorLikeFloat | None = ..., preference: PointLiteral | CellLiteral = ..., method: Literal['contour', 'marching_cubes', 'flying_edges'] = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # DataSet
     def contour(self: DataSet, isosurfaces: int | Sequence[float] = ..., scalars: str | VectorLikeFloat | None = ..., *, compute_normals: bool = ..., compute_gradients: bool = ..., compute_scalars: bool = ..., rng: VectorLikeFloat | None = ..., preference: PointLiteral | CellLiteral = ..., method: Literal['contour', 'marching_cubes', 'flying_edges'] = ..., progress_bar: bool = ...) -> PolyData: ...  # type: ignore[misc]
     # ruff: enable[E501]
@@ -3865,7 +3864,7 @@ class DataSetFilters(DataObjectFilters):
     # fmt: off
     # ruff: disable[E501]
     @overload  # PointSet, which raises
-    def streamlines(self: PointSet, vectors: str | None = ..., *, source_center: VectorLikeFloat | None = ..., source_radius: float | None = ..., n_points: int = ..., start_position: VectorLikeFloat | None = ..., return_source: bool = ..., pointa: VectorLikeFloat | None = ..., pointb: VectorLikeFloat | None = ..., progress_bar: bool = ..., **kwargs: Any) -> NoReturn: ...  # type: ignore[misc]
+    def streamlines(self: PointSet, vectors: str | None = ..., *, source_center: VectorLikeFloat | None = ..., source_radius: float | None = ..., n_points: int = ..., start_position: VectorLikeFloat | None = ..., return_source: bool = ..., pointa: VectorLikeFloat | None = ..., pointb: VectorLikeFloat | None = ..., progress_bar: bool = ..., **kwargs: Any) -> Never: ...  # type: ignore[misc]
     @overload  # return_source=False
     def streamlines(self: _DataSetType, vectors: str | None = ..., *, source_center: VectorLikeFloat | None = ..., source_radius: float | None = ..., n_points: int = ..., start_position: VectorLikeFloat | None = ..., return_source: Literal[False] = ..., pointa: VectorLikeFloat | None = ..., pointb: VectorLikeFloat | None = ..., progress_bar: bool = ..., **kwargs) -> PolyData: ...  # type: ignore[misc]
     @overload  # return_source=True
@@ -3996,7 +3995,7 @@ class DataSetFilters(DataObjectFilters):
     # fmt: off
     # ruff: disable[E501]
     @overload  # PointSet, which raises
-    def streamlines_from_source(self: PointSet, source: DataSet | _vtk.vtkDataSet, vectors: str | None = ..., *, integrator_type: Literal[45, 2, 4] = ..., integration_direction: Literal['both', 'backward', 'forward'] = ..., surface_streamlines: bool = ..., initial_step_length: float = ..., step_unit: Literal['cl', 'l'] = ..., min_step_length: float = ..., max_step_length: float = ..., max_steps: int = ..., terminal_speed: float = ..., max_error: float = ..., max_time: float | None = ..., compute_vorticity: bool = ..., rotation_scale: float = ..., interpolator_type: Literal['point', 'cell', 'p', 'c'] = ..., progress_bar: bool = ..., max_length: float | None = ...) -> NoReturn: ...  # type: ignore[misc]
+    def streamlines_from_source(self: PointSet, source: DataSet | _vtk.vtkDataSet, vectors: str | None = ..., *, integrator_type: Literal[45, 2, 4] = ..., integration_direction: Literal['both', 'backward', 'forward'] = ..., surface_streamlines: bool = ..., initial_step_length: float = ..., step_unit: Literal['cl', 'l'] = ..., min_step_length: float = ..., max_step_length: float = ..., max_steps: int = ..., terminal_speed: float = ..., max_error: float = ..., max_time: float | None = ..., compute_vorticity: bool = ..., rotation_scale: float = ..., interpolator_type: Literal['point', 'cell', 'p', 'c'] = ..., progress_bar: bool = ..., max_length: float | None = ...) -> Never: ...  # type: ignore[misc]
     @overload  # DataSet
     def streamlines_from_source(self: DataSet, source: DataSet | _vtk.vtkDataSet, vectors: str | None = ..., *, integrator_type: Literal[45, 2, 4] = ..., integration_direction: Literal['both', 'backward', 'forward'] = ..., surface_streamlines: bool = ..., initial_step_length: float = ..., step_unit: Literal['cl', 'l'] = ..., min_step_length: float = ..., max_step_length: float = ..., max_steps: int = ..., terminal_speed: float = ..., max_error: float = ..., max_time: float | None = ..., compute_vorticity: bool = ..., rotation_scale: float = ..., interpolator_type: Literal['point', 'cell', 'p', 'c'] = ..., progress_bar: bool = ..., max_length: float | None = ...) -> PolyData: ...  # type: ignore[misc]
     # ruff: enable[E501]
@@ -4222,7 +4221,7 @@ class DataSetFilters(DataObjectFilters):
     # fmt: off
     # ruff: disable[E501]
     @overload  # PointSet, which raises
-    def streamlines_evenly_spaced_2D(self: PointSet, vectors: str | None = ..., *, start_position: VectorLikeFloat | None = ..., integrator_type: Literal[2, 4] = ..., step_length: float = ..., step_unit: Literal['cl', 'l'] = ..., max_steps: int = ..., terminal_speed: float = ..., interpolator_type: Literal['point', 'cell', 'p', 'c'] = ..., separating_distance: float = ..., separating_distance_ratio: float = ..., closed_loop_maximum_distance: float = ..., loop_angle: float = ..., minimum_number_of_loop_points: int = ..., compute_vorticity: bool = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    def streamlines_evenly_spaced_2D(self: PointSet, vectors: str | None = ..., *, start_position: VectorLikeFloat | None = ..., integrator_type: Literal[2, 4] = ..., step_length: float = ..., step_unit: Literal['cl', 'l'] = ..., max_steps: int = ..., terminal_speed: float = ..., interpolator_type: Literal['point', 'cell', 'p', 'c'] = ..., separating_distance: float = ..., separating_distance_ratio: float = ..., closed_loop_maximum_distance: float = ..., loop_angle: float = ..., minimum_number_of_loop_points: int = ..., compute_vorticity: bool = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # DataSet
     def streamlines_evenly_spaced_2D(self: DataSet, vectors: str | None = ..., *, start_position: VectorLikeFloat | None = ..., integrator_type: Literal[2, 4] = ..., step_length: float = ..., step_unit: Literal['cl', 'l'] = ..., max_steps: int = ..., terminal_speed: float = ..., interpolator_type: Literal['point', 'cell', 'p', 'c'] = ..., separating_distance: float = ..., separating_distance_ratio: float = ..., closed_loop_maximum_distance: float = ..., loop_angle: float = ..., minimum_number_of_loop_points: int = ..., compute_vorticity: bool = ..., progress_bar: bool = ...) -> PolyData: ...  # type: ignore[misc]
     # ruff: enable[E501]
@@ -4436,7 +4435,7 @@ class DataSetFilters(DataObjectFilters):
     # fmt: off
     # ruff: disable[E501]
     @overload  # PointSet, which raises
-    def decimate_boundary(self: PointSet, target_reduction: float = ..., *, progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    def decimate_boundary(self: PointSet, target_reduction: float = ..., *, progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # DataSet
     def decimate_boundary(self: DataSet, target_reduction: float = ..., *, progress_bar: bool = ...) -> PolyData: ...  # type: ignore[misc]
     # ruff: enable[E501]
@@ -5169,7 +5168,7 @@ class DataSetFilters(DataObjectFilters):
     # fmt: off
     # ruff: disable[E501]
     @overload  # PointSet, which raises
-    def extract_cells(self: PointSet, ind: int | VectorLikeInt | VectorLikeBool, *, invert: bool = ..., pass_cell_ids: bool = ..., pass_point_ids: bool = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    def extract_cells(self: PointSet, ind: int | VectorLikeInt | VectorLikeBool, *, invert: bool = ..., pass_cell_ids: bool = ..., pass_point_ids: bool = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # DataSet
     def extract_cells(self: DataSet, ind: int | VectorLikeInt | VectorLikeBool, *, invert: bool = ..., pass_cell_ids: bool = ..., pass_point_ids: bool = ..., progress_bar: bool = ...) -> UnstructuredGrid: ...  # type: ignore[misc]
     # ruff: enable[E501]
@@ -5410,7 +5409,7 @@ class DataSetFilters(DataObjectFilters):
     # fmt: off
     # ruff: disable[E501]
     @overload  # PointSet, which raises
-    def remove_cells(self: PointSet, ind: int | VectorLikeInt | VectorLikeBool, *, inplace: bool = ..., invert: bool = ..., pass_point_ids: bool = ..., pass_cell_ids: bool = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    def remove_cells(self: PointSet, ind: int | VectorLikeInt | VectorLikeBool, *, inplace: bool = ..., invert: bool = ..., pass_point_ids: bool = ..., pass_cell_ids: bool = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # PolyData
     def remove_cells(self: PolyData, ind: int | VectorLikeInt | VectorLikeBool, *, inplace: bool = ..., invert: bool = ..., pass_point_ids: bool = ..., pass_cell_ids: bool = ..., progress_bar: bool = ...) -> PolyData: ...  # type: ignore[misc, overload-overlap]
     @overload  # a structured dataset in place, which raises
@@ -6516,7 +6515,7 @@ class DataSetFilters(DataObjectFilters):
     # fmt: off
     # ruff: disable[E501]
     @overload  # PointSet, which raises
-    def surface_indices(self: PointSet, *, progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    def surface_indices(self: PointSet, *, progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # DataSet
     def surface_indices(self: DataSet, *, progress_bar: bool = ...) -> NDArray[np.signedinteger]: ...  # type: ignore[misc]
     # ruff: enable[E501]
@@ -6562,7 +6561,7 @@ class DataSetFilters(DataObjectFilters):
     # fmt: off
     # ruff: disable[E501]
     @overload  # PointSet, which raises
-    def extract_feature_edges(self: PointSet, feature_angle: float = ..., *, boundary_edges: bool = ..., non_manifold_edges: bool = ..., feature_edges: bool = ..., manifold_edges: bool = ..., clear_data: bool = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    def extract_feature_edges(self: PointSet, feature_angle: float = ..., *, boundary_edges: bool = ..., non_manifold_edges: bool = ..., feature_edges: bool = ..., manifold_edges: bool = ..., clear_data: bool = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # DataSet
     def extract_feature_edges(self: DataSet, feature_angle: float = ..., *, boundary_edges: bool = ..., non_manifold_edges: bool = ..., feature_edges: bool = ..., manifold_edges: bool = ..., clear_data: bool = ..., progress_bar: bool = ...) -> PolyData: ...  # type: ignore[misc]
     # ruff: enable[E501]
@@ -6946,7 +6945,7 @@ class DataSetFilters(DataObjectFilters):
 
     # fmt: off
     @overload  # PointSet, which raises
-    def compute_boundary_mesh_quality(self: PointSet, *, progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    def compute_boundary_mesh_quality(self: PointSet, *, progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # DataSet
     def compute_boundary_mesh_quality(self: DataSet, *, progress_bar: bool = ...) -> PolyData: ...  # type: ignore[misc]
     # fmt: on
@@ -7135,7 +7134,7 @@ class DataSetFilters(DataObjectFilters):
     # fmt: off
     # ruff: disable[E501]
     @overload  # PointSet, which raises
-    def shrink(self: PointSet, shrink_factor: float = ..., *, progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    def shrink(self: PointSet, shrink_factor: float = ..., *, progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # PolyData
     def shrink(self: PolyData, shrink_factor: float = ..., *, progress_bar: bool = ...) -> PolyData: ...  # type: ignore[misc, overload-overlap]
     @overload  # DataSet
@@ -7203,7 +7202,7 @@ class DataSetFilters(DataObjectFilters):
     # fmt: off
     # ruff: disable[E501]
     @overload  # PointSet, which raises
-    def tessellate(self: PointSet, *, max_n_subdivide: int = ..., merge_points: bool = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    def tessellate(self: PointSet, *, max_n_subdivide: int = ..., merge_points: bool = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # DataSet
     def tessellate(self: DataSet, *, max_n_subdivide: int = ..., merge_points: bool = ..., progress_bar: bool = ...) -> UnstructuredGrid: ...  # type: ignore[misc]
     # ruff: enable[E501]
@@ -7958,7 +7957,7 @@ class DataSetFilters(DataObjectFilters):
 
     # fmt: off
     @overload  # PointSet, which raises
-    def separate_cells(self: PointSet) -> NoReturn: ...  # type: ignore[misc]
+    def separate_cells(self: PointSet) -> Never: ...  # type: ignore[misc]
     @overload  # PolyData
     def separate_cells(self: PolyData) -> PolyData: ...  # type: ignore[misc, overload-overlap]
     @overload  # DataSet
@@ -8000,7 +7999,7 @@ class DataSetFilters(DataObjectFilters):
     # fmt: off
     # ruff: disable[E501]
     @overload  # PointSet, which raises
-    def extract_cells_by_type(self: PointSet, cell_types: int | VectorLikeInt, *, progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    def extract_cells_by_type(self: PointSet, cell_types: int | VectorLikeInt, *, progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # DataSet
     def extract_cells_by_type(self: _DataSetType, cell_types: int | VectorLikeInt, *, progress_bar: bool = ...) -> _DataSetType: ...  # type: ignore[misc]
     # ruff: enable[E501]
@@ -8821,7 +8820,7 @@ class DataSetFilters(DataObjectFilters):
     # fmt: off
     # ruff: disable[E501]
     @overload  # PointSet, which raises
-    def voxelize_binary_mask(self: PointSet, *, background_value: int | float = ..., foreground_value: int | float = ..., reference_volume: ImageData | None = ..., dimensions: VectorLikeInt | None = ..., spacing: float | VectorLikeFloat | None = ..., target_n_points: int | None = ..., max_n_points: int | None = ..., rounding_func: Callable[[VectorLikeFloat], VectorLikeInt] | None = ..., cell_length_percentile: float | None = ..., cell_length_sample_size: int | None = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]  # noqa: PYI041
+    def voxelize_binary_mask(self: PointSet, *, background_value: int | float = ..., foreground_value: int | float = ..., reference_volume: ImageData | None = ..., dimensions: VectorLikeInt | None = ..., spacing: float | VectorLikeFloat | None = ..., target_n_points: int | None = ..., max_n_points: int | None = ..., rounding_func: Callable[[VectorLikeFloat], VectorLikeInt] | None = ..., cell_length_percentile: float | None = ..., cell_length_sample_size: int | None = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]  # noqa: PYI041
     @overload  # DataSet
     def voxelize_binary_mask(self: DataSet, *, background_value: int | float = ..., foreground_value: int | float = ..., reference_volume: ImageData | None = ..., dimensions: VectorLikeInt | None = ..., spacing: float | VectorLikeFloat | None = ..., target_n_points: int | None = ..., max_n_points: int | None = ..., rounding_func: Callable[[VectorLikeFloat], VectorLikeInt] | None = ..., cell_length_percentile: float | None = ..., cell_length_sample_size: int | None = ..., progress_bar: bool = ...) -> ImageData: ...  # type: ignore[misc]  # noqa: PYI041
     # ruff: enable[E501]
@@ -9289,7 +9288,7 @@ class DataSetFilters(DataObjectFilters):
     # fmt: off
     # ruff: disable[E501]
     @overload  # PointSet, which raises
-    def voxelize_rectilinear(self: PointSet, *, background_value: int | float = ..., foreground_value: int | float = ..., reference_volume: ImageData | None = ..., dimensions: VectorLikeInt | None = ..., spacing: float | VectorLikeFloat | None = ..., target_n_points: int | None = ..., max_n_points: int | None = ..., rounding_func: Callable[[VectorLikeFloat], VectorLikeInt] | None = ..., cell_length_percentile: float | None = ..., cell_length_sample_size: int | None = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]  # noqa: PYI041
+    def voxelize_rectilinear(self: PointSet, *, background_value: int | float = ..., foreground_value: int | float = ..., reference_volume: ImageData | None = ..., dimensions: VectorLikeInt | None = ..., spacing: float | VectorLikeFloat | None = ..., target_n_points: int | None = ..., max_n_points: int | None = ..., rounding_func: Callable[[VectorLikeFloat], VectorLikeInt] | None = ..., cell_length_percentile: float | None = ..., cell_length_sample_size: int | None = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]  # noqa: PYI041
     @overload  # DataSet
     def voxelize_rectilinear(self: DataSet, *, background_value: int | float = ..., foreground_value: int | float = ..., reference_volume: ImageData | None = ..., dimensions: VectorLikeInt | None = ..., spacing: float | VectorLikeFloat | None = ..., target_n_points: int | None = ..., max_n_points: int | None = ..., rounding_func: Callable[[VectorLikeFloat], VectorLikeInt] | None = ..., cell_length_percentile: float | None = ..., cell_length_sample_size: int | None = ..., progress_bar: bool = ...) -> RectilinearGrid: ...  # type: ignore[misc]  # noqa: PYI041
     # ruff: enable[E501]
@@ -9528,7 +9527,7 @@ class DataSetFilters(DataObjectFilters):
     # fmt: off
     # ruff: disable[E501]
     @overload  # PointSet, which raises
-    def voxelize(self: PointSet, *, reference_volume: ImageData | None = ..., dimensions: VectorLikeInt | None = ..., spacing: float | VectorLikeFloat | None = ..., rounding_func: Callable[[VectorLikeFloat], VectorLikeInt] | None = ..., cell_length_percentile: float | None = ..., cell_length_sample_size: int | None = ..., progress_bar: bool = ...) -> NoReturn: ...  # type: ignore[misc]
+    def voxelize(self: PointSet, *, reference_volume: ImageData | None = ..., dimensions: VectorLikeInt | None = ..., spacing: float | VectorLikeFloat | None = ..., rounding_func: Callable[[VectorLikeFloat], VectorLikeInt] | None = ..., cell_length_percentile: float | None = ..., cell_length_sample_size: int | None = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # DataSet
     def voxelize(self: DataSet, *, reference_volume: ImageData | None = ..., dimensions: VectorLikeInt | None = ..., spacing: float | VectorLikeFloat | None = ..., rounding_func: Callable[[VectorLikeFloat], VectorLikeInt] | None = ..., cell_length_percentile: float | None = ..., cell_length_sample_size: int | None = ..., progress_bar: bool = ...) -> UnstructuredGrid: ...  # type: ignore[misc]
     # ruff: enable[E501]

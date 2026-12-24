@@ -9,7 +9,7 @@ import subprocess
 import sys
 from typing import TYPE_CHECKING
 from typing import Literal
-from typing import NoReturn
+from typing import Never
 from typing import overload
 
 import numpy as np
@@ -866,7 +866,7 @@ def parse_font_family(font_family: str) -> int:
     return FONTS[font_family].value
 
 
-def check_math_text_support() -> NoReturn:
+def check_math_text_support() -> Never:
     """Raise a DeprecationError as this has been moved."""
     # Deprecated on v0.47.0, estimated removal on v0.50.0
     msg = (
@@ -876,7 +876,7 @@ def check_math_text_support() -> NoReturn:
     raise DeprecationError(msg)
 
 
-def check_matplotlib_vtk_compatibility() -> NoReturn:
+def check_matplotlib_vtk_compatibility() -> Never:
     """Raise a DeprecationError as this has been moved."""
     # Deprecated on v0.47.0, estimated removal on v0.50.0
     msg = (
