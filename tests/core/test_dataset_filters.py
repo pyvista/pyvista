@@ -607,6 +607,44 @@ def test_threshold_multicomponent():
         mesh.threshold(value=0.5, scalars='data', component_mode='component', component=0.5)
 
 
+@pytest.fixture
+def same_name_point_and_cell_scalars():
+    """Return a grid with point and cell arrays of one name that differ in range and NaN cells."""
+    grid = pv.ImageData(dimensions=(4, 4, 4))
+    point_values = np.arange(grid.n_points, dtype=float) + 1000
+    point_values[[0, -1]] = np.nan
+    cell_values = np.arange(grid.n_cells, dtype=float)
+    cell_values[-1] = np.nan
+    grid.point_data['data'] = np.column_stack((point_values, point_values + 0.5))
+    grid.cell_data['data'] = np.column_stack((cell_values, cell_values + 0.5))
+    grid.cell_data['ids'] = np.arange(grid.n_cells)
+    return grid
+
+
+@pytest.mark.parametrize(('preference', 'expected_ids'), [('point', (1, 26)), ('cell', (0, 26))])
+@pytest.mark.parametrize('component_mode', ['component', 'all', 'any'])
+@pytest.mark.parametrize('filter_', ['threshold', 'remove_nan_cells'])
+def test_threshold_no_value_uses_preferred_array(
+    same_name_point_and_cell_scalars, filter_, component_mode, preference, expected_ids
+):
+    grid = same_name_point_and_cell_scalars
+    kwargs = dict(scalars='data', preference=preference, component_mode=component_mode)
+    if filter_ == 'threshold':
+        kwargs['all_scalars'] = True
+
+    output = getattr(grid, filter_)(**kwargs)
+    assert np.array_equal(output.cell_data['ids'], np.arange(*expected_ids))
+
+
+@pytest.mark.parametrize(('preference', 'expected_ids'), [('point', [0, 26]), ('cell', [26])])
+def test_threshold_no_value_invert_uses_preferred_array(
+    same_name_point_and_cell_scalars, preference, expected_ids
+):
+    grid = same_name_point_and_cell_scalars
+    output = grid.threshold(scalars='data', preference=preference, all_scalars=True, invert=True)
+    assert np.array_equal(output.cell_data['ids'], expected_ids)
+
+
 def test_remove_nan_cells_point_data():
     grid = pv.ImageData(dimensions=(7, 7, 7))
     values = np.arange(grid.n_points, dtype=float)
