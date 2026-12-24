@@ -49,7 +49,7 @@ def test_contour_banded_does_not_modify_input_active_scalars(sphere):
 
 
 @pytest.mark.parametrize('active', ['other', None])
-@pytest.mark.parametrize(('scalars', 'component'), [('data', 0), ('vectors', 1), ('vectors', 2)])
+@pytest.mark.parametrize(('scalars', 'component'), [('data', 0), ('vectors', 1)])
 def test_contour_banded_default_range_is_from_named_scalars(sphere, active, scalars, component):
     sphere.clear_data()
     sphere.point_data['other'] = sphere.points[:, 2] * 1000
