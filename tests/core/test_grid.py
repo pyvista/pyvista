@@ -3612,3 +3612,132 @@ def test_imagedata_getitem_raises(uniform):
     )
     with pytest.raises(IndexError, match=re.escape(match)):
         uniform.slice_index(uniform.dimensions[0] + uniform.offset[0], 0, 0, index_mode='extent')
+
+
+@pytest.mark.parametrize('grid_type', [pv.ImageData, pv.RectilinearGrid])
+@pytest.mark.parametrize(
+    ('dimensions', 'cell_type'),
+    [
+        ((2, 3, 4), pv.CellType.HEXAHEDRON),
+        ((2, 3, 1), pv.CellType.QUAD),
+        ((1, 3, 4), pv.CellType.QUAD),
+    ],
+)
+def test_convert_axis_aligned_cells(grid_type, dimensions, cell_type):
+    grid = pv.ImageData(dimensions=dimensions, spacing=(1, 2, 3))
+    if grid_type is pv.RectilinearGrid:
+        grid = grid.cast_to_rectilinear_grid()
+    grid.cell_data['ids'] = np.arange(grid.n_cells)
+    converted = grid.convert_axis_aligned_cells()
+    assert converted.distinct_cell_types == {cell_type}
+    converted.validate_mesh(action='error')
+    assert np.array_equal(converted.points, grid.points)
+    assert np.array_equal(converted.cell_data['ids'], grid.cell_data['ids'])
+    assert np.allclose(converted.cell_centers().points, grid.cell_centers().points)
+    cell_size = np.prod([step for step, n in zip((1, 2, 3), dimensions, strict=True) if n > 1])
+    size = 'Volume' if cell_type is pv.CellType.HEXAHEDRON else 'Area'
+    assert np.allclose(converted.compute_cell_sizes()[size], cell_size)
+
+
+@pytest.mark.parametrize('dimensions', [(2, 3, 4), (2, 3, 1)])
+@pytest.mark.parametrize('mirror', [1, -1])
+def test_convert_axis_aligned_cells_off_axis_image(dimensions, mirror):
+    image = pv.ImageData(dimensions=dimensions, spacing=(1, 2, 3))
+    size = 'volume' if image.dimensionality == 3 else 'area'
+    expected = getattr(image, size)
+    image.direction_matrix = pv.Transform().rotate_z(30).matrix[:3, :3] @ np.diag([1, mirror, 1])
+    converted = image.convert_axis_aligned_cells()
+    converted.validate_mesh(action='error')
+    assert np.isclose(getattr(converted, size), expected)
+    assert np.allclose(converted.points, image.points)
+    assert np.allclose(converted.cell_centers().points, image.cell_centers().points)
+
+
+@pytest.mark.parametrize('grid_type', [pv.ImageData, pv.RectilinearGrid])
+@pytest.mark.parametrize('dimensions', [(2, 3, 4), (2, 3, 1)])
+def test_convert_axis_aligned_cells_keeps_order_of_mirrored_grid(grid_type, dimensions):
+    if grid_type is pv.ImageData:
+        grid = pv.ImageData(dimensions=dimensions, spacing=(1, 2, 3))
+        grid.direction_matrix = np.diag([-1, 1, 1])
+    else:
+        grid = pv.RectilinearGrid(*[np.arange(n, dtype=float) for n in dimensions])
+        grid.x = grid.x[::-1]
+    grid.point_data['point_ids'] = np.arange(grid.n_points)
+    grid.cell_data['cell_ids'] = np.arange(grid.n_cells)
+
+    converted = grid.convert_axis_aligned_cells()
+
+    converted.validate_mesh(action='error')
+    assert np.allclose(converted.points, grid.points)
+    assert np.array_equal(converted['point_ids'], grid['point_ids'])
+    assert np.array_equal(converted['cell_ids'], grid['cell_ids'])
+    assert np.allclose(converted.cell_centers().points, grid.cell_centers().points)
+
+
+@pytest.mark.parametrize('reverse', list(itertools.product([False, True], repeat=3)))
+def test_convert_axis_aligned_cells_rectilinear_with_flat_first_cell(reverse):
+    coords = [np.array([0.0, 0.0, 1.0, 2.0])[::-1] if flip else np.arange(3.0) for flip in reverse]
+    grid = pv.RectilinearGrid(*coords)
+    converted = grid.convert_axis_aligned_cells()
+    assert np.array_equal(converted.points, grid.points)
+    assert converted.compute_cell_sizes()['Volume'].min() >= 0
+    assert np.isclose(converted.volume, 8.0)
+
+
+@pytest.mark.parametrize('dtype', [np.float32, np.float64])
+@pytest.mark.parametrize('reverse', [True, False])
+@pytest.mark.parametrize('n_z', [1, 3])
+def test_convert_axis_aligned_cells_rectilinear_keeps_point_precision(dtype, reverse, n_z):
+    x = np.arange(3, dtype=dtype)
+    grid = pv.RectilinearGrid(x[::-1] if reverse else x, x, x[:n_z])
+    converted = grid.convert_axis_aligned_cells()
+    assert converted.points.dtype == dtype
+    assert np.array_equal(converted.points, grid.points)
+
+
+_FLAT_DIRECTIONS = {
+    'plain': np.eye(3),
+    'mirrored_in_plane': np.diag([-1.0, 1.0, 1.0]),
+    'mirrored_through_plane': np.diag([1.0, 1.0, -1.0]),
+    'turned_over': np.diag([1.0, -1.0, -1.0]),
+    'quarter_turn': pv.Transform().rotate_z(90).matrix[:3, :3],
+    'off_axis': pv.Transform().rotate_vector((1, 2, 3), 40).matrix[:3, :3],
+    'mirrored_off_axis': pv.Transform().rotate_vector((1, 2, 3), 40).matrix[:3, :3]
+    @ np.diag([1.0, -1.0, 1.0]),
+}
+
+
+def _first_cell_normal(mesh):
+    """Return the normal of the first cell of a flat mesh."""
+    surface = mesh.extract_surface(algorithm=None)
+    return surface.compute_normals(point_normals=False, auto_orient_normals=False)['Normals'][0]
+
+
+@pytest.mark.parametrize('direction', list(_FLAT_DIRECTIONS))
+@pytest.mark.parametrize('dimensions', [(3, 4, 1), (3, 1, 4), (1, 3, 4)])
+def test_convert_axis_aligned_cells_flat_image_faces_its_third_axis(dimensions, direction):
+    image = pv.ImageData(dimensions=dimensions)
+    plain_normal = _first_cell_normal(image.convert_axis_aligned_cells())
+    image.direction_matrix = _FLAT_DIRECTIONS[direction]
+
+    quads = image.convert_axis_aligned_cells()
+    assert quads.distinct_cell_types == {pv.CellType.QUAD}
+    assert np.array_equal(quads.points, image.points)
+    expected = image.direction_matrix @ plain_normal
+    assert np.allclose(_first_cell_normal(quads), expected, atol=1e-6)
+
+
+@pytest.mark.parametrize('reverse', list(itertools.product([False, True], repeat=2)))
+def test_convert_axis_aligned_cells_flat_rectilinear_faces_its_third_axis(reverse):
+    x, y = (np.arange(4.0)[::-1] if flip else np.arange(4.0) for flip in reverse)
+    grid = pv.RectilinearGrid(x, y, [0.0])
+    quads = grid.convert_axis_aligned_cells()
+    assert np.array_equal(quads.points, grid.points)
+    assert np.allclose(_first_cell_normal(quads), (0.0, 0.0, 1.0))
+
+
+@pytest.mark.parametrize('grid_type', [pv.ImageData, pv.RectilinearGrid])
+def test_convert_axis_aligned_cells_inplace_raises(grid_type):
+    match = f'Cannot use inplace=True for {grid_type.__name__} input.'
+    with pytest.raises(TypeError, match=match):
+        grid_type().convert_axis_aligned_cells(inplace=True)

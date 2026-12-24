@@ -1847,15 +1847,15 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
             Casting preserves the cell types of the input. This means that any
             :class:`~pyvista.CellType.PIXEL` and :class:`~pyvista.CellType.VOXEL` cells from
             :class:`~pyvista.ImageData` or :class:`~pyvista.RectilinearGrid` are preserved.
-            Use ``to_quads`` or ``to_hexahedra`` instead to convert the cell
-            type for these cases.
+            Use :meth:`~pyvista.UnstructuredGridFilters.convert_axis_aligned_cells`
+            to convert the cell type for these cases.
 
         .. versionchanged:: 0.50
             Casting an :class:`~pyvista.ImageData` whose direction matrix is off the axes
             emits an :class:`~pyvista.InvalidMeshWarning`. Downstream computations assume
             these cells are axis-aligned and return incorrect results for them, e.g. a wrong
-            :attr:`~pyvista.DataSet.volume`. Use ``to_quads`` (2D) or ``to_hexahedra`` (3D)
-            instead.
+            :attr:`~pyvista.DataSet.volume`. Use
+            :meth:`~pyvista.UnstructuredGridFilters.convert_axis_aligned_cells` instead.
 
         Returns
         -------
@@ -1891,6 +1891,13 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
         <class 'pyvista.core.pointset.UnstructuredGrid'>
 
         """
+        grid = self._cast_to_unstructured_grid()
+        if isinstance(self, pv.ImageData):
+            _warn_off_axis_cells(grid, self.index_to_physical_matrix)
+        return grid
+
+    def _cast_to_unstructured_grid(self: Self) -> UnstructuredGrid:
+        """Cast to an unstructured grid without warning about voxels or pixels off the axes."""
         alg = _vtk.vtkAppendFilter()
         alg.AddInputData(self)
         # vtkAppendFilter falls back to single precision for datasets without
@@ -1911,7 +1918,6 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
         grid = _get_output(alg, output_type=pv.UnstructuredGrid)
         if isinstance(self, pv.ImageData):
             # Voxels and pixels are only valid along the axes, with their corners along x first
-            _warn_off_axis_cells(grid, self.index_to_physical_matrix)
             _align_voxels_and_pixels(grid, self.index_to_physical_matrix)
         return grid
 

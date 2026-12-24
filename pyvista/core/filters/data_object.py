@@ -2175,6 +2175,8 @@ class DataObjectFilters:
             cells off the axes emits an :class:`~pyvista.InvalidMeshWarning`.
             Downstream computations assume these cells are axis-aligned and return
             incorrect results for them, e.g. a wrong :attr:`~pyvista.DataSet.volume`.
+            Convert them to hexahedra and quads with
+            :meth:`~pyvista.UnstructuredGridFilters.convert_axis_aligned_cells`.
 
         .. versionchanged:: 0.48.0
             The parameter ``inplace`` must be specified whereas it previously
