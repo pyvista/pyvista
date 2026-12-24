@@ -123,6 +123,7 @@ if TYPE_CHECKING:
     from pyvista import ext as ext
     from pyvista import trame as trame
     from pyvista import typing as typing
+    from pyvista import utilities as utilities
     from pyvista.plotting import *
 
 
@@ -205,6 +206,7 @@ def __getattr__(name: str) -> Any:
         'examples',
         'ext',
         'trame',
+        'utilities',
     }
     if name in allow:
         return _cache_attr_and_return(importlib.import_module(f'pyvista.{name}'))

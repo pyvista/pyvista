@@ -24,9 +24,9 @@ import pyvista as pv
 from pyvista import _vtk
 from pyvista import examples
 from pyvista.core.celltype import CellType
-from pyvista.core.errors import DeprecationError
 from pyvista.core.errors import MissingDataError
 from pyvista.core.errors import NotAllTrianglesError
+from pyvista.core.errors import PyVistaDeprecationWarning
 from pyvista.core.filters import _get_output
 from pyvista.core.filters.data_set import _CONNECTIVITY_SCALARS
 from pyvista.core.filters.data_set import _rebuild_point_region_ids
@@ -4496,10 +4496,71 @@ def test_median_smooth_outlier():
     )
 
 
-def test_image_dilate_erode_raises():
+def test_image_dilate_erode_output_type():
+    point_data = np.zeros((10, 10, 10))
+    point_data[4, 4, 4] = 1
     volume = pv.ImageData(dimensions=(10, 10, 10))
-    with pytest.raises(DeprecationError, match='image_dilate_erode is deprecated'):
-        volume.image_dilate_erode()
+    volume.point_data['point_data'] = point_data.flatten(order='F')
+    with pytest.warns(PyVistaDeprecationWarning, match='image_dilate_erode is deprecated'):
+        volume_dilate_erode = volume.image_dilate_erode()
+    assert isinstance(volume_dilate_erode, pv.ImageData)
+    with pytest.warns(PyVistaDeprecationWarning, match='image_dilate_erode is deprecated'):
+        volume_dilate_erode = volume.image_dilate_erode(scalars='point_data')
+    assert isinstance(volume_dilate_erode, pv.ImageData)
+
+
+def test_image_dilate_erode_dilation():
+    point_data = np.zeros((10, 10, 10))
+    point_data[4, 4, 4] = 1
+    point_data_dilated = point_data.copy()
+    point_data_dilated[3:6, 3:6, 4] = 1  # "activate" all voxels within diameter 3 around (4,4,4)
+    point_data_dilated[3:6, 4, 3:6] = 1
+    point_data_dilated[4, 3:6, 3:6] = 1
+    volume = pv.ImageData(dimensions=(10, 10, 10))
+    volume.point_data['point_data'] = point_data.flatten(order='F')
+    with pytest.warns(PyVistaDeprecationWarning, match='image_dilate_erode is deprecated'):
+        volume_dilated = volume.image_dilate_erode()  # default is binary dilation
+    assert np.array_equal(
+        volume_dilated.point_data['point_data'],
+        point_data_dilated.flatten(order='F'),
+    )
+
+
+def test_image_dilate_erode_erosion():
+    point_data = np.zeros((10, 10, 10))
+    point_data[4, 4, 4] = 1
+    point_data_eroded = np.zeros((10, 10, 10))
+    volume = pv.ImageData(dimensions=(10, 10, 10))
+    volume.point_data['point_data'] = point_data.flatten(order='F')
+    with pytest.warns(PyVistaDeprecationWarning, match='image_dilate_erode is deprecated'):
+        volume_eroded = volume.image_dilate_erode(0, 1)  # binary erosion
+    assert np.array_equal(
+        volume_eroded.point_data['point_data'],
+        point_data_eroded.flatten(order='F'),
+    )
+
+
+def test_image_dilate_erode_cell_data_specified():
+    point_data = np.zeros((10, 10, 10))
+    cell_data = np.zeros((9, 9, 9))
+    volume = pv.ImageData(dimensions=(10, 10, 10))
+    volume.point_data['point_data'] = point_data.flatten(order='F')
+    volume.cell_data['cell_data'] = cell_data.flatten(order='F')
+    with pytest.warns(PyVistaDeprecationWarning, match='image_dilate_erode is deprecated'):
+        with pytest.raises(ValueError):  # noqa: PT011
+            volume.image_dilate_erode(scalars='cell_data')
+
+
+def test_image_dilate_erode_cell_data_active():
+    point_data = np.zeros((10, 10, 10))
+    cell_data = np.zeros((9, 9, 9))
+    volume = pv.ImageData(dimensions=(10, 10, 10))
+    volume.point_data['point_data'] = point_data.flatten(order='F')
+    volume.cell_data['cell_data'] = cell_data.flatten(order='F')
+    volume.set_active_scalars('cell_data')
+    with pytest.warns(PyVistaDeprecationWarning, match='image_dilate_erode is deprecated'):
+        with pytest.raises(ValueError):  # noqa: PT011
+            volume.image_dilate_erode()
 
 
 def test_image_threshold_output_type(uniform):

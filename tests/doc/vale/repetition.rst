@@ -11,7 +11,7 @@ The rule's ``tokens`` pattern decides all of it; see
 ``doc/styles/PyVista/Repetition.yml``.
 
 A dotted identifier is one token, so a module path may repeat a segment:
-pyvista.examples.examples is a real module and reader.reader.read() is a real
+pyvista.plotting.plotting is a real module and reader.reader.read() is a real
 call.
 
 Punctuation stays attached to the token before it, so an enumeration may repeat
