@@ -1107,14 +1107,7 @@ def _two_clip_reference(mesh, normal, origin, thickness):
     ],
 )
 def test_clip_slab_matches_two_clip_workaround(normal, thickness):
-    """``clip_slab`` must match the historical two-clip chain geometrically.
-
-    Only geometric equivalence (same region, same volume, same bounds) is
-    asserted — not topological equivalence. The single-pass
-    ``vtkImplicitBoolean`` clipper and the two-pass chain produce different
-    cell decompositions on some VTK versions (notably 9.2), but both are valid
-    discretizations of the same slab region.
-    """
+    """``clip_slab`` must match clipping by its two planes in turn."""
     mesh = pv.ImageData(dimensions=(21, 21, 21), spacing=(0.1, 0.1, 0.1), origin=(-1, -1, -1))
     origin = (0.0, 0.0, 0.0)
     new = mesh.clip_slab(thickness=thickness, normal=normal, origin=origin)
@@ -1134,6 +1127,34 @@ def test_clip_slab_matches_two_clip_workaround_polydata():
     assert old.n_cells > 0
     assert np.allclose(new.bounds, old.bounds, atol=1e-6)
     assert new.area == pytest.approx(old.area, rel=1e-6)
+
+
+@pytest.mark.parametrize('invert', [True, False])
+@pytest.mark.parametrize(
+    ('normal', 'slab_volume'),
+    [('x', 0.8), ((1.0, 1.0, 0.0), 2 * (2 * np.sqrt(2) * 0.2 - 0.2**2 / 2))],
+)
+def test_clip_slab_thinner_than_cells(normal, slab_volume, invert):
+    mesh = pv.ImageData(dimensions=(3, 3, 3))
+    origin = (0.5, 1.0, 1.0) if normal == 'x' else mesh.center
+
+    clipped = mesh.clip_slab(0.2, normal, origin=origin, invert=invert)
+    expected = mesh.volume - slab_volume if invert else slab_volume
+    assert np.isclose(clipped.volume, expected)
+
+
+@pytest.mark.parametrize('invert', [True, False])
+def test_clip_slab_thinner_than_cells_polydata(invert):
+    mesh = pv.Cube()
+    clipped = mesh.clip_slab(0.3, invert=invert)
+    assert isinstance(clipped, pv.PolyData)
+    assert np.isclose(clipped.area, 4.8 if invert else 1.2)
+
+
+def test_clip_slab_thinner_than_cells_crinkle():
+    mesh = pv.ImageData(dimensions=(3, 3, 3))
+    clipped = mesh.clip_slab(0.2, 'x', origin=(0.5, 1.0, 1.0), crinkle=True)
+    assert np.array_equal(clipped['cell_ids'], [0, 2, 4, 6])
 
 
 def _image_for_slicing():

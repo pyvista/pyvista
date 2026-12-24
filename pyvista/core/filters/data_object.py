@@ -4023,32 +4023,40 @@ class DataObjectFilters:
         unit_normal = normal_ / np.linalg.norm(normal_)
         half = thickness / 2.0
 
-        upper = _vtk.vtkPlane()
-        upper.SetOrigin(*(origin_ + unit_normal * half))
-        upper.SetNormal(*unit_normal)
+        # Clip block by block so each block takes the path for its own type
+        if isinstance(self, pv.MultiBlock):
+            return self.generic_filter(
+                'clip_slab',
+                thickness,
+                unit_normal,
+                origin=origin_,
+                invert=invert,
+                progress_bar=progress_bar,
+                crinkle=crinkle,
+            )
 
-        lower = _vtk.vtkPlane()
-        lower.SetOrigin(*(origin_ - unit_normal * half))
-        lower.SetNormal(*(-unit_normal))
+        source = self
+        if crinkle:
+            source, active_scalars_info = _Crinkler._add_cell_ids(self)
 
-        slab = _vtk.vtkImplicitBoolean()
-        # vtkImplicitBoolean follows "f < 0 inside" convention and Intersection
-        # takes max(f_a, f_b). max(f_upper, f_lower) is <= 0 only inside the
-        # slab and > 0 anywhere outside it, so clipping with InsideOut=True
-        # (i.e. invert=True to _clip_with_function) keeps the slab interior.
-        slab.SetOperationTypeToIntersection()
-        slab.AddFunction(upper)
-        slab.AddFunction(lower)
-
-        result = self._clip_with_function(
-            slab,
-            invert=not invert,
+        # Clip by one plane after the other so a cell that spans the whole slab is kept
+        inside, above = source.clip(
+            unit_normal,
+            origin=origin_ + unit_normal * half,
+            return_clipped=True,
             progress_bar=progress_bar,
-            crinkle=crinkle,
         )
+        inside, below = inside.clip(
+            -unit_normal,
+            origin=origin_ - unit_normal * half,
+            return_clipped=True,
+            progress_bar=progress_bar,
+        )
+        clipped = pv.merge([above, below], merge_points=False) if invert else inside
 
-        clipped = _clip_output(result, self)
-        return _remove_unused_points_post_clip(clipped, self)
+        if crinkle:
+            clipped = _Crinkler._extract_crinkle_cells(source, clipped, None, active_scalars_info)
+        return _clip_output(_remove_unused_points_post_clip(clipped, self), self)
 
     # fmt: off
     # ruff: disable[E501]
