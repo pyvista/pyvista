@@ -241,7 +241,7 @@ def _mirrored_axes(
     returned for a mesh that needs no reorder.
     """
     flat = np.array(dimensions) == 1
-    # A line has no orientation, and a mesh that was left-handed is right-handed once reflected
+    # A line has no orientation, and a left-handed 3D mesh is right-handed once reflected
     if np.count_nonzero(flat) > 1 or (right_handed and not flat.any()):
         return None
     return _closest_mirror(frame, matrix, flat)

@@ -3534,22 +3534,35 @@ def test_reflect_flat_image_keeps_handedness(reflection, flat_direction):
 
 @pytest.mark.parametrize('dimensions', [(3, 4, 1), (3, 1, 4), (1, 3, 4)])
 @pytest.mark.parametrize('mirrored_axis', [None, 0, 1, 2])
-@pytest.mark.parametrize('reflection', _REFLECTIONS)
+@pytest.mark.parametrize('reflection', ['flip_x', 'oblique', 'through_origin'])
 def test_reflect_flat_image_commutes_with_convert(reflection, mirrored_axis, dimensions):
-    image = pv.ImageData(dimensions=dimensions, spacing=(1, 2, 3))
+    image = _image_with_ids(dimensions)
     direction = np.eye(3)
     if mirrored_axis is not None:
         direction[mirrored_axis, mirrored_axis] = -1
     image.direction_matrix = direction
+    transform = _REFLECTIONS[reflection]
 
-    reflected = image.transform(_REFLECTIONS[reflection], inplace=False)
+    reflected = image.transform(transform, inplace=False)
 
-    expected = image.convert_axis_aligned_cells().transform(
-        _REFLECTIONS[reflection], inplace=False
-    )
+    assert np.sign(np.linalg.det(reflected.direction_matrix)) == np.linalg.det(direction)
+    expected = image.convert_axis_aligned_cells().transform(transform, inplace=False)
     converted = reflected.convert_axis_aligned_cells()
+    assert _cells_and_points(converted) == _cells_and_points(expected)
     assert np.allclose(_total_normal(converted), _total_normal(expected))
-    assert np.allclose(converted.bounds, expected.bounds)
+
+
+def test_reflect_flat_left_handed_image_twice_restores():
+    image = _image_2d()
+    image.direction_matrix = np.diag([1.0, 1.0, -1.0])
+    transform = _REFLECTIONS['flip_x']
+
+    restored = image.transform(transform, inplace=False).transform(transform, inplace=False)
+
+    assert np.allclose(restored.direction_matrix, image.direction_matrix)
+    assert np.allclose(restored.origin, image.origin)
+    assert np.array_equal(restored.point_data['ids'], image.point_data['ids'])
+    assert np.array_equal(restored.cell_data['ids'], image.cell_data['ids'])
 
 
 def test_mirror_reorders_undo_themselves():
