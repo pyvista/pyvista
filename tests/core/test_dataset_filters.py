@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import functools
 import itertools
 from pathlib import Path
@@ -307,6 +308,13 @@ def _clip_surface_case(kind):
     return mesh, pv.Sphere(radius=0.7)
 
 
+def _expect_off_axis_warning(*, expected):
+    """Return a context that expects the off-axis voxel warning only when it is expected."""
+    if expected:
+        return pytest.warns(pv.InvalidMeshWarning, match='convert_axis_aligned_cells')
+    return contextlib.nullcontext()
+
+
 @pytest.mark.parametrize(
     'kind',
     [
@@ -327,8 +335,12 @@ def _clip_surface_case(kind):
 def test_clip_surface_closed_surface_matches_exact_clip(kind, kwargs):
     mesh, surface = _clip_surface_case(kind)
     assert surface.n_open_edges == 0
-    clipped = mesh.clip_surface(surface, **kwargs)
-    expected = _clip_surface_exact(mesh, surface, **kwargs)
+    # A crinkle clip returns the voxels of the image, which are invalid off the axes
+    keeps_off_axis_voxels = kind == 'rotated_image' and kwargs.get('crinkle')
+    with _expect_off_axis_warning(expected=keeps_off_axis_voxels):
+        clipped = mesh.clip_surface(surface, **kwargs)
+    with _expect_off_axis_warning(expected=keeps_off_axis_voxels):
+        expected = _clip_surface_exact(mesh, surface, **kwargs)
     assert type(clipped) is type(expected)
     assert clipped.n_points == expected.n_points
     assert clipped.n_cells == expected.n_cells
@@ -6592,3 +6604,185 @@ def test_color_labels_int_colormap_named_colors():
     labels['labels'] = [0, 1]
     colored = labels.color_labels(ListedColormap(['red', 'blue']))
     assert np.array_equal(colored['labels_rgb'], [[255, 0, 0], [0, 0, 255]])
+
+
+_TURNED_IMAGE_FILTERS = {
+    'threshold': lambda image: image.threshold(-np.inf, scalars='ids'),
+    'extract_cells': lambda image: image.extract_cells(range(image.n_cells)),
+    'extract_points': lambda image: image.extract_points(range(image.n_points)),
+    'extract_values': lambda image: image.extract_values(ranges=[-np.inf, np.inf], scalars='ids'),
+    'connectivity': lambda image: image.connectivity(),
+    'shrink': lambda image: image.shrink(1.0),
+    'separate_cells': lambda image: image.separate_cells(),
+    'merge': lambda image: image.merge(pv.UnstructuredGrid()),
+    'merge_other': lambda image: pv.UnstructuredGrid().merge(image),
+    'merge_list': lambda image: pv.UnstructuredGrid().merge([image]),
+    'combine': lambda image: pv.MultiBlock([image]).combine(),
+}
+
+
+def _image_with_cell_ids():
+    """Return an image with a cell data array of its cell ids."""
+    image = pv.ImageData(dimensions=(3, 4, 5), spacing=(1, 2, 3))
+    image.cell_data['ids'] = np.arange(image.n_cells, dtype=float)
+    return image
+
+
+@pytest.fixture(params=['rotate_z', 'rotate_x'])
+def turned_image(request):
+    """Return an image turned by a quarter turn."""
+    return getattr(_image_with_cell_ids(), request.param)(90)
+
+
+@pytest.mark.needs_vtk_version((9, 7), reason='Older VTK flags every voxel as invalid')
+@pytest.mark.parametrize('name', list(_TURNED_IMAGE_FILTERS))
+def test_turned_image_filter_keeps_cells_valid(turned_image, name):
+    expected_volume = np.prod(np.array(turned_image.dimensions) - 1) * np.prod(
+        turned_image.spacing
+    )
+
+    output = _TURNED_IMAGE_FILTERS[name](turned_image)
+
+    output.validate_mesh(action='error')
+    assert output.n_cells == turned_image.n_cells
+    assert np.isclose(output.volume, expected_volume)
+    assert np.array_equal(output.cell_data['ids'], turned_image.cell_data['ids'])
+
+
+@pytest.mark.parametrize('mirror', [np.eye(3), np.diag((-1.0, 1.0, 1.0))])
+@pytest.mark.parametrize('name', list(_TURNED_IMAGE_FILTERS))
+def test_off_axis_image_filter_warns_and_keeps_cells(name, mirror):
+    image = _image_with_cell_ids()
+    image.direction_matrix = pv.Transform().rotate_vector((1, 2, 3), 40).matrix[:3, :3] @ mirror
+
+    with pytest.warns(pv.InvalidMeshWarning, match='convert_axis_aligned_cells'):
+        output = _TURNED_IMAGE_FILTERS[name](image)
+
+    assert output.distinct_cell_types == {pv.CellType.VOXEL}
+    assert np.array_equal(output.cell_data['ids'], image.cell_data['ids'])
+    assert np.allclose(output.cell_centers().points, image.cell_centers().points, atol=1e-5)
+
+
+def _off_axis_image():
+    """Return an image with cell ids that is turned off the coordinate axes."""
+    return _image_with_cell_ids().rotate_vector((1, 2, 3), 40)
+
+
+@pytest.mark.parametrize(
+    'filter_without_voxels',
+    [
+        lambda image: image.extract_points(3, adjacent_cells=False, include_cells=False),
+        lambda image: image.extract_cells([]),
+        lambda image: image.threshold(np.inf, scalars='ids'),
+    ],
+)
+def test_off_axis_image_filter_without_voxels_does_not_warn(filter_without_voxels):
+    output = filter_without_voxels(_off_axis_image())
+
+    assert pv.CellType.VOXEL not in output.distinct_cell_types
+
+
+def test_off_axis_image_merge_warns_once():
+    image = _off_axis_image()
+
+    with pytest.warns(pv.InvalidMeshWarning) as record:
+        image.merge(image)
+
+    assert [warning.category for warning in record].count(pv.InvalidMeshWarning) == 1
+
+
+def test_off_axis_image_integrate_data():
+    image = _off_axis_image()
+
+    integrated = image.integrate_data()
+
+    assert np.isclose(integrated['Volume'][0], _image_with_cell_ids().volume)
+    assert np.isclose(integrated['ids'][0], _image_with_cell_ids().integrate_data()['ids'][0])
+
+
+def test_turned_image_integrate_data(turned_image):
+    expected_volume = np.prod(np.array(turned_image.dimensions) - 1) * np.prod(
+        turned_image.spacing
+    )
+
+    integrated = turned_image.integrate_data()
+
+    assert np.isclose(integrated['Volume'][0], expected_volume)
+
+
+@pytest.mark.parametrize('mesh_type', [pv.ImageData, pv.StructuredGrid])
+@pytest.mark.parametrize('dimensions', [(4, 5, 1), (4, 1, 5), (1, 4, 5)])
+@pytest.mark.parametrize(
+    ('method', 'args'),
+    [
+        ('rotate_x', (90,)),
+        ('rotate_y', (90,)),
+        ('rotate_z', (30,)),
+        ('rotate_vector', ((1, 2, 3), 40)),
+    ],
+)
+def test_compute_derivative_tilted_flat_grid(method, args, dimensions, mesh_type):
+    field_gradient = np.array((1.0, 10.0, 100.0))
+    mesh = pv.ImageData(dimensions=dimensions, spacing=(1, 2, 3))
+    if mesh_type is pv.StructuredGrid:
+        mesh = mesh.cast_to_structured_grid()
+    mesh = getattr(mesh, method)(*args)
+    mesh.point_data['field'] = mesh.points @ field_gradient
+    corner, first, *_, last = mesh.points
+    normal = np.cross(first - corner, last - corner)
+    normal /= np.linalg.norm(normal)
+    in_plane_gradient = field_gradient - (field_gradient @ normal) * normal
+
+    derivative = mesh.compute_derivative(scalars='field')
+
+    assert type(derivative) is mesh_type
+    assert np.allclose(derivative.points, mesh.points)
+    assert np.allclose(derivative['gradient'], in_plane_gradient)
+    assert 'gradient' not in mesh.point_data
+
+
+def test_compute_derivative_tilted_flat_grid_default_scalars():
+    mesh = pv.ImageData(dimensions=(4, 5, 1)).rotate_x(40)
+    mesh.point_data['field'] = mesh.points[:, 0]
+    mesh.set_active_scalars(None)
+    plain = pv.ImageData(dimensions=(4, 5, 1))
+    plain.point_data['field'] = plain.points[:, 0]
+    plain.set_active_scalars(None)
+
+    derivative = mesh.compute_derivative()
+
+    assert derivative.active_scalars_name == plain.compute_derivative().active_scalars_name
+    assert np.allclose(derivative['gradient'], (1.0, 0.0, 0.0))
+
+
+@pytest.mark.needs_vtk_version((9, 7), reason='Older VTK flags every voxel as invalid')
+@pytest.mark.parametrize('direction', [np.diag((-1.0, 1.0, 1.0)), -np.eye(3)])
+def test_mirrored_image_extract_cells_keeps_ids(direction):
+    image = pv.ImageData(dimensions=(3, 4, 5), spacing=(1, 2, 3))
+    image.direction_matrix = direction
+    image.cell_data['ids'] = np.arange(image.n_cells)
+    ids = [0, 5]
+
+    extracted = image.extract_cells(ids)
+
+    extracted.validate_mesh(action='error')
+    assert np.array_equal(extracted.cell_data['ids'], ids)
+    assert np.allclose(extracted.cell_centers().points, image.cell_centers().points[ids])
+
+
+@pytest.mark.parametrize(
+    ('points_dtype', 'expected'), [(None, np.float32), ('float64', np.float64)]
+)
+def test_turned_image_filter_honors_points_dtype(
+    turned_image, points_dtype, expected, monkeypatch
+):
+    monkeypatch.setattr(pv.global_config, 'points_dtype', points_dtype)
+    plain_image = pv.ImageData(dimensions=turned_image.dimensions)
+    plain_image.cell_data['ids'] = turned_image.cell_data['ids']
+
+    output = turned_image.threshold(-np.inf, scalars='ids')
+
+    assert output.points.dtype == expected
+    assert plain_image.threshold(-np.inf, scalars='ids').points.dtype == expected
+    if expected == np.float64:
+        assert np.array_equal(output.bounds, turned_image.bounds)

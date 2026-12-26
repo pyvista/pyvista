@@ -38,15 +38,19 @@ from pyvista.core.filters import _get_output
 from pyvista.core.filters import _match_points_dtype
 from pyvista.core.filters import _raise_if_pointset
 from pyvista.core.filters import _update_alg
+from pyvista.core.filters._axis_aligned import _keeps_axes
+from pyvista.core.filters._axis_aligned import _warn_off_axis_cells
 from pyvista.core.filters.data_object import DataObjectFilters
 from pyvista.core.filters.data_object import _cast_output_to_match_input_type
 from pyvista.core.filters.data_object import _clip_input
 from pyvista.core.filters.data_object import _clip_output
 from pyvista.core.filters.data_object import _clipper
+from pyvista.core.filters.data_object import _flat_grid_as_unstructured
 from pyvista.core.filters.data_object import _make_reference_volume
 from pyvista.core.filters.data_object import _remove_unused_points_post_clip
 from pyvista.core.filters.data_object import _validate_clip_inplace
 from pyvista.core.filters.data_object import _validate_reference_volume_options
+from pyvista.core.filters.data_object import _with_filter_points_dtype
 from pyvista.core.utilities.arrays import FieldAssociation
 from pyvista.core.utilities.arrays import _default_active_scalars_info
 from pyvista.core.utilities.arrays import convert_array
@@ -63,6 +67,8 @@ from pyvista.core.utilities.misc import assert_empty_kwargs
 from pyvista.core.utilities.transform import Transform
 
 if TYPE_CHECKING:
+    from typing import TypeGuard
+
     from numpy.typing import NDArray
 
     from pyvista import Color
@@ -91,6 +97,9 @@ if TYPE_CHECKING:
     from pyvista.plotting._typing import ColorLike
     from pyvista.plotting._typing import ColormapOptions
 
+
+_T = TypeVar('_T')
+_VtkDataSetType = TypeVar('_VtkDataSetType', bound=_vtk.vtkDataSet)
 
 _SelectInteriorPointsOptions = Literal['signed_distance', 'cell_locator']
 
@@ -171,8 +180,17 @@ def _points_of_cells_containing(
     cell_ids = np.unique(cell[:, 0] + n_cells[0] * (cell[:, 1] + n_cells[1] * cell[:, 2]))
     if cell_ids.size == 0:
         return np.empty(0, dtype=int)
-    cells = image.extract_cells(cell_ids, pass_point_ids=True, pass_cell_ids=False)
+    cells = _without_direction(image).extract_cells(
+        cell_ids, pass_point_ids=True, pass_cell_ids=False
+    )
     return np.asarray(cells.point_data['vtkOriginalPointIds'])
+
+
+def _without_direction(image: ImageData) -> ImageData:
+    """Return an image without its direction matrix, which keeps its point and cell ids."""
+    unturned = image.copy(deep=False)
+    unturned.direction_matrix = np.eye(3)
+    return unturned
 
 
 def _points_of_cells_cut_by_sign(
@@ -190,7 +208,7 @@ def _points_of_cells_cut_by_sign(
     fraction = np.asarray(
         _get_output(to_cells, output_type=pv.DataSet).cell_data[_CLIP_SURFACE_SCALARS]
     )
-    cut = dataset.extract_cells(
+    cut = _without_direction(dataset).extract_cells(
         np.flatnonzero((fraction > 0) & (fraction < 1)), pass_point_ids=True, pass_cell_ids=False
     )
     if cut.n_points == 0:
@@ -1235,7 +1253,7 @@ class DataSetFilters(DataObjectFilters):
         # Run a standard threshold algorithm
         alg = _vtk.vtkThreshold()
         alg.SetAllScalars(all_scalars)
-        alg.SetInputDataObject(input_mesh)
+        alg.SetInputDataObject(_turned_image_as_unstructured(input_mesh))
         alg.SetInputArrayToProcess(
             0,
             0,
@@ -1271,7 +1289,7 @@ class DataSetFilters(DataObjectFilters):
 
         # Run the threshold
         _update_alg(alg, progress_bar=progress_bar, message='Thresholding')
-        return _get_output(alg, output_type=pv.UnstructuredGrid)
+        return _warn_off_axis_output(_get_output(alg, output_type=pv.UnstructuredGrid), self)
 
     # fmt: off
     # ruff: disable[E501]
@@ -2908,7 +2926,7 @@ class DataSetFilters(DataObjectFilters):
                     input_mesh.set_active_scalars(scalars_name, preference='point')
 
         alg = _vtk.vtkConnectivityFilter()
-        alg.SetInputDataObject(input_mesh)
+        alg.SetInputDataObject(_turned_image_as_unstructured(input_mesh))
 
         # 'RegionId' scalars are always generated and removed later if not requested
         alg.ColorRegionsOn()
@@ -2951,6 +2969,7 @@ class DataSetFilters(DataObjectFilters):
                 category=pv.InvalidMeshWarning,
             )
             output = _get_output(alg, output_type=(pv.PolyData, pv.UnstructuredGrid))
+        _warn_off_axis_output(output, self)
 
         if extraction_mode == 'specified':
             output = _extract_and_cast(
@@ -5267,7 +5286,7 @@ class DataSetFilters(DataObjectFilters):
         # dataset.
         #
         # See: https://github.com/pyvista/pyvista/pull/7946
-        ds_copy = self.copy(deep=False)
+        ds_copy = _turned_image_as_unstructured(self).copy(deep=False)
         if pass_cell_ids:
             ds_copy.cell_data['vtkOriginalCellIds'] = np.arange(ds_copy.n_cells)
         if pass_point_ids:
@@ -5281,7 +5300,7 @@ class DataSetFilters(DataObjectFilters):
         extract.SetPassThroughCellIds(False)
         _update_alg(extract, progress_bar=progress_bar, message='Extracting Cells')
         output = _finish_extraction(
-            _get_output(extract, output_type=pv.UnstructuredGrid),
+            _warn_off_axis_output(_get_output(extract, output_type=pv.UnstructuredGrid), self),
             pass_point_ids=pass_point_ids,
             pass_cell_ids=pass_cell_ids,
         )
@@ -5409,10 +5428,12 @@ class DataSetFilters(DataObjectFilters):
 
         # extract
         extract_sel = _vtk.vtkExtractSelection()
-        extract_sel.SetInputData(0, self.copy(deep=False))
+        extract_sel.SetInputData(0, _turned_image_as_unstructured(self).copy(deep=False))
         extract_sel.SetInputData(1, selection)
         _update_alg(extract_sel, progress_bar=progress_bar, message='Extracting Points')
-        output = _get_output(extract_sel, output_type=pv.UnstructuredGrid)
+        output = _warn_off_axis_output(
+            _get_output(extract_sel, output_type=pv.UnstructuredGrid), self
+        )
         if not pass_point_ids:
             output.point_data.pop('vtkOriginalPointIds', None)
         if not pass_cell_ids:
@@ -6876,27 +6897,28 @@ class DataSetFilters(DataObjectFilters):
         # correct order
         append_main_first = (not main_has_priority) or vtk_at_least_95
         if append_main_first:
-            append_filter.AddInputData(self)
+            append_filter.AddInputData(_turned_image_as_unstructured(self))
 
         if isinstance(grid, _vtk.vtkDataSet):
-            append_filter.AddInputData(grid)
+            append_filter.AddInputData(_turned_image_as_unstructured(grid))
         elif isinstance(grid, (list, tuple, pv.MultiBlock)):
             grids = grid
             for grid_ in grids:
-                append_filter.AddInputData(grid_)
+                append_filter.AddInputData(_turned_image_as_unstructured(grid_))
 
         if not append_main_first:
-            append_filter.AddInputData(self)
+            append_filter.AddInputData(_turned_image_as_unstructured(self))
 
         _update_alg(append_filter, progress_bar=progress_bar, message='Merging')
         merged: PointSet | UnstructuredGrid = _get_output(
             append_filter, output_type=pv.UnstructuredGrid, keep_pointset=False
         )
+        others = (
+            [] if grid is None else [grid] if isinstance(grid, _vtk.vtkDataSet) else list(grid)
+        )
+        _warn_off_axis_output(merged, self, *others)
         # Only a merge of point clouds is still a point cloud
         if isinstance(self, pv.PointSet):
-            others = (
-                [] if grid is None else [grid] if isinstance(grid, _vtk.vtkDataSet) else list(grid)
-            )
             if all(isinstance(other, pv.PointSet) for other in others):
                 merged = merged.cast_to_pointset()
 
@@ -7142,9 +7164,17 @@ class DataSetFilters(DataObjectFilters):
         field = get_array_association(input_mesh, scalars_, preference=preference)
         # args: (idx, port, connection, field, name)
         alg.SetInputArrayToProcess(0, 0, 0, field.value, scalars_)
-        alg.SetInputData(input_mesh)
+        # A flat grid needs its flat index axis to be flat in space, which its cells do not
+        tilted = field == FieldAssociation.POINT and _is_flat_off_axis(input_mesh)
+        alg.SetInputData(_flat_grid_as_unstructured(input_mesh) if tilted else input_mesh)
         _update_alg(alg, progress_bar=progress_bar, message='Computing Derivative')
-        return _as_input_class(_get_output(alg, output_type=pv.DataSet), self)
+        output = _get_output(alg, output_type=pv.DataSet)
+        if tilted:
+            restored = input_mesh.copy(deep=False)
+            restored.point_data.update(output.point_data)
+            restored.cell_data.update(output.cell_data)
+            return restored
+        return _as_input_class(output, self)
 
     # fmt: off
     # ruff: disable[E501]
@@ -7204,10 +7234,10 @@ class DataSetFilters(DataObjectFilters):
             must_be_in_range=[0.0, 1.0],
         )
         alg = _vtk.vtkShrinkFilter()
-        alg.SetInputData(self)
+        alg.SetInputData(_turned_image_as_unstructured(self))
         alg.SetShrinkFactor(shrink_factor)
         _update_alg(alg, progress_bar=progress_bar, message='Shrinking Mesh')
-        output = _get_output(alg, output_type=pv.UnstructuredGrid)
+        output = _warn_off_axis_output(_get_output(alg, output_type=pv.UnstructuredGrid), self)
         if isinstance(self, _vtk.vtkPolyData):
             return output.extract_surface(  # type: ignore[unreachable]
                 algorithm=None, pass_cellid=False, pass_pointid=False
@@ -7335,7 +7365,8 @@ class DataSetFilters(DataObjectFilters):
 
         """
         alg = _vtk.vtkIntegrateAttributes()
-        alg.SetInputData(self)
+        # A structured grid has valid cells for any direction matrix
+        alg.SetInputData(self.cast_to_structured_grid() if _is_turned_image(self) else self)
         alg.SetDivideAllCellDataByVolume(False)
         _update_alg(alg, progress_bar=progress_bar, message='Integrating Variables')
         return _get_output(alg, output_type=pv.UnstructuredGrid, keep_pointset=False)
@@ -9849,6 +9880,40 @@ def _validate_extraction_ids(
                 raise IndexError(msg)
             mask[ids] = True
     return np.invert(mask) if invert else mask
+
+
+def _turned_image_as_unstructured(
+    mesh: _VtkDataSetType,
+) -> _VtkDataSetType | UnstructuredGrid:
+    """Return an image with a direction matrix as an unstructured grid, or the mesh as is."""
+    # VTK filters build voxels and pixels from an image without its direction matrix
+    if not _is_turned_image(mesh):
+        return mesh
+    return _with_filter_points_dtype(mesh._cast_to_unstructured_grid(), mesh)
+
+
+def _is_turned_image(mesh: object) -> TypeGuard[ImageData]:
+    """Return whether a mesh is an image with a direction matrix."""
+    return isinstance(mesh, pv.ImageData) and not np.array_equal(mesh.direction_matrix, np.eye(3))
+
+
+def _warn_off_axis_output(output: _T, *sources: object) -> _T:
+    """Warn if a filter output holds the voxels or pixels of an image turned off the axes."""
+    if isinstance(output, pv.UnstructuredGrid):
+        for source in sources:
+            if _is_turned_image(source) and not _keeps_axes(source.index_to_physical_matrix):
+                _warn_off_axis_cells(output, source.index_to_physical_matrix)
+                break
+    return output
+
+
+def _is_flat_off_axis(mesh: DataSet) -> bool:
+    """Return whether a grid with one single-layer index axis is not flat in space along it."""
+    if not isinstance(mesh, (pv.ImageData, pv.StructuredGrid)):
+        return False
+    single_layer = np.array(mesh.dimensions) == 1
+    lengths = np.ptp(np.reshape(mesh.bounds, (3, 2)), axis=1)
+    return np.count_nonzero(single_layer) == 1 and bool(lengths[single_layer][0] > 0)
 
 
 def _as_input_class(output: DataSet, input_mesh: _DataSetType) -> _DataSetType:
