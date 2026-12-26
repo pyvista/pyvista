@@ -39,6 +39,8 @@ from .utilities.algorithms import outline_algorithm
 from .utilities.algorithms import pointset_to_polydata_algorithm
 from .utilities.algorithms import set_algorithm_input
 
+_VTK_CURSOR_DEFAULT = 0  # vtkRenderWindow.h; vtkCommonCore only exports it on VTK >= 9.7.
+
 if TYPE_CHECKING:
     from collections.abc import Callable
     from collections.abc import Sequence
@@ -3123,7 +3125,7 @@ class WidgetComponent(_NoNewAttrMixin):
             self._retired_button_widgets.clear()
 
         if reset_cursor and self._plotter.render_window is not None:
-            self._plotter.render_window.SetCurrentCursor(_vtk.VTK_CURSOR_DEFAULT)
+            self._plotter.render_window.SetCurrentCursor(_VTK_CURSOR_DEFAULT)
 
         return True
 

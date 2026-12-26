@@ -568,11 +568,11 @@ def test_clear_button_widgets_in_callback_resets_cursor(uniform):
 
     center = (int(position[0] + size / 2), int(position[1] + size / 2))
     pl.iren._mouse_move(*center)
-    assert pl.render_window.GetCurrentCursor() != _vtk.VTK_CURSOR_DEFAULT
+    assert pl.render_window.GetCurrentCursor() != 0
     pl.iren._mouse_left_button_click(*center)
 
     assert pl.widgets.button_widgets == []
-    assert pl.render_window.GetCurrentCursor() == _vtk.VTK_CURSOR_DEFAULT
+    assert pl.render_window.GetCurrentCursor() == 0
     pl.close()
 
 
@@ -633,14 +633,14 @@ def test_clear_button_widgets_renders_when_shown(uniform):
 
     center = (int(position[0] + size / 2), int(position[1] + size / 2))
     pl.iren._mouse_move(*center)
-    assert pl.render_window.GetCurrentCursor() != _vtk.VTK_CURSOR_DEFAULT
+    assert pl.render_window.GetCurrentCursor() != 0
 
     render_starts = []
     pl.render_window.AddObserver('StartEvent', lambda *_: render_starts.append(1))
     pl.clear_button_widgets()
 
     assert pl.widgets.button_widgets == []
-    assert pl.render_window.GetCurrentCursor() == _vtk.VTK_CURSOR_DEFAULT
+    assert pl.render_window.GetCurrentCursor() == 0
     assert len(render_starts) == 1
 
     # Calling again with no widgets does not trigger another render.
@@ -682,12 +682,12 @@ def test_clear_radio_button_widgets_in_callback_resets_cursor(uniform):
 
     center = (int(position[0] + size / 2), int(position[1] + size / 2))
     pl.iren._mouse_move(*center)
-    assert pl.render_window.GetCurrentCursor() != _vtk.VTK_CURSOR_DEFAULT
+    assert pl.render_window.GetCurrentCursor() != 0
     pl.iren._mouse_left_button_click(*center)
 
     assert pl.widgets.radio_button_widget_dict == {}
     assert pl.widgets.radio_button_title_dict == {}
-    assert pl.render_window.GetCurrentCursor() == _vtk.VTK_CURSOR_DEFAULT
+    assert pl.render_window.GetCurrentCursor() == 0
     pl.close()
 
 
