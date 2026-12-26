@@ -4621,7 +4621,7 @@ class _SeriesReader(BaseVTKReader, Generic[_SeriesEachReader]):
             msg = 'Filename must be set'
             raise ValueError(msg)
 
-        with Path(self._filename).open() as fr:
+        with Path(self._filename).open(encoding='utf-8') as fr:
             content = json.load(fr)
 
         if 'files' not in content:
