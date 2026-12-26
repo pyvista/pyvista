@@ -1260,3 +1260,64 @@ def test_to_pandas_matches_vtk_native(hexbeam):
     vtk_df = hexbeam.point_data.VTKObject.to_pandas()
 
     pd.testing.assert_frame_equal(pv_df, vtk_df, check_dtype=False)
+
+
+@pytest.mark.parametrize('dtype', [np.bool_, np.complex64, np.complex128])
+def test_dtype_preserved_when_reassigning_existing_array(dtype):
+    values = np.array([1, 0, 1], dtype=dtype)
+    source = pv.PolyData(np.zeros((3, 3)))
+    source.point_data['data'] = values
+    target = pv.PolyData(np.zeros((3, 3)))
+
+    source.point_data['new_name'] = source.point_data['data']
+    target.point_data['data'] = source.point_data['data']
+
+    for array in (source.point_data['new_name'], target.point_data['data']):
+        assert array.dtype == values.dtype
+        assert np.array_equal(array, values)
+
+
+@pytest.mark.parametrize('dtype', [np.bool_, np.complex64, np.complex128])
+@pytest.mark.parametrize('new_name', ['data', 'renamed'])
+def test_dtype_preserved_by_rename_array(dtype, new_name):
+    values = np.array([1, 0, 1], dtype=dtype)
+    mesh = pv.PolyData(np.zeros((3, 3)))
+    mesh.point_data['data'] = values
+
+    mesh.rename_array('data', new_name)
+
+    assert mesh.point_data[new_name].dtype == values.dtype
+    assert np.array_equal(mesh.point_data[new_name], values)
+
+
+def test_removing_array_from_shallow_copy_keeps_complex_type_of_original():
+    mesh = pv.PolyData(np.zeros((3, 3)))
+    mesh.point_data['data'] = np.array([1j, 2, 3])
+    shallow = mesh.copy(deep=False)
+
+    shallow.point_data['data'] = shallow.point_data['data']
+    shallow.clear_data()
+
+    assert mesh.point_data['data'].dtype == np.complex128
+
+
+@pytest.mark.parametrize('attribute', ['cell_data', 'field_data'])
+def test_dtype_preserved_for_cell_and_field_data(attribute):
+    mesh = pv.PolyData(np.zeros((3, 3)), faces=[3, 0, 1, 2, 3, 0, 1, 2])
+    getattr(mesh, attribute)['flags'] = np.array([True, False])
+    getattr(mesh, attribute)['signal'] = np.array([1 + 2j, 3j])
+
+    mesh.rename_array('flags', 'new_flags')
+    mesh.rename_array('signal', 'new_signal')
+
+    assert getattr(mesh, attribute)['new_flags'].dtype == np.bool_
+    assert getattr(mesh, attribute)['new_signal'].dtype == np.complex128
+
+
+def test_complex_view_of_scalar_array_is_not_tagged_complex():
+    mesh = pv.PolyData(np.zeros((4, 3)))
+    mesh.point_data['floats'] = np.arange(4.0)
+
+    mesh.point_data['view'] = mesh.point_data['floats'].view(np.complex64)[:4]
+
+    assert mesh.point_data['view'].dtype.kind == 'f'
