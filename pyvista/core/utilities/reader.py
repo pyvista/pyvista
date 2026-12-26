@@ -419,6 +419,12 @@ class BaseReader(_FileIOBase, Generic[_T_Output_co]):
 
     def _set_directory(self, directory: str) -> None:
         """Set directory and update reader."""
+        if not hasattr(self.reader, 'SetDirectoryName'):
+            msg = (
+                f'`{self.__class__.__name__}` does not support reading from a directory: '
+                f"'{directory}'. Provide a file path instead."
+            )
+            raise IsADirectoryError(msg)
         self._filename = None
         self.__directory = directory
         self.reader.SetDirectoryName(directory)
