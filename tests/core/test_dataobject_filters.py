@@ -24,7 +24,6 @@ import numpy as np
 import pytest
 
 import pyvista as pv
-from pyvista import PyVistaDeprecationWarning
 from pyvista import _vtk
 from pyvista import examples
 from pyvista.core.cell import _get_connectivity_array
@@ -1653,15 +1652,9 @@ def test_extract_all_edges(datasets_no_pointset):
         assert edges is not None
         assert isinstance(edges, pv.PolyData)
 
-    # Test that use_all_points parameter raises a deprecation warning
-    with pytest.warns(PyVistaDeprecationWarning, match='use_all_points.*deprecated'):
-        edges = datasets_no_pointset[0].extract_all_edges(use_all_points=True)
-    assert edges.n_lines
-
-    # Test that use_all_points=False also raises a deprecation warning
-    with pytest.warns(PyVistaDeprecationWarning, match='use_all_points.*deprecated'):
-        edges = datasets_no_pointset[0].extract_all_edges(use_all_points=False)
-    assert edges.n_lines
+    for use_all_points in (True, False):
+        with pytest.raises(DeprecationError, match=r'use_all_points.*deprecated'):
+            datasets_no_pointset[0].extract_all_edges(use_all_points=use_all_points)
 
 
 def test_extract_all_edges_no_data():
