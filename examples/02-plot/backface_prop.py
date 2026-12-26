@@ -23,6 +23,7 @@ depend on the orientation of the surface normals:
 PYVISTA_GALLERY_FORCE_STATIC = True
 # sphinx_gallery_end_ignore
 
+import imageio
 import numpy as np
 import pyvista as pv
 from pyvista import examples

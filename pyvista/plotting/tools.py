@@ -9,7 +9,7 @@ import subprocess
 import sys
 from typing import TYPE_CHECKING
 from typing import Literal
-from typing import NoReturn
+from typing import Never
 from typing import overload
 
 import numpy as np
@@ -643,11 +643,11 @@ def normalize(x: NDArray[_FloatingT], minimum: float | None = ..., maximum: floa
 @overload
 def normalize(x: NDArray[np.integer], minimum: float | None = ..., maximum: float | None = ...) -> NDArray[np.float64]: ...
 @overload
-def normalize(x: NDArray[np.integer | np.floating], minimum: float | None = ..., maximum: float | None = ...) -> NDArray[np.floating]: ...
+def normalize(x: NDArray[np.bool_ | np.integer | np.floating], minimum: float | None = ..., maximum: float | None = ...) -> NDArray[np.floating]: ...
 # ruff: enable[E501]
 # fmt: on
 def normalize(
-    x: NDArray[np.integer | np.floating],
+    x: NDArray[np.bool_ | np.integer | np.floating],
     minimum: float | None = None,
     maximum: float | None = None,
 ) -> NDArray[np.floating]:
@@ -831,7 +831,7 @@ def opacity_transfer_function(
                 f'This has {values.size} elements'
             )
             raise RuntimeError(msg)
-        return values
+        return values  # type: ignore[return-value]
     msg = f'Transfer function type ({type(mapping)}) not understood'
     raise TypeError(msg)
 
@@ -866,7 +866,7 @@ def parse_font_family(font_family: str) -> int:
     return FONTS[font_family].value
 
 
-def check_math_text_support() -> NoReturn:
+def check_math_text_support() -> Never:
     """Raise a DeprecationError as this has been moved."""
     # Deprecated on v0.47.0, estimated removal on v0.50.0
     msg = (
@@ -876,7 +876,7 @@ def check_math_text_support() -> NoReturn:
     raise DeprecationError(msg)
 
 
-def check_matplotlib_vtk_compatibility() -> NoReturn:
+def check_matplotlib_vtk_compatibility() -> Never:
     """Raise a DeprecationError as this has been moved."""
     # Deprecated on v0.47.0, estimated removal on v0.50.0
     msg = (

@@ -49,3 +49,4 @@ from ._dataset_types import _OutputDataObject as _OutputDataObject
 from ._dataset_types import _OutputDataSet as _OutputDataSet
 from ._dataset_types import _PointGridType as _PointGridType
 from ._dataset_types import _PointSetBaseType as _PointSetBaseType
+from ._dataset_types import _StructuredDataSet as _StructuredDataSet

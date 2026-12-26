@@ -129,7 +129,7 @@ class PartitionedDataSet(DataObject, MutableSequence, _vtk.vtkPartitionedDataSet
                 msg = 'Setting a slice requires an iterable of datasets.'
                 raise TypeError(msg)
             for i, d in zip(range(self.n_partitions)[index], data, strict=True):
-                self.SetPartition(i, d)
+                self.SetPartition(i, d)  # type: ignore[arg-type]  # VTK accepts None
         else:
             if index < -self.n_partitions or index >= self.n_partitions:
                 msg = f'index ({index}) out of range for this dataset.'

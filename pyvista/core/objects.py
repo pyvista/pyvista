@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from typing import TYPE_CHECKING
-from typing import NoReturn
+from typing import Never
 
 import numpy as np
 
@@ -411,6 +411,7 @@ class Table(DataObject, _vtk.vtkTable):
 
         Examples
         --------
+        >>> import pyarrow
         >>> import numpy as np
         >>> import pyvista as pv
         >>> table = pv.Table({'a': np.arange(3), 'b': np.array([0.5, 1.5, 2.5])})
@@ -438,7 +439,7 @@ class Table(DataObject, _vtk.vtkTable):
         """
         return self.to_arrow().__arrow_c_stream__(requested_schema)
 
-    def save(self, *args, **kwargs) -> NoReturn:  # pragma: no cover  # numpydoc ignore=PR01
+    def save(self, *args, **kwargs) -> Never:  # pragma: no cover  # numpydoc ignore=PR01
         """Save the table."""
         msg = "Please use the `to_pandas` method and harness Pandas' wonderful file IO methods."
         raise NotImplementedError(msg)

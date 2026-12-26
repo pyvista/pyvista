@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 from typing import Any
 from typing import ClassVar
 from typing import Literal
-from typing import NoReturn
+from typing import Never
 from typing import TextIO
 from typing import TypeVar
 from typing import cast
@@ -70,7 +70,7 @@ _PICKLE_REMOVED_MSG = (
 )
 
 
-def _raise_pickle_removed() -> NoReturn:
+def _raise_pickle_removed() -> Never:
     raise ValueError(_PICKLE_REMOVED_MSG)
 
 
@@ -1168,7 +1168,7 @@ def _read_grdecl(
 
 # unused; the shims exist solely to keep the import path callable while always
 # raising. They must accept any historical call signature unchanged.
-def read_pickle(*args: Any, **kwargs: Any) -> NoReturn:  # noqa: ARG001  # numpydoc ignore=PR01
+def read_pickle(*args: Any, **kwargs: Any) -> Never:  # noqa: ARG001  # numpydoc ignore=PR01
     """Raise :class:`ValueError`—pickle is not a supported mesh file format.
 
     This shim is kept only for backwards-compatible import paths. See
@@ -1180,7 +1180,7 @@ def read_pickle(*args: Any, **kwargs: Any) -> NoReturn:  # noqa: ARG001  # numpy
     _raise_pickle_removed()
 
 
-def save_pickle(*args: Any, **kwargs: Any) -> NoReturn:  # noqa: ARG001  # numpydoc ignore=PR01
+def save_pickle(*args: Any, **kwargs: Any) -> Never:  # noqa: ARG001  # numpydoc ignore=PR01
     """Raise :class:`ValueError`—pickle is not a supported mesh file format.
 
     See :func:`read_pickle`.
@@ -1355,6 +1355,7 @@ def to_meshio(mesh: DataSet) -> meshio.Mesh:
     --------
     Convert a pyvista sphere to a ``meshio`` mesh instance.
 
+    >>> import meshio
     >>> import pyvista as pv
     >>> sphere = pv.Sphere()
     >>> mesh = pv.to_meshio(sphere)
@@ -1546,6 +1547,7 @@ def save_meshio(
     --------
     Save a pyvista sphere to a Abaqus data file.
 
+    >>> import meshio
     >>> import pyvista as pv
     >>> sphere = pv.Sphere()
     >>> pv.save_meshio('mymesh.inp', sphere)  # doctest:+SKIP

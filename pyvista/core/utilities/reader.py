@@ -15,7 +15,7 @@ from typing import ClassVar
 from typing import ForwardRef
 from typing import Generic
 from typing import Literal
-from typing import NoReturn
+from typing import Never
 from typing import TypeVar
 from typing import cast
 from typing import get_args
@@ -2404,7 +2404,7 @@ class Nek5000Reader(BaseReader['UnstructuredGrid'], PointCellDataSelection, Time
     _cell_attr_err_msg = 'Nek5000 data does not contain cell arrays, this method cannot be used'
 
     @property
-    def number_cell_arrays(self) -> NoReturn:
+    def number_cell_arrays(self) -> Never:
         """Raise Nek5000 data does not contain cell arrays.
 
         Raises
@@ -2416,7 +2416,7 @@ class Nek5000Reader(BaseReader['UnstructuredGrid'], PointCellDataSelection, Time
         raise AttributeError(self._cell_attr_err_msg)
 
     @property
-    def cell_array_names(self) -> NoReturn:
+    def cell_array_names(self) -> Never:
         """Raise Nek5000 data does not contain cell arrays.
 
         Raises
@@ -2459,7 +2459,7 @@ class Nek5000Reader(BaseReader['UnstructuredGrid'], PointCellDataSelection, Time
         """
         raise AttributeError(self._cell_attr_err_msg)
 
-    def cell_array_status(self, name: str) -> NoReturn:  # noqa: ARG002
+    def cell_array_status(self, name: str) -> Never:  # noqa: ARG002
         """Raise Nek5000 data does not contain cell arrays.
 
         Parameters
@@ -3614,7 +3614,7 @@ class GaussianCubeReader(BaseReader['DataSet']):
 
         Parameters
         ----------
-        grid : bool, default: False
+        grid : bool, default: True
             Output as a grid if ``True``, otherwise return the polydata.
 
         validate : bool, optional

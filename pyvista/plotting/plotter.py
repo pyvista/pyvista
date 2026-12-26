@@ -93,10 +93,6 @@ from .prop_collection import _PropCollection
 from .render_window_interactor import RenderWindowInteractor
 from .renderer import CameraPosition
 from .renderer import Renderer
-from .renderer import _Actor2DT
-from .renderer import _ActorT
-from .renderer import _PropT
-from .renderer import _VolumeT
 from .renderer import make_legend_face
 from .renderers import Renderers
 from .scalar_bars import ScalarBars
@@ -988,6 +984,7 @@ class BasePlotter(_BoundsSizeMixin):
 
         Examples
         --------
+        >>> import trame_pyvista
         >>> import pyvista as pv
         >>> from pyvista import examples
         >>> mesh = examples.load_uniform()
@@ -1635,7 +1632,7 @@ class BasePlotter(_BoundsSizeMixin):
             self.render_window.SetMultiSamples(multi_samples)
             return
         elif aa_type not in ['ssaa', 'fxaa']:
-            msg = f'Invalid `aa_type` "{aa_type}". Should be either "fxaa", "ssaa", or "msaa"'
+            msg = f'Invalid `aa_type` "{aa_type}". Should be either "fxaa", "ssaa", or "msaa"'  # type: ignore[unreachable]
             raise ValueError(msg)
         else:
             # disable MSAA as SSAA or FXAA is being enabled
@@ -1754,28 +1751,10 @@ class BasePlotter(_BoundsSizeMixin):
         """Wrap ``Renderers.set_chart_interaction``."""
         return self.renderers.set_chart_interaction(*args, **kwargs)
 
-    # fmt: off
-    # ruff: disable[E501]
-    @overload
-    def add_actor(self, actor: _vtk.vtkMapper, *, reset_camera: bool | None = ..., name: str | None = ..., culling: str | bool = ..., pickable: bool = ..., render: bool = ..., remove_existing_actor: bool = ...) -> tuple[Actor, Property]: ...
-    @overload
-    def add_actor(self, actor: _ActorT, *, reset_camera: bool | None = ..., name: str | None = ..., culling: str | bool = ..., pickable: bool = ..., render: bool = ..., remove_existing_actor: bool = ...) -> tuple[_ActorT, _vtk.vtkProperty]: ...
-    @overload
-    def add_actor(self, actor: _VolumeT, *, reset_camera: bool | None = ..., name: str | None = ..., culling: str | bool = ..., pickable: bool = ..., render: bool = ..., remove_existing_actor: bool = ...) -> tuple[_VolumeT, _vtk.vtkVolumeProperty]: ...
-    @overload
-    def add_actor(self, actor: _Actor2DT, *, reset_camera: bool | None = ..., name: str | None = ..., culling: str | bool = ..., pickable: bool = ..., render: bool = ..., remove_existing_actor: bool = ...) -> tuple[_Actor2DT, _vtk.vtkProperty2D]: ...
-    @overload
-    def add_actor(self, actor: _PropT, *, reset_camera: bool | None = ..., name: str | None = ..., culling: str | bool = ..., pickable: bool = ..., render: bool = ..., remove_existing_actor: bool = ...) -> tuple[_PropT, _vtk.vtkProperty | _vtk.vtkVolumeProperty | _vtk.vtkProperty2D | None]: ...
-    # ruff: enable[E501]
-    # fmt: on
     @_wraps_overloaded(Renderer.add_actor)
-    def add_actor(
-        self, actor: _vtk.vtkProp | _vtk.vtkMapper, **kwargs: Any
-    ) -> tuple[
-        _vtk.vtkProp, _vtk.vtkProperty | _vtk.vtkVolumeProperty | _vtk.vtkProperty2D | None
-    ]:  # numpydoc ignore=PR01,RT01
+    def add_actor(self, *args, **kwargs) -> Any:  # numpydoc ignore=PR01,RT01
         """Wrap ``Renderer.add_actor``."""
-        return self.renderer.add_actor(actor, **kwargs)
+        return self.renderer.add_actor(*args, **kwargs)
 
     @_wraps(Renderer.enable_parallel_projection)
     def enable_parallel_projection(self, *args, **kwargs) -> None:  # numpydoc ignore=PR01,RT01
@@ -6404,6 +6383,8 @@ class BasePlotter(_BoundsSizeMixin):
         --------
         Open a MP4 movie and set the quality to maximum.
 
+        >>> import imageio
+        >>> import imageio_ffmpeg
         >>> import pyvista as pv
         >>> pl = pv.Plotter()
         >>> pl.open_movie('movie.mp4', quality=10)  # doctest:+SKIP
@@ -6474,6 +6455,7 @@ class BasePlotter(_BoundsSizeMixin):
         Open a GIF file, setting the frame rate to 8 frames per second and
         reducing the color space to 64.
 
+        >>> import imageio
         >>> import pyvista as pv
         >>> pl = pv.Plotter()
         >>> pl.open_gif('movie.gif', fps=8, palettesize=64)  # doctest:+SKIP
@@ -6626,7 +6608,7 @@ class BasePlotter(_BoundsSizeMixin):
             if self.camera.parallel_projection:
                 zval = -(zbuff * (far - near) + near)
             else:
-                zval = 2 * near * far / ((zbuff - 0.5) * 2 * (far - near) - near - far)
+                zval = 2 * near * far / ((zbuff - 0.5) * 2 * (far - near) - near - far)  # type: ignore[assignment]
 
             # Consider image values outside clipping range as nans
             self._image_depth_null = np.logical_or(zval < -far, np.isclose(zval, -far))
@@ -7187,7 +7169,7 @@ class BasePlotter(_BoundsSizeMixin):
 
         """
         if style not in ['points', 'points_gaussian']:
-            msg = (
+            msg = (  # type: ignore[unreachable]
                 f'Invalid style {style} for add_points. Should be either "points" or '
                 '"points_gaussian".'
             )
@@ -7732,6 +7714,7 @@ class BasePlotter(_BoundsSizeMixin):
         --------
         Plot an orbit around the earth. Save the gif as a temporary file.
 
+        >>> import imageio
         >>> from pathlib import Path
         >>> from tempfile import mkdtemp
         >>> import pyvista as pv
@@ -8290,7 +8273,7 @@ class BasePlotter(_BoundsSizeMixin):
         """Forward to :meth:`~pyvista.plotting.widgets.WidgetComponent.add_mesh_clip_box`."""
         return self.widgets.add_mesh_clip_box(*args, **kwargs)
 
-    @_wraps(WidgetComponent.add_plane_widget)
+    @_wraps_overloaded(WidgetComponent.add_plane_widget)
     def add_plane_widget(self, *args, **kwargs) -> Any:  # numpydoc ignore=PR01,RT01
         """Forward to :meth:`~pyvista.plotting.widgets.WidgetComponent.add_plane_widget`."""
         return self.widgets.add_plane_widget(*args, **kwargs)
@@ -8305,7 +8288,7 @@ class BasePlotter(_BoundsSizeMixin):
         """Forward to :meth:`~pyvista.plotting.widgets.WidgetComponent.add_mesh_clip_plane`."""
         return self.widgets.add_mesh_clip_plane(*args, **kwargs)
 
-    @_wraps(WidgetComponent.add_volume_clip_plane)
+    @_wraps_overloaded(WidgetComponent.add_volume_clip_plane)
     def add_volume_clip_plane(self, *args, **kwargs) -> Any:  # numpydoc ignore=PR01,RT01
         """Forward to :meth:`~pyvista.plotting.widgets.WidgetComponent.add_volume_clip_plane`."""
         return self.widgets.add_volume_clip_plane(*args, **kwargs)
@@ -8384,7 +8367,7 @@ class BasePlotter(_BoundsSizeMixin):
         """Forward to :meth:`~pyvista.plotting.widgets.WidgetComponent.clear_measure_widgets`."""
         return self.widgets.clear_measure_widgets(*args, **kwargs)
 
-    @_wraps(WidgetComponent.add_sphere_widget)
+    @_wraps_overloaded(WidgetComponent.add_sphere_widget)
     def add_sphere_widget(self, *args, **kwargs) -> Any:  # numpydoc ignore=PR01,RT01
         """Forward to :meth:`~pyvista.plotting.widgets.WidgetComponent.add_sphere_widget`."""
         return self.widgets.add_sphere_widget(*args, **kwargs)

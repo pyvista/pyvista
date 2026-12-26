@@ -38,3 +38,15 @@ assert_types(a_component().add_volume_clip_plane(a_volume(), implicit=False), _v
 
 # The catch-all, reached only by a flag widened to `bool`
 assert_types(a_component().add_volume_clip_plane(a_volume(), implicit=a_flag()), _vtk.vtkImplicitPlaneWidget | _vtk.vtkPlaneWidget)
+
+# The plotter forwards to its widget component
+assert_types(pv.Plotter().add_volume_clip_plane(a_volume()), _vtk.vtkImplicitPlaneWidget)
+assert_types(pv.Plotter().add_volume_clip_plane(a_volume(), implicit=False), _vtk.vtkPlaneWidget)
+assert_types(pv.Plotter().add_volume_clip_plane(a_volume(), implicit=a_flag()), _vtk.vtkImplicitPlaneWidget | _vtk.vtkPlaneWidget)
+
+
+# Never called; an ignore is reported as unused if its call ever type checks
+def invalid_calls() -> None:  # pragma: no cover
+    """Call the plotter with arguments that the widget component rejects."""
+    pv.Plotter().add_volume_clip_plane(a_volume(), invert='yes')  # type: ignore[call-overload]
+    pv.Plotter().add_volume_clip_plane('volume')  # type: ignore[call-overload]

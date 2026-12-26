@@ -24,7 +24,7 @@ dependencies = [
   'pillow',
   'pooch',
   'pyobjc-framework-Cocoa; sys_platform == "darwin"', # see pyvista/pulls/7828, 8423, and 8832
-  'pyvista-validation==0.5.4', # Exact pin: the validation API is still unstable
+  'pyvista-validation==0.6.0', # Exact pin: the validation API is still unstable
   'scooby>=0.5.1',
   'typing-extensions>=4.10',
   'vtk!=9.4.0',
@@ -65,7 +65,7 @@ pinned = [ # Pinned versions of core dependencies
   'pyobjc-framework-Cocoa<13.2.0; sys_platform == "darwin"',
   'scooby>=0.11.2,<0.13.0',
   'typing-extensions<4.17.0',
-  'vtk<9.7.3',
+  'vtk<9.7.4',
 ]
 
 # Deliberately empty: integration envs use the target project's test deps, not ours (see tox.ini)
@@ -73,7 +73,7 @@ integration = []
 
 typing = [
   'meshio<5.4.0',
-  'mypy<2.5.0',
+  'mypy<2.6.0',
   'numpy>=2.0.0',
   'scipy-stubs<1.18.0',
   'sphinx<9.2.0',
@@ -117,7 +117,7 @@ test = [
   'sphinx-autoopengraph<0.3',
   'sphinx-book-theme<1.5.0',
   'sphinx-design<0.8.0',
-  'sphinx-examples-as-code[gallery]==0.13.0',
+  'sphinx-examples-as-code[gallery]==0.14.1',
   'sphinx-gallery<0.23.0',
   'sphinx<9.2.0',
   'sphinxext-opengraph<0.14.0',
@@ -149,7 +149,7 @@ docs = [
   'matplotlib>=3.11; python_version >= "3.11"',
   'meshio==5.3.5',
   'mypy-extensions==1.2.0',
-  'mypy==2.4.1',
+  'mypy==2.5.0',
   'numpydoc==1.11.0',
   'pandas==3.1.1',
   'pyarrow==26.0.1',
@@ -167,7 +167,7 @@ docs = [
   'sphinx-book-theme==1.4.0; python_version >= "3.11"',
   'sphinx-copybutton==0.5.2',
   'sphinx-design==0.7.0; python_version >= "3.11"',
-  'sphinx-examples-as-code[gallery]==0.13.0',
+  'sphinx-examples-as-code[gallery]==0.14.1',
   'sphinx-gallery==0.22.1',
   'sphinx-notfound-page==1.1.0',
   'sphinx-sitemap==2.9.0',
@@ -306,6 +306,7 @@ filterwarnings = [
   'ignore:.*numpy.dtype size changed.*:RuntimeWarning', # bogus numpy ABI warning (see numpy/#432)
   'ignore:.*numpy.ufunc size changed.*:RuntimeWarning', # bogus numpy ABI warning (see numpy/#432)
   'ignore:Call to deprecated method GetData:DeprecationWarning', # emitted by trame-vtk via trame-pyvista
+  'ignore:Call to deprecated method GetPolyhedronFace:DeprecationWarning', # latest VTK master deprecates these for the oriented getters
   'ignore:Passing .{1}N.{1} to ListedColormap is deprecated since:DeprecationWarning', # https://github.com/matplotlib/cmocean/pull/114
   'ignore:Setting the shape on a NumPy array has been deprecated in NumPy 2.5.', # https://numpy.org/devdocs/release/2.5.0-notes.html#setting-the-shape-attribute-is-deprecated
   'ignore:The .*interactive_bk.* attribute was deprecated in Matplotlib 3\.9.*:matplotlib.MatplotlibDeprecationWarning', # https://github.com/microsoft/debugpy/issues/1623
@@ -593,6 +594,7 @@ pyvista = "pv"
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 "numpy.typing.ArrayLike".msg = "Use `pyvista.typing.ArrayLikeFloat`, `ArrayLikeInt` or `ArrayLikeBool` instead, with a scalar type added where scalars are accepted"
 "pyvista_validation.typing".msg = "Import validation types from `pyvista.core._typing_core` instead"
+"typing.NoReturn".msg = "Use `typing.Never` instead"
 "vtk".msg = "Use `pyvista._vtk` instead to lazily load from vtkmodules, and avoid pulling in the entire VTK package"
 "vtkmodules".msg = "Use `pyvista._vtk` instead to lazily load from vtkmodules"
 

@@ -2331,7 +2331,7 @@ def Triangle(points: MatrixLikeFloat | None = None) -> PolyData:
 
     """
     if points is None:
-        points = [[0, 0, 0], [1, 0, 0], [0.5, 0.5**0.5, 0]]
+        points = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.5, 0.5**0.5, 0.0]]
 
     if len(points) != 3:
         msg = 'Points must be given as length 3 np.ndarray or list'

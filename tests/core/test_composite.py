@@ -1749,16 +1749,16 @@ def test_generic_filter(multiblock_all_with_nested_and_none, function):
 
 
 @pytest.mark.parametrize('inplace', [True, False])
-def test_generic_filter_inplace(multiblock_all_with_nested_and_none, inplace):
+def test_generic_filter_inplace(multiblock_all_no_pointset_with_nested_and_none, inplace):
     # Include empty mesh
-    input_ = multiblock_all_with_nested_and_none
+    input_ = multiblock_all_no_pointset_with_nested_and_none
     empty_mesh = pv.PolyData()
-    multiblock_all_with_nested_and_none.append(empty_mesh)
-    flat_inputs = multiblock_all_with_nested_and_none.flatten(
+    multiblock_all_no_pointset_with_nested_and_none.append(empty_mesh)
+    flat_inputs = multiblock_all_no_pointset_with_nested_and_none.flatten(
         copy=False, check_duplicate_keys=False
     )
 
-    output = multiblock_all_with_nested_and_none.generic_filter(
+    output = multiblock_all_no_pointset_with_nested_and_none.generic_filter(
         'extract_largest',
         inplace=inplace,
     )

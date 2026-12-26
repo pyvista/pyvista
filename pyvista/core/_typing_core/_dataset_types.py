@@ -10,11 +10,15 @@ from typing import Union
 if TYPE_CHECKING:
     from pyvista import DataObject
     from pyvista import DataSet
+    from pyvista import ExplicitStructuredGrid
     from pyvista import Grid
+    from pyvista import ImageData
     from pyvista import MultiBlock
     from pyvista import PointGrid
     from pyvista import PointSet
     from pyvista import PolyData
+    from pyvista import RectilinearGrid
+    from pyvista import StructuredGrid
     from pyvista import UnstructuredGrid
     from pyvista.core.pointset import _PointSetBase
 
@@ -29,6 +33,11 @@ _DataObjectType = TypeVar('_DataObjectType', bound='DataObject')
 # The dataset classes a filter can build, and the composite that holds them
 _OutputDataSet = Union['PolyData', 'PointSet', 'UnstructuredGrid']
 _OutputDataObject = Union[_OutputDataSet, 'MultiBlock[Any]']
+
+# The concrete structured dataset classes
+_StructuredDataSet = Union[
+    'ImageData', 'RectilinearGrid', 'StructuredGrid', 'ExplicitStructuredGrid'
+]
 
 # Undocumented
 _PolyDataType = TypeVar('_PolyDataType', bound='PolyData')
