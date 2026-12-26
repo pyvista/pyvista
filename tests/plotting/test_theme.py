@@ -16,7 +16,6 @@ import pytest
 import pyvista as pv
 from pyvista import _vtk
 from pyvista import colors
-from pyvista._version import _is_deprecation_due
 from pyvista.examples.downloads import download_file
 import pyvista.plotting
 from pyvista.plotting._typing import ThemeOptions
@@ -645,25 +644,6 @@ def test_plotter_set_theme():
     pl = pv.Plotter(theme=my_theme)
     assert pl.theme.color == my_theme.color
     assert pv.global_theme.color != pl.theme.color
-
-
-def test_plotter_theme_attribute_setter():
-    """Test when a theme is set as a plotter attribute"""
-    my_theme = pv.themes.Theme()
-    my_theme.color = [1.0, 0.0, 0.0]
-
-    pl = pv.Plotter()
-    match = (
-        'Assigning a theme for a plotter instance is deprecated '
-        'and will removed in a future version of PyVista. '
-        'Set the theme when initializing the plotter instance instead.'
-    )
-
-    with pytest.raises(pv.core.errors.DeprecationError, match=match):
-        pl.theme = my_theme
-
-    if _is_deprecation_due((0, 50)):  # pragma: no cover
-        pytest.fail('Remove the `theme` setter')
 
 
 def test_load_theme(tmpdir, default_theme):

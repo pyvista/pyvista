@@ -24,7 +24,6 @@ import pytest
 
 import pyvista as pv
 from pyvista import _vtk
-from pyvista.core.errors import DeprecationError
 from pyvista.core.errors import MissingDataError
 from pyvista.core.errors import VTKVersionError
 from pyvista.plotting.errors import RenderWindowUnavailable
@@ -227,19 +226,6 @@ def test_plotter_theme_raises():
 
     with pytest.raises(ValueError, match='Theme "not-a-real-theme" not found'):
         pv.Plotter(theme='not-a-real-theme')
-
-    pl = pv.Plotter()
-    with pytest.raises(
-        pv.core.errors.DeprecationError,
-        match=r'Assigning a theme for a plotter instance is deprecated',
-    ):
-        pl.theme = pv.themes.DarkTheme()
-
-
-@pytest.mark.parametrize('name', ['check_math_text_support', 'check_matplotlib_vtk_compatibility'])
-def test_moved_check_shims_raise(name):
-    with pytest.raises(DeprecationError, match=f'`pyvista.plotting.{name}`'):
-        getattr(tools_mod, name)()
 
 
 @pytest.mark.parametrize('theme', pv.plotting.themes._NATIVE_THEMES)

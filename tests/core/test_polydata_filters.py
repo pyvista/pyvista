@@ -120,15 +120,6 @@ def test_clean_raises(mocker: MockerFixture):
         sp.clean()
 
 
-def test_flip_normals_removed():
-    plane = pv.Plane()
-    with pytest.raises(
-        pv.core.errors.DeprecationError,
-        match=r'`flip_normals` is deprecated\. Use `flip_faces` instead',
-    ):
-        plane.flip_normals()
-
-
 def test_contour_banded_raises(mocker: MockerFixture):
     from pyvista.core.filters import poly_data
 

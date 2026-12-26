@@ -51,12 +51,9 @@ _ALLOWED_UNDOCUMENTED = frozenset(
     {
         'ActorProperties',  # deprecated in favor of Property
         'AnnotatedIntEnum',  # base class for internal int-enum types
-        'BackgroundPlotter',  # deprecated and moved to pyvistaqt
         'BasePlotter',  # abstract base; Plotter subclass is documented
         'FONTS',  # internal variable
         'has_module',  # internal helper for testing only - should be moved into conftest.py
-        'QtDeprecationError',  # deprecated and moved to pyvistaqt
-        'QtInteractor',  # deprecated and moved to pyvistaqt
         'Scraper',  # internal sphinx gallery tool
         'VersionInfo',  # internal version namedtuple
         'abstract_class',  # decorator, internal

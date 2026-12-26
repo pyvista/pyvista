@@ -1889,14 +1889,6 @@ def test_extrude_capping_warnings():
         arc.extrude_rotate()
 
 
-def test_flip_normals_removed(sphere):
-    with pytest.raises(
-        pv.core.errors.DeprecationError,
-        match=r'`flip_normals` is deprecated\. Use `flip_faces` instead',
-    ):
-        sphere.flip_normals()
-
-
 @pytest.mark.parametrize('mesh', [pv.Sphere(), pv.Plane()])
 def test_flip_normal_vectors(mesh):
     mesh = mesh.compute_normals()
