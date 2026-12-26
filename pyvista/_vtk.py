@@ -122,6 +122,7 @@ _CORE_MODULES: dict[str, tuple[str, ...]] = {
     'vtkCommonCore': (
         'VTK_ARIAL',
         'VTK_COURIER',
+        'VTK_CURSOR_DEFAULT',
         'VTK_DOUBLE_MAX',
         'VTK_DOUBLE_MIN',
         'VTK_FONT_FILE',
@@ -694,6 +695,7 @@ _PLOTTING_MODULES: dict[str, tuple[str, ...]] = {
     ),
     'vtkInteractionWidgets': (
         'vtkBoxWidget',
+        'vtkButtonRepresentation',
         'vtkButtonWidget',
         'vtkCamera3DRepresentation',
         'vtkCamera3DWidget',

@@ -212,6 +212,8 @@ class WidgetComponent(_NoNewAttrMixin):
         self.button_widgets: list[_vtk.vtkButtonWidget] = []
         self.radio_button_widget_dict: dict[str, list[_vtk.vtkButtonWidget]] = {}
         self.radio_button_title_dict: dict[str, list[Text]] = {}
+        self._retired_button_widgets: list[_vtk.vtkButtonWidget] = []
+        self._in_button_callback = 0
         self.distance_widgets: list[_vtk.vtkDistanceWidget] = []
         self.logo_widgets: list[_vtk.vtkLogoWidget] = []
         self.camera3d_widgets: list[_vtk.vtkCamera3DWidget] = []
@@ -2886,8 +2888,16 @@ class WidgetComponent(_NoNewAttrMixin):
         def _the_callback(widget: _vtk.vtkButtonWidget, _event: str | None) -> None:  # noqa: ARG001
             state = button_rep.GetState()
             if callable(callback):
-                try_callback(callback, bool(state))
+                if self._in_button_callback == 0:
+                    self._retired_button_widgets.clear()
+                self._in_button_callback += 1
+                try:
+                    try_callback(callback, bool(state))
+                finally:
+                    self._in_button_callback -= 1
 
+        if self._in_button_callback == 0:
+            self._retired_button_widgets.clear()
         button_widget.AddObserver(_vtk.vtkCommand.StateChangedEvent, _the_callback)
         self.button_widgets.append(button_widget)
         return button_widget
@@ -3073,24 +3083,70 @@ class WidgetComponent(_NoNewAttrMixin):
             else:
                 toggle_other_buttons_off(widget)
             if callable(callback):
-                try_callback(callback)
+                if self._in_button_callback == 0:
+                    self._retired_button_widgets.clear()
+                self._in_button_callback += 1
+                try:
+                    try_callback(callback)
+                finally:
+                    self._in_button_callback -= 1
 
+        if self._in_button_callback == 0:
+            self._retired_button_widgets.clear()
         button_widget.AddObserver(_vtk.vtkCommand.StateChangedEvent, _the_callback)
         self.radio_button_widget_dict[radio_button_group].append(button_widget)
         if value:
             toggle_other_buttons_off(button_widget)
         return button_widget
 
-    def clear_radio_button_widgets(self) -> None:
-        """Remove all of the radio button widgets."""
-        for widgets in self.radio_button_widget_dict.values():
-            for widget in widgets:
-                widget.Off()
+    def _disable_button_widgets(self, widgets: list[_vtk.vtkButtonWidget]) -> bool:
+        """Turn off button widgets, deferring release while a callback is active."""
+        if not widgets:
+            if self._in_button_callback == 0:
+                self._retired_button_widgets.clear()
+            return False
+
+        reset_cursor = False
+        for widget in widgets:
+            rep: _vtk.vtkButtonRepresentation | None = widget.GetButtonRepresentation()
+            if (
+                rep is not None
+                and widget.GetManagesCursor()
+                and rep.GetHighlightState() != rep.HighlightNormal
+            ):
+                reset_cursor = True
+            widget.Off()
+
+        if self._in_button_callback > 0:
+            self._retired_button_widgets.extend(widgets)
+        else:
+            self._retired_button_widgets.clear()
+
+        if reset_cursor and self._plotter.render_window is not None:
+            self._plotter.render_window.SetCurrentCursor(_vtk.VTK_CURSOR_DEFAULT)
+
+        return True
+
+    def _clear_radio_button_widgets(self, *, render: bool = True) -> None:
+        """Remove all radio button widgets and optionally re-render."""
+        widgets = [
+            widget
+            for group_widgets in self.radio_button_widget_dict.values()
+            for widget in group_widgets
+        ]
         self.radio_button_widget_dict.clear()
+        had_widgets = self._disable_button_widgets(widgets)
+        had_titles = any(self.radio_button_title_dict.values())
         for titles in self.radio_button_title_dict.values():
             for title in titles:
                 title.VisibilityOff()
         self.radio_button_title_dict.clear()
+        if (had_widgets or had_titles) and render and self._plotter._rendered:
+            self._plotter.render()
+
+    def clear_radio_button_widgets(self) -> None:
+        """Remove all of the radio button widgets."""
+        self._clear_radio_button_widgets(render=True)
 
     def add_camera_orientation_widget(
         self, *, animate: bool = True, n_frames: int = 20
@@ -3181,11 +3237,17 @@ class WidgetComponent(_NoNewAttrMixin):
             camera_widget.Off()
         self.camera_widgets.clear()
 
+    def _clear_button_widgets(self, *, render: bool = True) -> None:
+        """Remove all button widgets and optionally re-render."""
+        widgets = list(self.button_widgets)
+        self.button_widgets.clear()
+        had_widgets = self._disable_button_widgets(widgets)
+        if had_widgets and render and self._plotter._rendered:
+            self._plotter.render()
+
     def clear_button_widgets(self) -> None:
         """Remove all of the button widgets."""
-        for button_widget in self.button_widgets:
-            button_widget.Off()
-        self.button_widgets.clear()
+        self._clear_button_widgets(render=True)
 
     def add_logo_widget(
         self,
@@ -3316,8 +3378,8 @@ class WidgetComponent(_NoNewAttrMixin):
         self.clear_slider_widgets()
         self.clear_sphere_widgets()
         self.clear_spline_widgets()
-        self.clear_button_widgets()
-        self.clear_radio_button_widgets()
+        self._clear_button_widgets(render=False)
+        self._clear_radio_button_widgets(render=False)
         self.clear_camera_widgets()
         self.clear_measure_widgets()
         self.clear_logo_widgets()

@@ -540,11 +540,182 @@ def test_close_with_widgets_does_not_render(uniform):
     pl = pv.Plotter()
     pl.add_mesh(uniform)
     pl.add_plane_widget(callback=lambda normal, origin: None)  # noqa: ARG005
+    pl.add_checkbox_button_widget(callback=lambda _value: None)
+    pl.add_radio_button_widget(callback=lambda: None, radio_button_group='group')
     pl.show(auto_close=False)
     render_starts = []
+    on_render = []
     pl.render_window.AddObserver('StartEvent', lambda *_: render_starts.append(1))
+    pl.add_on_render_callback(lambda _pl: on_render.append(1), render_event=False)
     pl.close()
     assert not render_starts
+    assert not on_render
+
+
+def test_clear_button_widgets_in_callback_resets_cursor(uniform):
+    """Clearing button widgets inside a click callback resets the hand cursor."""
+    pl = pv.Plotter()
+    pl.add_mesh(uniform)
+    size = 50
+    position = (10.0, 10.0)
+    pl.add_checkbox_button_widget(
+        callback=lambda _value: pl.clear_button_widgets(),
+        value=True,
+        size=size,
+        position=position,
+    )
+    pl.show(auto_close=False)
+
+    center = (int(position[0] + size / 2), int(position[1] + size / 2))
+    pl.iren._mouse_move(*center)
+    assert pl.render_window.GetCurrentCursor() != _vtk.VTK_CURSOR_DEFAULT
+    pl.iren._mouse_left_button_click(*center)
+
+    assert pl.widgets.button_widgets == []
+    assert pl.render_window.GetCurrentCursor() == _vtk.VTK_CURSOR_DEFAULT
+    pl.close()
+
+
+def test_close_plotter_in_button_callback(uniform):
+    """Closing the plotter inside a button click callback completes without crashing."""
+    pl = pv.Plotter()
+    pl.add_mesh(uniform)
+    size = 50
+    position = (10.0, 10.0)
+    pl.add_checkbox_button_widget(
+        callback=lambda _value: pl.close(),
+        value=True,
+        size=size,
+        position=position,
+    )
+    pl.show(auto_close=False)
+
+    center = (int(position[0] + size / 2), int(position[1] + size / 2))
+    pl.iren._mouse_move(*center)
+    pl.iren._mouse_left_button_click(*center)
+    assert pl._closed
+
+
+def test_clear_and_readd_button_widgets_in_callback_bounds_retention(uniform):
+    """Replacing button widgets across repeated clicks does not accumulate retired widgets."""
+    pl = pv.Plotter()
+    pl.add_mesh(uniform)
+    size = 50
+    position = (10.0, 10.0)
+    clicks = []
+
+    def replace(_value):
+        clicks.append(1)
+        pl.clear_button_widgets()
+        pl.add_checkbox_button_widget(callback=replace, value=True, size=size, position=position)
+
+    pl.add_checkbox_button_widget(callback=replace, value=True, size=size, position=position)
+    pl.show(auto_close=False)
+
+    center = (int(position[0] + size / 2), int(position[1] + size / 2))
+    for _ in range(4):
+        pl.iren._mouse_move(*center)
+        pl.iren._mouse_left_button_click(*center)
+
+    assert len(clicks) == 4
+    assert len(pl.widgets._retired_button_widgets) == 1
+    pl.close()
+
+
+def test_clear_button_widgets_renders_when_shown(uniform):
+    """Programmatic clear renders an already-shown plotter and resets hover cursor."""
+    pl = pv.Plotter()
+    pl.add_mesh(uniform)
+    size = 50
+    position = (10.0, 10.0)
+    pl.add_checkbox_button_widget(callback=None, value=True, size=size, position=position)
+    pl.show(auto_close=False)
+
+    center = (int(position[0] + size / 2), int(position[1] + size / 2))
+    pl.iren._mouse_move(*center)
+    assert pl.render_window.GetCurrentCursor() != _vtk.VTK_CURSOR_DEFAULT
+
+    render_starts = []
+    pl.render_window.AddObserver('StartEvent', lambda *_: render_starts.append(1))
+    pl.clear_button_widgets()
+
+    assert pl.widgets.button_widgets == []
+    assert pl.render_window.GetCurrentCursor() == _vtk.VTK_CURSOR_DEFAULT
+    assert len(render_starts) == 1
+
+    # Calling again with no widgets does not trigger another render.
+    pl.clear_button_widgets()
+    assert len(render_starts) == 1
+    pl.close()
+
+
+def test_clear_button_widgets_preserves_unrelated_cursor(uniform):
+    """Clearing unhovered buttons leaves a custom window cursor intact."""
+    pl = pv.Plotter()
+    pl.add_mesh(uniform)
+    pl.add_checkbox_button_widget(callback=None, value=True, size=50, position=(10.0, 10.0))
+    pl.show(auto_close=False)
+
+    custom_cursor = 3
+    pl.render_window.SetCurrentCursor(custom_cursor)
+    pl.clear_button_widgets()
+
+    assert pl.render_window.GetCurrentCursor() == custom_cursor
+    pl.close()
+
+
+def test_clear_radio_button_widgets_in_callback_resets_cursor(uniform):
+    """Clearing radio button widgets inside a click callback resets the cursor."""
+    pl = pv.Plotter()
+    pl.add_mesh(uniform)
+    size = 50
+    position = (10.0, 10.0)
+    pl.add_radio_button_widget(
+        callback=pl.clear_radio_button_widgets,
+        radio_button_group='group',
+        value=False,
+        title='opt',
+        size=size,
+        position=position,
+    )
+    pl.show(auto_close=False)
+
+    center = (int(position[0] + size / 2), int(position[1] + size / 2))
+    pl.iren._mouse_move(*center)
+    assert pl.render_window.GetCurrentCursor() != _vtk.VTK_CURSOR_DEFAULT
+    pl.iren._mouse_left_button_click(*center)
+
+    assert pl.widgets.radio_button_widget_dict == {}
+    assert pl.widgets.radio_button_title_dict == {}
+    assert pl.render_window.GetCurrentCursor() == _vtk.VTK_CURSOR_DEFAULT
+    pl.close()
+
+
+def test_clear_radio_button_widgets_renders_when_shown(uniform):
+    """Programmatic radio clear renders once when widgets exist and no-ops when empty."""
+    pl = pv.Plotter()
+    pl.add_mesh(uniform)
+    pl.add_radio_button_widget(
+        callback=None,
+        radio_button_group='group',
+        value=True,
+        title='opt',
+        size=50,
+        position=(10.0, 10.0),
+    )
+    pl.show(auto_close=False)
+
+    render_starts = []
+    pl.render_window.AddObserver('StartEvent', lambda *_: render_starts.append(1))
+    pl.clear_radio_button_widgets()
+
+    assert pl.widgets.radio_button_widget_dict == {}
+    assert pl.widgets.radio_button_title_dict == {}
+    assert len(render_starts) == 1
+
+    pl.clear_radio_button_widgets()
+    assert len(render_starts) == 1
+    pl.close()
 
 
 def test_widget_radio_button(uniform):
