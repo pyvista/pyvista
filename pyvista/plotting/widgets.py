@@ -3110,9 +3110,9 @@ class WidgetComponent(_NoNewAttrMixin):
 
         reset_cursor = False
         for widget in widgets:
-            rep: _vtk.vtkButtonRepresentation | None = widget.GetButtonRepresentation()
+            rep = widget.GetRepresentation()
             if (
-                rep is not None
+                isinstance(rep, _vtk.vtkButtonRepresentation)
                 and widget.GetManagesCursor()
                 and rep.GetHighlightState() != rep.HighlightNormal
             ):
