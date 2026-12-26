@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Never
+
 from type_assert import assert_types
 
 import pyvista as pv
@@ -36,3 +38,10 @@ assert_types(structured().merge(), pv.UnstructuredGrid)
 assert_types(unstructured().merge(), pv.UnstructuredGrid)
 assert_types(explicit_structured().merge(), pv.UnstructuredGrid)
 assert_types(pointset().merge(), pv.PointSet)
+
+# Only the classes the output can be copied back into work in place; the rest raise
+assert_types(unstructured().merge(pv.Sphere(), inplace=True), pv.UnstructuredGrid)
+assert_types(image().merge(pv.Sphere(), inplace=True), Never)
+assert_types(rectilinear().merge(pv.Sphere(), inplace=True), Never)
+assert_types(structured().merge(pv.Sphere(), inplace=True), Never)
+assert_types(explicit_structured().merge(pv.Sphere(), inplace=True), Never)

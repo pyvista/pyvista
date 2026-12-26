@@ -15,6 +15,9 @@ import pyvista_validation as _validation
 
 import pyvista as pv
 from pyvista import _vtk
+from pyvista._version import _is_deprecation_due
+from pyvista._warn_external import warn_external
+from pyvista.core.errors import PyVistaDeprecationWarning
 from pyvista.core.utilities.fileio import _map_extensions
 from pyvista.core.utilities.writer import BaseWriter
 from pyvista.core.utilities.writer import BMPWriter
@@ -35,7 +38,11 @@ from .filters import ImageDataFilters
 from .filters import RectilinearGridFilters
 from .filters import _get_output
 from .filters import _points_dtype
+from .filters.data_object import _copy_active_attributes
+from .filters.rectilinear_grid import _validate_mixed
 from .utilities._reflection import _orient_structured_cells
+from .utilities._reflection import _reorder_block
+from .utilities._reflection import _reorder_structured_arrays
 from .utilities.arrays import array_from_vtkmatrix
 from .utilities.arrays import convert_array
 from .utilities.arrays import raise_has_duplicates
@@ -60,6 +67,19 @@ if TYPE_CHECKING:
     from pyvista.core._typing_core import _Scalar
 
     from .filters.data_object import _NestedMeshValidationFields
+
+
+def _deprecate_grid_conversion(name: str) -> None:
+    """Warn that a conversion method of a grid is deprecated."""
+    # deprecated 0.50.0, convert to error in 0.53.0, remove 0.54.0
+    if _is_deprecation_due((0, 53)):  # pragma: no cover
+        msg = 'Convert this deprecation warning into an error.'
+        raise RuntimeError(msg)
+    if _is_deprecation_due((0, 54)):  # pragma: no cover
+        msg = 'Remove `Grid.to_hexahedra` and `Grid.to_quads`.'
+        raise RuntimeError(msg)
+    msg = f'`{name}` is deprecated. Use `convert_axis_aligned_cells` instead.'
+    warn_external(msg, PyVistaDeprecationWarning)
 
 
 @abstract_class
@@ -93,6 +113,11 @@ class Grid(_StructuredDataMixin, DataSet):
 
         .. versionadded:: 0.48
 
+        .. deprecated:: 0.50
+            Use :meth:`~pyvista.UnstructuredGridFilters.convert_axis_aligned_cells`
+            instead. It accepts a mesh of any dimensionality and keeps the points,
+            cells, and arrays of a mirrored mesh in their order.
+
         Returns
         -------
         pyvista.UnstructuredGrid
@@ -108,23 +133,15 @@ class Grid(_StructuredDataMixin, DataSet):
         to_quads
         pyvista.ImageData.to_tetrahedra
         pyvista.RectilinearGrid.to_tetrahedra
+        pyvista.UnstructuredGridFilters.convert_axis_aligned_cells
         pyvista.DataSet.cast_to_unstructured_grid
 
-        Examples
-        --------
-        Convert a 3D :class:`~pyvista.ImageData` to hexahedra.
-
-        >>> import pyvista as pv
-        >>> image = pv.ImageData(dimensions=(2, 2, 2))
-        >>> hexes = image.to_hexahedra()
-        >>> hexes.distinct_cell_types == {pv.CellType.HEXAHEDRON}
-        True
-
         """
+        _deprecate_grid_conversion('to_hexahedra')
         if (dim := self.dimensionality) != 3:
             msg = f'Input must be 3-dimensional. Got {dim}-dimensional input instead.'
             if dim == 2:
-                msg += '\nUse `to_quads` for 2D inputs.'
+                msg += '\nUse `convert_axis_aligned_cells` instead.'
             raise ValueError(msg)
         return self.cast_to_structured_grid().cast_to_unstructured_grid()
 
@@ -137,6 +154,11 @@ class Grid(_StructuredDataMixin, DataSet):
         quads instead of :attr:`~pyvista.CellType.PIXEL` cells.
 
         .. versionadded:: 0.48
+
+        .. deprecated:: 0.50
+            Use :meth:`~pyvista.UnstructuredGridFilters.convert_axis_aligned_cells`
+            instead. It accepts a mesh of any dimensionality, and the quads of a
+            mirrored mesh face the opposite side.
 
         Returns
         -------
@@ -153,23 +175,15 @@ class Grid(_StructuredDataMixin, DataSet):
         to_hexahedra
         pyvista.ImageData.to_tetrahedra
         pyvista.RectilinearGrid.to_tetrahedra
+        pyvista.UnstructuredGridFilters.convert_axis_aligned_cells
         pyvista.DataSet.cast_to_unstructured_grid
 
-        Examples
-        --------
-        Convert a 2D :class:`~pyvista.ImageData` to quads.
-
-        >>> import pyvista as pv
-        >>> image = pv.ImageData(dimensions=(3, 2, 1))
-        >>> quads = image.to_quads()
-        >>> quads.distinct_cell_types == {pv.CellType.QUAD}
-        True
-
         """
+        _deprecate_grid_conversion('to_quads')
         if (dim := self.dimensionality) != 2:
             msg = f'Input must be 2-dimensional. Got {dim}-dimensional input instead.'
             if dim == 3:
-                msg += '\nUse `to_hexahedra` for 3D inputs.'
+                msg += '\nUse `convert_axis_aligned_cells` instead.'
             raise ValueError(msg)
         return self.cast_to_structured_grid().cast_to_unstructured_grid()
 
@@ -1096,11 +1110,15 @@ class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):
         out = _get_output(alg, output_type=pv.StructuredGrid)
         out.offset = self.offset
         _orient_structured_cells(out)
-        out.set_active_scalars(self.active_scalars_name)
+        _copy_active_attributes(self, out)
         return out
 
     def cast_to_rectilinear_grid(self: Self) -> RectilinearGrid:
         """Cast this uniform grid to a rectilinear grid.
+
+        .. versionchanged:: 0.50
+            The coordinates of the output always ascend, so its points and arrays are
+            reordered for an image with a turned or reversed index axis.
 
         Returns
         -------
@@ -1108,24 +1126,32 @@ class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):
             This uniform grid as a rectilinear grid.
 
         """
-        rectilinear_coords = self._generate_rectilinear_coords()
+        rectilinear_coords, axes, signs = self._generate_rectilinear_coords()
         grid = pv.RectilinearGrid(*rectilinear_coords)
         grid.offset = self.offset
         grid.point_data.update(self.point_data)
         grid.cell_data.update(self.cell_data)
         grid.field_data.update(self.field_data)
+        _reorder_structured_arrays(grid, self.dimensions, axes=axes, signs=signs)
         grid.copy_meta_from(self, deep=True)
+        _copy_active_attributes(self, grid)
         return grid
 
     def _generate_rectilinear_coords(
         self: Self,
-    ) -> list[NDArray[np.float64]]:
+    ) -> tuple[list[NDArray[np.float64]], NDArray[np.intp], NDArray[np.float64]]:
         """Generate rectilinear coordinates (internal helper).
 
         Returns
         -------
         list[numpy.ndarray]
-            Rectilinear coordinates over the three dimensions.
+            Ascending rectilinear coordinates over the three dimensions.
+
+        numpy.ndarray
+            Index axis that lies along each dimension.
+
+        numpy.ndarray
+            Sign of the index axis that lies along each dimension.
 
         """
         dims = self.dimensions
@@ -1134,9 +1160,13 @@ class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):
         offset = self.offset
         direction = self.direction_matrix
 
+        # The index axis that lies along each coordinate axis
+        axes = np.argmax(np.abs(direction), axis=1)
+        aligned = np.zeros((3, 3))
+        aligned[range(3), axes] = 1
         # Off-axis rotation is not supported by RectilinearGrid
-        if np.allclose(np.abs(direction), np.eye(3)):
-            sign = np.diagonal(direction)
+        if len(set(axes.tolist())) == 3 and np.allclose(np.abs(direction), aligned):
+            signs = np.sign(direction[range(3), axes])
         else:
             msg = (
                 'Rectilinear grid does not support off-axis rotations.\n'
@@ -1147,14 +1177,31 @@ class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):
 
         # Use linspace to avoid rounding error accumulation
         ijk = [np.linspace(offset[i], offset[i] + dims[i] - 1, dims[i]) for i in range(3)]
-        return [ijk[axis] * spacing[axis] * sign[axis] + origin[axis] for axis in range(3)]
+        coords = [ijk[axes[i]] * spacing[axes[i]] * signs[i] + origin[i] for i in range(3)]
+        # A reversed index axis gives descending coordinates, which are sorted to ascend
+        coords = [np.sort(coord) for coord in coords]
+        return coords, axes, signs
 
     @_wraps(RectilinearGridFilters.to_tetrahedra)
     def to_tetrahedra(
         self: Self, *args, **kwargs
     ) -> UnstructuredGrid:  # numpydoc ignore=PR01,RT01
         """Cast to a rectangular grid and then convert to tetrahedra."""
-        return self.cast_to_rectilinear_grid().to_tetrahedra(*args, **kwargs)
+        # The cast may reorder the cells, so find the image cell of each grid cell
+        _, axes, signs = self._generate_rectilinear_coords()
+        cell_dimensions = np.maximum(np.array(self.dimensions) - 1, 1)
+        image_cell_ids = _reorder_block(
+            np.arange(self.n_cells), cell_dimensions, axes=axes, signs=signs
+        )
+        mixed = _validate_mixed(mixed=kwargs.get('mixed', False), n_cells=self.n_cells)
+        if isinstance(mixed, np.ndarray):
+            kwargs['mixed'] = mixed[image_cell_ids]
+        output = self.cast_to_rectilinear_grid().to_tetrahedra(*args, **kwargs)
+        if 'vtkOriginalCellIds' in output.cell_data:
+            grid_cell_ids = output.cell_data['vtkOriginalCellIds']
+            image_ids = image_cell_ids[grid_cell_ids].astype(grid_cell_ids.dtype, copy=False)
+            output.cell_data['vtkOriginalCellIds'] = image_ids
+        return output
 
     @property
     def direction_matrix(self: Self) -> NDArray[np.float64]:

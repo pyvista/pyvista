@@ -1107,14 +1107,7 @@ def _two_clip_reference(mesh, normal, origin, thickness):
     ],
 )
 def test_clip_slab_matches_two_clip_workaround(normal, thickness):
-    """``clip_slab`` must match the historical two-clip chain geometrically.
-
-    Only geometric equivalence (same region, same volume, same bounds) is
-    asserted — not topological equivalence. The single-pass
-    ``vtkImplicitBoolean`` clipper and the two-pass chain produce different
-    cell decompositions on some VTK versions (notably 9.2), but both are valid
-    discretizations of the same slab region.
-    """
+    """``clip_slab`` must match clipping by its two planes in turn."""
     mesh = pv.ImageData(dimensions=(21, 21, 21), spacing=(0.1, 0.1, 0.1), origin=(-1, -1, -1))
     origin = (0.0, 0.0, 0.0)
     new = mesh.clip_slab(thickness=thickness, normal=normal, origin=origin)
@@ -1134,6 +1127,104 @@ def test_clip_slab_matches_two_clip_workaround_polydata():
     assert old.n_cells > 0
     assert np.allclose(new.bounds, old.bounds, atol=1e-6)
     assert new.area == pytest.approx(old.area, rel=1e-6)
+
+
+@pytest.mark.parametrize('invert', [True, False])
+@pytest.mark.parametrize(
+    ('normal', 'slab_volume'),
+    [('x', 0.8), ((1.0, 1.0, 0.0), 2 * (2 * np.sqrt(2) * 0.2 - 0.2**2 / 2))],
+)
+def test_clip_slab_thinner_than_cells(normal, slab_volume, invert):
+    mesh = pv.ImageData(dimensions=(3, 3, 3))
+    origin = (0.5, 1.0, 1.0) if normal == 'x' else mesh.center
+
+    clipped = mesh.clip_slab(0.2, normal, origin=origin, invert=invert)
+    expected = mesh.volume - slab_volume if invert else slab_volume
+    assert np.isclose(clipped.volume, expected)
+
+
+@pytest.mark.parametrize('invert', [True, False])
+def test_clip_slab_thinner_than_cells_polydata(invert):
+    mesh = pv.Cube()
+    clipped = mesh.clip_slab(0.3, invert=invert)
+    assert isinstance(clipped, pv.PolyData)
+    assert np.isclose(clipped.area, 4.8 if invert else 1.2)
+
+
+def test_clip_slab_thinner_than_cells_crinkle():
+    mesh = pv.ImageData(dimensions=(3, 3, 3))
+    clipped = mesh.clip_slab(0.2, 'x', origin=(0.5, 1.0, 1.0), crinkle=True)
+    assert np.array_equal(clipped['cell_ids'], [0, 2, 4, 6])
+    assert np.isclose(clipped.volume, 4.0)
+
+
+def test_clip_slab_crinkle_polydata_preserves_type():
+    assert isinstance(pv.Cube().clip_slab(0.3, crinkle=True), pv.PolyData)
+
+
+def test_clip_slab_invert_keeps_active_arrays():
+    mesh = pv.Plane()
+    mesh.point_data['scalars'] = mesh.points[:, 0]
+    mesh.point_data['vectors'] = mesh.points
+    mesh.set_active_scalars('scalars')
+    mesh.set_active_vectors('vectors')
+
+    clipped = mesh.clip_slab(0.35, 'x', invert=True)
+    assert clipped.active_scalars_name == 'scalars'
+    assert clipped.active_vectors_name == 'vectors'
+    assert clipped.active_texture_coordinates is not None
+    assert clipped.active_normals is not None
+
+
+def test_clip_slab_invert_keeps_coincident_points():
+    blocks = [
+        pv.ImageData(dimensions=(3, 3, 3), origin=(x, 0.0, 0.0)).cast_to_unstructured_grid()
+        for x in (0.0, 2.0)
+    ]
+    seam = pv.merge(blocks, merge_points=False)
+    clipped = seam.clip_slab(0.2, 'y', origin=(0.0, 1.0, 0.0), invert=True)
+    above = seam.clip('-y', origin=(0.0, 1.1, 0.0))
+    below = seam.clip('y', origin=(0.0, 0.9, 0.0))
+    assert clipped.n_points == above.n_points + below.n_points
+
+
+@pytest.mark.parametrize(('invert', 'kept'), [(False, [0.5]), (True, [0.0, 1.0])])
+def test_clip_slab_points_on_its_planes_are_outside(invert, kept):
+    mesh = pv.PolyData([[0.0, 0.0, 0.0], [0.5, 0.0, 0.0], [1.0, 0.0, 0.0]])
+    clipped = mesh.clip_slab(1.0, 'x', origin=(0.5, 0.0, 0.0), invert=invert)
+    assert isinstance(clipped, pv.PolyData)
+    assert np.allclose(sorted(clipped.points[:, 0]), kept)
+
+
+@pytest.mark.parametrize(('invert', 'kept'), [(False, [0.5]), (True, [0.0, 1.0])])
+def test_clip_slab_pointset(invert, kept):
+    mesh = pv.PointSet([[0.0, 0.0, 0.0], [0.5, 0.0, 0.0], [1.0, 0.0, 0.0]])
+    clipped = mesh.clip_slab(0.5, 'x', origin=(0.5, 0.0, 0.0), invert=invert)
+    assert isinstance(clipped, pv.PointSet)
+    assert np.allclose(sorted(clipped.points[:, 0]), kept)
+
+
+def test_clip_slab_invert_pointset_inside_slab_is_empty():
+    mesh = pv.PointSet([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]])
+    mesh.point_data['data'] = [1.0, 2.0]
+    clipped = mesh.clip_slab(10.0, 'x', invert=True)
+    assert isinstance(clipped, pv.PointSet)
+    assert clipped.n_points == 0
+    assert clipped.point_data.keys() == ['data']
+
+
+@pytest.mark.parametrize('invert', [True, False])
+def test_clip_slab_composite_origin_is_composite_center(invert):
+    near = pv.ImageData(dimensions=(3, 3, 3))
+    far = pv.ImageData(dimensions=(3, 3, 3), origin=(10.0, 0.0, 0.0))
+    clipped = pv.MultiBlock([near, far]).clip_slab(0.2, 'x', invert=invert)
+    assert [block.n_cells for block in clipped] == ([8, 8] if invert else [0, 0])
+
+
+def test_clip_slab_composite_crinkle():
+    composite = pv.MultiBlock([pv.ImageData(dimensions=(3, 3, 3))])
+    clipped = composite.clip_slab(0.2, 'x', origin=(0.5, 1.0, 1.0), crinkle=True)
+    assert np.isclose(clipped[0].volume, 4.0)
 
 
 def _image_for_slicing():
@@ -1503,6 +1594,24 @@ def test_slice_orthogonal_filter_composite(multiblock_all_no_pointset):
     assert output.n_blocks == multiblock_all_no_pointset.n_blocks
 
 
+@pytest.mark.parametrize('composite', [True, False])
+def test_slice_orthogonal_contour(composite):
+    image = pv.Wavelet()
+    mesh = pv.MultiBlock([image]) if composite else image
+    origin = (1.0, 2.0, 3.0)
+    x, y, z = origin
+
+    slices = mesh.slice_orthogonal(x=x, y=y, z=z, contour=True)
+    slices = slices[0] if composite else slices
+
+    assert slices.keys() == ['YZ', 'XZ', 'XY']
+    for block, normal in zip(slices, 'xyz', strict=True):
+        expected = image.slice(normal, origin=origin, contour=True)
+        assert expected.n_lines
+        assert expected.n_faces == 0
+        assert block == expected
+
+
 def test_slice_along_axis(datasets_no_pointset):
     """Test the many slices along axis filter"""
     axii = ['x', 'y', 'z', 'y', 0]
@@ -1522,6 +1631,20 @@ def test_slice_along_axis(datasets_no_pointset):
 def test_slice_along_axis_composite(multiblock_all_no_pointset):
     output = multiblock_all_no_pointset.slice_along_axis(progress_bar=True)
     assert output.n_blocks == multiblock_all_no_pointset.n_blocks
+
+
+@pytest.mark.parametrize(('name', 'n_slices'), [('slice_orthogonal', 3), ('slice_along_axis', 5)])
+@pytest.mark.parametrize(('kwargs', 'expected'), [({}, False), ({'progress_bar': True}, True)])
+def test_slice_composite_progress_bar(mocker, name, n_slices, kwargs, expected):
+    """Test a MultiBlock forwards ``progress_bar`` to every slice of every block."""
+    multi = pv.MultiBlock([pv.Sphere(), pv.Cube()])
+    update_alg = mocker.patch(
+        'pyvista.core.filters.data_object._update_alg',
+        side_effect=lambda alg, **_: alg.Update(),
+    )
+    getattr(multi, name)(**kwargs)
+    assert update_alg.call_count == multi.n_blocks * n_slices
+    assert all(call.kwargs['progress_bar'] is expected for call in update_alg.call_args_list)
 
 
 def test_extract_all_edges(datasets_no_pointset):
@@ -3135,6 +3258,13 @@ def _warns_off_axis(*, expected):
     return contextlib.nullcontext()
 
 
+def _warns_strips(*, expected):
+    """Expect the warning for reflected triangle strips, or no warning."""
+    if expected:
+        return pytest.warns(RuntimeWarning, match='orientation of TRIANGLE_STRIP cells')
+    return contextlib.nullcontext()
+
+
 _AXIS_NORMAL = (1, 0, 0)
 _OFF_AXIS_NORMAL = (1, 2, 3)
 
@@ -3149,11 +3279,12 @@ def test_reflect_keeps_cells_valid(cell_example, normal, inplace):
     cell_type = original.celltypes[0]
     # Voxels and pixels are only valid along the axes
     off_axis = normal == _OFF_AXIS_NORMAL and cell_type in (pv.CellType.VOXEL, pv.CellType.PIXEL)
-    with _warns_off_axis(expected=off_axis):
+    strip = cell_type == pv.CellType.TRIANGLE_STRIP
+    with _warns_off_axis(expected=off_axis), _warns_strips(expected=strip):
         reflected = mesh.reflect(normal, inplace=inplace)
     if not off_axis:
         reflected.validate_mesh(action='error')
-    if cell_type == pv.CellType.TRIANGLE_STRIP:
+    if strip:
         # A triangle strip keeps the order of its points: one with an even number of points
         # cannot be flipped without a repeated point, so none are, to keep them all alike
         assert np.array_equal(reflected.cell_connectivity, original.cell_connectivity)
@@ -3164,7 +3295,7 @@ def test_reflect_keeps_cells_valid(cell_example, normal, inplace):
     if not inplace:
         assert np.array_equal(mesh.cell_connectivity, original.cell_connectivity)
 
-    with _warns_off_axis(expected=off_axis):
+    with _warns_off_axis(expected=off_axis), _warns_strips(expected=strip):
         restored = reflected.reflect(normal)
     assert np.array_equal(restored.cell_connectivity, original.cell_connectivity)
     assert np.array_equal(restored.polyhedron_faces, original.polyhedron_faces)
@@ -3205,7 +3336,8 @@ def test_reflect_keeps_mixed_cells_valid(normal):
     mesh = pv.merge(cells, merge_points=False)
     assert mesh.n_cells == len(cells)
 
-    reflected = mesh.reflect(normal)
+    with _warns_strips(expected=True):
+        reflected = mesh.reflect(normal)
     reflected.validate_mesh(action='error')
     assert np.array_equal(reflected.cell_offsets, mesh.cell_offsets)
     # A polyhedron is reordered by its faces, not its points
@@ -3215,9 +3347,65 @@ def test_reflect_keeps_mixed_cells_valid(normal):
         assert same == unchanged[index]
     assert not np.array_equal(reflected.polyhedron_faces, mesh.polyhedron_faces)
 
-    restored = reflected.reflect(normal)
+    with _warns_strips(expected=True):
+        restored = reflected.reflect(normal)
     assert np.array_equal(restored.cell_connectivity, mesh.cell_connectivity)
     assert np.array_equal(restored.polyhedron_faces, mesh.polyhedron_faces)
+
+
+def _outward_fraction(surface):
+    """Return the fraction of a closed surface's triangles that face away from its center."""
+    triangles = surface.triangulate().compute_normals(
+        cell_normals=True, point_normals=False, consistent_normals=False
+    )
+    outward = triangles.cell_centers().points - triangles.center
+    return np.mean(np.einsum('ij,ij->i', triangles.cell_data['Normals'], outward) > 0)
+
+
+@pytest.mark.parametrize('normal', [(1, 0, 0), (1, 2, 3)])
+def test_reflect_strips_warns_and_reverses_them_all(normal):
+    mesh = pv.Sphere().strip()
+    sizes = np.diff(mesh.strip_offsets)
+    assert np.any(sizes % 2 == 0)
+    assert np.any(sizes % 2 == 1)
+    assert _outward_fraction(mesh) == 1
+
+    with _warns_strips(expected=True):
+        reflected = mesh.reflect(normal)
+
+    assert np.array_equal(reflected.strips, mesh.strips)
+    assert _outward_fraction(reflected) == 0
+
+
+def test_reflect_strips_and_polygons_reverses_strips_only():
+    mesh = pv.Sphere().clip('z').strip() + pv.Sphere().clip('-z')
+    assert mesh.n_strips
+    assert mesh.n_faces
+
+    with _warns_strips(expected=True):
+        reflected = mesh.flip_x()
+
+    assert np.array_equal(reflected.strips, mesh.strips)
+    assert not np.array_equal(reflected.faces, mesh.faces)
+    polygons = pv.PolyData(reflected.points, faces=reflected.faces)
+    assert _outward_fraction(polygons) == 1
+
+
+def test_reflect_strips_warning_as_error_keeps_active_scalars():
+    mesh = pv.Sphere().strip()
+    mesh.point_data['scalars'] = range(mesh.n_points)
+    mesh.set_active_scalars('scalars')
+    with warnings.catch_warnings():
+        warnings.filterwarnings('error', message='.*TRIANGLE_STRIP')
+        with pytest.raises(RuntimeWarning, match='TRIANGLE_STRIP'):
+            mesh.flip_x()
+    assert mesh.active_scalars_name == 'scalars'
+
+
+def test_rotate_strips_and_reflect_triangles_do_not_warn():
+    mesh = pv.Sphere().strip()
+    mesh.rotate_z(90)
+    mesh.triangulate().flip_x()
 
 
 def _cells_and_points(mesh):
@@ -3314,6 +3502,16 @@ def _structured_grid_with_offset():
     return _sheared(_image_with_offset())
 
 
+def _explicit_structured_grid():
+    """Return a sheared explicit structured grid with point and cell ids."""
+    return _structured_grid_3d().cast_to_explicit_structured_grid()
+
+
+def _explicit_structured_grid_with_offset():
+    """Return a sheared explicit structured grid with an offset, and with point and cell ids."""
+    return _structured_grid_with_offset().cast_to_explicit_structured_grid()
+
+
 def _left_handed_structured_grid():
     """Return a 3D structured grid, with point and cell ids, whose cells are inside out."""
     grid = _structured_grid_3d()
@@ -3339,14 +3537,16 @@ _STRUCTURED_MESHES = [
     _structured_grid_3d,
     _structured_grid_2d,
     _structured_grid_with_offset,
+    _explicit_structured_grid,
+    _explicit_structured_grid_with_offset,
 ]
 
 
 def _to_quads_or_hexahedra(mesh):
     """Return a structured mesh as an unstructured grid of quads or hexahedra."""
-    if isinstance(mesh, pv.StructuredGrid):
+    if isinstance(mesh, (pv.StructuredGrid, pv.ExplicitStructuredGrid)):
         return mesh.cast_to_unstructured_grid()
-    return mesh.to_hexahedra() if mesh.dimensionality == 3 else mesh.to_quads()
+    return mesh.convert_axis_aligned_cells()
 
 
 _REFLECTIONS = {
@@ -3431,8 +3631,10 @@ def test_reflect_flat_image_gives_right_handed_direction(reflection, flat_direct
     reflected = image.transform(_REFLECTIONS[reflection], inplace=False)
 
     assert np.linalg.det(reflected.direction_matrix) > 0
-    expected = image.to_quads().transform(_REFLECTIONS[reflection], inplace=False)
-    assert np.allclose(_total_normal(reflected.to_quads()), _total_normal(expected))
+    quads = image.cast_to_structured_grid().cast_to_unstructured_grid()
+    expected = quads.transform(_REFLECTIONS[reflection], inplace=False)
+    reflected_quads = reflected.cast_to_structured_grid().cast_to_unstructured_grid()
+    assert np.allclose(_total_normal(reflected_quads), _total_normal(expected))
 
 
 def test_mirror_reorders_undo_themselves():
@@ -3454,7 +3656,7 @@ def test_reflect_line_keeps_point_order(reflection):
     assert np.allclose(reflected.points, expected.points)
 
 
-@pytest.mark.parametrize('cast', ['to_hexahedra', 'cast_to_structured_grid'])
+@pytest.mark.parametrize('cast', ['convert_axis_aligned_cells', 'cast_to_structured_grid'])
 def test_reflect_left_handed_image_gives_right_handed(cast):
     image = _image_3d()
     image.direction_matrix = np.diag([1.0, 1.0, -1.0])
@@ -3489,7 +3691,10 @@ def test_reflect_structured_grid_keeps_cells_hidden(reflection):
 
 
 @pytest.mark.parametrize('reflection', _REFLECTIONS)
-@pytest.mark.parametrize('load', [_image_with_offset, _structured_grid_with_offset])
+@pytest.mark.parametrize(
+    'load',
+    [_image_with_offset, _structured_grid_with_offset, _explicit_structured_grid_with_offset],
+)
 def test_reflect_structured_keeps_offset(load, reflection):
     mesh = load()
 
@@ -3498,12 +3703,15 @@ def test_reflect_structured_keeps_offset(load, reflection):
     assert reflected.offset == mesh.offset
 
 
+@pytest.mark.parametrize('grid_type', [pv.StructuredGrid, pv.ExplicitStructuredGrid])
 @pytest.mark.parametrize('reflection', _REFLECTIONS)
-def test_reflect_closed_structured_grid_keeps_cells_valid(reflection):
+def test_reflect_closed_structured_grid_keeps_cells_valid(reflection, grid_type):
     # The grid closes on itself, so its first and last points around the axis coincide
     cylinder = pv.CylinderStructured(radius=[1, 2])
     cylinder.point_data['ids'] = np.arange(cylinder.n_points)
     cylinder.cell_data['ids'] = np.arange(cylinder.n_cells)
+    if grid_type is pv.ExplicitStructuredGrid:
+        cylinder = cylinder.cast_to_explicit_structured_grid()
     cast_then_reflected = cylinder.cast_to_unstructured_grid().transform(
         _REFLECTIONS[reflection], inplace=False
     )
@@ -3575,6 +3783,144 @@ def test_reflect_image_with_tiny_spacing():
 def test_reflect_structured_empty():
     assert pv.StructuredGrid().flip_x().n_points == 0
     assert pv.ImageData().flip_x().n_points == 0
+    assert pv.ExplicitStructuredGrid().flip_x().n_points == 0
+
+
+def test_reflect_explicit_structured_without_cells():
+    grid = pv.ExplicitStructuredGrid()
+    grid.points = pv.ImageData(dimensions=(2, 2, 2)).points
+
+    reflected = grid.transform(_REFLECTIONS['flip_x'], inplace=False)
+
+    assert np.allclose(reflected.points, grid.points * (-1, 1, 1))
+
+
+@pytest.mark.parametrize('reflection', _REFLECTIONS)
+def test_reflect_explicit_structured_reorders_like_structured_grid(reflection):
+    structured = _structured_grid_with_offset()
+    grid = structured.cast_to_explicit_structured_grid().compute_connectivity()
+
+    reflected = grid.transform(_REFLECTIONS[reflection], inplace=False)
+
+    reflected_structured = structured.transform(_REFLECTIONS[reflection], inplace=False)
+    assert reflected.dimensions == reflected_structured.dimensions
+    assert np.allclose(reflected.cell_centers().points, reflected_structured.cell_centers().points)
+    assert np.array_equal(reflected.cell_data['ids'], reflected_structured.cell_data['ids'])
+    flags = reflected.cell_data['ConnectivityFlags']
+    assert np.array_equal(flags, reflected.compute_connectivity().cell_data['ConnectivityFlags'])
+
+
+def test_reflect_left_handed_explicit_structured_keeps_cell_order():
+    grid = _left_handed_structured_grid().cast_to_explicit_structured_grid()
+
+    reflected = grid.transform(_REFLECTIONS['flip_z'], inplace=False)
+
+    reflected_cells = reflected.cast_to_unstructured_grid().cell_connectivity
+    assert np.array_equal(reflected_cells, grid.cast_to_unstructured_grid().cell_connectivity)
+    assert reflected.compute_cell_sizes()['Volume'].min() > 0
+
+
+@pytest.mark.parametrize('reflection', _REFLECTIONS)
+def test_reflect_explicit_structured_with_cell_links(reflection):
+    grid = _explicit_structured_grid()
+    point_id = 0
+    # Looking up the cells of a point builds the links from points to cells
+    cell_ids = grid.cell_data['ids'][grid.point_cell_ids(point_id)]
+
+    reflected = grid.transform(_REFLECTIONS[reflection], inplace=False)
+
+    # The copy and the connectivity both read the links of the reflected grid
+    copied_cell_ids = reflected.cell_data['ids'][reflected.copy().point_cell_ids(point_id)]
+    assert sorted(copied_cell_ids) == sorted(cell_ids)
+    flags = reflected.compute_connectivity().cell_data['ConnectivityFlags']
+    expected = reflected.copy(deep=True).compute_connectivity().cell_data['ConnectivityFlags']
+    assert np.array_equal(flags, expected)
+
+
+@pytest.mark.parametrize('reflection', _REFLECTIONS)
+def test_reflect_explicit_structured_updates_block_indices(reflection):
+    # The cast back from an unstructured grid keeps the block index of each cell
+    unstructured = _explicit_structured_grid_with_offset().cast_to_unstructured_grid()
+    grid = unstructured.cast_to_explicit_structured_grid()
+
+    reflected = grid.transform(_REFLECTIONS[reflection], inplace=False)
+
+    round_trip = reflected.cast_to_unstructured_grid().cast_to_explicit_structured_grid()
+    assert round_trip.dimensions == reflected.dimensions
+    assert round_trip.offset == reflected.offset
+    assert np.array_equal(round_trip.cell_data['ids'], reflected.cell_data['ids'])
+    assert round_trip.compute_cell_sizes()['Volume'].min() > 0
+
+
+def _bent_structured_grid():
+    """Return a structured grid of 640 cells whose cells differ in size and direction."""
+    x, y, z = np.meshgrid(np.arange(11.0), np.arange(9.0), np.arange(9.0), indexing='ij')
+    grid = pv.StructuredGrid(x, y + 0.05 * x**2, z + 0.08 * x**2 + 0.03 * y**2)
+    grid.cell_data['ids'] = np.arange(grid.n_cells)
+    return grid
+
+
+def _far_single_precision_structured_grid():
+    """Return a sheared structured grid far from the origin with single precision points."""
+    x, y, z = np.meshgrid(np.arange(30.0), np.arange(4.0), np.arange(4.0), indexing='ij')
+    grid = pv.StructuredGrid(x + 0.3 * y + 1e6, y - 1e6, z + 3e5)
+    grid.points = grid.points.astype(np.float32)
+    grid.cell_data['ids'] = np.arange(grid.n_cells)
+    return grid
+
+
+@pytest.mark.parametrize('load', [_bent_structured_grid, _far_single_precision_structured_grid])
+@pytest.mark.parametrize('reflection', _REFLECTIONS)
+def test_reflect_uneven_explicit_structured_reorders_like_structured_grid(load, reflection):
+    structured = load()
+    grid = structured.cast_to_explicit_structured_grid()
+
+    reflected = grid.transform(_REFLECTIONS[reflection], inplace=False)
+
+    reflected_structured = structured.transform(_REFLECTIONS[reflection], inplace=False)
+    assert reflected.dimensions == reflected_structured.dimensions
+    assert np.array_equal(reflected.cell_data['ids'], reflected_structured.cell_data['ids'])
+    assert reflected.compute_cell_sizes()['Volume'].min() > 0
+
+
+@pytest.mark.parametrize('kept', ['BLOCK_I', 'BLOCK_J', 'BLOCK_K'])
+def test_reflect_explicit_structured_updates_lone_block_index(kept):
+    unstructured = _explicit_structured_grid_with_offset().cast_to_unstructured_grid()
+    grid = unstructured.cast_to_explicit_structured_grid()
+    for name in {'BLOCK_I', 'BLOCK_J', 'BLOCK_K'} - {kept}:
+        del grid.cell_data[name]
+
+    reflected = grid.transform(_REFLECTIONS['swap_xy'], inplace=False)
+
+    # The cast adds the missing indices and keeps the one the grid has
+    round_trip = reflected.cast_to_unstructured_grid().cast_to_explicit_structured_grid()
+    assert round_trip.dimensions == reflected.dimensions
+    assert round_trip.offset == reflected.offset
+    assert np.array_equal(round_trip.cell_data['ids'], reflected.cell_data['ids'])
+    assert reflected.cell_data[kept].dtype == grid.cell_data[kept].dtype
+
+
+def test_reflect_closed_explicit_structured_twice_restores():
+    # The cells wind around the axis, so their mean edge around it is only rounding
+    cylinder = pv.CylinderStructured(radius=[1, 2]).cast_to_explicit_structured_grid()
+    cylinder.cell_data['ids'] = np.arange(cylinder.n_cells)
+    transform = _REFLECTIONS['oblique']
+
+    restored = cylinder.transform(transform, inplace=False).transform(transform, inplace=False)
+
+    assert restored.dimensions == cylinder.dimensions
+    assert np.array_equal(restored.cell_data['ids'], cylinder.cell_data['ids'])
+
+
+@pytest.mark.parametrize('reflection', _REFLECTIONS)
+def test_reflect_explicit_structured_keeps_cells_hidden(reflection):
+    hidden_ids = [0, 4]
+    grid = _explicit_structured_grid().hide_cells(hidden_ids)
+
+    reflected = grid.transform(_REFLECTIONS[reflection], inplace=False)
+
+    hidden = reflected.cell_data['vtkGhostType'] != 0
+    assert sorted(reflected.cell_data['ids'][hidden]) == hidden_ids
 
 
 @pytest.mark.parametrize('reflection', _REFLECTIONS)
@@ -3659,7 +4005,7 @@ def test_reflect_voxels_along_axes(dimensions, reflect):
 def test_reflect_voxels_and_pixels_with_other_cells(normal):
     voxels = pv.ImageData(dimensions=(2, 3, 4)).cast_to_unstructured_grid()
     pixels = pv.ImageData(dimensions=(2, 3, 1), origin=(5, 0, 0)).cast_to_unstructured_grid()
-    hexahedra = pv.ImageData(dimensions=(2, 3, 4), origin=(0, 5, 0)).to_hexahedra()
+    hexahedra = pv.ImageData(dimensions=(2, 3, 4), origin=(0, 5, 0)).convert_axis_aligned_cells()
     grid = pv.merge([voxels, pixels, hexahedra], merge_points=False)
 
     reflected = grid.reflect(normal)

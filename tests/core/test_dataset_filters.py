@@ -109,16 +109,11 @@ def test_threshold_raises(mocker: MockerFixture):
         pv.Sphere().threshold(1.0)
 
 
-def test_contour_raises(mocker: MockerFixture):
-    from pyvista.core.filters import data_set
-
-    m = mocker.patch.object(data_set, 'set_default_active_scalars')
-    m().name = 'foo'
-
+def test_contour_raises():
     with pytest.raises(
         ValueError, match=r'Input dataset for the contour filter must have scalar.'
     ):
-        pv.PolyData().contour()
+        pv.PolyData().contour(scalars='foo')
 
 
 def test_wrap_by_vector_raises(mocker: MockerFixture):
@@ -232,6 +227,31 @@ def test_clip_scalar_no_active(sphere):
     assert sphere.active_scalars_name is None
     clp = sphere.clip_scalar()
     assert clp.n_points < sphere.n_points
+
+
+@pytest.mark.parametrize('active', [True, False])
+@pytest.mark.parametrize('strips', [True, False])
+def test_clip_scalar_cell_scalars_raises(active, strips):
+    mesh = pv.Sphere().strip() if strips else pv.ImageData(dimensions=(5, 5, 5))
+    mesh.point_data['point'] = mesh.points[:, 2]
+    mesh.cell_data['cell'] = mesh.cell_centers().points[:, 0]
+    mesh.set_active_scalars('cell' if active else 'point')
+
+    match = 'Dataset can only be clipped by a point data array'
+    with pytest.raises(TypeError, match=match):
+        mesh.clip_scalar(scalars=None if active else 'cell', value=0.0)
+
+
+def test_clip_scalar_same_name_point_and_cell():
+    mesh = pv.ImageData(dimensions=(5, 5, 5))
+    mesh.point_data['other'] = mesh.points[:, 2]
+    mesh.point_data['data'] = mesh.points[:, 0]
+    mesh.cell_data['data'] = mesh.cell_centers().points[:, 1]
+    mesh.set_active_scalars('other')
+
+    clipped = mesh.clip_scalar(scalars='data', value=2.0)
+    assert clipped.bounds == (0.0, 2.0, 0.0, 4.0, 0.0, 4.0)
+    assert mesh.active_scalars_name == 'other'
 
 
 def test_clip_scalar_ranges_imagedata():
@@ -587,6 +607,44 @@ def test_threshold_multicomponent():
         mesh.threshold(value=0.5, scalars='data', component_mode='component', component=0.5)
 
 
+@pytest.fixture
+def same_name_point_and_cell_scalars():
+    """Return a grid with point and cell arrays of one name that differ in range and NaN cells."""
+    grid = pv.ImageData(dimensions=(4, 4, 4))
+    point_values = np.arange(grid.n_points, dtype=float) + 1000
+    point_values[[0, -1]] = np.nan
+    cell_values = np.arange(grid.n_cells, dtype=float)
+    cell_values[-1] = np.nan
+    grid.point_data['data'] = np.column_stack((point_values, point_values + 0.5))
+    grid.cell_data['data'] = np.column_stack((cell_values, cell_values + 0.5))
+    grid.cell_data['ids'] = np.arange(grid.n_cells)
+    return grid
+
+
+@pytest.mark.parametrize(('preference', 'expected_ids'), [('point', (1, 26)), ('cell', (0, 26))])
+@pytest.mark.parametrize('component_mode', ['component', 'all', 'any'])
+@pytest.mark.parametrize('filter_', ['threshold', 'remove_nan_cells'])
+def test_threshold_no_value_uses_preferred_array(
+    same_name_point_and_cell_scalars, filter_, component_mode, preference, expected_ids
+):
+    grid = same_name_point_and_cell_scalars
+    kwargs = dict(scalars='data', preference=preference, component_mode=component_mode)
+    if filter_ == 'threshold':
+        kwargs['all_scalars'] = True
+
+    output = getattr(grid, filter_)(**kwargs)
+    assert np.array_equal(output.cell_data['ids'], np.arange(*expected_ids))
+
+
+@pytest.mark.parametrize(('preference', 'expected_ids'), [('point', [0, 26]), ('cell', [26])])
+def test_threshold_no_value_invert_uses_preferred_array(
+    same_name_point_and_cell_scalars, preference, expected_ids
+):
+    grid = same_name_point_and_cell_scalars
+    output = grid.threshold(scalars='data', preference=preference, all_scalars=True, invert=True)
+    assert np.array_equal(output.cell_data['ids'], expected_ids)
+
+
 def test_remove_nan_cells_point_data():
     grid = pv.ImageData(dimensions=(7, 7, 7))
     values = np.arange(grid.n_points, dtype=float)
@@ -779,6 +837,34 @@ def test_threshold_percent(datasets):
     # allow Sequence but not Iterable
     with pytest.raises(TypeError):
         dataset.threshold_percent({18.0, 85.0})
+
+
+@pytest.mark.parametrize('association', ['point', 'cell'])
+@pytest.mark.parametrize(
+    'filter_', [pv.DataSet.threshold, pv.DataSet.threshold_percent], ids=lambda f: f.__name__
+)
+def test_threshold_does_not_modify_input_active_scalars(sphere, association, filter_):
+    sphere.clear_data()
+    n_values = sphere.n_points if association == 'point' else sphere.n_cells
+    getattr(sphere, f'{association}_data')['data'] = np.arange(n_values, dtype=float)
+    sphere.set_active_scalars(None)
+
+    output = filter_(sphere, 50)
+    assert sphere.active_scalars_name is None
+    assert output.active_scalars_name == 'data'
+    assert output.n_cells < sphere.n_cells
+
+
+def test_threshold_no_value_does_not_modify_input_active_scalars(sphere):
+    sphere.clear_data()
+    data = np.arange(sphere.n_cells, dtype=float)
+    data[:10] = np.nan
+    sphere.cell_data['data'] = data
+    sphere.set_active_scalars(None)
+
+    output = sphere.threshold()
+    assert sphere.active_scalars_name is None
+    assert output.n_cells == sphere.n_cells - 10
 
 
 def test_threshold_paraview_consistency():
@@ -994,6 +1080,40 @@ def test_contour(uniform, method):
     assert 'Contour Data' in iso_new_scalars.point_data
 
 
+def test_contour_does_not_modify_input_active_scalars(uniform):
+    uniform.clear_data()
+    uniform.point_data['data'] = np.arange(uniform.n_points, dtype=float)
+    uniform.set_active_scalars(None)
+
+    output = uniform.contour()
+    assert uniform.active_scalars_name is None
+    assert output.n_points > 0
+
+
+@pytest.mark.parametrize('dtype', [float, bool])
+def test_contour_does_not_add_scalars_to_input(uniform, dtype):
+    array_names = uniform.array_names
+    active_scalars_name = uniform.active_scalars_name
+    scalars = (np.arange(uniform.n_points) % 2).astype(dtype)
+
+    output = uniform.contour([0.5], scalars=scalars)
+    assert 'Contour Data' in output.point_data
+    assert uniform.array_names == array_names
+    assert uniform.active_scalars_name == active_scalars_name
+    assert not uniform._association_bitarray_names['POINT']
+    assert not uniform._association_complex_names['POINT']
+
+
+def test_contour_keeps_existing_input_arrays(uniform):
+    contour_data = np.full(uniform.n_points, 7.0)
+    uniform.point_data['Contour Data'] = contour_data
+    uniform.point_data['flag'] = np.arange(uniform.n_points) % 2 == 0
+
+    output = uniform.contour([0.5], scalars=np.arange(uniform.n_points) % 2)
+    assert np.array_equal(uniform.point_data['Contour Data'], contour_data)
+    assert output.point_data['flag'].dtype == bool
+
+
 def test_contour_errors(uniform, airplane):
     with pytest.raises(TypeError):
         uniform.contour(scalars='Spatial Cell Data')
@@ -1019,6 +1139,81 @@ def test_contour_errors(uniform, airplane):
     match = 'No data available.'
     with pytest.raises(ValueError, match=match):
         airplane.contour(rng={})
+
+
+@pytest.mark.parametrize('scalars', ['vectors', None])
+@pytest.mark.parametrize(
+    ('cast', 'method'),
+    [
+        (None, 'contour'),
+        (None, 'marching_cubes'),
+        (None, 'flying_edges'),
+        ('cast_to_rectilinear_grid', 'contour'),
+        ('cast_to_structured_grid', 'contour'),
+        ('cast_to_unstructured_grid', 'contour'),
+        ('extract_surface', 'contour'),
+    ],
+)
+def test_contour_multi_component(cast, method, scalars):
+    mesh = pv.ImageData(dimensions=(6, 7, 8))
+    if cast == 'extract_surface':
+        mesh = mesh.extract_surface(algorithm=None).triangulate()
+    elif cast:
+        mesh = getattr(mesh, cast)()
+    mesh.clear_data()
+    rng = np.random.default_rng(0)
+    vectors = rng.random((mesh.n_points, 3))
+    vectors[:, 0] = np.linalg.norm(mesh.points - mesh.center, axis=1)
+    mesh.point_data['vectors'] = vectors
+
+    single = mesh.copy()
+    single.clear_data()
+    single.point_data['vectors_0'] = vectors[:, 0]
+    isosurfaces = [1.5, 2.5, 3.5]
+    expected = single.contour(isosurfaces, method=method)
+
+    contours = mesh.contour(isosurfaces, scalars=scalars, method=method)
+    assert contours.n_points > 0
+    assert np.allclose(contours.points, expected.points)
+    assert np.array_equal(contours.faces, expected.faces)
+    assert np.array_equal(contours.lines, expected.lines)
+    assert np.allclose(contours['vectors_0'], expected['vectors_0'])
+    expected_names = ['vectors', 'vectors_0'] if method == 'contour' else ['vectors_0']
+    assert sorted(set(contours.array_names) - {'Normals'}) == expected_names
+    assert mesh.array_names == ['vectors']
+
+
+@pytest.mark.parametrize('method', ['contour', 'marching_cubes', 'flying_edges'])
+def test_contour_multi_component_default_rng(method):
+    mesh = pv.ImageData(dimensions=(6, 7, 8))
+    vectors = np.empty((mesh.n_points, 3))
+    vectors[:, 0] = np.linalg.norm(mesh.points - mesh.center, axis=1)
+    vectors[:, 1] = np.linspace(100.0, 200.0, mesh.n_points)
+    vectors[:, 2] = -50.0
+    mesh.point_data['vectors'] = vectors
+    mesh.cell_data['vectors_0'] = np.full(mesh.n_cells, 1000.0)
+
+    single = pv.ImageData(dimensions=(6, 7, 8))
+    single.point_data['vectors_0'] = vectors[:, 0]
+    expected = single.contour(5, method=method)
+
+    contours = mesh.contour(5, scalars='vectors', method=method)
+    assert contours.n_points > 0
+    assert np.allclose(contours.points, expected.points)
+    assert np.array_equal(contours.faces, expected.faces)
+    assert np.allclose(contours.point_data['vectors_0'], expected.point_data['vectors_0'])
+
+
+@pytest.mark.parametrize('method', ['contour', 'marching_cubes', 'flying_edges'])
+def test_contour_multi_component_bool(method):
+    mesh = pv.ImageData(dimensions=(6, 7, 8))
+    mask = mesh.points[:, 0] > 2
+    mesh.point_data['mask'] = np.column_stack([mask, ~mask, mask])
+
+    contours = mesh.contour([0.5], scalars='mask', method=method)
+    assert contours.n_points > 0
+    assert contours['mask_0'].shape == (contours.n_points,)
+    assert mesh.point_data['mask'].dtype == bool
 
 
 def test_texture_map_to_plane(airplane):
@@ -1316,6 +1511,62 @@ def test_glyph_orient_and_scale():
     assert glyph3.bounds.z_max == geom.bounds.x_max
     assert glyph4.bounds.x_min == geom.bounds.x_min
     assert glyph4.bounds.x_max == geom.bounds.x_max
+
+
+@pytest.mark.parametrize('tolerance', [None, 0.0])
+@pytest.mark.parametrize('orient', [False, True])
+@pytest.mark.parametrize('association', ['point', 'cell'])
+def test_glyph_scale_by_vector_without_orient(association, orient, tolerance):
+    grid = pv.ImageData(dimensions=(2, 2, 2))
+    geom = pv.Line()
+    n_values = grid.n_points if association == 'point' else grid.n_cells
+    data = getattr(grid, f'{association}_data')
+    data['z_axis'] = np.tile([0.0, 0.0, 10.0], (n_values, 1))
+    if orient:
+        # A second vector array makes the default orient ambiguous and unused
+        data['y_axis'] = np.tile([0.0, 3.0, 0.0], (n_values, 1))
+    grid.set_active_vectors(None)
+
+    if orient:
+        with pytest.warns(UserWarning, match='Multiple vector-like'):
+            glyph = grid.glyph(geom=geom, orient=True, scale='z_axis', tolerance=tolerance)
+    else:
+        glyph = grid.glyph(geom=geom, orient=False, scale='z_axis', tolerance=tolerance)
+    centers = grid.points if association == 'point' else grid.cell_centers().points
+    assert np.isclose(glyph.bounds.x_min, centers[:, 0].min() + geom.bounds.x_min * 10.0)
+    assert np.isclose(glyph.bounds.x_max, centers[:, 0].max() + geom.bounds.x_max * 10.0)
+
+
+@pytest.mark.parametrize('n_components', [2, 4])
+def test_glyph_scale_ignores_non_vector_array(n_components):
+    grid = pv.ImageData(dimensions=(2, 2, 2))
+    geom = pv.Line()
+    grid.point_data['data'] = np.full((grid.n_points, n_components), 10.0)
+
+    glyph = grid.glyph(geom=geom, orient=False, scale='data')
+    assert glyph.bounds == grid.glyph(geom=geom, orient=False, scale=False).bounds
+
+
+@pytest.mark.parametrize('association', ['point', 'cell'])
+def test_glyph_does_not_modify_input_active_arrays(association):
+    grid = pv.ImageData(dimensions=(3, 3, 3))
+    n_values = grid.n_points if association == 'point' else grid.n_cells
+    data = getattr(grid, f'{association}_data')
+    data['scale'] = np.arange(n_values, dtype=float)
+    data['orient'] = np.ones((n_values, 3))
+    grid.set_active_scalars(None)
+    grid.set_active_vectors(None)
+
+    by_name = grid.glyph(scale='scale', orient='orient')
+    assert grid.active_scalars_name is None
+    assert grid.active_vectors_name is None
+    assert by_name.active_scalars_name == 'scale'
+
+    del data['scale']
+    grid.set_active_vectors(None)
+    grid.glyph()
+    assert grid.active_scalars_name is None
+    assert grid.active_vectors_name is None
 
 
 @pytest.mark.parametrize('color_mode', ['scale', 'scalar', 'vector'])
@@ -1931,6 +2182,16 @@ def test_connectivity_closest_point(foot_bones):
     assert counts == [598]
 
 
+@pytest.mark.parametrize('name', ['connectivity', 'extract_largest', 'split_bodies'])
+def test_connectivity_pointset_raises(pointset, name):
+    expected = pointset.copy()
+    with pytest.raises(pv.PointSetCellOperationError, match='PointSets contain no cells'):
+        getattr(pointset, name)()
+    assert pointset == expected
+    # The same points with vertex cells are supported
+    assert not getattr(pointset.cast_to_poly_points(), name)().is_empty
+
+
 def test_split_bodies():
     # Load a simple example mesh
     dataset = examples.load_uniform()
@@ -1977,11 +2238,44 @@ def test_warp_by_vector():
     assert np.allclose(foo.points, warped.points)
 
 
+def test_warp_by_scalar_does_not_modify_input_active_scalars(sphere):
+    sphere.clear_data()
+    sphere.point_data['data'] = np.arange(sphere.n_points, dtype=float)
+    sphere.set_active_scalars(None)
+
+    warped = sphere.warp_by_scalar()
+    assert sphere.active_scalars_name is None
+    assert warped.active_scalars_name == 'data'
+    assert not np.allclose(warped.points, sphere.points)
+
+    sphere.warp_by_scalar(inplace=True)
+    assert sphere.active_scalars_name == 'data'
+    assert np.allclose(sphere.points, warped.points)
+
+
+def test_warp_by_vector_does_not_modify_input_active_vectors(sphere):
+    sphere.clear_data()
+    sphere.point_data['data'] = np.ones((sphere.n_points, 3))
+    sphere.set_active_scalars(None)
+    sphere.set_active_vectors(None)
+
+    warped = sphere.warp_by_vector()
+    assert sphere.active_vectors_name is None
+    assert warped.active_vectors_name == 'data'
+    assert np.allclose(warped.points, sphere.points + 1.0)
+
+    sphere.warp_by_vector(inplace=True)
+    assert sphere.active_vectors_name == 'data'
+    assert np.allclose(sphere.points, warped.points)
+
+
 def test_invalid_warp_scalar(sphere):
     sphere['cellscalars'] = np.random.default_rng().random(sphere.n_cells)
     sphere.point_data.clear()
+    sphere.set_active_scalars(None)
     with pytest.raises(TypeError):
         sphere.warp_by_scalar()
+    assert sphere.active_scalars_name is None
 
 
 def test_invalid_warp_scalar_inplace(uniform):
@@ -2210,6 +2504,23 @@ def test_streamlines_from_source(uniform_vec):
     assert all([stream.n_points, stream.n_cells])
 
 
+@pytest.mark.parametrize(
+    ('vectors', 'active'), [('vectors', None), ('vectors', 'other'), (None, None)]
+)
+def test_streamlines_from_source_does_not_modify_input_active_arrays(vectors, active):
+    mesh = pv.ImageData(dimensions=(5, 5, 5))
+    mesh['vectors'] = np.ones((mesh.n_points, 3))
+    if active:
+        mesh[active] = np.ones((mesh.n_points, 3))
+    mesh.set_active_scalars(active)
+    mesh.set_active_vectors(active)
+
+    stream = mesh.streamlines_from_source(pv.PolyData([[1.0, 1.0, 1.0]]), vectors)
+    assert mesh.active_scalars_name == active
+    assert mesh.active_vectors_name == active
+    assert stream.n_points
+
+
 def test_streamlines_from_source_structured_grids():
     x, y, z = np.meshgrid(
         np.arange(-10, 10, 0.5), np.arange(-10, 10, 0.5), np.arange(-10, 10, 0.5)
@@ -2259,6 +2570,22 @@ def test_streamlines_evenly_spaced_2d_vectors():
     assert all([streams.n_points, streams.n_cells])
 
 
+@pytest.mark.parametrize(
+    ('vectors', 'active'), [('velocity', None), ('velocity', 'Normals'), (None, None)]
+)
+def test_streamlines_evenly_spaced_2d_does_not_modify_input_active_arrays(vectors, active):
+    mesh = mesh_2d_velocity()
+    if active is None:
+        del mesh.point_data['Normals']
+    mesh.set_active_scalars(active)
+    mesh.set_active_vectors(active)
+
+    streams = mesh.streamlines_evenly_spaced_2D(vectors=vectors)
+    assert mesh.active_scalars_name == active
+    assert mesh.active_vectors_name == active
+    assert streams.n_points
+
+
 def test_streamlines_evenly_spaced_2d_integrator_type():
     mesh = mesh_2d_velocity()
     streams = mesh.streamlines_evenly_spaced_2D(integrator_type=4, progress_bar=True)
@@ -2285,6 +2612,44 @@ def test_streamlines_evenly_spaced_2d_errors():
 
     with pytest.raises(ValueError, match='requires a 2D dataset in the XY plane'):
         mesh.rotate_x(45).streamlines_evenly_spaced_2D()
+
+
+@pytest.mark.parametrize('interpolator_type', ['point', 'cell'])
+@pytest.mark.parametrize('vectors', ['vectors', None])
+def test_streamlines_evenly_spaced_2d_cell_vectors(vectors, interpolator_type):
+    direction = [1.0, 0.5, 0.0]
+    mesh = pv.ImageData(dimensions=(11, 11, 1))
+    mesh.cell_data['vectors'] = np.tile(direction, (mesh.n_cells, 1))
+
+    streams = mesh.streamlines_evenly_spaced_2D(
+        vectors, start_position=(5, 5, 0), interpolator_type=interpolator_type
+    )
+    assert streams.n_lines > 0
+    assert np.allclose(streams.point_data['vectors'], direction)
+    segments = np.diff(streams.get_cell(0).points, axis=0)
+    assert np.allclose(np.cross(segments, direction), 0.0, atol=1e-6)
+    assert mesh.active_vectors_name is None
+
+
+def test_streamlines_evenly_spaced_2d_named_cell_vectors():
+    mesh = mesh_2d_velocity()
+    direction = [0.0, 1.0, 0.0]
+    mesh.cell_data['cell_velocity'] = np.tile(direction, (mesh.n_cells, 1))
+
+    streams = mesh.streamlines_evenly_spaced_2D('cell_velocity')
+    assert streams.n_lines > 0
+    assert np.allclose(streams.point_data['cell_velocity'], direction)
+    assert mesh.active_vectors_name == 'velocity'
+
+
+def test_streamlines_evenly_spaced_2d_prefers_point_vectors():
+    mesh = mesh_2d_velocity()
+    expected = mesh.streamlines_evenly_spaced_2D('velocity')
+    mesh.cell_data['velocity'] = np.tile([0.0, 1.0, 0.0], (mesh.n_cells, 1))
+
+    streams = mesh.streamlines_evenly_spaced_2D('velocity')
+    assert streams.n_lines > 0
+    assert np.allclose(streams.points, expected.points)
 
 
 @pytest.mark.expect_vtk_output(
@@ -2495,6 +2860,23 @@ def test_sample_over_circular_arc_normal():
 
     # is sampled result a polydata object
     assert isinstance(sampled_from_sphere, pv.PolyData)
+
+
+@pytest.mark.parametrize(
+    ('filter_name', 'kwargs'),
+    [
+        ('plot_over_line', dict(pointa=(0, 0, 0), pointb=(1, 1, 1))),
+        ('plot_over_circular_arc', dict(pointa=(1, 0, 0), pointb=(0, 1, 0), center=(0, 0, 0))),
+        ('plot_over_circular_arc_normal', dict(center=(0, 0, 0), polar=(1, 0, 0))),
+    ],
+)
+def test_plot_over_filters_do_not_modify_input_active_scalars(filter_name, kwargs):
+    mesh = pv.ImageData(dimensions=(3, 3, 3))
+    mesh['data'] = np.arange(mesh.n_points, dtype=float)
+    mesh.set_active_scalars(None)
+
+    getattr(mesh, filter_name)(**kwargs, show=False)
+    assert mesh.active_scalars_name is None
 
 
 def test_plot_over_circular_arc(tmpdir):
@@ -5145,6 +5527,41 @@ def test_merge_points_pointset(inplace):
     assert (cloud is output) == inplace
 
 
+@pytest.mark.parametrize(
+    ('filter_name', 'kwargs'),
+    [
+        ('remove_nan_cells', {}),
+        ('extract_values', dict(values=1.0)),
+        ('split_values', {}),
+        ('compute_derivative', {}),
+        ('select_values', dict(values=1.0)),
+    ],
+)
+@pytest.mark.parametrize('association', ['point', 'cell'])
+def test_filters_do_not_modify_input_default_active_scalars(filter_name, kwargs, association):
+    mesh = pv.ImageData(dimensions=(3, 3, 3))
+    n_values = mesh.n_points if association == 'point' else mesh.n_cells
+    data = getattr(mesh, f'{association}_data')
+    data['data'] = np.arange(n_values, dtype=float) % 2
+    mesh.set_active_scalars(None)
+
+    output = getattr(mesh, filter_name)(**kwargs)
+    assert mesh.active_scalars_name is None
+    block = output[0] if isinstance(output, pv.MultiBlock) else output
+    assert block.active_scalars_name == 'data'
+
+
+@pytest.mark.parametrize('values', [[0, 1, 2], [np.nan, np.nan, np.nan]])
+def test_remove_nan_cells_does_not_modify_input_default_active_scalars(values):
+    mesh = pv.ImageData(dimensions=(3, 3, 3))
+    mesh['data'] = np.tile(values, mesh.n_points // 3)
+    mesh.set_active_scalars(None)
+
+    output = mesh.remove_nan_cells()
+    assert mesh.active_scalars_name is None
+    assert output.active_scalars_name == 'data'
+
+
 @pytest.fixture
 def labeled_image():
     image = pv.ImageData(dimensions=(2, 2, 2))
@@ -5178,6 +5595,23 @@ def test_pack_labels_inplace(uniform):
     assert uniform.pack_labels() is not uniform  # default False
     assert uniform.pack_labels(inplace=False) is not uniform
     assert uniform.pack_labels(inplace=True) is uniform
+
+
+@pytest.mark.parametrize(
+    ('filter_name', 'active_name'),
+    [
+        ('pack_labels', 'packed_labels'),
+        ('sort_labels', 'packed_labels'),
+        ('color_labels', 'labels_rgb'),
+    ],
+)
+def test_label_filters_do_not_modify_input_active_scalars(labeled_image, filter_name, active_name):
+    labeled_image.set_active_scalars(None)
+
+    output = getattr(labeled_image, filter_name)()
+    assert labeled_image.active_scalars_name is None
+    assert labeled_image.array_names == ['labels']
+    assert output.active_scalars_name == active_name
 
 
 def test_pack_labels_output_scalars(labeled_image):

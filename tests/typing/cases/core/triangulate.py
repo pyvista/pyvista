@@ -39,3 +39,11 @@ assert_types(multiblock_optional_image().triangulate(), pv.MultiBlock[pv.Unstruc
 
 
 assert_types(pointset().triangulate(), Never)
+
+# Only the classes the output can be copied back into work in place; the rest raise
+assert_types(poly().triangulate(inplace=True), pv.PolyData)
+assert_types(unstructured().triangulate(inplace=True), pv.UnstructuredGrid)
+assert_types(image().triangulate(inplace=True), Never)
+assert_types(rectilinear().triangulate(inplace=True), Never)
+assert_types(structured().triangulate(inplace=True), Never)
+assert_types(explicit_structured().triangulate(inplace=True), Never)

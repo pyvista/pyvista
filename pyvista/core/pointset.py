@@ -12,7 +12,7 @@ import textwrap
 from typing import TYPE_CHECKING
 from typing import ClassVar
 from typing import Literal
-from typing import NoReturn
+from typing import Never
 from typing import cast
 from typing import overload
 
@@ -42,13 +42,11 @@ from .celltype import CellType
 from .dataset import DataSet
 from .errors import CellSizeError
 from .errors import PointSetCellOperationError
-from .errors import PointSetDimensionReductionError
-from .errors import PointSetNotSupported
-from .filters import DataSetFilters
 from .filters import PolyDataFilters
 from .filters import StructuredGridFilters
 from .filters import UnstructuredGridFilters
 from .filters import _get_output
+from .filters.data_object import _copy_active_attributes
 from .utilities.arrays import convert_array
 from .utilities.cells import _get_regular_cells_from_dict
 from .utilities.cells import create_mixed_cells
@@ -261,6 +259,10 @@ class PointSet(_PointSetBase, _vtk.vtkPointSet):
     geometry. This class is useful for improving the performance of filters on
     point clouds, but not plotting.
 
+    A point set has no cells. Many filters that need cells or reduce the
+    dimension of the data raise
+    :class:`~pyvista.core.errors.PointSetNotSupported`.
+
     For further details see :vtk:`vtkPointSet`.
 
     Parameters
@@ -368,6 +370,7 @@ class PointSet(_PointSetBase, _vtk.vtkPointSet):
         else:
             pdata.GetFieldData().ShallowCopy(self.GetFieldData())
         pdata._sync_user_dict()
+        _copy_active_attributes(self, pdata)
         return pdata
 
     def cast_to_unstructured_grid(self) -> UnstructuredGrid:
@@ -403,38 +406,6 @@ class PointSet(_PointSetBase, _vtk.vtkPointSet):
         pdata = self.cast_to_polydata(deep=False)
         kwargs.setdefault('style', 'points')
         return pdata.plot(*args, **kwargs)
-
-    @_wraps(DataSetFilters.threshold)
-    def threshold(self, *args, **kwargs) -> PointSet:  # type: ignore[override]  # numpydoc ignore=RT01,PR01
-        """Cast to PolyData and threshold.
-
-        Need this because cell-wise operations fail for PointSets.
-        """
-        return self.cast_to_polydata(deep=False).threshold(*args, **kwargs).cast_to_pointset()
-
-    @_wraps(DataSetFilters.threshold_percent)
-    def threshold_percent(self, *args, **kwargs) -> PointSet:  # type: ignore[override]  # numpydoc ignore=RT01,PR01
-        """Cast to PolyData and threshold.
-
-        Need this because cell-wise operations fail for PointSets.
-        """
-        return (
-            self.cast_to_polydata(deep=False).threshold_percent(*args, **kwargs).cast_to_pointset()
-        )
-
-    @_wraps(DataSetFilters.explode)
-    def explode(self, *args, **kwargs) -> PointSet:  # type: ignore[override]  # numpydoc ignore=RT01,PR01
-        """Cast to PolyData and explode.
-
-        The explode filter relies on cells.
-
-        """
-        return self.cast_to_polydata(deep=False).explode(*args, **kwargs).cast_to_pointset()
-
-    @_wraps(DataSetFilters.delaunay_3d)
-    def delaunay_3d(self, *args, **kwargs) -> UnstructuredGrid:  # numpydoc ignore=RT01,PR01
-        """Cast to PolyData and run delaunay_3d."""
-        return self.cast_to_polydata(deep=False).delaunay_3d(*args, **kwargs)
 
     @_wraps(PolyDataFilters.reconstruct_surface)
     def reconstruct_surface(self, *args, **kwargs) -> PolyData:  # numpydoc ignore=RT01,PR01
@@ -490,98 +461,7 @@ class PointSet(_PointSetBase, _vtk.vtkPointSet):
         """Return 0.0 since a PointSet has no volume."""
         return 0.0
 
-    def contour(self, *args, **kwargs) -> NoReturn:  # noqa: ARG002  # numpydoc ignore=PR01
-        """Raise dimension reducing operations are not supported."""
-        msg = 'Contour and other dimension reducing filters are not supported on PointSets'
-        raise PointSetNotSupported(msg)
-
-    def cell_data_to_point_data(self, *args, **kwargs) -> NoReturn:  # noqa: ARG002  # numpydoc ignore=PR01
-        """Raise PointSets do not have cells."""
-        msg = 'PointSets contain no cells or cell data.'
-        raise PointSetNotSupported(msg)
-
-    def point_data_to_cell_data(self, *args, **kwargs) -> NoReturn:  # noqa: ARG002  # numpydoc ignore=PR01
-        """Raise PointSets do not have cells."""
-        msg = 'PointSets contain no cells or cell data.'
-        raise PointSetNotSupported(msg)
-
-    def ctp(self, *args, **kwargs) -> NoReturn:  # numpydoc ignore=PR01
-        """Raise PointSets do not have cells."""
-        self.cell_data_to_point_data(*args, **kwargs)
-
-    def ptc(self, *args, **kwargs) -> NoReturn:  # numpydoc ignore=PR01
-        """Raise PointSets do not have cells."""
-        self.point_data_to_cell_data(*args, **kwargs)
-
-    def triangulate(self, *args, **kwargs) -> NoReturn:  # noqa: ARG002  # numpydoc ignore=PR01
-        """Raise cell operations are not supported."""
-        raise PointSetCellOperationError
-
-    def decimate_boundary(self, *args, **kwargs) -> NoReturn:  # noqa: ARG002  # numpydoc ignore=PR01
-        """Raise cell operations are not supported."""
-        raise PointSetCellOperationError
-
-    def streamlines_evenly_spaced_2D(self, *args, **kwargs) -> NoReturn:  # noqa: ARG002, N802  # numpydoc ignore=PR01
-        """Raise cell operations are not supported."""
-        raise PointSetCellOperationError
-
-    def streamlines(self, *args, **kwargs) -> NoReturn:  # noqa: ARG002  # numpydoc ignore=PR01
-        """Raise cell operations are not supported."""
-        raise PointSetCellOperationError
-
-    def streamlines_from_source(self, *args, **kwargs) -> NoReturn:  # noqa: ARG002  # numpydoc ignore=PR01
-        """Raise cell operations are not supported."""
-        raise PointSetCellOperationError
-
-    def find_cells_along_line(self, *args, **kwargs) -> NoReturn:  # noqa: ARG002  # numpydoc ignore=PR01
-        """Raise cell operations are not supported."""
-        raise PointSetCellOperationError
-
-    def tessellate(self, *args, **kwargs) -> NoReturn:  # noqa: ARG002  # numpydoc ignore=PR01
-        """Raise cell operations are not supported."""
-        raise PointSetCellOperationError
-
-    def slice(self, *args, **kwargs) -> NoReturn:  # noqa: ARG002  # numpydoc ignore=PR01
-        """Raise dimension reducing operations are not supported."""
-        raise PointSetDimensionReductionError
-
-    def slice_along_axis(self, *args, **kwargs) -> NoReturn:  # noqa: ARG002  # numpydoc ignore=PR01
-        """Raise dimension reducing operations are not supported."""
-        raise PointSetDimensionReductionError
-
-    def slice_along_line(self, *args, **kwargs) -> NoReturn:  # noqa: ARG002  # numpydoc ignore=PR01
-        """Raise dimension reducing operations are not supported."""
-        raise PointSetDimensionReductionError
-
-    def slice_implicit(self, *args, **kwargs) -> NoReturn:  # noqa: ARG002  # numpydoc ignore=PR01
-        """Raise dimension reducing operations are not supported."""
-        raise PointSetDimensionReductionError
-
-    def slice_orthogonal(self, *args, **kwargs) -> NoReturn:  # noqa: ARG002  # numpydoc ignore=PR01
-        """Raise dimension reducing operations are not supported."""
-        raise PointSetDimensionReductionError
-
-    def shrink(self, *args, **kwargs) -> NoReturn:  # noqa: ARG002  # numpydoc ignore=PR01
-        """Raise cell operations are not supported."""
-        raise PointSetCellOperationError
-
-    def separate_cells(self, *args, **kwargs) -> NoReturn:  # noqa: ARG002  # numpydoc ignore=PR01
-        """Raise cell operations are not supported."""
-        raise PointSetCellOperationError
-
-    def remove_cells(self, *args, **kwargs) -> NoReturn:  # noqa: ARG002  # numpydoc ignore=PR01
-        """Raise cell operations are not supported."""
-        raise PointSetCellOperationError
-
-    def point_is_inside_cell(self, *args, **kwargs) -> NoReturn:  # noqa: ARG002  # numpydoc ignore=PR01
-        """Raise cell operations are not supported."""
-        raise PointSetCellOperationError
-
-    def extract_surface(self, *args, **kwargs) -> NoReturn:  # noqa: ARG002  # numpydoc ignore=PR01
-        """Raise extract surface are not supported."""
-        raise PointSetCellOperationError
-
-    def extract_geometry(self, *args, **kwargs) -> NoReturn:  # noqa: ARG002  # numpydoc ignore=PR01
+    def extract_geometry(self, *args, **kwargs) -> Never:  # noqa: ARG002  # numpydoc ignore=PR01
         """Raise extract geometry are not supported.
 
         ..deprecated:: 0.47
@@ -597,59 +477,6 @@ class PointSet(_PointSetBase, _vtk.vtkPointSet):
         if pv.version_info >= (0, 53):  # pragma: no cover
             msg = 'Remove this deprecated filter.'
             raise RuntimeError(msg)
-        raise PointSetCellOperationError
-
-    def extract_cells(self, *args, **kwargs) -> NoReturn:  # noqa: ARG002  # numpydoc ignore=PR01
-        """Raise, since a point cloud has no cells."""
-        raise PointSetCellOperationError
-
-    def surface_indices(self, *args, **kwargs) -> NoReturn:  # noqa: ARG002  # numpydoc ignore=PR01
-        """Raise, since a point cloud has no cells."""
-        raise PointSetCellOperationError
-
-    def compute_boundary_mesh_quality(self, *args, **kwargs) -> NoReturn:  # noqa: ARG002  # numpydoc ignore=PR01
-        """Raise, since a point cloud has no cells."""
-        raise PointSetCellOperationError
-
-    def extract_cells_by_type(self, *args, **kwargs) -> NoReturn:  # noqa: ARG002  # numpydoc ignore=PR01
-        """Raise, since a point cloud has no cells."""
-        raise PointSetCellOperationError
-
-    def voxelize(self, *args, **kwargs) -> NoReturn:  # noqa: ARG002  # numpydoc ignore=PR01
-        """Raise, since a point cloud has no cells."""
-        raise PointSetCellOperationError
-
-    def voxelize_binary_mask(self, *args, **kwargs) -> NoReturn:  # noqa: ARG002  # numpydoc ignore=PR01
-        """Raise, since a point cloud has no cells."""
-        raise PointSetCellOperationError
-
-    def voxelize_rectilinear(self, *args, **kwargs) -> NoReturn:  # noqa: ARG002  # numpydoc ignore=PR01
-        """Raise, since a point cloud has no cells."""
-        raise PointSetCellOperationError
-
-    def cell_validator(self, *args, **kwargs) -> NoReturn:  # noqa: ARG002  # numpydoc ignore=PR01
-        """Raise cell operations are not supported."""
-        raise PointSetCellOperationError
-
-    def extract_all_edges(self, *args, **kwargs) -> NoReturn:  # noqa: ARG002  # numpydoc ignore=PR01
-        """Raise extract all edges are not supported."""
-        raise PointSetCellOperationError
-
-    def compute_cell_sizes(self, *args, **kwargs) -> NoReturn:  # noqa: ARG002  # numpydoc ignore=PR01
-        """Raise extract all edges are not supported."""
-        raise PointSetCellOperationError
-
-    def cell_quality(self, *args, **kwargs) -> NoReturn:  # noqa: ARG002  # numpydoc ignore=PR01
-        """Raise extract all edges are not supported."""
-        raise PointSetCellOperationError
-
-    def _dataset_cell_quality(self, *args, **kwargs) -> NoReturn:  # noqa: ARG002
-        """Raise cell operations are not supported.
-
-        This backs ``cell_quality`` when applied to a block within a
-        :class:`~pyvista.MultiBlock` via ``generic_filter``, which dispatches
-        per-block rather than through the public ``cell_quality`` method.
-        """
         raise PointSetCellOperationError
 
 
@@ -3798,6 +3625,11 @@ class UnstructuredGrid(PointGrid, UnstructuredGridFilters, _vtk.vtkUnstructuredG
             UnstructuredGrid containing only linear cells when
             ``deep=False``.
 
+        See Also
+        --------
+        pyvista.UnstructuredGridFilters.convert_axis_aligned_cells
+            Convert voxels and pixels to hexahedra and quads.
+
         """
         lgrid = self.copy(deep=deep)
 
@@ -3831,15 +3663,7 @@ class UnstructuredGrid(PointGrid, UnstructuredGridFilters, _vtk.vtkUnstructuredG
             indices += np.arange(linear_offsets[-1], dtype=offsets.dtype)
             cells = CellArray.from_arrays(linear_offsets, connectivity[indices])
 
-        vtk_cell_type = _vtk.numpy_to_vtk(linear_types, deep=True)
-        if pv.vtk_version_info >= (9, 5):
-            face_locations = self.GetPolyhedronFaceLocations()
-            faces = self.GetPolyhedronFaces()
-            lgrid.SetPolyhedralCells(vtk_cell_type, cells, face_locations, faces)
-        else:
-            vtk_offset = self.GetCellLocationsArray()
-            lgrid.SetCells(vtk_cell_type, vtk_offset, cells)
-
+        lgrid._replace_cells(cells, linear_types)
         return lgrid
 
     @property
@@ -3874,6 +3698,17 @@ class UnstructuredGrid(PointGrid, UnstructuredGridFilters, _vtk.vtkUnstructuredG
 
         """
         return _vtk.vtk_to_numpy(self._get_cell_types_array())
+
+    def _replace_cells(self, cells: _vtk.vtkCellArray, celltypes: NDArray[np.uint8]) -> None:
+        """Give the mesh new cells and cell types, keeping its polyhedron faces."""
+        types = _vtk.numpy_to_vtk(celltypes, deep=True)
+        if _SUPPORTS_POLYHEDRON_FACE_CELL_ARRAYS:
+            faces = (self.GetPolyhedronFaceLocations(), self.GetPolyhedronFaces())
+            self.SetPolyhedralCells(types, cells, *faces)
+        else:
+            offsets = _get_offset_array(cells)[:-1].astype(pv.ID_TYPE)
+            locations = _vtk.numpy_to_vtkIdTypeArray(offsets, deep=True)
+            self.SetCells(types, locations, cells, self.GetFaceLocations(), self.GetFaces())
 
     def _get_cell_types_array(self) -> _vtk.vtkUnsignedCharArray:
         array = (
@@ -4664,6 +4499,7 @@ class ExplicitStructuredGrid(_StructuredDataMixin, PointGrid, _vtk.vtkExplicitSt
         ugrid = _get_output(alg, output_type=pv.UnstructuredGrid)
         ugrid.cell_data.remove('vtkOriginalCellIds')  # unrequired
         ugrid.copy_attributes(self)  # copy ghost cell array and other arrays
+        ugrid.copy_meta_from(self, deep=True)
         return ugrid
 
     def clean(
@@ -4697,7 +4533,7 @@ class ExplicitStructuredGrid(_StructuredDataMixin, PointGrid, _vtk.vtkExplicitSt
             process datasets with no cells (and just points). If on in this
             case, and there are no cells, the output will be empty.
 
-        produce_merge_map : bool, default: False
+        produce_merge_map : bool, default: True
             Indicate whether a merge map should be produced on output.
             The merge map, if requested, maps each input point to its
             output point id, or provides a value of -1 if the input point

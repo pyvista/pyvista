@@ -448,6 +448,21 @@ def test_edge_mask(sphere):
     _ = sphere.edge_mask(10, progress_bar=True)
 
 
+@pytest.mark.parametrize('dtype', [float, bool])
+def test_edge_mask_does_not_modify_input(cube, dtype):
+    mesh = cube.triangulate().subdivide(1)
+    mesh.clear_data()
+    mesh.point_data['point_ind'] = np.ones(mesh.n_points, dtype=dtype)
+    mesh.set_active_scalars(None)
+    expected = mesh.copy()
+
+    mask = mesh.edge_mask(45)
+    assert mesh == expected
+    assert mesh.point_data['point_ind'].dtype == dtype
+    assert mesh.active_scalars_name is None
+    assert mask.sum() == 20
+
+
 def test_boolean_union_intersection(sphere, sphere_shifted):
     union = sphere.boolean_union(sphere_shifted, progress_bar=True)
     intersection = sphere.boolean_intersection(sphere_shifted, progress_bar=True)
@@ -1399,6 +1414,25 @@ def test_compute_normals_inplace(sphere):
     assert np.shares_memory(sphere['numbers'], sphere2['numbers'])
 
 
+@pytest.mark.parametrize('dtype', [float, bool])
+def test_compute_normals_split_vertices_does_not_modify_input(cube, dtype):
+    cube.clear_data()
+    cube.point_data['pyvistaOriginalPointIds'] = np.ones(cube.n_points, dtype=dtype)
+    cube.set_active_scalars(None)
+    expected = cube.copy()
+
+    output = cube.compute_normals(split_vertices=True)
+    assert cube == expected
+    assert cube.point_data['pyvistaOriginalPointIds'].dtype == dtype
+    assert cube.active_scalars_name is None
+    assert set(output.point_data['pyvistaOriginalPointIds']) == set(range(cube.n_points))
+
+    cube.compute_normals(split_vertices=True, inplace=True)
+    assert np.array_equal(
+        cube.point_data['pyvistaOriginalPointIds'], output.point_data['pyvistaOriginalPointIds']
+    )
+
+
 def test_compute_normals_split_vertices(cube):
     # verify edge splitting occurs and point IDs are tracked
     cube_split_norm = cube.compute_normals(split_vertices=True)
@@ -1891,6 +1925,19 @@ def test_flip_faces(mesh):
 
     # Test normals are unaffected
     assert np.allclose(flipped.point_data['Normals'], mesh.point_data['Normals'])
+
+
+def test_flip_faces_strips_warns():
+    mesh = pv.Sphere().strip()
+    with pytest.warns(RuntimeWarning, match='does not flip every TRIANGLE_STRIP cell'):
+        mesh.flip_faces()
+
+
+def test_flip_faces_without_even_strips_does_not_warn():
+    pv.Sphere().flip_faces()
+    pv.Sphere().strip().flip_normal_vectors()
+    odd_strip = pv.PolyData(np.random.default_rng(0).random((5, 3)), strips=[5, 0, 1, 2, 3, 4])
+    odd_strip.flip_faces()
 
 
 def test_n_verts():

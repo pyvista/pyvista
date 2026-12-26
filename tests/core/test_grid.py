@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import sys
 from typing import TYPE_CHECKING
+from typing import get_args
 import weakref
 
 from hypothesis import given
@@ -17,6 +18,9 @@ import pyvista as pv
 from pyvista import CellType
 from pyvista import _vtk
 from pyvista import examples
+from pyvista._version import _is_deprecation_due
+from pyvista.core._structured_data import _StructuredDataMixin
+from pyvista.core._typing_core import _StructuredDataSet
 from pyvista.core._vtk_utilities import _SUPPORTS_FIXED_SIZE_STORAGE
 from pyvista.core.errors import AmbiguousDataError
 from pyvista.core.errors import CellSizeError
@@ -955,17 +959,26 @@ def test_linear_copy_storage(make_cell, dtype, deep):
     assert np.shares_memory(lgrid.points, grid.points) == (not deep)
 
 
-@pytest.mark.needs_vtk_version(9, 5, reason='Older vtk drops the polyhedron cells')
-def test_linear_copy_keeps_polyhedron():
+@pytest.mark.parametrize('deep', [True, False])
+def test_linear_copy_keeps_polyhedron(deep):
     """Test polyhedron cells and their faces are kept unchanged."""
     grid = pv.merge([cells.QuadraticTetrahedron(), cells.Polyhedron()], merge_points=False)
-    lgrid = grid.linear_copy()
+    lgrid = grid.linear_copy(deep=deep)
 
-    assert lgrid.celltypes.tolist() == [CellType.TETRA, CellType.POLYHEDRON]
-    assert lgrid.get_cell(0).point_ids == grid.get_cell(0).point_ids[:4]
-    assert lgrid.get_cell(1).point_ids == grid.get_cell(1).point_ids
-    faces = [face.point_ids for face in grid.get_cell(1).faces]
-    assert [face.point_ids for face in lgrid.get_cell(1).faces] == faces
+    # The order of the merged cells depends on the VTK version
+    tetra = grid.celltypes.tolist().index(CellType.QUADRATIC_TETRA)
+    polyhedron = 1 - tetra
+    assert lgrid.celltypes[tetra] == CellType.TETRA
+    assert lgrid.celltypes[polyhedron] == CellType.POLYHEDRON
+    assert lgrid.get_cell(tetra).point_ids == grid.get_cell(tetra).point_ids[:4]
+    assert lgrid.get_cell(polyhedron).point_ids == grid.get_cell(polyhedron).point_ids
+    faces = [face.point_ids for face in grid.get_cell(polyhedron).faces]
+    assert [face.point_ids for face in lgrid.get_cell(polyhedron).faces] == faces
+    if pv.vtk_version_info >= (9, 4):
+        shared = np.shares_memory(
+            lgrid.polyhedron_face_connectivity, grid.polyhedron_face_connectivity
+        )
+        assert shared == (not deep)
 
 
 @pytest.mark.parametrize('invert', [True, False])
@@ -1625,6 +1638,9 @@ def test_cast_grid_scalars_and_cell_type(as_rectilinear):
     assert structured3d.cast_to_unstructured_grid() != unstructured3d
 
 
+@pytest.mark.filterwarnings(
+    'ignore:`to_hexahedra` is deprecated:pyvista.PyVistaDeprecationWarning'
+)
 @pytest.mark.parametrize('as_rectilinear', [True, False])
 def test_to_hexahedra(uniform, rectilinear, as_rectilinear):
     grid = rectilinear if as_rectilinear else uniform
@@ -1640,7 +1656,7 @@ def test_to_hexahedra(uniform, rectilinear, as_rectilinear):
 
     match = (
         'Input must be 3-dimensional. Got 2-dimensional input instead.\n'
-        'Use `to_quads` for 2D inputs.'
+        'Use `convert_axis_aligned_cells` instead.'
     )
     with pytest.raises(ValueError, match=match):
         pv.ImageData(dimensions=(2, 2, 1)).to_hexahedra()
@@ -1650,6 +1666,7 @@ def test_to_hexahedra(uniform, rectilinear, as_rectilinear):
         pv.ImageData(dimensions=(3, 1, 1)).to_hexahedra()
 
 
+@pytest.mark.filterwarnings('ignore:`to_quads` is deprecated:pyvista.PyVistaDeprecationWarning')
 @pytest.mark.parametrize('as_rectilinear', [True, False])
 def test_to_quads(as_rectilinear):
     # Build a 2D ImageData directly. The shared ``image`` fixture goes
@@ -1671,7 +1688,7 @@ def test_to_quads(as_rectilinear):
 
     match = (
         'Input must be 2-dimensional. Got 3-dimensional input instead.\n'
-        'Use `to_hexahedra` for 3D inputs.'
+        'Use `convert_axis_aligned_cells` instead.'
     )
     with pytest.raises(ValueError, match=match):
         pv.ImageData(dimensions=(2, 2, 2)).to_quads()
@@ -1679,6 +1696,26 @@ def test_to_quads(as_rectilinear):
     match = 'Input must be 2-dimensional. Got 1-dimensional input instead.'
     with pytest.raises(ValueError, match=match):
         pv.ImageData(dimensions=(3, 1, 1)).to_quads()
+
+
+@pytest.mark.parametrize(
+    ('dimensions', 'method'), [((2, 2, 2), 'to_hexahedra'), ((2, 2, 1), 'to_quads')]
+)
+@pytest.mark.parametrize('grid_type', [pv.ImageData, pv.RectilinearGrid])
+def test_to_hexahedra_to_quads_deprecated(grid_type, dimensions, method):
+    grid = pv.ImageData(dimensions=dimensions)
+    if grid_type is pv.RectilinearGrid:
+        grid = grid.cast_to_rectilinear_grid()
+    match = f'`{method}` is deprecated. Use `convert_axis_aligned_cells` instead.'
+    with pytest.warns(pv.PyVistaDeprecationWarning, match=re.escape(match)):
+        converted = getattr(grid, method)()
+    assert converted == grid.convert_axis_aligned_cells()
+    if _is_deprecation_due((0, 53)):  # pragma: no cover
+        msg = 'Convert this deprecation warning into an error.'
+        raise RuntimeError(msg)
+    if _is_deprecation_due((0, 54)):  # pragma: no cover
+        msg = 'Remove `Grid.to_hexahedra` and `Grid.to_quads`.'
+        raise RuntimeError(msg)
 
 
 def test_create_image_data_from_specs():
@@ -1948,6 +1985,9 @@ def _ids_by_position(positions, ids):
     return ids[np.lexsort(np.round(positions, 6).T)]
 
 
+@pytest.mark.filterwarnings(
+    'ignore:`to_hexahedra` is deprecated:pyvista.PyVistaDeprecationWarning'
+)
 @pytest.mark.parametrize('left_handed', [_left_handed_image, _left_handed_rectilinear_grid])
 def test_left_handed_grid_to_hexahedra(left_handed):
     grid = left_handed()
@@ -2008,10 +2048,272 @@ def test_cast_image_data_with_float_spacing_to_rectilinear():
     assert rectilinear.bounds == grid.bounds
 
 
+@pytest.mark.parametrize('offset', [(0, 0, 0), (1, -2, 3)])
+@pytest.mark.parametrize('axes', list(itertools.permutations(range(3))))
+@pytest.mark.parametrize('signs', [(1, 1, 1), (-1, 1, 1), (1, -1, -1), (1, 1, -1)])
+def test_cast_turned_image_to_rectilinear(axes, signs, offset):
+    direction = np.zeros((3, 3))
+    direction[list(axes), range(3)] = signs
+    image = pv.ImageData(
+        dimensions=(2, 3, 4),
+        spacing=(1, 2, 3),
+        origin=(1, 2, 3),
+        direction_matrix=direction,
+        offset=offset,
+    )
+    image.point_data['ids'] = np.arange(image.n_points)
+    image.cell_data['ids'] = np.arange(image.n_cells)
+
+    rectilinear = image.cast_to_rectilinear_grid()
+
+    coordinates = (rectilinear.x, rectilinear.y, rectilinear.z)
+    assert all(np.all(np.diff(coords) > 0) for coords in coordinates)
+    assert rectilinear.offset == offset
+    assert np.allclose(rectilinear.points, image.points[rectilinear.point_data['ids']])
+    centers = image.cell_centers().points
+    assert np.allclose(rectilinear.cell_centers().points, centers[rectilinear.cell_data['ids']])
+
+
+@pytest.mark.parametrize(
+    'transform',
+    [
+        lambda mesh: mesh.rotate_x(90),
+        lambda mesh: mesh.rotate_z(180),
+        lambda mesh: mesh.rotate_vector((1, 1, 1), 120),
+        lambda mesh: mesh.flip_x(),
+        lambda mesh: mesh.reflect((1, 1, 0)),
+    ],
+    ids=['rotate_x_90', 'rotate_z_180', 'rotate_diagonal_120', 'flip_x', 'reflect_diagonal'],
+)
+def test_cast_to_rectilinear_commutes_with_transform(transform):
+    image = pv.ImageData(
+        dimensions=(2, 3, 4), spacing=(1, 2, 3), origin=(1, 2, 3), offset=(1, -2, 3)
+    )
+    image.point_data['ids'] = np.arange(image.n_points)
+    image.cell_data['ids'] = np.arange(image.n_cells)
+
+    cast_last = transform(image).cast_to_rectilinear_grid()
+    cast_first = transform(image.cast_to_rectilinear_grid())
+
+    assert cast_last.extent == cast_first.extent
+    assert np.allclose(cast_last.points, cast_first.points)
+    assert np.array_equal(cast_last.point_data['ids'], cast_first.point_data['ids'])
+    assert np.array_equal(cast_last.cell_data['ids'], cast_first.cell_data['ids'])
+
+
+def test_cast_reversed_image_to_rectilinear_can_be_sampled():
+    image = pv.ImageData(dimensions=(3, 3, 3), direction_matrix=np.diag([-1.0, 1.0, 1.0]))
+    image.point_data['x'] = image.points[:, 0]
+    rectilinear = image.cast_to_rectilinear_grid()
+    inside = np.array(rectilinear.center) + np.array((0.2, 0.3, 0.4))
+
+    sampled = pv.PolyData(inside).sample(rectilinear)
+
+    assert sampled['vtkValidPointMask'][0] == 1
+    assert np.isclose(sampled['x'][0], inside[0])
+
+
+@pytest.mark.parametrize('angle', [1e-4, 0.2])
+def test_cast_slightly_turned_image_to_rectilinear_raises(angle):
+    direction = pv.Transform().rotate_z(angle).matrix[:3, :3]
+    image = pv.ImageData(dimensions=(3, 3, 3), direction_matrix=direction)
+    with pytest.raises(ValueError, match='does not support off-axis rotations'):
+        image.cast_to_rectilinear_grid()
+
+
+def test_cast_image_with_repeated_axis_to_rectilinear_raises():
+    direction = [[1, 0, 0], [1, 0, 0], [0, 0, 1]]
+    image = pv.ImageData(dimensions=(2, 3, 4), direction_matrix=direction)
+    with pytest.raises(ValueError, match='does not support off-axis rotations'):
+        image.cast_to_rectilinear_grid()
+
+
+_ACTIVE_ATTRIBUTES = ('scalars', 'vectors', 'normals', 'texture_coordinates')
+
+
+def _with_active_arrays(mesh):
+    """Return the mesh with a point and cell array active for each attribute."""
+    for attributes, size in ((mesh.point_data, mesh.n_points), (mesh.cell_data, mesh.n_cells)):
+        if size == 0:
+            continue
+        # An array that would be picked as the scalars if none were active
+        attributes['first'] = np.zeros(size)
+        attributes['scalars'] = np.arange(size, dtype=float)
+        attributes['vectors'] = np.ones((size, 3))
+        attributes['normals'] = np.tile([0.0, 0.0, 1.0], (size, 1))
+        attributes['texture_coordinates'] = np.zeros((size, 2))
+        attributes['tensors'] = np.zeros((size, 9))
+        for name in _ACTIVE_ATTRIBUTES:
+            setattr(attributes, f'active_{name}_name', name)
+        attributes.VTKObject.SetActiveTensors('tensors')
+    return mesh
+
+
+def _active_names(mesh):
+    """Return the name of the active point and cell array of each attribute."""
+    names = []
+    for attributes in (mesh.point_data, mesh.cell_data):
+        names += [getattr(attributes, f'active_{name}_name') for name in _ACTIVE_ATTRIBUTES]
+        tensors = attributes.VTKObject.GetTensors()
+        names.append(None if tensors is None else tensors.GetName())
+    return names
+
+
+@pytest.mark.parametrize(
+    ('source', 'cast'),
+    [
+        (lambda: pv.ImageData(dimensions=(3, 4, 5)), 'cast_to_structured_grid'),
+        (lambda: pv.ImageData(dimensions=(3, 4, 5)), 'cast_to_rectilinear_grid'),
+        (lambda: pv.ImageData(dimensions=(3, 4, 5)), 'cast_to_unstructured_grid'),
+        (lambda: pv.ImageData(dimensions=(3, 4, 5)), 'convert_axis_aligned_cells'),
+        (lambda: pv.ImageData(dimensions=(3, 4, 5)), 'to_tetrahedra'),
+        (lambda: pv.ImageData(dimensions=(3, 4, 1)), 'convert_axis_aligned_cells'),
+        (lambda: pv.RectilinearGrid(range(3), range(4), range(5)), 'cast_to_structured_grid'),
+        (lambda: pv.RectilinearGrid(range(3), range(4), range(5)), 'to_tetrahedra'),
+        (lambda: pv.PointSet(np.eye(3)), 'cast_to_polydata'),
+        (lambda: pv.PointSet(np.eye(3)), 'cast_to_unstructured_grid'),
+    ],
+    ids=[
+        'image-structured',
+        'image-rectilinear',
+        'image-unstructured',
+        'image-hexahedra',
+        'image-tetrahedra',
+        'image-quads',
+        'rectilinear-structured',
+        'rectilinear-tetrahedra',
+        'pointset-polydata',
+        'pointset-unstructured',
+    ],
+)
+@pytest.mark.parametrize('active_scalars', [True, False])
+def test_cast_keeps_active_arrays(source, cast, active_scalars):
+    mesh = _with_active_arrays(source())
+    if not active_scalars:
+        mesh.set_active_scalars(None)
+    expected = _active_names(mesh)
+
+    output = getattr(mesh, cast)()
+
+    assert _active_names(output) == expected
+    assert output.active_scalars_info == mesh.active_scalars_info
+    assert _active_names(mesh) == expected
+
+
+@pytest.mark.parametrize('active_scalars', [True, False])
+def test_slice_image_along_axis_keeps_active_arrays(active_scalars):
+    mesh = _with_active_arrays(pv.ImageData(dimensions=(3, 4, 5)))
+    if not active_scalars:
+        mesh.set_active_scalars(None)
+
+    output = mesh.slice(normal='z')
+
+    assert _active_names(output) == _active_names(mesh)
+
+
+def test_cast_explicit_structured_to_unstructured_keeps_active_cell_scalars():
+    mesh = _with_active_arrays(pv.ImageData(dimensions=(3, 4, 5)).cast_to_structured_grid())
+    mesh = mesh.cast_to_explicit_structured_grid()
+    mesh.set_active_scalars('scalars', preference='cell')
+    mesh.point_data['complex'] = np.arange(mesh.n_points) + 1j
+    mesh.cell_data['bool'] = np.arange(mesh.n_cells) % 2 == 0
+
+    output = mesh.cast_to_unstructured_grid()
+
+    assert output.active_scalars_info == mesh.active_scalars_info
+    assert _active_names(output) == _active_names(mesh)
+    assert output.point_data['complex'].dtype == mesh.point_data['complex'].dtype
+    assert output.cell_data['bool'].dtype == mesh.cell_data['bool'].dtype
+
+
+@pytest.mark.parametrize('pass_cell_data', [True, False])
+def test_cast_to_pointset_keeps_active_point_arrays(pass_cell_data):
+    mesh = _with_active_arrays(pv.ImageData(dimensions=(3, 4, 5)))
+    # Cell arrays with their own names, which the cast adds to the point data
+    mesh.cell_data.clear()
+    mesh.cell_data['cell_vectors'] = np.ones((mesh.n_cells, 3))
+    mesh.cell_data['cell_normals'] = np.tile([0.0, 0.0, 1.0], (mesh.n_cells, 1))
+    mesh.cell_data['cell_texture_coordinates'] = np.zeros((mesh.n_cells, 2))
+    mesh.cell_data['cell_tensors'] = np.zeros((mesh.n_cells, 9))
+    mesh.cell_data.VTKObject.SetActiveTensors('cell_tensors')
+    mesh.cell_data.active_vectors_name = 'cell_vectors'
+    mesh.cell_data.active_normals_name = 'cell_normals'
+    mesh.cell_data.active_texture_coordinates_name = 'cell_texture_coordinates'
+    n_point_names = len(_ACTIVE_ATTRIBUTES) + 1
+    expected = _active_names(mesh)[:n_point_names]
+
+    output = mesh.cast_to_pointset(pass_cell_data=pass_cell_data)
+
+    assert ('cell_vectors' in output.point_data) == pass_cell_data
+    assert _active_names(output)[:n_point_names] == expected
+
+
 def test_image_data_to_tetrahedra():
     grid = pv.ImageData(dimensions=(2, 2, 2))
     ugrid = grid.to_tetrahedra()
     assert ugrid.n_cells == 5
+
+
+@pytest.mark.parametrize(
+    'direction',
+    [np.diag([-1.0, 1.0, 1.0]), [[0, -1, 0], [1, 0, 0], [0, 0, 1]]],
+    ids=['reversed', 'turned'],
+)
+@pytest.mark.parametrize('pass_data', [True, False])
+def test_image_data_to_tetrahedra_cell_ids(direction, pass_data):
+    image = pv.ImageData(dimensions=(3, 4, 5), direction_matrix=direction)
+
+    tetrahedra = image.to_tetrahedra(pass_data=pass_data)
+
+    # Every tetrahedron lies inside the image cell that its id names
+    image_centers = image.cell_centers().points[tetrahedra.cell_data['vtkOriginalCellIds']]
+    distances = np.abs(tetrahedra.cell_centers().points - image_centers)
+    assert distances.max() < 0.5
+    assert image.cell_data.keys() == []
+    assert tetrahedra.cell_data.keys() == ['vtkOriginalCellIds']
+    grid_ids = image.cast_to_rectilinear_grid().to_tetrahedra().cell_data['vtkOriginalCellIds']
+    assert tetrahedra.cell_data['vtkOriginalCellIds'].dtype == grid_ids.dtype
+
+
+@pytest.mark.parametrize(
+    'direction',
+    [np.eye(3), np.diag([-1.0, 1.0, 1.0]), [[0, -1, 0], [1, 0, 0], [0, 0, 1]]],
+    ids=['identity', 'reversed', 'turned'],
+)
+def test_image_data_to_tetrahedra_mixed_sequence(direction):
+    image = pv.ImageData(dimensions=(3, 4, 5), direction_matrix=direction)
+    tetrahedra_per_cell = np.full(image.n_cells, 5)
+    tetrahedra_per_cell[[0, 7]] = 12
+
+    tetrahedra = image.to_tetrahedra(mixed=tetrahedra_per_cell)
+
+    cell_ids = tetrahedra.cell_data['vtkOriginalCellIds']
+    assert np.array_equal(np.bincount(cell_ids, minlength=image.n_cells), tetrahedra_per_cell)
+    # Every tetrahedron lies inside the image cell that its id names
+    image_centers = image.cell_centers().points[cell_ids]
+    assert np.abs(tetrahedra.cell_centers().points - image_centers).max() < 0.5
+
+
+@pytest.mark.parametrize(
+    'source',
+    [
+        lambda: pv.ImageData(dimensions=(3, 4, 5)),
+        lambda: pv.RectilinearGrid(range(3), range(4), range(5)),
+    ],
+    ids=['ImageData', 'RectilinearGrid'],
+)
+@pytest.mark.parametrize(
+    ('mixed', 'error', 'match'),
+    [
+        (123, TypeError, 'mixed must be an instance'),
+        ([5, 12], ValueError, 'mixed must have a length'),
+        ([5.5] * 24, ValueError, 'mixed must have integer'),
+    ],
+    ids=['not-sequence', 'wrong-length', 'not-integer'],
+)
+def test_to_tetrahedra_invalid_mixed_raises(source, mixed, error, match):
+    with pytest.raises(error, match=match):
+        source().to_tetrahedra(mixed=mixed)
 
 
 def test_fft_and_rfft(noise_2d):
@@ -2045,6 +2347,32 @@ def test_fft_and_rfft(noise_2d):
     noise_fft_inactive_scalars.active_scalars_name = None
     full_pass = noise_fft_inactive_scalars.rfft()
     assert np.allclose(full_pass.active_scalars, noise_fft.rfft().active_scalars)
+
+
+@pytest.mark.parametrize(
+    ('filter_name', 'args'),
+    [('fft', ()), ('rfft', ()), ('low_pass', (1, 1, 1)), ('high_pass', (1, 1, 1))],
+)
+def test_fft_filters_do_not_modify_input_active_scalars(noise_2d, filter_name, args):
+    image = noise_2d.fft()
+    name = image.active_scalars_name
+    expected = getattr(image, filter_name)(*args)
+    image.set_active_scalars(None)
+
+    output = getattr(image, filter_name)(*args)
+    assert image.active_scalars_name is None
+    assert output.active_scalars_name == name
+    assert np.array_equal(output[name], expected[name])
+
+
+def test_fft_does_not_activate_cell_scalars_on_input():
+    image = pv.ImageData(dimensions=(10, 10, 1))
+    image.cell_data['cell_data'] = np.arange(image.n_cells)
+    image.set_active_scalars(None)
+
+    with pytest.raises(MissingDataError, match='FFT filter requires point scalars'):
+        image.fft()
+    assert image.active_scalars_name is None
 
 
 def test_fft_low_pass(noise_2d):
@@ -3324,3 +3652,141 @@ def test_imagedata_getitem_raises(uniform):
     )
     with pytest.raises(IndexError, match=re.escape(match)):
         uniform.slice_index(uniform.dimensions[0] + uniform.offset[0], 0, 0, index_mode='extent')
+
+
+def test_structured_dataset_alias_matches_mixin():
+    def subclasses(cls):
+        own = [sub for sub in cls.__subclasses__() if sub.__module__.startswith('pyvista.')]
+        return {cls.__name__} if not own else set().union(*map(subclasses, own))
+
+    alias = {arg.__forward_arg__ for arg in get_args(_StructuredDataSet)}
+    assert alias == subclasses(_StructuredDataMixin)
+
+
+@pytest.mark.parametrize('grid_type', [pv.ImageData, pv.RectilinearGrid])
+@pytest.mark.parametrize(
+    ('dimensions', 'cell_type'),
+    [
+        ((2, 3, 4), pv.CellType.HEXAHEDRON),
+        ((2, 3, 1), pv.CellType.QUAD),
+        ((1, 3, 4), pv.CellType.QUAD),
+    ],
+)
+def test_convert_axis_aligned_cells(grid_type, dimensions, cell_type):
+    grid = pv.ImageData(dimensions=dimensions, spacing=(1, 2, 3))
+    if grid_type is pv.RectilinearGrid:
+        grid = grid.cast_to_rectilinear_grid()
+    grid.cell_data['ids'] = np.arange(grid.n_cells)
+    converted = grid.convert_axis_aligned_cells()
+    assert converted.distinct_cell_types == {cell_type}
+    converted.validate_mesh(action='error')
+    assert np.array_equal(converted.points, grid.points)
+    assert np.array_equal(converted.cell_data['ids'], grid.cell_data['ids'])
+    assert np.allclose(converted.cell_centers().points, grid.cell_centers().points)
+    cell_size = np.prod([step for step, n in zip((1, 2, 3), dimensions, strict=True) if n > 1])
+    size = 'Volume' if cell_type is pv.CellType.HEXAHEDRON else 'Area'
+    assert np.allclose(converted.compute_cell_sizes()[size], cell_size)
+
+
+@pytest.mark.parametrize('dimensions', [(2, 3, 4), (2, 3, 1)])
+@pytest.mark.parametrize('mirror', [1, -1])
+def test_convert_axis_aligned_cells_off_axis_image(dimensions, mirror):
+    image = pv.ImageData(dimensions=dimensions, spacing=(1, 2, 3))
+    size = 'volume' if image.dimensionality == 3 else 'area'
+    expected = getattr(image, size)
+    image.direction_matrix = pv.Transform().rotate_z(30).matrix[:3, :3] @ np.diag([1, mirror, 1])
+    converted = image.convert_axis_aligned_cells()
+    converted.validate_mesh(action='error')
+    assert np.isclose(getattr(converted, size), expected)
+    assert np.allclose(converted.points, image.points)
+    assert np.allclose(converted.cell_centers().points, image.cell_centers().points)
+
+
+@pytest.mark.parametrize('grid_type', [pv.ImageData, pv.RectilinearGrid])
+@pytest.mark.parametrize('dimensions', [(2, 3, 4), (2, 3, 1)])
+def test_convert_axis_aligned_cells_keeps_order_of_mirrored_grid(grid_type, dimensions):
+    if grid_type is pv.ImageData:
+        grid = pv.ImageData(dimensions=dimensions, spacing=(1, 2, 3))
+        grid.direction_matrix = np.diag([-1, 1, 1])
+    else:
+        grid = pv.RectilinearGrid(*[np.arange(n, dtype=float) for n in dimensions])
+        grid.x = grid.x[::-1]
+    grid.point_data['point_ids'] = np.arange(grid.n_points)
+    grid.cell_data['cell_ids'] = np.arange(grid.n_cells)
+
+    converted = grid.convert_axis_aligned_cells()
+
+    converted.validate_mesh(action='error')
+    assert np.allclose(converted.points, grid.points)
+    assert np.array_equal(converted['point_ids'], grid['point_ids'])
+    assert np.array_equal(converted['cell_ids'], grid['cell_ids'])
+    assert np.allclose(converted.cell_centers().points, grid.cell_centers().points)
+
+
+@pytest.mark.parametrize('reverse', list(itertools.product([False, True], repeat=3)))
+def test_convert_axis_aligned_cells_rectilinear_with_flat_first_cell(reverse):
+    coords = [np.array([0.0, 0.0, 1.0, 2.0])[::-1] if flip else np.arange(3.0) for flip in reverse]
+    grid = pv.RectilinearGrid(*coords)
+    converted = grid.convert_axis_aligned_cells()
+    assert np.array_equal(converted.points, grid.points)
+    assert converted.compute_cell_sizes()['Volume'].min() >= 0
+    assert np.isclose(converted.volume, 8.0)
+
+
+@pytest.mark.parametrize('dtype', [np.float32, np.float64])
+@pytest.mark.parametrize('reverse', [True, False])
+@pytest.mark.parametrize('n_z', [1, 3])
+def test_convert_axis_aligned_cells_rectilinear_keeps_point_precision(dtype, reverse, n_z):
+    x = np.arange(3, dtype=dtype)
+    grid = pv.RectilinearGrid(x[::-1] if reverse else x, x, x[:n_z])
+    converted = grid.convert_axis_aligned_cells()
+    assert converted.points.dtype == dtype
+    assert np.array_equal(converted.points, grid.points)
+
+
+_FLAT_DIRECTIONS = {
+    'plain': np.eye(3),
+    'mirrored_in_plane': np.diag([-1.0, 1.0, 1.0]),
+    'mirrored_through_plane': np.diag([1.0, 1.0, -1.0]),
+    'turned_over': np.diag([1.0, -1.0, -1.0]),
+    'quarter_turn': pv.Transform().rotate_z(90).matrix[:3, :3],
+    'off_axis': pv.Transform().rotate_vector((1, 2, 3), 40).matrix[:3, :3],
+    'mirrored_off_axis': pv.Transform().rotate_vector((1, 2, 3), 40).matrix[:3, :3]
+    @ np.diag([1.0, -1.0, 1.0]),
+}
+
+
+def _first_cell_normal(mesh):
+    """Return the normal of the first cell of a flat mesh."""
+    surface = mesh.extract_surface(algorithm=None)
+    return surface.compute_normals(point_normals=False, auto_orient_normals=False)['Normals'][0]
+
+
+@pytest.mark.parametrize('direction', list(_FLAT_DIRECTIONS))
+@pytest.mark.parametrize('dimensions', [(3, 4, 1), (3, 1, 4), (1, 3, 4)])
+def test_convert_axis_aligned_cells_flat_image_faces_its_third_axis(dimensions, direction):
+    image = pv.ImageData(dimensions=dimensions)
+    plain_normal = _first_cell_normal(image.convert_axis_aligned_cells())
+    image.direction_matrix = _FLAT_DIRECTIONS[direction]
+
+    quads = image.convert_axis_aligned_cells()
+    assert quads.distinct_cell_types == {pv.CellType.QUAD}
+    assert np.array_equal(quads.points, image.points)
+    expected = image.direction_matrix @ plain_normal
+    assert np.allclose(_first_cell_normal(quads), expected, atol=1e-6)
+
+
+@pytest.mark.parametrize('reverse', list(itertools.product([False, True], repeat=2)))
+def test_convert_axis_aligned_cells_flat_rectilinear_faces_its_third_axis(reverse):
+    x, y = (np.arange(4.0)[::-1] if flip else np.arange(4.0) for flip in reverse)
+    grid = pv.RectilinearGrid(x, y, [0.0])
+    quads = grid.convert_axis_aligned_cells()
+    assert np.array_equal(quads.points, grid.points)
+    assert np.allclose(_first_cell_normal(quads), (0.0, 0.0, 1.0))
+
+
+@pytest.mark.parametrize('grid_type', [pv.ImageData, pv.RectilinearGrid])
+def test_convert_axis_aligned_cells_inplace_raises(grid_type):
+    match = f'Cannot use inplace=True for {grid_type.__name__} input.'
+    with pytest.raises(TypeError, match=match):
+        grid_type().convert_axis_aligned_cells(inplace=True)

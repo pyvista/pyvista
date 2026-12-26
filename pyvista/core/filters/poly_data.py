@@ -177,7 +177,9 @@ class PolyDataFilters(DataSetFilters):
         array([ True,  True,  True, ..., False, False, False])
 
         """
-        poly_data = self
+        # Track the point indices on a shallow copy to leave the input unchanged
+        poly_data = self.copy(deep=False)
+        poly_data.copy_meta_from(self, deep=True)
         poly_data.point_data['point_ind'] = np.arange(poly_data.n_points)
         featureEdges = _vtk.vtkFeatureEdges()
         featureEdges.SetInputData(poly_data)
@@ -2366,14 +2368,6 @@ class PolyDataFilters(DataSetFilters):
             # VTK writes single precision points, so take the kept points from the input
             if point_generation == 'bin_points':
                 mesh.points = self.points[point_ids]
-        # Adding arrays activates scalars, so restore the input's choice, including none
-        for attributes_in, attributes_out in (
-            (self.point_data, mesh.point_data),
-            (self.cell_data, mesh.cell_data),
-        ):
-            active = attributes_in.active_scalars_name
-            if active is None or active in attributes_out:
-                attributes_out.active_scalars_name = active
         _copy_active_attributes(self, mesh)
         mesh.field_data.update(self.field_data)
 
@@ -2570,12 +2564,6 @@ class PolyDataFilters(DataSetFilters):
             )
             raise TypeError(msg)
 
-        # track original point indices
-        if split_vertices:
-            self.point_data['pyvistaOriginalPointIds'] = np.arange(
-                self.n_points, dtype=np.dtype(pv.ID_TYPE)
-            )
-
         normal = _vtk.vtkPolyDataNormals()
         normal.SetComputeCellNormals(cell_normals)
         normal.SetComputePointNormals(point_normals)
@@ -2590,6 +2578,12 @@ class PolyDataFilters(DataSetFilters):
         input_mesh = self.copy(deep=False)
         input_mesh.point_data.active_normals_name = None
         input_mesh.cell_data.active_normals_name = None
+        if split_vertices:
+            # Track the original point indices
+            input_mesh.copy_meta_from(self, deep=True)
+            input_mesh.point_data['pyvistaOriginalPointIds'] = np.arange(
+                input_mesh.n_points, dtype=np.dtype(pv.ID_TYPE)
+            )
         normal.SetInputData(input_mesh)
         _update_alg(normal, progress_bar=progress_bar, message='Computing Normals')
 
@@ -3697,10 +3691,15 @@ class PolyDataFilters(DataSetFilters):
         .. warning::
 
             This filter does not produce the correct output for
-            :attr:`~pyvista.CellType.TRIANGLE_STRIP` cells,
+            :attr:`~pyvista.CellType.TRIANGLE_STRIP` cells and emits a ``RuntimeWarning``,
             see https://gitlab.kitware.com/vtk/vtk/-/issues/18634.
             Use :meth:`~pyvista.PolyDataFilters.triangulate` to triangulate the mesh
             first.
+
+        .. versionchanged:: 0.50
+            A ``RuntimeWarning`` is emitted for a mesh with
+            :attr:`~pyvista.CellType.TRIANGLE_STRIP` cells that have an even number of
+            points.
 
         .. versionadded:: 0.45
 
@@ -3752,6 +3751,13 @@ class PolyDataFilters(DataSetFilters):
         pyvista_ndarray([0., 0., 1.], dtype=float32)
 
         """
+        # Reversing a strip with an even number of points does not flip it
+        if np.any(np.diff(self.strip_offsets) % 2 == 0):
+            msg = (
+                '`flip_faces` does not flip every TRIANGLE_STRIP cell. '
+                'Use `triangulate` before flipping to flip them all.'
+            )
+            warn_external(msg, RuntimeWarning)
         return self._reverse_sense(
             reverse_cells=True,
             reverse_normals=False,
@@ -4843,8 +4849,8 @@ class PolyDataFilters(DataSetFilters):
             Number of contours.
 
         rng : VectorLikeFloat, optional
-            Range of the scalars. Optional and defaults to the minimum and
-            maximum of the active scalars of ``scalars``.
+            Range of the scalars. Defaults to the minimum and maximum of the
+            ``component`` of ``scalars``.
 
         scalars : str, optional
             The name of the scalar array to use for contouring. If ``None``,
@@ -4932,23 +4938,25 @@ class PolyDataFilters(DataSetFilters):
         _validation.check_contains(
             get_args(_BandedScalarModeOptions), must_contain=scalar_mode, name='scalar_mode'
         )
+        # Activate the default scalars on a shallow copy to leave the input unchanged
+        input_mesh = self.copy(deep=False)
         if scalars is None:
-            set_default_active_scalars(self)
-            scalars = self.active_scalars_name
-            if self.point_data.active_scalars_name is None or scalars is None:
+            _, scalars = set_default_active_scalars(input_mesh)
+            if input_mesh.point_data.active_scalars_name is None:
                 msg = 'No point scalars to contour.'
                 raise MissingDataError(msg)
-        arr = get_array(self, scalars, preference='point', err=False)
+        arr = get_array(input_mesh, scalars, preference='point', err=False)
         if arr is None:
             msg = 'No arrays present to contour.'
             raise ValueError(msg)
-        field = get_array_association(self, scalars, preference='point')
+        field = get_array_association(input_mesh, scalars, preference='point')
         if field != FieldAssociation.POINT:
             msg = 'Only point data can be contoured.'
             raise ValueError(msg)
+        input_mesh.set_active_scalars(scalars, preference='point')
 
         if rng is None:
-            rng = self.get_data_range(self.active_scalars)
+            rng = input_mesh.get_data_range(arr if arr.ndim == 1 else arr[:, component])
 
         alg = _vtk.vtkBandedPolyDataContourFilter()
         alg.SetInputArrayToProcess(
@@ -4959,7 +4967,7 @@ class PolyDataFilters(DataSetFilters):
             scalars,
         )  # args: (idx, port, connection, field, name)
         alg.GenerateValues(n_contours, float(rng[0]), float(rng[1]))
-        alg.SetInputDataObject(self)
+        alg.SetInputDataObject(input_mesh)
         alg.SetClipping(clipping)
         if scalar_mode == 'value':
             alg.SetScalarModeToValue()
@@ -4970,19 +4978,6 @@ class PolyDataFilters(DataSetFilters):
         alg.SetComponent(component)
         _update_alg(alg, progress_bar=progress_bar, message='Contouring Mesh')
         mesh = _get_output(alg, output_type=pv.PolyData)
-
-        # Must rename array as VTK sets the active scalars array name to a nullptr.
-        # Please note this was fixed upstream in https://gitlab.kitware.com/vtk/vtk/-/merge_requests/9840
-        for i in range(mesh.GetPointData().GetNumberOfArrays()):
-            array = mesh.GetPointData().GetAbstractArray(i)
-            name = array.GetName()
-            if name is None:
-                array.SetName(self.point_data.active_scalars_name)
-        for i in range(mesh.GetCellData().GetNumberOfArrays()):
-            array = mesh.GetCellData().GetAbstractArray(i)
-            name = array.GetName()
-            if name is None:
-                array.SetName(self.cell_data.active_scalars_name)
 
         if generate_contour_edges:
             return mesh, wrap(alg.GetContourEdgesOutput())

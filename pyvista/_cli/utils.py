@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 from typing import Annotated
 from typing import Any
 from typing import Literal
-from typing import NoReturn
+from typing import Never
 from typing import get_args
 import warnings
 
@@ -161,7 +161,7 @@ skip_unreadable = Annotated[
 ]
 
 
-def print_error_and_exit(message: str | Group, *, title: str = 'PyVista Error') -> NoReturn:
+def print_error_and_exit(message: str | Group, *, title: str = 'PyVista Error') -> Never:
     """Print an error panel and exit with a non-zero status.
 
     Parameters

@@ -66,7 +66,7 @@ pinned = [ # Pinned versions of core dependencies
   'pyobjc-framework-Cocoa<13.2.0; sys_platform == "darwin"',
   'scooby>=0.12.1,<0.13.0',
   'typing-extensions<4.17.0',
-  'vtk<9.7.3',
+  'vtk<9.7.4',
 ]
 
 # Deliberately empty: integration envs use the target project's test deps, not ours (see tox.ini)
@@ -308,6 +308,7 @@ filterwarnings = [
   'ignore:.*numpy.dtype size changed.*:RuntimeWarning', # bogus numpy ABI warning (see numpy/#432)
   'ignore:.*numpy.ufunc size changed.*:RuntimeWarning', # bogus numpy ABI warning (see numpy/#432)
   'ignore:Call to deprecated method GetData:DeprecationWarning', # emitted by trame-vtk via trame-pyvista
+  'ignore:Call to deprecated method GetPolyhedronFace:DeprecationWarning', # latest VTK master deprecates these for the oriented getters
   'ignore:Passing .{1}N.{1} to ListedColormap is deprecated since:DeprecationWarning', # https://github.com/matplotlib/cmocean/pull/114
   'ignore:Setting the shape on a NumPy array has been deprecated in NumPy 2.5.', # https://numpy.org/devdocs/release/2.5.0-notes.html#setting-the-shape-attribute-is-deprecated
   'ignore:The .*interactive_bk.* attribute was deprecated in Matplotlib 3\.9.*:matplotlib.MatplotlibDeprecationWarning', # https://github.com/microsoft/debugpy/issues/1623
@@ -595,6 +596,7 @@ pyvista = "pv"
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 "numpy.typing.ArrayLike".msg = "Use `pyvista.typing.ArrayLikeFloat`, `ArrayLikeInt` or `ArrayLikeBool` instead, with a scalar type added where scalars are accepted"
 "pyvista_validation.typing".msg = "Import validation types from `pyvista.core._typing_core` instead"
+"typing.NoReturn".msg = "Use `typing.Never` instead"
 "vtk".msg = "Use `pyvista._vtk` instead to lazily load from vtkmodules, and avoid pulling in the entire VTK package"
 "vtkmodules".msg = "Use `pyvista._vtk` instead to lazily load from vtkmodules"
 

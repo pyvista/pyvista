@@ -322,8 +322,9 @@ cells = generate_cell_blocks(
 )
 
 # %%
-# Re-orient the mesh to match orientation of the other plots then plot it.
-cells = cells.flip_y()
+# Move each block to the mirrored row to match the order of the other plots then plot it.
+for block in cells:
+    block.translate((0, -2 * block.center[1], 0), inplace=True)
 plot_cell(cells, cpos='xy', point_size=40, font_size=20)
 # %%
 # .. tags:: load

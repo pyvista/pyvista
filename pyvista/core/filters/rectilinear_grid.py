@@ -6,21 +6,47 @@ from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
 import numpy as np
+import pyvista_validation as _validation
 
 import pyvista as pv
 from pyvista import _vtk
 from pyvista.core.errors import MissingDataError
 from pyvista.core.filters import _get_output
 from pyvista.core.filters import _update_alg
+from pyvista.core.filters._axis_aligned import convert_axis_aligned_cells
+from pyvista.core.filters.data_object import _copy_active_attributes
+from pyvista.core.utilities.misc import _wraps_overloaded
 from pyvista.core.utilities.misc import abstract_class
 
 if TYPE_CHECKING:
+    from numpy.typing import NDArray
+
+    from pyvista import RectilinearGrid
     from pyvista import UnstructuredGrid
+
+
+def _validate_mixed(
+    *, mixed: str | Sequence[int] | NDArray[np.integer] | bool, n_cells: int
+) -> str | NDArray[np.integer] | bool:
+    """Validate ``mixed`` and return a sequence as an integer array with one value per cell."""
+    _validation.check_instance(mixed, (str, bool, np.ndarray, Sequence), name='mixed')
+    if isinstance(mixed, (str, bool)):
+        return mixed
+    return _validation.validate_array(
+        mixed, must_have_length=n_cells, must_be_integer=True, dtype_out=int, name='mixed'
+    )
 
 
 @abstract_class
 class RectilinearGridFilters:
     """An internal class to manage filters/algorithms for rectilinear grid datasets."""
+
+    @_wraps_overloaded(convert_axis_aligned_cells)
+    def convert_axis_aligned_cells(
+        self: RectilinearGrid, *args, **kwargs
+    ) -> UnstructuredGrid:  # numpydoc ignore=PR01,RT01
+        """Wrap ``convert_axis_aligned_cells``."""
+        return convert_axis_aligned_cells(self, *args, **kwargs)
 
     def to_tetrahedra(
         self,
@@ -107,17 +133,15 @@ class RectilinearGridFilters:
         alg.SetRememberVoxelId(pass_cell_ids or pass_data)
         # The filter reads 5 or 12 from the active cell scalars, so name the array on a copy
         mesh = self
-        if mixed is not False:
-            if isinstance(mixed, str):
+        valid_mixed = _validate_mixed(mixed=mixed, n_cells=self.n_cells)  # type: ignore[attr-defined]
+        if valid_mixed is not False:
+            if isinstance(valid_mixed, str):
                 mesh = self.copy(deep=False)  # type: ignore[attr-defined]
-                mesh.cell_data.active_scalars_name = mixed
-            elif isinstance(mixed, (np.ndarray, Sequence)):
+                mesh.cell_data.active_scalars_name = valid_mixed
+            elif isinstance(valid_mixed, np.ndarray):
                 mesh = self.copy(deep=False)  # type: ignore[attr-defined]
-                mesh.cell_data['_MIXED_CELLS_'] = mixed
+                mesh.cell_data['_MIXED_CELLS_'] = valid_mixed
                 mesh.cell_data.active_scalars_name = '_MIXED_CELLS_'
-            elif not isinstance(mixed, bool):
-                msg = '`mixed` must be either a sequence of ints or bool'  # type: ignore[unreachable]
-                raise TypeError(msg)
             elif self.cell_data.active_scalars_name is None:  # type: ignore[attr-defined]
                 msg = (
                     '`mixed=True` reads the active cell scalars to choose 5 or 12 tetrahedra '
@@ -176,8 +200,7 @@ class RectilinearGridFilters:
             out.cell_data.set_array(out.cell_data.pop(voxel_ids_name), 'vtkOriginalCellIds')
 
         if pass_data:
-            # Now reset active scalars in cast the original mesh had data with active scalars
-            association, name = self.active_scalars_info  # type: ignore[attr-defined]
-            out.set_active_scalars(name, preference=association)
+            # Adding the arrays made the first of each active, so the input's choice is restored
+            _copy_active_attributes(self, out)  # type: ignore[arg-type]
 
         return out
