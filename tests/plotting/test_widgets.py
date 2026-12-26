@@ -960,6 +960,59 @@ def test_affine_widget_restores_custom_style_observers(affine_widget):
     assert calls == ['called']
 
 
+@pytest.mark.parametrize(
+    'axes',
+    [
+        np.eye(3),
+        np.array([[-1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, -1.0]]),
+        np.array([[0.0, 1.0, 0.0], [-1.0, 0.0, 0.0], [0.0, 0.0, 1.0]]),
+        np.array([[-1.0, 2.0, 2.0], [2.0, -1.0, 2.0], [2.0, 2.0, -1.0]]) / 3.0,
+    ],
+    ids=['identity', 'negated_xz', 'rotated_90', 'oblique'],
+)
+def test_affine_widget_rotation_direction(monkeypatch, axes):
+    """Dragging a rotation arc rotates in the drag direction for any axes orientation."""
+    origin = (1.0, -2.0, 0.5)
+    origin_arr = np.array(origin)
+    pl = pv.Plotter(window_size=(400, 400))
+    actor = pl.add_mesh(pv.Cube())
+    widget = pl.add_affine_transform_widget(actor, origin=origin, axes=axes)
+    pl.show(auto_close=False)
+
+    for axis_index in range(3):
+        normal = widget.axes[axis_index]
+        u = widget.axes[(axis_index + 1) % 3]
+        v = np.cross(normal, u)
+        basis = np.column_stack((u, v, normal))
+        init_pos = origin_arr + u
+
+        for signed_deg in (35.0, -35.0, 135.0, -135.0):
+            theta = np.deg2rad(signed_deg)
+            target_pos = origin_arr + np.cos(theta) * u + np.sin(theta) * v
+
+            widget._selected_actor = widget._circles[axis_index]
+            widget._pressing_down = True
+            widget._init_position = init_pos
+            monkeypatch.setattr(widget, '_get_world_coord_rot', lambda _iren, p=target_pos: p)
+
+            widget._move_callback(pl.iren.interactor, 'MouseMoveEvent')
+
+            rot_z = np.array(
+                [
+                    [np.cos(theta), -np.sin(theta), 0.0],
+                    [np.sin(theta), np.cos(theta), 0.0],
+                    [0.0, 0.0, 1.0],
+                ],
+            )
+            expected = np.eye(4)
+            expected[:3, :3] = basis @ rot_z @ basis.T
+            expected[:3, 3] = origin_arr - expected[:3, :3] @ origin_arr
+            assert np.allclose(actor.user_matrix, expected, atol=1e-6)
+            widget._reset()
+
+    pl.close()
+
+
 @flaky_test
 @pytest.mark.parametrize('style', ['trackball_style', 'zoom_style', 'terrain_style'])
 def test_affine_widget(sphere, style):
