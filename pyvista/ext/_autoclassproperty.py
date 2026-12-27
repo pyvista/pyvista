@@ -43,8 +43,8 @@ def _patch_autosummary_content() -> None:
                 obj = prop
         return original(name, obj, parent, *args, **kwargs)
 
-    generate_autosummary_content._classproperty_patch = True  # type: ignore[attr-defined]
-    generate.generate_autosummary_content = generate_autosummary_content
+    generate_autosummary_content._classproperty_patch = True  # type: ignore[mypy:attr-defined, ty:missing-attribute]
+    generate.generate_autosummary_content = generate_autosummary_content  # type: ignore[ty:invalid-assignment]
 
 
 def setup(app: Sphinx) -> dict[str, Any]:  # numpydoc ignore=RT01

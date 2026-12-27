@@ -188,7 +188,7 @@ class Grid(_StructuredDataMixin, DataSet):
         return self.cast_to_structured_grid().cast_to_unstructured_grid()
 
 
-class RectilinearGrid(Grid, RectilinearGridFilters, _vtk.vtkRectilinearGrid):
+class RectilinearGrid(Grid, RectilinearGridFilters, _vtk.vtkRectilinearGrid):  # type: ignore[ty:incompatible-property-override]
     """Dataset with variable spacing in the three coordinate directions.
 
     Can be initialized in several ways:
@@ -300,7 +300,7 @@ class RectilinearGrid(Grid, RectilinearGridFilters, _vtk.vtkRectilinearGrid):
                 self._from_arrays(
                     x=np.asanyarray(args[0]),
                     y=np.asanyarray(args[1]),
-                    z=np.asanyarray(args[2]),  # type: ignore[misc]
+                    z=np.asanyarray(args[2]),  # type: ignore[mypy:misc, ty:index-out-of-bounds]
                     check_duplicates=check_duplicates,
                 )
             elif all([arg0_is_arr, arg1_is_arr]):
@@ -404,7 +404,7 @@ class RectilinearGrid(Grid, RectilinearGridFilters, _vtk.vtkRectilinearGrid):
         x, y, z = np.meshgrid(self.x, self.y, self.z, indexing='ij')
         return x, y, z
 
-    @property  # type: ignore[override]
+    @property  # type: ignore[mypy:override]
     def points(self: Self) -> NDArray[_Real]:
         """Return a copy of the points as an ``(n, 3)`` NumPy array.
 
@@ -446,7 +446,7 @@ class RectilinearGrid(Grid, RectilinearGridFilters, _vtk.vtkRectilinearGrid):
         return self._convert_points_precision(points)
 
     @points.setter
-    def points(
+    def points(  # type: ignore[ty:incompatible-property-override]
         self: Self,
         points: MatrixLikeFloat | VectorLikeFloat | _vtk.vtkPoints,  # noqa: ARG002
     ) -> None:  # numpydoc ignore=PR01
@@ -604,7 +604,7 @@ class RectilinearGrid(Grid, RectilinearGridFilters, _vtk.vtkRectilinearGrid):
         return out
 
 
-class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):
+class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):  # type: ignore[ty:incompatible-property-override]
     """Models datasets with uniform spacing in the three coordinate directions.
 
     Can be initialized in one of several ways:
@@ -742,7 +742,7 @@ class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):
             elif isinstance(uinput, (str, Path)):
                 self._from_file(uinput)
             else:
-                msg = (  # type: ignore[unreachable]
+                msg = (  # type: ignore[mypy:unreachable]
                     'First argument, ``uinput`` must be either ``vtkImageData`` '
                     f'or a path, not {type(uinput)}.  Use keyword arguments to '
                     'specify dimensions, spacing, and origin. For example:\n\n'
@@ -782,7 +782,7 @@ class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):
     def __getitem__(self, key: tuple[int | slice | tuple[int, int], int | slice | tuple[int, int], int | slice | tuple[int, int]]) -> ImageData: ...
     # ruff: enable[E501]
     # fmt: on
-    def __getitem__(
+    def __getitem__(  # type: ignore[ty:lost-keyword-for-regular-parameter]
         self,
         key: tuple[str, Literal['cell', 'point', 'field']]
         | str
@@ -795,7 +795,7 @@ class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):
         """Search for a data array or slice with IJK indexing."""
         # Return point, cell, or field data
         if isinstance(key, str) or (
-            isinstance(key, tuple) and len(key) > 0 and isinstance(key[0], str)  # type: ignore[redundant-expr]
+            isinstance(key, tuple) and len(key) > 0 and isinstance(key[0], str)  # type: ignore[mypy:redundant-expr]
         ):
             return super().__getitem__(key)
         return self.extract_subset(self._compute_voi_from_index(key), rebase_coordinates=False)
@@ -815,8 +815,8 @@ class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):
         _validation.check_contains(
             ['extent', 'dimensions'], must_contain=index_mode, name='index_mode'
         )
-        if not (isinstance(indices, tuple) and len(indices) == 3):  # type: ignore[redundant-expr]
-            msg = 'Exactly 3 slices must be specified, one for each IJK-coordinate axis.'  # type: ignore[unreachable]
+        if not (isinstance(indices, tuple) and len(indices) == 3):  # type: ignore[mypy:redundant-expr]
+            msg = 'Exactly 3 slices must be specified, one for each IJK-coordinate axis.'  # type: ignore[mypy:unreachable]
             raise IndexError(msg)
 
         dims = self.dimensions
@@ -883,7 +883,7 @@ class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):
             raise IndexError(msg)
         return clipped
 
-    @property  # type: ignore[override]
+    @property  # type: ignore[mypy:override]
     def points(self: Self) -> NDArray[np.floating]:
         """Build a copy of the implicitly defined points as a NumPy array.
 
@@ -941,7 +941,7 @@ class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):
         return self._convert_points_precision(points)
 
     @points.setter
-    def points(
+    def points(  # type: ignore[ty:incompatible-property-override]
         self: Self,
         points: MatrixLikeFloat | VectorLikeFloat | _vtk.vtkPoints,  # noqa: ARG002
     ) -> None:  # numpydoc ignore=PR01
@@ -1031,11 +1031,11 @@ class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):
         >>> pl.show()
 
         """
-        return self.GetOrigin()  # type: ignore[return-value]
+        return self.GetOrigin()  # type: ignore[mypy:return-value, ty:invalid-explicit-return]
 
     @origin.setter
     def origin(self: Self, origin: VectorLikeFloat) -> None:
-        self.SetOrigin(*origin)
+        self.SetOrigin(*origin)  # type: ignore[ty:no-matching-overload]
         self.Modified()
 
     @property
@@ -1071,7 +1071,7 @@ class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):
         spacing_ = _validation.validate_array3(
             spacing, must_be_in_range=[0, float('inf')], name='spacing'
         )
-        self.SetSpacing(*spacing_)
+        self.SetSpacing(*spacing_)  # type: ignore[ty:no-matching-overload]
         self.Modified()
 
     def _get_attrs(self: Self) -> list[tuple[str, Any, str]]:

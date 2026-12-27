@@ -284,7 +284,7 @@ def compare_images(
                 raise RuntimeError(msg)
             return image_from_window(img.render_window, as_vtk=True, ignore_alpha=True)
         else:
-            msg = (  # type: ignore[unreachable]
+            msg = (  # type: ignore[mypy:unreachable]
                 f'Unsupported data type {type(img)}.  Should be '
                 'either a np.ndarray, pyvista.Plotter, or vtk.vtkImageData'
             )

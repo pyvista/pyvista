@@ -92,7 +92,7 @@ def algorithm_to_mesh_handler(
             # This is known to happen with vtkPointSet and VTKPythonAlgorithmBase
             #     see workaround in PreserveTypeAlgorithmBase.
             #     This check remains as a fail-safe.
-            msg = 'The passed algorithm is failing to produce an output.'  # type: ignore[unreachable]
+            msg = 'The passed algorithm is failing to produce an output.'  # type: ignore[mypy:unreachable]
             raise PyVistaPipelineError(msg)
         # NOTE: Return the vtkAlgorithmOutput only if port is non-zero. Segfaults can sometimes
         #       happen with vtkAlgorithmOutput. This logic will mostly avoid those issues.
@@ -145,7 +145,7 @@ class PreserveTypeAlgorithmBase(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.VTKPy
             nOutputPorts=nOutputPorts,
         )
 
-    def GetInputData(
+    def GetInputData(  # type: ignore[ty:lost-keyword-for-regular-parameter]
         self, inInfo: Sequence[_vtk.vtkInformationVector], port: int, idx: int
     ) -> DataSet:
         """Get input data object.
@@ -175,7 +175,7 @@ class PreserveTypeAlgorithmBase(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.VTKPy
         return inp
 
     # THIS IS CRUCIAL to preserve data type through filter
-    def RequestDataObject(
+    def RequestDataObject(  # type: ignore[ty:lost-keyword-for-regular-parameter]
         self,
         _request: _vtk.vtkInformation,
         inInfo: Sequence[_vtk.vtkInformationVector],
@@ -245,7 +245,7 @@ class SourceAlgorithm(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.VTKPythonAlgori
         )
         self._generator = generator
 
-    def RequestData(
+    def RequestData(  # type: ignore[ty:lost-keyword-for-regular-parameter]
         self,
         _request: _vtk.vtkInformation,
         _inInfo: Sequence[_vtk.vtkInformationVector],
@@ -359,7 +359,7 @@ class CallbackFilterAlgorithm(PreserveTypeAlgorithmBase):
             return 1
         return super().RequestDataObject(_request, inInfo, outInfo)
 
-    def RequestData(
+    def RequestData(  # type: ignore[ty:lost-keyword-for-regular-parameter]
         self,
         _request: _vtk.vtkInformation,
         inInfo: Sequence[_vtk.vtkInformationVector],
@@ -443,7 +443,7 @@ class ActiveScalarsAlgorithm(PreserveTypeAlgorithmBase):
             self._preference = preference
             self.Modified()
 
-    def RequestData(
+    def RequestData(  # type: ignore[ty:lost-keyword-for-regular-parameter]
         self,
         _request: _vtk.vtkInformation,
         inInfo: Sequence[_vtk.vtkInformationVector],
@@ -551,7 +551,7 @@ class SmoothShadingAlgorithm(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.VTKPytho
             self._feature_angle = value
             self.Modified()
 
-    def RequestData(
+    def RequestData(  # type: ignore[ty:lost-keyword-for-regular-parameter]
         self,
         _request: _vtk.vtkInformation,
         inInfo: Sequence[_vtk.vtkInformationVector],
@@ -667,7 +667,7 @@ class PointSetToPolyDataAlgorithm(
             outputType='vtkPolyData',
         )
 
-    def RequestData(
+    def RequestData(  # type: ignore[ty:lost-keyword-for-regular-parameter]
         self,
         _request: _vtk.vtkInformation,
         inInfo: Sequence[_vtk.vtkInformationVector],
@@ -731,7 +731,7 @@ class AddIDsAlgorithm(PreserveTypeAlgorithmBase):
         self.point_ids = point_ids
         self.cell_ids = cell_ids
 
-    def RequestData(
+    def RequestData(  # type: ignore[ty:lost-keyword-for-regular-parameter]
         self,
         _request: _vtk.vtkInformation,
         inInfo: Sequence[_vtk.vtkInformationVector],
@@ -791,7 +791,7 @@ class CrinkleAlgorithm(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.VTKPythonAlgor
             outputType='vtkUnstructuredGrid',
         )
 
-    def RequestData(
+    def RequestData(  # type: ignore[ty:lost-keyword-for-regular-parameter]
         self,
         _request: _vtk.vtkInformation,
         inInfo: Sequence[_vtk.vtkInformationVector],

@@ -230,7 +230,7 @@ class _VTKVerbosity(_StateManager[_VerbosityOptions]):  # numpydoc ignore=PR02
             return int_to_string[state]
         except KeyError:
             # Unsupported state, raise error using validation method
-            self._validate_state(state)  # type: ignore[arg-type]
+            self._validate_state(state)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
             msg = 'This line should not be reachable.'  # pragma: no cover
             raise RuntimeWarning(msg)  # pragma: no cover
 

@@ -132,13 +132,13 @@ def _warn_if_invalid_data(obj: DataObject) -> None:
 # fmt: off
 # ruff: disable[E501]
 @overload
-def wrap(dataset: _vtk.vtkPolyData, *, validate: bool | None = ...) -> PolyData: ...  # type: ignore[overload-overlap]
+def wrap(dataset: _vtk.vtkPolyData, *, validate: bool | None = ...) -> PolyData: ...  # type: ignore[mypy:overload-overlap]
 @overload
-def wrap(dataset: _vtk.vtkStructuredGrid, *, validate: bool | None = ...) -> StructuredGrid: ...  # type: ignore[overload-overlap]
+def wrap(dataset: _vtk.vtkStructuredGrid, *, validate: bool | None = ...) -> StructuredGrid: ...  # type: ignore[mypy:overload-overlap]
 @overload
-def wrap(dataset: _vtk.vtkExplicitStructuredGrid, *, validate: bool | None = ...) -> ExplicitStructuredGrid: ...  # type: ignore[overload-overlap]
+def wrap(dataset: _vtk.vtkExplicitStructuredGrid, *, validate: bool | None = ...) -> ExplicitStructuredGrid: ...  # type: ignore[mypy:overload-overlap]
 @overload
-def wrap(dataset: _vtk.vtkUnstructuredGrid, *, validate: bool | None = ...) -> UnstructuredGrid: ...  # type: ignore[overload-overlap]
+def wrap(dataset: _vtk.vtkUnstructuredGrid, *, validate: bool | None = ...) -> UnstructuredGrid: ...  # type: ignore[mypy:overload-overlap]
 @overload
 def wrap(dataset: _vtk.vtkPointSet, *, validate: bool | None = ...) -> PointSet: ...
 @overload
@@ -160,7 +160,7 @@ def wrap(dataset: _vtk.vtkDataSet, *, validate: bool | None = ...) -> DataSet: .
 def wrap(dataset: _vtk.vtkDataObject, *, validate: bool | None = ...) -> DataObject: ...
 # Misc overloads
 @overload
-def wrap(dataset: _VolumeArray, *, validate: bool | None = ...) -> PolyData | ImageData: ...  # type: ignore[overload-overlap]
+def wrap(dataset: _VolumeArray, *, validate: bool | None = ...) -> PolyData | ImageData: ...  # type: ignore[mypy:overload-overlap]
 @overload
 def wrap(dataset: VectorLikeFloat | MatrixLikeFloat, *, validate: bool | None = ...) -> PolyData: ...
 @overload
@@ -309,7 +309,7 @@ def wrap(  # noqa: PLR0911
     # directly wrap.
     if isinstance(dataset, (np.ndarray, pv.pyvista_ndarray)):
         if (dataset.ndim == 1 and dataset.shape[0] == 3) or (
-            dataset.ndim == 2 and dataset.shape[1] == 3
+            dataset.ndim == 2 and dataset.shape[1] == 3  # type: ignore[ty:index-out-of-bounds]
         ):
             # `PolyData` raises for points that are not real numbers
             return pv.PolyData(cast('NDArray[_Scalar]', dataset))
@@ -334,9 +334,9 @@ def wrap(  # noqa: PLR0911
 
     # Check if a dataset is a VTK type
     if hasattr(dataset, 'GetClassName'):
-        key = dataset.GetClassName()
+        key = dataset.GetClassName()  # type: ignore[ty:not-callable]
         try:
-            wrapped_vtk: DataObject = pv._wrappers[key](dataset)
+            wrapped_vtk: DataObject = pv._wrappers[key](dataset)  # type: ignore[ty:invalid-argument-type, ty:no-matching-overload]
         except KeyError:
             msg = f'VTK data type ({key}) is not currently supported by pyvista.'
             raise TypeError(msg)
@@ -398,7 +398,7 @@ def generate_plane(normal: VectorLikeFloat, origin: VectorLikeFloat) -> _vtk.vtk
     normal_ = _validation.validate_array3(normal, dtype_out=float, name='normal')
     normal_ = normal_ / np.linalg.norm(normal_)
     plane.SetNormal(*normal_)
-    plane.SetOrigin(*origin)
+    plane.SetOrigin(*origin)  # type: ignore[ty:no-matching-overload]
     return plane
 
 
@@ -547,7 +547,7 @@ def is_inside_bounds(
     if isinstance(point, (int, float)):
         point = [point]
     if not isinstance(point, (np.ndarray, Sequence)):
-        msg = f'Unknown input data type ({type(point)}).'  # type: ignore[unreachable]
+        msg = f'Unknown input data type ({type(point)}).'  # type: ignore[mypy:unreachable]
         raise TypeError(msg)
     if len(bounds) < 2 * len(point) or len(bounds) % 2 != 0:
         msg = 'Bounds mismatch point dimensionality'

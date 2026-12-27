@@ -59,7 +59,7 @@ def _deprecate_positional_args(
 
     def _inner_deprecate_positional_args(f: Callable[P, _T]) -> Callable[P, _T]:
         def qualified_name() -> str:
-            return f.__qualname__ if hasattr(f, '__qualname__') else f.__name__
+            return f.__qualname__ if hasattr(f, '__qualname__') else f.__name__  # type: ignore[ty:invalid-explicit-return, ty:missing-attribute]
 
         decorator_name = _deprecate_positional_args.__name__
         sig = inspect.signature(f)
@@ -80,7 +80,7 @@ def _deprecate_positional_args(
         if allowed is not None:
             # Validate input type
             if not isinstance(allowed, list):
-                msg = (  # type: ignore[unreachable]
+                msg = (  # type: ignore[mypy:unreachable]
                     f'In decorator {decorator_name!r} for function {qualified_name()!r}:\n'
                     f'Allowed arguments must be a list, got {type(allowed)}.'
                 )

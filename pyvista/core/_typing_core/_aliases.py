@@ -39,7 +39,7 @@ else:
 if Rotation is not None:
     RotationLike = Union[MatrixLikeFloat, _vtk.vtkMatrix3x3, Rotation]
 else:
-    RotationLike = Union[MatrixLikeFloat, _vtk.vtkMatrix3x3]  # type: ignore[misc]
+    RotationLike = Union[MatrixLikeFloat, _vtk.vtkMatrix3x3]  # type: ignore[mypy:misc]
 TransformLike = Union[RotationLike, _vtk.vtkMatrix4x4, _vtk.vtkTransform]
 
 

@@ -39,7 +39,7 @@ if TYPE_CHECKING:
 class CompositeFilters(DataObjectFilters):
     """An internal class to manage filters/algorithms for composite datasets."""
 
-    def generic_filter(  # type:ignore[misc]
+    def generic_filter(  # type: ignore[mypy:misc]
         self: MultiBlock[Any],
         function: str | Callable[..., _TypeMultiBlockLeaf],
         /,
@@ -228,7 +228,7 @@ class CompositeFilters(DataObjectFilters):
             multi: MultiBlock[Any], *, skip_none_: bool, skip_empty_: bool
         ) -> Iterator[tuple[tuple[int, ...], str, _TypeMultiBlockLeaf]]:
             # `nested_ids` makes every id a tuple, which the overloads cannot prove here
-            return multi.recursive_iterator(  # type: ignore[return-value]
+            return multi.recursive_iterator(  # type: ignore[mypy:return-value, ty:invalid-explicit-return]
                 'all', skip_none=skip_none_, skip_empty=skip_empty_, nested_ids=True
             )
 
@@ -280,7 +280,7 @@ class CompositeFilters(DataObjectFilters):
         _update_alg(gf)
         return _apply_points_dtype(wrap(gf.GetOutputDataObject(0)), algorithm=gf)
 
-    def combine(  # type: ignore[misc]
+    def combine(  # type: ignore[mypy:misc]
         self: MultiBlock[Any], *, merge_points: bool = False, tolerance: float = 0.0
     ) -> UnstructuredGrid:
         """Combine all blocks into a single unstructured grid.
@@ -341,7 +341,7 @@ class CompositeFilters(DataObjectFilters):
         output: _vtk.vtkUnstructuredGrid = alg.GetOutputDataObject(0)
         return _apply_points_dtype(wrap(output), algorithm=alg)
 
-    def outline(  # type: ignore[misc]
+    def outline(  # type: ignore[mypy:misc]
         self: MultiBlock[Any],
         *,
         generate_faces: bool = False,
@@ -379,26 +379,26 @@ class CompositeFilters(DataObjectFilters):
     # fmt: off
     # ruff: disable[E501]
     @overload
-    def outline_corners(self: MultiBlock[Any], *, factor: float = ..., nested: Literal[False] = ..., progress_bar: bool = ...) -> PolyData: ...  # type: ignore[misc]
+    def outline_corners(self: MultiBlock[Any], *, factor: float = ..., nested: Literal[False] = ..., progress_bar: bool = ...) -> PolyData: ...  # type: ignore[mypy:misc]
     @overload  # MultiBlock
-    def outline_corners(self: MultiBlock, *, factor: float = ..., nested: Literal[True] = ..., progress_bar: bool = ...) -> MultiBlock: ...  # type: ignore[misc]
+    def outline_corners(self: MultiBlock, *, factor: float = ..., nested: Literal[True] = ..., progress_bar: bool = ...) -> MultiBlock: ...  # type: ignore[mypy:misc]
     @overload  # MultiBlock[DataSet | None]
-    def outline_corners(self: MultiBlock[_DataSetType | None], *, factor: float = ..., nested: Literal[True] = ..., progress_bar: bool = ...) -> MultiBlock[PolyData | None]: ...  # type: ignore[misc]
+    def outline_corners(self: MultiBlock[_DataSetType | None], *, factor: float = ..., nested: Literal[True] = ..., progress_bar: bool = ...) -> MultiBlock[PolyData | None]: ...  # type: ignore[mypy:misc]
     @overload  # MultiBlock[DataSet]
-    def outline_corners(self: MultiBlock[_DataSetType], *, factor: float = ..., nested: Literal[True] = ..., progress_bar: bool = ...) -> MultiBlock[PolyData]: ...  # type: ignore[misc]
+    def outline_corners(self: MultiBlock[_DataSetType], *, factor: float = ..., nested: Literal[True] = ..., progress_bar: bool = ...) -> MultiBlock[PolyData]: ...  # type: ignore[mypy:misc]
     @overload  # MultiBlock
-    def outline_corners(self: MultiBlock[Any], *, factor: float = ..., nested: Literal[True] = ..., progress_bar: bool = ...) -> MultiBlock: ...  # type: ignore[misc]
+    def outline_corners(self: MultiBlock[Any], *, factor: float = ..., nested: Literal[True] = ..., progress_bar: bool = ...) -> MultiBlock: ...  # type: ignore[mypy:misc]
     @overload  # MultiBlock
-    def outline_corners(self: MultiBlock, *, factor: float = ..., nested: bool = ..., progress_bar: bool = ...) -> PolyData | MultiBlock: ...  # type: ignore[misc]
+    def outline_corners(self: MultiBlock, *, factor: float = ..., nested: bool = ..., progress_bar: bool = ...) -> PolyData | MultiBlock: ...  # type: ignore[mypy:misc]
     @overload  # MultiBlock[DataSet | None]
-    def outline_corners(self: MultiBlock[_DataSetType | None], *, factor: float = ..., nested: bool = ..., progress_bar: bool = ...) -> PolyData | MultiBlock[PolyData | None]: ...  # type: ignore[misc]
+    def outline_corners(self: MultiBlock[_DataSetType | None], *, factor: float = ..., nested: bool = ..., progress_bar: bool = ...) -> PolyData | MultiBlock[PolyData | None]: ...  # type: ignore[mypy:misc]
     @overload  # MultiBlock[DataSet]
-    def outline_corners(self: MultiBlock[_DataSetType], *, factor: float = ..., nested: bool = ..., progress_bar: bool = ...) -> PolyData | MultiBlock[PolyData]: ...  # type: ignore[misc]
+    def outline_corners(self: MultiBlock[_DataSetType], *, factor: float = ..., nested: bool = ..., progress_bar: bool = ...) -> PolyData | MultiBlock[PolyData]: ...  # type: ignore[mypy:misc]
     @overload  # MultiBlock
-    def outline_corners(self: MultiBlock[Any], *, factor: float = ..., nested: bool = ..., progress_bar: bool = ...) -> PolyData | MultiBlock: ...  # type: ignore[misc]
+    def outline_corners(self: MultiBlock[Any], *, factor: float = ..., nested: bool = ..., progress_bar: bool = ...) -> PolyData | MultiBlock: ...  # type: ignore[mypy:misc]
     # ruff: enable[E501]
     # fmt: on
-    def outline_corners(  # type: ignore[misc]
+    def outline_corners(  # type: ignore[mypy:misc]
         self: MultiBlock[Any],
         *,
         factor: float = 0.2,
@@ -433,7 +433,7 @@ class CompositeFilters(DataObjectFilters):
         box = pv.Box(bounds=self.bounds)
         return box.outline_corners(factor=factor, progress_bar=progress_bar)
 
-    def _compute_normals(  # type: ignore[misc]
+    def _compute_normals(  # type: ignore[mypy:misc]
         self: MultiBlock[Any],
         *,
         cell_normals: bool = True,

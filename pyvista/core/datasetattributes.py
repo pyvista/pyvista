@@ -32,8 +32,8 @@ if TYPE_CHECKING:
     from typing import Self
 
     from numpy.typing import NDArray
-    import pandas
-    import pyarrow
+    import pandas  # type: ignore[ty:import-not-found]
+    import pyarrow  # type: ignore[ty:import-not-found]
 
     from pyvista import DataSet
 
@@ -321,7 +321,7 @@ class DataSetAttributes(_NoNewAttrMixin, DisableVtkSnakeCase, VTKObjectWrapperCh
         Accepts an array name.
         """
         if not isinstance(key, str):
-            msg = 'Only strings are valid keys for DataSetAttributes.'  # type: ignore[unreachable]
+            msg = 'Only strings are valid keys for DataSetAttributes.'  # type: ignore[mypy:unreachable]
             raise TypeError(msg)
         return self.get_array(key)
 
@@ -334,7 +334,7 @@ class DataSetAttributes(_NoNewAttrMixin, DisableVtkSnakeCase, VTKObjectWrapperCh
     ) -> None:  # numpydoc ignore=PR01,RT01
         """Implement setting with the ``[]`` operator."""
         if not isinstance(key, str):
-            msg = 'Only strings are valid keys for DataSetAttributes.'  # type: ignore[unreachable]
+            msg = 'Only strings are valid keys for DataSetAttributes.'  # type: ignore[mypy:unreachable]
             raise TypeError(msg)
 
         has_arr = key in self
@@ -359,7 +359,7 @@ class DataSetAttributes(_NoNewAttrMixin, DisableVtkSnakeCase, VTKObjectWrapperCh
     def __delitem__(self: Self, key: str) -> None:
         """Implement del with array name or index."""
         if not isinstance(key, str):
-            msg = 'Only strings are valid keys for DataSetAttributes.'  # type: ignore[unreachable]
+            msg = 'Only strings are valid keys for DataSetAttributes.'  # type: ignore[mypy:unreachable]
             raise TypeError(msg)
 
         self.remove(key)
@@ -570,14 +570,14 @@ class DataSetAttributes(_NoNewAttrMixin, DisableVtkSnakeCase, VTKObjectWrapperCh
         name = vtk_arr.GetName()
         association_name = association.name
         # A filter output inherits the input's names, so the array may no longer hold bytes
-        bitarray_names = dataset._association_bitarray_names[association_name]  # type: ignore[union-attr]
+        bitarray_names = dataset._association_bitarray_names[association_name]  # type: ignore[mypy:union-attr, ty:missing-attribute]
         if name in bitarray_names and narray.dtype == np.uint8:
-            return narray.view(np.bool_)  # type: ignore[return-value]
-        if name in dataset._association_complex_names[association_name]:  # type: ignore[union-attr]
+            return narray.view(np.bool_)  # type: ignore[mypy:return-value, ty:invalid-explicit-return]
+        if name in dataset._association_complex_names[association_name]:  # type: ignore[mypy:union-attr, ty:missing-attribute]
             if narray.dtype == np.float32:
-                narray = narray.view(np.complex64)  # type: ignore[assignment]
+                narray = narray.view(np.complex64)  # type: ignore[mypy:assignment, ty:invalid-assignment]
             if narray.dtype == np.float64:
-                narray = narray.view(np.complex128)  # type: ignore[assignment]
+                narray = narray.view(np.complex128)  # type: ignore[mypy:assignment, ty:invalid-assignment]
             # remove singleton dimensions to match the behavior of the rest of 1D VTK arrays
             return narray.squeeze()
         return narray
@@ -644,7 +644,7 @@ class DataSetAttributes(_NoNewAttrMixin, DisableVtkSnakeCase, VTKObjectWrapperCh
 
         """
         if not isinstance(name, str):
-            msg = '`name` must be a string'  # type: ignore[unreachable]
+            msg = '`name` must be a string'  # type: ignore[mypy:unreachable]
             raise TypeError(msg)
 
         vtk_arr = self._prepare_array(data=data, name=name, deep_copy=deep_copy)
@@ -804,7 +804,7 @@ class DataSetAttributes(_NoNewAttrMixin, DisableVtkSnakeCase, VTKObjectWrapperCh
 
         """
         if data is None:
-            msg = '``data`` cannot be None.'  # type: ignore[unreachable]
+            msg = '``data`` cannot be None.'  # type: ignore[mypy:unreachable]
             raise TypeError(msg)
 
         # convert to numpy type if necessary
@@ -854,8 +854,8 @@ class DataSetAttributes(_NoNewAttrMixin, DisableVtkSnakeCase, VTKObjectWrapperCh
                     return vtk_arr
 
         # reset data association (look the name sets up once, they are reused below)
-        bitarray_names = dataset._association_bitarray_names[association.name]  # type: ignore[union-attr]
-        complex_names = dataset._association_complex_names[association.name]  # type: ignore[union-attr]
+        bitarray_names = dataset._association_bitarray_names[association.name]  # type: ignore[mypy:union-attr, ty:missing-attribute]
+        complex_names = dataset._association_complex_names[association.name]  # type: ignore[mypy:union-attr, ty:missing-attribute]
         bitarray_names.discard(name)
         complex_names.discard(name)
 
@@ -947,7 +947,7 @@ class DataSetAttributes(_NoNewAttrMixin, DisableVtkSnakeCase, VTKObjectWrapperCh
 
         """
         if not isinstance(key, str):
-            msg = 'Only strings are valid keys for DataSetAttributes.'  # type: ignore[unreachable]
+            msg = 'Only strings are valid keys for DataSetAttributes.'  # type: ignore[mypy:unreachable]
             raise TypeError(msg)
 
         if key not in self:
@@ -955,7 +955,7 @@ class DataSetAttributes(_NoNewAttrMixin, DisableVtkSnakeCase, VTKObjectWrapperCh
             raise KeyError(msg)
 
         with contextlib.suppress(KeyError):
-            self.dataset._association_bitarray_names[self.association.name].remove(key)  # type: ignore[union-attr]
+            self.dataset._association_bitarray_names[self.association.name].remove(key)  # type: ignore[mypy:union-attr, ty:missing-attribute]
         self.VTKObject.RemoveArray(key)
         self.VTKObject.Modified()
 
@@ -995,7 +995,7 @@ class DataSetAttributes(_NoNewAttrMixin, DisableVtkSnakeCase, VTKObjectWrapperCh
 
         """
         if not isinstance(key, str):
-            msg = 'Only strings are valid keys for DataSetAttributes.'  # type: ignore[unreachable]
+            msg = 'Only strings are valid keys for DataSetAttributes.'  # type: ignore[mypy:unreachable]
             raise TypeError(msg)
 
         if key not in self:
@@ -1164,7 +1164,7 @@ class DataSetAttributes(_NoNewAttrMixin, DisableVtkSnakeCase, VTKObjectWrapperCh
 
         """
         try:
-            import pyarrow as pa  # noqa: PLC0415
+            import pyarrow as pa  # type: ignore[ty:import-not-found]  # noqa: PLC0415
         except ImportError:  # pragma: no cover
             msg = 'Install ``pyarrow`` to use this feature.'
             raise ImportError(msg) from None
@@ -1212,7 +1212,7 @@ class DataSetAttributes(_NoNewAttrMixin, DisableVtkSnakeCase, VTKObjectWrapperCh
 
         """
         try:
-            import pandas as pd  # noqa: PLC0415
+            import pandas as pd  # type: ignore[ty:import-not-found]  # noqa: PLC0415
         except ImportError:  # pragma: no cover
             msg = 'Install ``pandas`` to use this feature.'
             raise ImportError(msg) from None
@@ -1521,7 +1521,7 @@ class DataSetAttributes(_NoNewAttrMixin, DisableVtkSnakeCase, VTKObjectWrapperCh
 
         return True
 
-    __hash__ = None  # type: ignore[assignment]  # https://github.com/pyvista/pyvista/pull/7671
+    __hash__ = None  # type: ignore[mypy:assignment]  # https://github.com/pyvista/pyvista/pull/7671
 
     @property
     def active_normals(self: Self) -> pyvista_ndarray | None:
@@ -1713,7 +1713,7 @@ class DataSetAttributes(_NoNewAttrMixin, DisableVtkSnakeCase, VTKObjectWrapperCh
         """
         self._raise_no_texture_coordinates()
         if not isinstance(texture_coordinates, np.ndarray):
-            msg = 'Texture coordinates must be a numpy array'  # type: ignore[unreachable]
+            msg = 'Texture coordinates must be a numpy array'  # type: ignore[mypy:unreachable]
             raise TypeError(msg)
         if texture_coordinates.ndim != 2:
             msg = 'Texture coordinates must be a 2-dimensional array'

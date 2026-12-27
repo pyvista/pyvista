@@ -271,8 +271,8 @@ class Renderers(_NoNewAttrMixin):
                 rangem = reversed(range(m))
             else:
                 m, n = first, second
-                rangen = range(n)  # type: ignore[assignment]
-                rangem = range(m)  # type: ignore[assignment]
+                rangen = range(n)  # type: ignore[mypy:assignment]
+                rangem = range(m)  # type: ignore[mypy:assignment]
 
             if splitting_position is None:
                 splitting_position = pv.global_theme.multi_rendering_splitting_position

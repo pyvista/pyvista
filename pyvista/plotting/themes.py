@@ -696,7 +696,7 @@ class _ColorbarConfig(_ConfigBase):
         >>> pv.global_theme.colorbar_horizontal.width = 0.2
 
         """
-        return self._width  # type: ignore[return-value]
+        return self._width  # type: ignore[mypy:return-value, ty:invalid-explicit-return]
 
     @width.setter
     def width(self, width: float) -> None:
@@ -712,7 +712,7 @@ class _ColorbarConfig(_ConfigBase):
         >>> pv.global_theme.colorbar_horizontal.height = 0.2
 
         """
-        return self._height  # type: ignore[return-value]
+        return self._height  # type: ignore[mypy:return-value, ty:invalid-explicit-return]
 
     @height.setter
     def height(self, height: float) -> None:
@@ -728,7 +728,7 @@ class _ColorbarConfig(_ConfigBase):
         >>> pv.global_theme.colorbar_horizontal.position_x = 0.2
 
         """
-        return self._position_x  # type: ignore[return-value]
+        return self._position_x  # type: ignore[mypy:return-value, ty:invalid-explicit-return]
 
     @position_x.setter
     def position_x(self, position_x: float) -> None:
@@ -744,7 +744,7 @@ class _ColorbarConfig(_ConfigBase):
         >>> pv.global_theme.colorbar_horizontal.position_y = 0.2
 
         """
-        return self._position_y  # type: ignore[return-value]
+        return self._position_y  # type: ignore[mypy:return-value, ty:invalid-explicit-return]
 
     @position_y.setter
     def position_y(self, position_y: float) -> None:
@@ -765,7 +765,7 @@ class _ColorbarConfig(_ConfigBase):
         >>> pv.global_theme.colorbar_horizontal.title_pad = 0.8
 
         """
-        return self._title_pad  # type: ignore[return-value]
+        return self._title_pad  # type: ignore[mypy:return-value, ty:invalid-explicit-return]
 
     @title_pad.setter
     def title_pad(self, title_pad: float) -> None:
@@ -1234,7 +1234,7 @@ class _SliderStyleConfig(_ConfigBase):
     @property
     def name(self) -> str:  # numpydoc ignore=RT01
         """Return the name of the slider style configuration."""
-        return self._name  # type: ignore[return-value]
+        return self._name  # type: ignore[mypy:return-value, ty:invalid-explicit-return]
 
     @name.setter
     def name(self, name: str) -> None:
@@ -1250,7 +1250,7 @@ class _SliderStyleConfig(_ConfigBase):
         >>> pv.global_theme.slider_styles.modern.cap_width = 0.02
 
         """
-        return self._cap_width  # type: ignore[return-value]
+        return self._cap_width  # type: ignore[mypy:return-value, ty:invalid-explicit-return]
 
     @cap_width.setter
     def cap_width(self, cap_width: float) -> None:
@@ -1266,7 +1266,7 @@ class _SliderStyleConfig(_ConfigBase):
         >>> pv.global_theme.slider_styles.modern.cap_length = 0.01
 
         """
-        return self._cap_length  # type: ignore[return-value]
+        return self._cap_length  # type: ignore[mypy:return-value, ty:invalid-explicit-return]
 
     @cap_length.setter
     def cap_length(self, cap_length: float) -> None:
@@ -1285,7 +1285,7 @@ class _SliderStyleConfig(_ConfigBase):
         >>> pv.global_theme.slider_styles.modern.cap_opacity = 1.0
 
         """
-        return self._cap_opacity  # type: ignore[return-value]
+        return self._cap_opacity  # type: ignore[mypy:return-value, ty:invalid-explicit-return]
 
     @cap_opacity.setter
     def cap_opacity(self, cap_opacity: float) -> None:
@@ -1302,7 +1302,7 @@ class _SliderStyleConfig(_ConfigBase):
         >>> pv.global_theme.slider_styles.modern.tube_color = 'black'
 
         """
-        return self._tube_color  # type: ignore[return-value]
+        return self._tube_color  # type: ignore[mypy:return-value, ty:invalid-explicit-return]
 
     @tube_color.setter
     def tube_color(self, tube_color: ColorLike) -> None:
@@ -1318,7 +1318,7 @@ class _SliderStyleConfig(_ConfigBase):
         >>> pv.global_theme.slider_styles.modern.tube_width = 0.005
 
         """
-        return self._tube_width  # type: ignore[return-value]
+        return self._tube_width  # type: ignore[mypy:return-value, ty:invalid-explicit-return]
 
     @tube_width.setter
     def tube_width(self, tube_width: float) -> None:
@@ -1334,7 +1334,7 @@ class _SliderStyleConfig(_ConfigBase):
         >>> pv.global_theme.slider_styles.modern.slider_color = 'grey'
 
         """
-        return self._slider_color  # type: ignore[return-value]
+        return self._slider_color  # type: ignore[mypy:return-value, ty:invalid-explicit-return]
 
     @slider_color.setter
     def slider_color(self, slider_color: ColorLike) -> None:
@@ -1350,7 +1350,7 @@ class _SliderStyleConfig(_ConfigBase):
         >>> pv.global_theme.slider_styles.modern.slider_width = 0.04
 
         """
-        return self._slider_width  # type: ignore[return-value]
+        return self._slider_width  # type: ignore[mypy:return-value, ty:invalid-explicit-return]
 
     @slider_width.setter
     def slider_width(self, slider_width: float) -> None:
@@ -1366,7 +1366,7 @@ class _SliderStyleConfig(_ConfigBase):
         >>> pv.global_theme.slider_styles.modern.slider_length = 0.02
 
         """
-        return self._slider_length  # type: ignore[return-value]
+        return self._slider_length  # type: ignore[mypy:return-value, ty:invalid-explicit-return]
 
     @slider_length.setter
     def slider_length(self, slider_length: float) -> None:
@@ -1455,7 +1455,7 @@ class _SliderConfig(_ConfigBase):
     @classic.setter
     def classic(self, config: _SliderStyleConfig) -> None:
         if not isinstance(config, _SliderStyleConfig):
-            msg = 'Configuration type must be `_SliderStyleConfig`'  # type: ignore[unreachable]
+            msg = 'Configuration type must be `_SliderStyleConfig`'  # type: ignore[mypy:unreachable]
             raise TypeError(msg)
         self._classic = config
 
@@ -1467,7 +1467,7 @@ class _SliderConfig(_ConfigBase):
     @modern.setter
     def modern(self, config: _SliderStyleConfig) -> None:
         if not isinstance(config, _SliderStyleConfig):
-            msg = 'Configuration type must be `_SliderStyleConfig`'  # type: ignore[unreachable]
+            msg = 'Configuration type must be `_SliderStyleConfig`'  # type: ignore[mypy:unreachable]
             raise TypeError(msg)
         self._modern = config
 
@@ -2316,7 +2316,7 @@ class Theme(_ConfigBase):
     @trame.setter
     def trame(self, config: _TrameConfig) -> None:
         if not isinstance(config, _TrameConfig):
-            msg = 'Configuration type must be `_TrameConfig`.'  # type: ignore[unreachable]
+            msg = 'Configuration type must be `_TrameConfig`.'  # type: ignore[mypy:unreachable]
             raise TypeError(msg)
         self._trame = config
 
@@ -2397,7 +2397,7 @@ class Theme(_ConfigBase):
         elif isinstance(camera, _CameraConfig):
             self._camera = camera
         else:
-            msg = (  # type: ignore[unreachable]
+            msg = (  # type: ignore[mypy:unreachable]
                 f'camera value must either be a `dict` or a `_CameraConfig`, got {type(camera)}'
             )
             raise TypeError(msg)
@@ -2502,7 +2502,7 @@ class Theme(_ConfigBase):
     @font.setter
     def font(self, config: _Font) -> None:
         if not isinstance(config, _Font):
-            msg = 'Configuration type must be `_Font`.'  # type: ignore[unreachable]
+            msg = 'Configuration type must be `_Font`.'  # type: ignore[mypy:unreachable]
             raise TypeError(msg)
         self._font = config
 
@@ -2800,7 +2800,7 @@ class Theme(_ConfigBase):
     @colorbar_horizontal.setter
     def colorbar_horizontal(self, config: _ColorbarConfig) -> None:
         if not isinstance(config, _ColorbarConfig):
-            msg = 'Configuration type must be `_ColorbarConfig`.'  # type: ignore[unreachable]
+            msg = 'Configuration type must be `_ColorbarConfig`.'  # type: ignore[mypy:unreachable]
             raise TypeError(msg)
         self._colorbar_horizontal = config
 
@@ -2826,7 +2826,7 @@ class Theme(_ConfigBase):
     @colorbar_vertical.setter
     def colorbar_vertical(self, config: _VerticalColorbarConfig) -> None:
         if not isinstance(config, _VerticalColorbarConfig):
-            msg = 'Configuration type must be `_VerticalColorbarConfig`.'  # type: ignore[unreachable]
+            msg = 'Configuration type must be `_VerticalColorbarConfig`.'  # type: ignore[mypy:unreachable]
             raise TypeError(msg)
         self._colorbar_vertical = config
 
@@ -3086,7 +3086,7 @@ class Theme(_ConfigBase):
                 msg = 'anti_aliasing must be either "ssaa", "msaa", or "fxaa"'
                 raise ValueError(msg)
         elif anti_aliasing is not None:
-            msg = 'anti_aliasing must be either "ssaa", "msaa", "fxaa", or None'  # type: ignore[unreachable]
+            msg = 'anti_aliasing must be either "ssaa", "msaa", "fxaa", or None'  # type: ignore[mypy:unreachable]
             raise TypeError(msg)
 
         self._anti_aliasing = anti_aliasing
@@ -3211,7 +3211,7 @@ class Theme(_ConfigBase):
     @depth_peeling.setter
     def depth_peeling(self, config: _DepthPeelingConfig) -> None:
         if not isinstance(config, _DepthPeelingConfig):
-            msg = 'Configuration type must be `_DepthPeelingConfig`.'  # type: ignore[unreachable]
+            msg = 'Configuration type must be `_DepthPeelingConfig`.'  # type: ignore[mypy:unreachable]
             raise TypeError(msg)
         self._depth_peeling = config
 
@@ -3234,7 +3234,7 @@ class Theme(_ConfigBase):
     @silhouette.setter
     def silhouette(self, config: _SilhouetteConfig) -> None:
         if not isinstance(config, _SilhouetteConfig):
-            msg = 'Configuration type must be `_SilhouetteConfig`'  # type: ignore[unreachable]
+            msg = 'Configuration type must be `_SilhouetteConfig`'  # type: ignore[mypy:unreachable]
             raise TypeError(msg)
         self._silhouette = config
 
@@ -3246,7 +3246,7 @@ class Theme(_ConfigBase):
     @slider_styles.setter
     def slider_styles(self, config: _SliderConfig) -> None:
         if not isinstance(config, _SliderConfig):
-            msg = 'Configuration type must be `_SliderConfig`.'  # type: ignore[unreachable]
+            msg = 'Configuration type must be `_SliderConfig`.'  # type: ignore[mypy:unreachable]
             raise TypeError(msg)
         self._slider_styles = config
 
@@ -3276,7 +3276,7 @@ class Theme(_ConfigBase):
     @axes.setter
     def axes(self, config: _AxesConfig) -> None:
         if not isinstance(config, _AxesConfig):
-            msg = 'Configuration type must be `_AxesConfig`.'  # type: ignore[unreachable]
+            msg = 'Configuration type must be `_AxesConfig`.'  # type: ignore[mypy:unreachable]
             raise TypeError(msg)
         self._axes = config
 
@@ -3327,7 +3327,7 @@ class Theme(_ConfigBase):
         >>> pv.global_theme.restore_defaults()
 
         """
-        self.__init__()  # type: ignore[misc]
+        self.__init__()  # type: ignore[mypy:misc]
 
     def __repr__(self) -> str:
         """User friendly representation of the current theme."""
@@ -3466,7 +3466,7 @@ class Theme(_ConfigBase):
             theme = load_theme(theme)
 
         if not isinstance(theme, Theme):
-            msg = '``theme`` must be a pyvista theme like ``pyvista.plotting.themes.Theme``.'  # type: ignore[unreachable]
+            msg = '``theme`` must be a pyvista theme like ``pyvista.plotting.themes.Theme``.'  # type: ignore[mypy:unreachable]
             raise TypeError(msg)
 
         for attr_name in Theme.__slots__:
@@ -3570,7 +3570,7 @@ class Theme(_ConfigBase):
     @lighting_params.setter
     def lighting_params(self, config: _LightingConfig) -> None:
         if not isinstance(config, _LightingConfig):
-            msg = 'Configuration type must be `_LightingConfig`.'  # type: ignore[unreachable]
+            msg = 'Configuration type must be `_LightingConfig`.'  # type: ignore[mypy:unreachable]
             raise TypeError(msg)
         self._lighting_params = config
 
@@ -3677,7 +3677,7 @@ class DarkTheme(Theme):
 
     """
 
-    _default_name: ClassVar[str] = 'dark'
+    _default_name: ClassVar[str] = 'dark'  # type: ignore[ty:incompatible-mutable-override]
 
     def __init__(self) -> None:
         """Initialize the theme."""
@@ -3714,7 +3714,7 @@ class ParaViewTheme(Theme):
 
     """
 
-    _default_name: ClassVar[str] = 'paraview'
+    _default_name: ClassVar[str] = 'paraview'  # type: ignore[ty:incompatible-mutable-override]
 
     def __init__(self) -> None:
         """Initialize theme."""
@@ -3762,7 +3762,7 @@ class DocumentTheme(Theme):
 
     """
 
-    _default_name: ClassVar[str] = 'document'
+    _default_name: ClassVar[str] = 'document'  # type: ignore[ty:incompatible-mutable-override]
 
     def __init__(self) -> None:
         """Initialize the theme."""
@@ -3848,7 +3848,7 @@ class _TestingTheme(Theme):
 
     """
 
-    _default_name: ClassVar[str] = 'testing'
+    _default_name: ClassVar[str] = 'testing'  # type: ignore[ty:incompatible-mutable-override]
 
     def __init__(self) -> None:
         super().__init__()

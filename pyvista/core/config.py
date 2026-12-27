@@ -77,15 +77,15 @@ class _ForceSlots(type):
     """Metaclass to force classes and subclasses to have ``__slots__``."""
 
     @classmethod
-    def __prepare__(  # type: ignore[override]
+    def __prepare__(  # type: ignore[mypy:override]
         cls,
         name: str,
         bases: tuple[type, ...],
         **kwargs: Any,
     ) -> dict[str, Any]:
-        super_prepared = super().__prepare__(cls, name, bases, **kwargs)  # type: ignore[arg-type, call-arg, misc]
+        super_prepared = super().__prepare__(cls, name, bases, **kwargs)  # type: ignore[mypy:arg-type, mypy:call-arg, mypy:misc, ty:invalid-argument-type, ty:too-many-positional-arguments]
         super_prepared['__slots__'] = ()
-        return super_prepared  # type: ignore[return-value]
+        return super_prepared  # type: ignore[mypy:return-value, ty:invalid-explicit-return]
 
 
 class _ConfigBase(_TextReprHTMLMixin, metaclass=_ForceSlots):
@@ -107,7 +107,7 @@ class _ConfigBase(_TextReprHTMLMixin, metaclass=_ForceSlots):
 
     """
 
-    __slots__: ClassVar[list[str]] = []
+    __slots__: ClassVar[list[str]] = []  # type: ignore[ty:incompatible-mutable-override]
 
     # Slot names (without the leading underscore) that ``to_dict`` omits and
     # ``from_dict`` ignores even though they live in ``__slots__``. Subclasses may
@@ -200,7 +200,7 @@ class _ConfigBase(_TextReprHTMLMixin, metaclass=_ForceSlots):
                 return False
         return True
 
-    __hash__ = None  # type: ignore[assignment]  # https://github.com/pyvista/pyvista/pull/7671
+    __hash__ = None  # type: ignore[mypy:assignment]  # https://github.com/pyvista/pyvista/pull/7671
 
     def __getitem__(self, key: str) -> Any:
         """Get a value via a key (backwards-compatible dict access)."""
@@ -214,7 +214,7 @@ class _ConfigBase(_TextReprHTMLMixin, metaclass=_ForceSlots):
     def _all__slots__(cls) -> tuple[str, ...]:
         """Return all slot names including parent classes."""
         mro = cls.mro()
-        return tuple(itertools.chain.from_iterable(c.__slots__ for c in mro if c is not object))  # type: ignore[attr-defined]
+        return tuple(itertools.chain.from_iterable(c.__slots__ for c in mro if c is not object))  # type: ignore[mypy:attr-defined, ty:missing-attribute]
 
 
 class Config(_ConfigBase):
@@ -292,7 +292,7 @@ class Config(_ConfigBase):
         # ``bool`` annotation above, so mypy treats the branch below as
         # unreachable.
         if not isinstance(value, bool):
-            msg = f'`validate_on_wrap` must be a bool, got {type(value).__name__}.'  # type: ignore[unreachable]
+            msg = f'`validate_on_wrap` must be a bool, got {type(value).__name__}.'  # type: ignore[mypy:unreachable]
             raise TypeError(msg)
         self._validate_on_wrap = value
 
@@ -501,7 +501,7 @@ class Config(_ConfigBase):
     @show_vtk_api.setter
     def show_vtk_api(self, value: bool) -> None:
         if not isinstance(value, bool):
-            msg = f'`show_vtk_api` must be a bool, got {type(value).__name__}.'  # type: ignore[unreachable]
+            msg = f'`show_vtk_api` must be a bool, got {type(value).__name__}.'  # type: ignore[mypy:unreachable]
             raise TypeError(msg)
         self._show_vtk_api = value
 

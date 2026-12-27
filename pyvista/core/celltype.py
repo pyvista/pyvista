@@ -720,12 +720,12 @@ class _CellTypeMeta(EnumMeta):
             _warn_deprecated_renamed(name)
         return member
 
-    def __call__(cls, value: int, *args, **kwargs) -> CellType:  # type: ignore[override]
-        member = super().__call__(value, *args, **kwargs)  # type: ignore[var-annotated]
-        name = member.name
+    def __call__(cls, value: int, *args, **kwargs) -> CellType:  # type: ignore[mypy:override, ty:incompatible-method-override]
+        member = super().__call__(value, *args, **kwargs)  # type: ignore[mypy:var-annotated]
+        name = member.name  # type: ignore[ty:missing-attribute]
         if name in _DEPRECATED_CELL_TYPES:
-            _warn_deprecated_removed(member)
-        return member
+            _warn_deprecated_removed(member)  # type: ignore[ty:invalid-argument-type]
+        return member  # type: ignore[ty:invalid-explicit-return]
 
     @property
     def dimension_map(cls) -> MappingProxyType[_Dimension, frozenset[CellType]]:
@@ -1075,13 +1075,13 @@ class CellType(IntEnum, metaclass=_CellTypeMeta):
                 _dimension_badge = _generate_dimension_badge(self._dimension)
 
                 _points = 'variable' if _variable_points else self._n_points
-                _points_badge = _generate_points_badge(_points)  # type: ignore[arg-type]
+                _points_badge = _generate_points_badge(_points)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
 
                 _edges = 'variable' if _variable_edges else self._n_edges
-                _edges_badge = _generate_edges_badge(_edges)  # type: ignore[arg-type]
+                _edges_badge = _generate_edges_badge(_edges)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
 
                 _faces = 'variable' if _variable_faces else self._n_faces
-                _faces_badge = _generate_faces_badge(_faces)  # type: ignore[arg-type]
+                _faces_badge = _generate_faces_badge(_faces)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
 
                 _badges = _indent_paragraph(
                     f'{_linear_badge} {_composite_badge} {_dimension_badge}\n'

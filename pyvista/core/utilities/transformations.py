@@ -353,7 +353,7 @@ def apply_transformation_to_points(
         msg = '`points` must be of shape (N, 3).'
         raise ValueError(msg)
 
-    if transformation_shape[0] == 4:  # type: ignore[comparison-overlap]
+    if transformation_shape[0] == 4:  # type: ignore[mypy:comparison-overlap]
         # Divide by scale factor when homogeneous
         transformation /= transformation[3, 3]
 
@@ -363,7 +363,7 @@ def apply_transformation_to_points(
         points_2[:, :-1] = points
         points_2[:, -1] = 1
     else:
-        points_2 = points  # type: ignore[assignment]
+        points_2 = points  # type: ignore[mypy:assignment]
 
     # Paged matrix multiplication. For arrays with ndim > 2, matmul assumes
     # that the matrices to be multiplied lie in the last two dimensions.

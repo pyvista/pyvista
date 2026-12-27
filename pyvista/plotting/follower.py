@@ -86,7 +86,7 @@ class Follower(Actor, _vtk.vtkFollower):
         The follower will continuously update its orientation to face this camera.
 
         """
-        return self.GetCamera()  # type: ignore[return-value]
+        return self.GetCamera()  # type: ignore[mypy:return-value, ty:invalid-explicit-return]
 
     @camera.setter
     def camera(self, cam: Camera) -> None:

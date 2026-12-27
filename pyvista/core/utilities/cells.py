@@ -179,7 +179,7 @@ def _validate_fixed_size_cells(
 ) -> NDArray[np.integer]:
     """Validate and reshape connectivity for a fixed-size cell type."""
     if (
-        not isinstance(cells_arr, np.ndarray)  # type: ignore[redundant-expr]
+        not isinstance(cells_arr, np.ndarray)  # type: ignore[mypy:redundant-expr]
         or not np.issubdtype(cells_arr.dtype, np.integer)
         or cells_arr.ndim not in [1, 2]
         or (cells_arr.ndim == 1 and cells_arr.size % nr_points_per_elem != 0)
@@ -206,7 +206,7 @@ def _get_regular_cells_from_dict(
         return None
 
     cell_type, cells = next(iter(cells_dict.items()))
-    elem_t = pv.CellType(cell_type)  # type: ignore[arg-type]
+    elem_t = pv.CellType(cell_type)  # type: ignore[mypy:arg-type]
     if not isinstance(cells, np.ndarray) or elem_t == pv.CellType.POLYHEDRON:
         return None
 
@@ -368,13 +368,13 @@ def create_mixed_cells(
     final_cell_types = []
     final_cell_arr = []
     for key, cells_arr in mixed_cell_dict.items():
-        elem_t = pv.CellType(key)  # type: ignore[arg-type]
+        elem_t = pv.CellType(key)  # type: ignore[mypy:arg-type]
         nr_points_per_elem = _cell_type_n_points(elem_t)
         if nr_points_per_elem is not None:
             types, arr = _fixed_size_cells(
                 elem_t,
                 nr_points_per_elem,
-                cells_arr,  # type: ignore[arg-type]
+                cells_arr,  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
                 nr_points=nr_points,
             )
         else:
@@ -432,7 +432,7 @@ def get_mixed_cells(
 
     """
     if not isinstance(vtkobj, pv.UnstructuredGrid):
-        msg = 'Expected a pyvista object'  # type: ignore[unreachable]
+        msg = 'Expected a pyvista object'  # type: ignore[mypy:unreachable]
         raise TypeError(msg)
 
     nr_cells = vtkobj.n_cells

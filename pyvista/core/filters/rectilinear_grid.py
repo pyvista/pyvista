@@ -133,16 +133,16 @@ class RectilinearGridFilters:
         alg.SetRememberVoxelId(pass_cell_ids or pass_data)
         # The filter reads 5 or 12 from the active cell scalars, so name the array on a copy
         mesh = self
-        valid_mixed = _validate_mixed(mixed=mixed, n_cells=self.n_cells)  # type: ignore[attr-defined]
+        valid_mixed = _validate_mixed(mixed=mixed, n_cells=self.n_cells)  # type: ignore[mypy:attr-defined, ty:missing-attribute]
         if valid_mixed is not False:
             if isinstance(valid_mixed, str):
-                mesh = self.copy(deep=False)  # type: ignore[attr-defined]
+                mesh = self.copy(deep=False)  # type: ignore[mypy:attr-defined, ty:missing-attribute]
                 mesh.cell_data.active_scalars_name = valid_mixed
             elif isinstance(valid_mixed, np.ndarray):
-                mesh = self.copy(deep=False)  # type: ignore[attr-defined]
+                mesh = self.copy(deep=False)  # type: ignore[mypy:attr-defined, ty:missing-attribute]
                 mesh.cell_data['_MIXED_CELLS_'] = valid_mixed
                 mesh.cell_data.active_scalars_name = '_MIXED_CELLS_'
-            elif self.cell_data.active_scalars_name is None:  # type: ignore[attr-defined]
+            elif self.cell_data.active_scalars_name is None:  # type: ignore[mypy:attr-defined, ty:missing-attribute]
                 msg = (
                     '`mixed=True` reads the active cell scalars to choose 5 or 12 tetrahedra '
                     'per cell, but this grid has no active cell scalars.'
@@ -156,10 +156,10 @@ class RectilinearGridFilters:
 
             # Edge case causing a seg-fault where grid is flat in one dimension
             # See: https://gitlab.kitware.com/vtk/vtk/-/issues/18650
-            if 1 in self.dimensions and tetra_per_cell == 12:  # type: ignore[attr-defined]
+            if 1 in self.dimensions and tetra_per_cell == 12:  # type: ignore[mypy:attr-defined, ty:missing-attribute]
                 msg = (
                     'Cannot split cells into 12 tetrahedrals when at least '
-                    f'one dimension is 1. Dimensions are {self.dimensions}.'  # type: ignore[attr-defined]
+                    f'one dimension is 1. Dimensions are {self.dimensions}.'  # type: ignore[mypy:attr-defined, ty:missing-attribute]
                 )
                 raise RuntimeError(msg)
 
@@ -174,19 +174,19 @@ class RectilinearGridFilters:
             # this does not preserve active scalars, but we need to
             # keep active scalars until they are renamed
             voxel_ids = np.asarray(out.cell_data.active_scalars)
-            for name in self.cell_data:  # type: ignore[attr-defined]
+            for name in self.cell_data:  # type: ignore[mypy:attr-defined, ty:missing-attribute]
                 if name != out.cell_data.active_scalars_name:
-                    out[name] = self.cell_data[name][out.cell_data.active_scalars]  # type: ignore[attr-defined]
+                    out[name] = self.cell_data[name][out.cell_data.active_scalars]  # type: ignore[mypy:attr-defined, ty:missing-attribute]
 
             # Interpolate onto the center point added to every cell split into 12
             centers = split = None
-            if self.point_data and out.n_points > self.n_points:  # type: ignore[attr-defined]
+            if self.point_data and out.n_points > self.n_points:  # type: ignore[mypy:attr-defined, ty:missing-attribute]
                 split = np.flatnonzero(
-                    np.bincount(voxel_ids, minlength=self.n_cells) == 12  # type: ignore[attr-defined]
+                    np.bincount(voxel_ids, minlength=self.n_cells) == 12  # type: ignore[mypy:attr-defined, ty:missing-attribute]
                 )
-                centers = self.point_data_to_cell_data()  # type: ignore[attr-defined]
-            for name in self.point_data:  # type: ignore[attr-defined]
-                values = self.point_data[name]  # type: ignore[attr-defined]
+                centers = self.point_data_to_cell_data()  # type: ignore[mypy:attr-defined, ty:missing-attribute]
+            for name in self.point_data:  # type: ignore[mypy:attr-defined, ty:missing-attribute]
+                values = self.point_data[name]  # type: ignore[mypy:attr-defined, ty:missing-attribute]
                 if centers is not None:
                     values = np.concatenate((values, centers.cell_data[name][split]))
                 out[name] = values
@@ -201,6 +201,6 @@ class RectilinearGridFilters:
 
         if pass_data:
             # Adding the arrays made the first of each active, so the input's choice is restored
-            _copy_active_attributes(self, out)  # type: ignore[arg-type]
+            _copy_active_attributes(self, out)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
 
         return out

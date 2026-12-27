@@ -108,7 +108,7 @@ class ImageDataFilters(DataSetFilters):
         """Wrap ``convert_axis_aligned_cells``."""
         return convert_axis_aligned_cells(self, *args, **kwargs)
 
-    def gaussian_smooth(  # type: ignore[misc]
+    def gaussian_smooth(  # type: ignore[mypy:misc]
         self: ImageData,
         *,
         radius_factor: float | VectorLikeFloat = 1.5,
@@ -188,7 +188,7 @@ class ImageDataFilters(DataSetFilters):
         _update_alg(alg, progress_bar=progress_bar, message='Performing Gaussian Smoothing')
         return _get_output(alg, output_type=pv.ImageData)
 
-    def median_smooth(  # type: ignore[misc]
+    def median_smooth(  # type: ignore[mypy:misc]
         self: ImageData,
         *,
         kernel_size: VectorLikeInt = (3, 3, 3),
@@ -276,7 +276,7 @@ class ImageDataFilters(DataSetFilters):
         _update_alg(alg, progress_bar=progress_bar, message='Performing Median Smoothing')
         return _get_output(alg, output_type=pv.ImageData)
 
-    def slice_index(  # type: ignore[misc]
+    def slice_index(  # type: ignore[mypy:misc]
         self: ImageData,
         i: int | VectorLikeInt | slice | None = None,
         j: int | VectorLikeInt | slice | None = None,
@@ -451,7 +451,7 @@ class ImageDataFilters(DataSetFilters):
             voi, rebase_coordinates=rebase_coordinates, progress_bar=progress_bar
         )
 
-    def extract_subset(  # type: ignore[misc]
+    def extract_subset(  # type: ignore[mypy:misc]
         self: ImageData,
         voi: VectorLikeInt,
         rate: VectorLikeInt = (1, 1, 1),
@@ -536,7 +536,7 @@ class ImageDataFilters(DataSetFilters):
         alg = _vtk.vtkExtractVOI()
         alg.SetVOI(voi_array.tolist())
         alg.SetInputDataObject(self)
-        alg.SetSampleRate(*rate)
+        alg.SetSampleRate(*rate)  # type: ignore[ty:no-matching-overload]
         alg.SetIncludeBoundary(boundary)
         _update_alg(alg, progress_bar=progress_bar, message='Extracting Subset')
         result = _get_output(alg, output_type=pv.ImageData)
@@ -548,12 +548,12 @@ class ImageDataFilters(DataSetFilters):
             # Adjust for the confusing issue with the extents
             #   see https://gitlab.kitware.com/vtk/vtk/-/issues/17938
             result.offset = (0, 0, 0)
-            result.origin = (self.index_to_physical_matrix @ (*voi[::2], 1.0))[:3]
+            result.origin = (self.index_to_physical_matrix @ (*voi[::2], 1.0))[:3]  # type: ignore[ty:unsupported-operator]
         elif not np.allclose(rate, 1):
             # Sampling affects the expected offset, so we need to re-encode the original offset
             # based on its location in physical space, converted back to output coordinates
             transform = self.index_to_physical_matrix @ result.physical_to_index_matrix
-            result.offset = np.floor((transform @ (*voi[::2], 1.0))[:3])
+            result.offset = np.floor((transform @ (*voi[::2], 1.0))[:3])  # type: ignore[ty:unsupported-operator]
         return result
 
     @staticmethod
@@ -569,7 +569,7 @@ class ImageDataFilters(DataSetFilters):
             out[max_ind] = np.min((clip_to[max_ind], extent[max_ind]))
         return out
 
-    def crop(  # type: ignore[misc]
+    def crop(  # type: ignore[mypy:misc]
         self: ImageData,
         *,
         factor: float | VectorLikeFloat | None = None,
@@ -1110,7 +1110,7 @@ class ImageDataFilters(DataSetFilters):
         result.cell_data.update(self.cell_data)
         return result
 
-    def image_dilate_erode(  # type: ignore[misc]
+    def image_dilate_erode(  # type: ignore[mypy:misc]
         self: ImageData,
         dilate_value: float = 1.0,  # noqa: ARG002
         erode_value: float = 0.0,  # noqa: ARG002
@@ -1190,7 +1190,7 @@ class ImageDataFilters(DataSetFilters):
         msg = 'image_dilate_erode is deprecated. Use dilate, erode, open, or close instead.'
         raise DeprecationError(msg)
 
-    def _get_binary_values(  # type: ignore[misc]
+    def _get_binary_values(  # type: ignore[mypy:misc]
         self: ImageData,
         scalars: str,
         association: Literal[FieldAssociation.POINT],
@@ -1223,7 +1223,7 @@ class ImageDataFilters(DataSetFilters):
             # Binary values are set explicitly
             return _validation.validate_data_range(binary, name='binary values')
 
-    def _configure_dilate_erode_alg(  # type: ignore[misc]
+    def _configure_dilate_erode_alg(  # type: ignore[mypy:misc]
         self: ImageData,
         *,
         kernel_size: int | VectorLikeInt,
@@ -1270,10 +1270,10 @@ class ImageDataFilters(DataSetFilters):
         )
 
         kernal_sz = _validation.validate_array3(kernel_size, broadcast=True, name='kernel_size')
-        alg.SetKernelSize(*kernal_sz)
+        alg.SetKernelSize(*kernal_sz)  # type: ignore[ty:invalid-argument-type]
         return alg
 
-    def _get_alg_output_from_input(  # type: ignore[misc]
+    def _get_alg_output_from_input(  # type: ignore[mypy:misc]
         self: ImageData, alg: _vtk.vtkImageAlgorithm, *, progress_bar: bool, operation: str
     ) -> ImageData:
         """Run an image algorithm on this image and return its output."""
@@ -1281,7 +1281,7 @@ class ImageDataFilters(DataSetFilters):
         _update_alg(alg, progress_bar=progress_bar, message=f'Performing {operation}')
         return _get_output(alg, output_type=pv.ImageData)
 
-    def _validate_point_scalars(  # type: ignore[misc]
+    def _validate_point_scalars(  # type: ignore[mypy:misc]
         self: ImageData, scalars: str | None = None
     ) -> tuple[Literal[FieldAssociation.POINT], str]:
         """Activate the point scalars to process and return their association and name."""
@@ -1298,7 +1298,7 @@ class ImageDataFilters(DataSetFilters):
             self.set_active_scalars(scalars, preference='point')
         return cast('Literal[FieldAssociation.POINT]', field), scalars
 
-    def dilate(  # type: ignore[misc]
+    def dilate(  # type: ignore[mypy:misc]
         self: ImageData,
         kernel_size: int | VectorLikeInt = (3, 3, 3),
         scalars: str | None = None,
@@ -1456,7 +1456,7 @@ class ImageDataFilters(DataSetFilters):
             alg, progress_bar=progress_bar, operation=operation
         )
 
-    def erode(  # type: ignore[misc]
+    def erode(  # type: ignore[mypy:misc]
         self: ImageData,
         kernel_size: int | VectorLikeInt = (3, 3, 3),
         scalars: str | None = None,
@@ -1618,7 +1618,7 @@ class ImageDataFilters(DataSetFilters):
             alg, progress_bar=progress_bar, operation=operation
         )
 
-    def open(  # type: ignore[misc]
+    def open(  # type: ignore[mypy:misc]
         self: ImageData,
         kernel_size: int | VectorLikeInt = (3, 3, 3),
         scalars: str | None = None,
@@ -1730,7 +1730,7 @@ class ImageDataFilters(DataSetFilters):
             dilation_alg, progress_bar=progress_bar, operation=dilation
         )
 
-    def close(  # type: ignore[misc]
+    def close(  # type: ignore[mypy:misc]
         self: ImageData,
         kernel_size: int | VectorLikeInt = (3, 3, 3),
         scalars: str | None = None,
@@ -1848,7 +1848,7 @@ class ImageDataFilters(DataSetFilters):
             erosion_alg, progress_bar=progress_bar, operation=dilation
         )
 
-    def image_threshold(  # type: ignore[misc]
+    def image_threshold(  # type: ignore[mypy:misc]
         self: ImageData,
         threshold: float | VectorLikeFloat,
         *,
@@ -2044,7 +2044,7 @@ class ImageDataFilters(DataSetFilters):
             return cell_output
         return output
 
-    def fft(  # type: ignore[misc]
+    def fft(  # type: ignore[mypy:misc]
         self: ImageData, *, output_scalars_name: str | None = None, progress_bar: bool = False
     ) -> ImageData:
         """Apply a fast Fourier transform (FFT) to the active scalars.
@@ -2128,7 +2128,7 @@ class ImageDataFilters(DataSetFilters):
         self._change_fft_output_scalars(output, scalars_name, output_scalars_name)
         return output
 
-    def rfft(  # type: ignore[misc]
+    def rfft(  # type: ignore[mypy:misc]
         self: ImageData, *, output_scalars_name: str | None = None, progress_bar: bool = False
     ) -> ImageData:
         """Apply a reverse fast Fourier transform (RFFT) to the active scalars.
@@ -2201,7 +2201,7 @@ class ImageDataFilters(DataSetFilters):
         self._change_fft_output_scalars(output, scalars_name, output_scalars_name)
         return output
 
-    def low_pass(  # type: ignore[misc]
+    def low_pass(  # type: ignore[mypy:misc]
         self: ImageData,
         x_cutoff: float,
         y_cutoff: float,
@@ -2277,7 +2277,7 @@ class ImageDataFilters(DataSetFilters):
         self._change_fft_output_scalars(output, scalars_name, output_scalars_name)
         return output
 
-    def high_pass(  # type: ignore[misc]
+    def high_pass(  # type: ignore[mypy:misc]
         self: ImageData,
         x_cutoff: float,
         y_cutoff: float,
@@ -2353,7 +2353,7 @@ class ImageDataFilters(DataSetFilters):
         self._change_fft_output_scalars(output, scalars_name, output_scalars_name)
         return output
 
-    def _change_fft_output_scalars(  # type: ignore[misc]
+    def _change_fft_output_scalars(  # type: ignore[mypy:misc]
         self: ImageData, dataset: ImageData, orig_name: str, out_name: str | None
     ) -> None:
         """Modify the name and ``dtype`` of the output scalars for an FFT filter."""
@@ -2366,7 +2366,7 @@ class ImageDataFilters(DataSetFilters):
         # always view the datatype of the point_data as complex128
         dataset._association_complex_names['POINT'].add(name)
 
-    def _check_fft_scalars(self: ImageData) -> str:  # type: ignore[misc]
+    def _check_fft_scalars(self: ImageData) -> str:  # type: ignore[mypy:misc]
         """Check for complex active scalars and return their name.
 
         This is necessary for rfft, ``low_pass``, and ``high_pass`` filters.
@@ -2398,7 +2398,7 @@ class ImageDataFilters(DataSetFilters):
             raise ValueError(msg)
         return scalars_name
 
-    def _flip_uniform(self: ImageData, axis: int) -> ImageData:  # type: ignore[misc]
+    def _flip_uniform(self: ImageData, axis: int) -> ImageData:  # type: ignore[mypy:misc]
         """Flip the uniform grid along a specified axis and return a uniform grid.
 
         This varies from :func:`DataSet.flip_x` because it returns a ImageData.
@@ -2410,7 +2410,7 @@ class ImageDataFilters(DataSetFilters):
         alg.Update()
         return cast('ImageData', wrap(alg.GetOutput()))
 
-    def contour_labels(  # type: ignore[misc]
+    def contour_labels(  # type: ignore[mypy:misc]
         self: ImageData,
         boundary_style: Literal['external', 'internal', 'all', 'strict_external'] = 'external',
         *,
@@ -2888,7 +2888,7 @@ class ImageDataFilters(DataSetFilters):
             # Always output all labels for surface nets; user-selected outputs are filtered later
             ids = np.unique(array_)
             ids = ids[ids != background_value]
-            [alg_.SetLabel(int(val), float(val)) for val in ids]  # type: ignore[func-returns-value]
+            [alg_.SetLabel(int(val), float(val)) for val in ids]  # type: ignore[mypy:func-returns-value]
 
         def _configure_smoothing(
             alg_: _vtk.vtkSurfaceNets3D,
@@ -3063,7 +3063,7 @@ class ImageDataFilters(DataSetFilters):
                 del output.cell_data['Normals']
         return output
 
-    def points_to_cells(  # type: ignore[misc]
+    def points_to_cells(  # type: ignore[mypy:misc]
         self: ImageData,
         scalars: str | None = None,
         *,
@@ -3269,7 +3269,7 @@ class ImageDataFilters(DataSetFilters):
             copy=copy,
         )
 
-    def cells_to_points(  # type: ignore[misc]
+    def cells_to_points(  # type: ignore[mypy:misc]
         self: ImageData,
         scalars: str | None = None,
         *,
@@ -3432,7 +3432,7 @@ class ImageDataFilters(DataSetFilters):
             copy=copy,
         )
 
-    def _remesh_points_cells(  # type: ignore[misc]
+    def _remesh_points_cells(  # type: ignore[mypy:misc]
         self: ImageData,
         *,
         points_to_cells: bool,
@@ -3581,7 +3581,7 @@ class ImageDataFilters(DataSetFilters):
         new_image.set_active_scalars(output_scalars)
         return new_image
 
-    def pad_image(  # type: ignore[misc]
+    def pad_image(  # type: ignore[mypy:misc]
         self: ImageData,
         pad_value: float | VectorLikeFloat | Literal['wrap', 'mirror'] = 0.0,
         *,
@@ -3786,7 +3786,7 @@ class ImageDataFilters(DataSetFilters):
             if pad_value == 'mirror':
                 alg = _vtk.vtkImageMirrorPad()
             elif pad_value == 'wrap':
-                alg = _vtk.vtkImageWrapPad()  # type: ignore[assignment]
+                alg = _vtk.vtkImageWrapPad()  # type: ignore[mypy:assignment]
             else:
                 raise ValueError(error_msg)
         else:
@@ -3826,7 +3826,7 @@ class ImageDataFilters(DataSetFilters):
                         raise ValueError(msg)
             else:
                 pad_multi_component = False
-            alg = _vtk.vtkImageConstantPad()  # type: ignore[assignment]
+            alg = _vtk.vtkImageConstantPad()  # type: ignore[mypy:assignment]
 
         # Shallow copy so the active scalars can be set without modifying the input
         input_mesh = self.copy(deep=False)
@@ -3862,7 +3862,7 @@ class ImageDataFilters(DataSetFilters):
                 return _update_and_get_output()
             else:
                 # Constant padding
-                alg.SetConstant(val[0])  # type: ignore[attr-defined]
+                alg.SetConstant(val[0])  # type: ignore[mypy:attr-defined, ty:missing-union-attribute]
                 output = _update_and_get_output()
                 if pad_multi_component is False:
                     # Single component padding
@@ -3873,7 +3873,7 @@ class ImageDataFilters(DataSetFilters):
                     output_scalars = np.asarray(output.point_data[scalars_])
                     num_output_components = _get_num_components(output_scalars)
                     for component in range(1, num_output_components):
-                        alg.SetConstant(val[component])  # type: ignore[attr-defined]
+                        alg.SetConstant(val[component])  # type: ignore[mypy:attr-defined, ty:missing-union-attribute]
                         output_scalars[:, component] = _update_and_get_output()[scalars_][
                             :,
                             component,
@@ -3900,7 +3900,7 @@ class ImageDataFilters(DataSetFilters):
         _warn_if_invalid_data(output)
         return output
 
-    def label_connectivity(  # type: ignore[misc]
+    def label_connectivity(  # type: ignore[mypy:misc]
         self: ImageData,
         *,
         scalars: str | None = None,
@@ -4146,7 +4146,7 @@ class ImageDataFilters(DataSetFilters):
             alg.SetExtractionModeToSeededRegions()
             alg.SetSeedData(point_seeds)
         else:
-            msg = (  # type: ignore[unreachable]
+            msg = (  # type: ignore[mypy:unreachable]
                 f'Invalid `extraction_mode` "{extraction_mode}", '
                 f'use "all", "largest", or "seeded".'
             )
@@ -4166,7 +4166,7 @@ class ImageDataFilters(DataSetFilters):
                 raise ValueError(msg)
             alg.SetLabelModeToSeedScalar()
         else:
-            msg = f'Invalid `label_mode` "{label_mode}", use "size", "constant", or "seeds".'  # type: ignore[unreachable]
+            msg = f'Invalid `label_mode` "{label_mode}", use "size", "constant", or "seeds".'  # type: ignore[mypy:unreachable]
             raise ValueError(msg)
 
         _update_alg(
@@ -4198,10 +4198,10 @@ class ImageDataFilters(DataSetFilters):
             return self, labels, sizes
         return output, labels, sizes
 
-    def _validate_dimensional_operation(  # type: ignore[misc]
+    def _validate_dimensional_operation(  # type: ignore[mypy:misc]
         self: ImageData,
         operation_mask: VectorLikeBool | Literal[0, 1, 2, 3, '0D', '1D', '2D', '3D', 'preserve'],
-        operator: Callable,  # type: ignore[type-arg]
+        operator: Callable,  # type: ignore[mypy:type-arg]
         operation_size: int | VectorLikeInt,
     ) -> tuple[NDArray[np.bool_], NDArray[np.int64]]:
         """Validate dimensional operations (internal helper).
@@ -4336,7 +4336,7 @@ class ImageDataFilters(DataSetFilters):
                     3: '(>1, >1, >1)',
                 }[target_dimensionality]
                 msg = (
-                    f'The operation requires to {operator.__name__} at least {operation_size} '
+                    f'The operation requires to {operator.__name__} at least {operation_size} '  # type: ignore[ty:missing-attribute]
                     f'dimension(s) to {self.dimensions}. A {operation_mask} ImageData with dims '
                     f'{desired_dimensions} cannot be obtained.'
                 )
@@ -4348,14 +4348,14 @@ class ImageDataFilters(DataSetFilters):
         if not (dimensions_result >= 1).all():
             msg = (
                 f'The mask {operation_mask}, size {operation_size}, and '
-                f'operation {operator.__name__} would result in {dimensions_result} '
+                f'operation {operator.__name__} would result in {dimensions_result} '  # type: ignore[ty:missing-attribute]
                 f'which contains <= 0 dimensions.'
             )
             raise ValueError(msg)
 
         return dimensions_mask, dimensions_result
 
-    def resample(  # type: ignore[misc]
+    def resample(  # type: ignore[mypy:misc]
         self: ImageData,
         sample_rate: float | VectorLikeFloat | None = None,
         interpolation: _InterpolationOptions = 'nearest',
@@ -5194,7 +5194,7 @@ class ImageDataFilters(DataSetFilters):
             return self
         return output_image
 
-    def reslice(  # type: ignore[misc]
+    def reslice(  # type: ignore[mypy:misc]
         self: ImageData,
         reference_image: ImageData,
         interpolation: _InterpolationOptions = 'nearest',
@@ -5525,14 +5525,14 @@ class ImageDataFilters(DataSetFilters):
     # fmt: off
     # ruff: disable[E501]
     @overload  # split=False
-    def select_values(self: ImageData, values: float | VectorLikeFloat | MatrixLikeFloat | dict[str, float] | dict[float, str] | None = ..., *, ranges: VectorLikeFloat | MatrixLikeFloat | dict[str, VectorLikeFloat] | dict[tuple[float, float], str] | None = ..., fill_value: float | VectorLikeFloat | None = ..., replacement_value: float | VectorLikeFloat | None = ..., scalars: str | None = ..., preference: PointLiteral | CellLiteral = ..., component_mode: Literal['any', 'all', 'multi'] | int = ..., invert: bool = ..., split: Literal[False] = ...) -> ImageData: ...  # type: ignore[misc]
+    def select_values(self: ImageData, values: float | VectorLikeFloat | MatrixLikeFloat | dict[str, float] | dict[float, str] | None = ..., *, ranges: VectorLikeFloat | MatrixLikeFloat | dict[str, VectorLikeFloat] | dict[tuple[float, float], str] | None = ..., fill_value: float | VectorLikeFloat | None = ..., replacement_value: float | VectorLikeFloat | None = ..., scalars: str | None = ..., preference: PointLiteral | CellLiteral = ..., component_mode: Literal['any', 'all', 'multi'] | int = ..., invert: bool = ..., split: Literal[False] = ...) -> ImageData: ...  # type: ignore[mypy:misc]
     @overload  # split=True
-    def select_values(self: ImageData, values: float | VectorLikeFloat | MatrixLikeFloat | dict[str, float] | dict[float, str] | None = ..., *, ranges: VectorLikeFloat | MatrixLikeFloat | dict[str, VectorLikeFloat] | dict[tuple[float, float], str] | None = ..., fill_value: float | VectorLikeFloat | None = ..., replacement_value: float | VectorLikeFloat | None = ..., scalars: str | None = ..., preference: PointLiteral | CellLiteral = ..., component_mode: Literal['any', 'all', 'multi'] | int = ..., invert: bool = ..., split: Literal[True] = ...) -> MultiBlock: ...  # type: ignore[misc]
+    def select_values(self: ImageData, values: float | VectorLikeFloat | MatrixLikeFloat | dict[str, float] | dict[float, str] | None = ..., *, ranges: VectorLikeFloat | MatrixLikeFloat | dict[str, VectorLikeFloat] | dict[tuple[float, float], str] | None = ..., fill_value: float | VectorLikeFloat | None = ..., replacement_value: float | VectorLikeFloat | None = ..., scalars: str | None = ..., preference: PointLiteral | CellLiteral = ..., component_mode: Literal['any', 'all', 'multi'] | int = ..., invert: bool = ..., split: Literal[True] = ...) -> MultiBlock: ...  # type: ignore[mypy:misc]
     @overload  # split not known
-    def select_values(self: ImageData, values: float | VectorLikeFloat | MatrixLikeFloat | dict[str, float] | dict[float, str] | None = ..., *, ranges: VectorLikeFloat | MatrixLikeFloat | dict[str, VectorLikeFloat] | dict[tuple[float, float], str] | None = ..., fill_value: float | VectorLikeFloat | None = ..., replacement_value: float | VectorLikeFloat | None = ..., scalars: str | None = ..., preference: PointLiteral | CellLiteral = ..., component_mode: Literal['any', 'all', 'multi'] | int = ..., invert: bool = ..., split: bool = ...) -> ImageData | MultiBlock: ...  # type: ignore[misc]
+    def select_values(self: ImageData, values: float | VectorLikeFloat | MatrixLikeFloat | dict[str, float] | dict[float, str] | None = ..., *, ranges: VectorLikeFloat | MatrixLikeFloat | dict[str, VectorLikeFloat] | dict[tuple[float, float], str] | None = ..., fill_value: float | VectorLikeFloat | None = ..., replacement_value: float | VectorLikeFloat | None = ..., scalars: str | None = ..., preference: PointLiteral | CellLiteral = ..., component_mode: Literal['any', 'all', 'multi'] | int = ..., invert: bool = ..., split: bool = ...) -> ImageData | MultiBlock: ...  # type: ignore[mypy:misc]
     # ruff: enable[E501]
     # fmt: on
-    def select_values(  # type: ignore[misc]
+    def select_values(  # type: ignore[mypy:misc]
         self: ImageData,
         values: (float | VectorLikeFloat | MatrixLikeFloat | dict[str, float] | dict[float, str])
         | None = None,
@@ -5784,7 +5784,7 @@ class ImageDataFilters(DataSetFilters):
 
         return input_mesh._select_values(**kwargs)
 
-    def _select_values(  # type: ignore[misc]
+    def _select_values(  # type: ignore[mypy:misc]
         self: ImageData,
         *,
         values: NDArray[_Real] | None,
@@ -5858,7 +5858,7 @@ class ImageDataFilters(DataSetFilters):
         output.set_active_scalars(array_name, preference=preference)
         return output
 
-    def concatenate(  # type: ignore[misc]
+    def concatenate(  # type: ignore[mypy:misc]
         self: ImageData,
         images: ImageData | Sequence[ImageData],
         axis: _AxisOptions | None = None,
@@ -6282,7 +6282,7 @@ class ImageDataFilters(DataSetFilters):
                             sample_rate, pad_axis = _compute_sample_rate(self, img)
                             kwargs['sample_rate'] = sample_rate
 
-                        img_copy = img_copy.resample(**kwargs)
+                        img_copy = img_copy.resample(**kwargs)  # type: ignore[ty:invalid-argument-type]
                         if pad_axis is not None:
                             # Pad out 3D case where one axis is mismatched
                             xyz_padding = np.abs(
@@ -6290,7 +6290,7 @@ class ImageDataFilters(DataSetFilters):
                             )
                             pad_size = np.zeros((6,), dtype=int)
                             pad_ind = pad_axis * 2 + 1
-                            pad_size[pad_ind] = xyz_padding[pad_axis]
+                            pad_size[pad_ind] = xyz_padding[pad_axis]  # type: ignore[ty:invalid-assignment]
                             img_copy = img_copy.pad_image(
                                 pad_size=pad_size, pad_value=background_value
                             )
@@ -6370,7 +6370,7 @@ class ImageDataFilters(DataSetFilters):
                     if n_components < target_n_components:
                         array = img.point_data[scalars]
                         if n_components < 3:
-                            array = np.vstack((array, array, array)).T  # type: ignore[assignment]
+                            array = np.vstack((array, array, array)).T  # type: ignore[mypy:assignment]
                         if target_n_components == 4:
                             fill_value = (
                                 np.iinfo(dtype_out).max
@@ -6379,7 +6379,7 @@ class ImageDataFilters(DataSetFilters):
                             )
                             new_array = np.full((len(array), 4), fill_value, dtype=dtype_out)
                             new_array[:, :3] = array
-                            array = new_array  # type: ignore[assignment]
+                            array = new_array  # type: ignore[mypy:assignment]
 
                         img.point_data[scalars] = array
 

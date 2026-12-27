@@ -150,7 +150,7 @@ class _PointSetBase(DataSet):
         alg.Update()
         return np.array(alg.GetCenter())
 
-    def shallow_copy(self, to_copy: DataSet) -> None:  # type: ignore[override]
+    def shallow_copy(self, to_copy: DataSet) -> None:  # type: ignore[mypy:override, ty:incompatible-method-override]
         """Create a shallow copy from a different dataset into this one.
 
         This method mutates this dataset and returns ``None``.
@@ -251,7 +251,7 @@ class _PointSetBase(DataSet):
         return self
 
 
-class PointSet(_PointSetBase, _vtk.vtkPointSet):
+class PointSet(_PointSetBase, _vtk.vtkPointSet):  # type: ignore[ty:incompatible-property-override]
     """Concrete class for storing a set of points.
 
     This is a concrete class representing a set of points that specifies the
@@ -327,7 +327,7 @@ class PointSet(_PointSetBase, _vtk.vtkPointSet):
             if deep:
                 self.deep_copy(var_inp)
             else:
-                self.shallow_copy(var_inp)  # type: ignore[arg-type]
+                self.shallow_copy(var_inp)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
         else:
             self.SetPoints(vtk_points(var_inp, deep=deep, force_float=force_float))
 
@@ -480,7 +480,7 @@ class PointSet(_PointSetBase, _vtk.vtkPointSet):
         raise PointSetCellOperationError
 
 
-class PolyData(_PointSetBase, PolyDataFilters, _vtk.vtkPolyData):
+class PolyData(_PointSetBase, PolyDataFilters, _vtk.vtkPolyData):  # type: ignore[ty:incompatible-method-override, ty:incompatible-property-override]
     """Dataset consisting of surface geometry (for example, vertices, lines, and polygons).
 
     The surface geometry is defined by its :attr:`~pyvista.DataSet.points` and four separate
@@ -758,7 +758,7 @@ class PolyData(_PointSetBase, PolyDataFilters, _vtk.vtkPolyData):
             if deep:
                 self.deep_copy(var_inp)
             else:
-                self.shallow_copy(var_inp)  # type: ignore[arg-type]
+                self.shallow_copy(var_inp)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
             if validate:
                 self._validate_mesh(validate)
             return
@@ -1164,7 +1164,7 @@ class PolyData(_PointSetBase, PolyDataFilters, _vtk.vtkPolyData):
     @irregular_faces.setter
     def irregular_faces(self, faces: Sequence[VectorLikeInt]) -> None:  # numpydoc ignore=PR01
         """Set the faces from a sequence of face arrays."""
-        self.faces = CellArray.from_irregular_cells(faces)  # type: ignore[arg-type]
+        self.faces = CellArray.from_irregular_cells(faces)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
 
     @classmethod
     def from_irregular_faces(
@@ -1212,7 +1212,7 @@ class PolyData(_PointSetBase, PolyDataFilters, _vtk.vtkPolyData):
         >>> pyramid.plot()
 
         """
-        return cls(points, faces=CellArray.from_irregular_cells(faces))  # type: ignore[arg-type]
+        return cls(points, faces=CellArray.from_irregular_cells(faces))  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
 
     @property
     def strips(self) -> NDArray[np.signedinteger]:  # numpydoc ignore=RT01
@@ -2553,7 +2553,7 @@ _LINEAR_CELL_TYPES: dict[int, CellType] = {
 }
 
 
-class UnstructuredGrid(PointGrid, UnstructuredGridFilters, _vtk.vtkUnstructuredGrid):
+class UnstructuredGrid(PointGrid, UnstructuredGridFilters, _vtk.vtkUnstructuredGrid):  # type: ignore[ty:incompatible-property-override]
     """Dataset used for arbitrary combinations of all possible cell types.
 
     Can be initialized by the following:
@@ -2639,7 +2639,7 @@ class UnstructuredGrid(PointGrid, UnstructuredGridFilters, _vtk.vtkUnstructuredG
                 if deep:
                     self.deep_copy(args[0])
                 else:
-                    self.shallow_copy(args[0])  # type: ignore[arg-type]
+                    self.shallow_copy(args[0])  # type: ignore[mypy:arg-type]
 
             elif isinstance(args[0], (str, Path)):
                 self._from_file(args[0], **kwargs)
@@ -2819,7 +2819,7 @@ class UnstructuredGrid(PointGrid, UnstructuredGridFilters, _vtk.vtkUnstructuredG
                 f'the number of cells ({n_cells})'
             )
             raise ValueError(msg)
-        if n_cells == 0 or cell_types.max() < CellType.POLYHEDRON:
+        if n_cells == 0 or cell_types.max() < CellType.POLYHEDRON:  # type: ignore[ty:invalid-argument-type]
             return
         invalid = _invalid_polyhedron_face_streams(
             _get_offset_array(cells), _get_connectivity_array(cells), cell_types
@@ -2931,7 +2931,7 @@ class UnstructuredGrid(PointGrid, UnstructuredGridFilters, _vtk.vtkUnstructuredG
 
     def _get_cells(self) -> _vtk.vtkCellArray:
         cells = self.GetCells()
-        return _vtk.vtkCellArray() if cells is None else cells  # type: ignore[redundant-expr]
+        return _vtk.vtkCellArray() if cells is None else cells  # type: ignore[mypy:redundant-expr]
 
     @property
     def faces(self) -> NDArray[np.signedinteger] | None:
@@ -2952,7 +2952,7 @@ class UnstructuredGrid(PointGrid, UnstructuredGridFilters, _vtk.vtkUnstructuredG
         return convert_array(self.GetFaces())
 
     @property
-    def polyhedron_faces(self) -> NDArray[np.signedinteger]:
+    def polyhedron_faces(self) -> NDArray[np.signedinteger]:  # type: ignore[ty:incompatible-property-override]
         """Return the polyhedron faces.
 
         Returns
@@ -2987,7 +2987,7 @@ class UnstructuredGrid(PointGrid, UnstructuredGridFilters, _vtk.vtkUnstructuredG
         else:
             faces = self.GetPolyhedronFaces()  # vtkCellArray
             if faces is None:
-                return np.array([], dtype=int)  # type: ignore[unreachable]
+                return np.array([], dtype=int)  # type: ignore[mypy:unreachable]
 
             faces.ExportLegacyFormat(arr := _vtk.vtkIdTypeArray())
             return convert_array(arr)
@@ -3011,7 +3011,7 @@ class UnstructuredGrid(PointGrid, UnstructuredGridFilters, _vtk.vtkUnstructuredG
         return convert_array(self.GetFaceLocations())
 
     @property
-    def polyhedron_face_locations(self) -> NDArray[np.signedinteger]:
+    def polyhedron_face_locations(self) -> NDArray[np.signedinteger]:  # type: ignore[ty:incompatible-property-override]
         """Return the polyhedron face locations.
 
         Returns
@@ -3054,7 +3054,7 @@ class UnstructuredGrid(PointGrid, UnstructuredGridFilters, _vtk.vtkUnstructuredG
         else:
             faces = self.GetPolyhedronFaceLocations()  # vtkCellArray
             if faces is None:
-                return np.array([], dtype=int)  # type: ignore[unreachable]
+                return np.array([], dtype=int)  # type: ignore[mypy:unreachable]
 
             faces.ExportLegacyFormat(arr := _vtk.vtkIdTypeArray())
             return convert_array(arr)
@@ -3063,13 +3063,13 @@ class UnstructuredGrid(PointGrid, UnstructuredGridFilters, _vtk.vtkUnstructuredG
         """Return the polyhedron faces cell array, or raise on a VTK that has none."""
         _require_polyhedron_face_cell_arrays(name)
         faces = self.GetPolyhedronFaces()
-        return _vtk.vtkCellArray() if faces is None else faces  # type: ignore[redundant-expr]
+        return _vtk.vtkCellArray() if faces is None else faces  # type: ignore[mypy:redundant-expr]
 
     def _get_polyhedron_face_locations(self, name: str) -> _vtk.vtkCellArray:
         """Return the polyhedron face locations cell array, or raise on an old VTK."""
         _require_polyhedron_face_cell_arrays(name)
         locations = self.GetPolyhedronFaceLocations()
-        return _vtk.vtkCellArray() if locations is None else locations  # type: ignore[redundant-expr]
+        return _vtk.vtkCellArray() if locations is None else locations  # type: ignore[mypy:redundant-expr]
 
     @property
     def polyhedron_face_offsets(self) -> NDArray[np.signedinteger]:  # numpydoc ignore=RT01
@@ -3805,7 +3805,7 @@ class UnstructuredGrid(PointGrid, UnstructuredGridFilters, _vtk.vtkUnstructuredG
         return grid
 
 
-class StructuredGrid(
+class StructuredGrid(  # type: ignore[ty:incompatible-property-override]
     _StructuredDataMixin, PointGrid, StructuredGridFilters, _vtk.vtkStructuredGrid
 ):
     """Dataset used for topologically regular arrays of data.
@@ -3897,8 +3897,8 @@ class StructuredGrid(
 
     """
 
-    _WRITERS: ClassVar[dict[str, type[StructuredGridWriter | XMLStructuredGridWriter]]] = (
-        _map_extensions(StructuredGridWriter, XMLStructuredGridWriter)  # type: ignore[assignment]
+    _WRITERS: ClassVar[dict[str, type[StructuredGridWriter | XMLStructuredGridWriter]]] = (  # type: ignore[ty:incompatible-attribute-override]
+        _map_extensions(StructuredGridWriter, XMLStructuredGridWriter)  # type: ignore[mypy:assignment]
     )
 
     def __init__(
@@ -3923,7 +3923,7 @@ class StructuredGrid(
             if deep:
                 self.deep_copy(uinput)
             else:
-                self.shallow_copy(uinput)  # type: ignore[arg-type]
+                self.shallow_copy(uinput)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
         elif isinstance(uinput, (str, Path)):
             self._from_file(uinput, **kwargs)
         elif (
@@ -4061,7 +4061,7 @@ class StructuredGrid(
     ) -> pyvista_ndarray: ...
     @overload
     def __getitem__(self, key: tuple[int | slice, int | slice, int | slice]) -> StructuredGrid: ...
-    def __getitem__(
+    def __getitem__(  # type: ignore[ty:lost-keyword-for-regular-parameter]
         self,
         key: str | tuple[str, Literal['cell', 'point', 'field']] | tuple[int | slice, ...],
     ) -> pyvista_ndarray | StructuredGrid:
@@ -4237,7 +4237,7 @@ class StructuredGrid(
         return array.reshape(cell_dims, order='F')
 
 
-class ExplicitStructuredGrid(_StructuredDataMixin, PointGrid, _vtk.vtkExplicitStructuredGrid):
+class ExplicitStructuredGrid(_StructuredDataMixin, PointGrid, _vtk.vtkExplicitStructuredGrid):  # type: ignore[ty:incompatible-property-override]
     """Extend the functionality of the :vtk:`vtkExplicitStructuredGrid` class.
 
     Can be initialized by the following:
@@ -4319,9 +4319,9 @@ class ExplicitStructuredGrid(_StructuredDataMixin, PointGrid, _vtk.vtkExplicitSt
                 if deep:
                     self.deep_copy(arg0)
                 else:
-                    self.shallow_copy(arg0)  # type: ignore[arg-type]
+                    self.shallow_copy(arg0)  # type: ignore[mypy:arg-type]
             elif isinstance(arg0, (_vtk.vtkStructuredGrid, _vtk.vtkUnstructuredGrid)):
-                grid = arg0.cast_to_explicit_structured_grid()  # type: ignore[union-attr]
+                grid = arg0.cast_to_explicit_structured_grid()  # type: ignore[mypy:union-attr]
                 self.shallow_copy(grid)
             elif isinstance(arg0, (str, Path)):
                 grid = UnstructuredGrid(arg0)
@@ -4374,7 +4374,7 @@ class ExplicitStructuredGrid(_StructuredDataMixin, PointGrid, _vtk.vtkExplicitSt
             raise ValueError(msg)
 
         ni, nj, nk = np.asanyarray(dims) - 1
-        corners = np.reshape(corners, (2 * ni, 2 * nj, 2 * nk, 3), order='F')
+        corners = np.reshape(corners, (2 * ni, 2 * nj, 2 * nk, 3), order='F')  # type: ignore[ty:invalid-assignment]
         points = np.column_stack(
             [
                 np.column_stack(
@@ -4389,7 +4389,7 @@ class ExplicitStructuredGrid(_StructuredDataMixin, PointGrid, _vtk.vtkExplicitSt
                         corners_[::2, 1::2, 1::2].ravel(order='F'),
                     )
                 ).ravel()
-                for corners_ in corners.transpose((3, 0, 1, 2))
+                for corners_ in corners.transpose((3, 0, 1, 2))  # type: ignore[ty:missing-union-attribute]
             ]
         )
         cells = np.arange(8 * ni * nj * nk).reshape((ni * nj * nk, 8))
@@ -4431,7 +4431,7 @@ class ExplicitStructuredGrid(_StructuredDataMixin, PointGrid, _vtk.vtkExplicitSt
                 msg = f'Expected cells to be a single cell of type {CellType.HEXAHEDRON}.'
                 raise ValueError(msg)
 
-            regular_cells = np.asarray(cells[celltypes[0]])
+            regular_cells = np.asarray(cells[celltypes[0]])  # type: ignore[ty:invalid-argument-type]
             if regular_cells.shape != (n_cells, 8):
                 msg = f'Expected cells to be of shape ({n_cells}, 8)'
                 raise ValueError(msg)
@@ -4444,7 +4444,7 @@ class ExplicitStructuredGrid(_StructuredDataMixin, PointGrid, _vtk.vtkExplicitSt
         else:
             cell_array = CellArray(cells)
 
-        self.SetDimensions(dims[0], dims[1], dims[2])  # type: ignore[arg-type]
+        self.SetDimensions(dims[0], dims[1], dims[2])  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
         self.SetCells(cell_array)
         self.SetPoints(vtk_points(points))
 
@@ -4737,7 +4737,7 @@ class ExplicitStructuredGrid(_StructuredDataMixin, PointGrid, _vtk.vtkExplicitSt
     def _set_extent(self, extent: list[int]) -> None:
         """Set the extent, keeping the cells and links that ``SetExtent`` resets."""
         cells, links = self.GetCells(), self.GetLinks()
-        self.SetLinks(None)  # type: ignore[arg-type]  # SetExtent resets the links in place
+        self.SetLinks(None)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]  # SetExtent resets the links in place
         self.SetExtent(extent)
         self.SetCells(cells)
         self.SetLinks(links)
@@ -4900,7 +4900,7 @@ class ExplicitStructuredGrid(_StructuredDataMixin, PointGrid, _vtk.vtkExplicitSt
         else:
             if isinstance(coords[0], np.ndarray):
                 return np.stack(coords, axis=1)
-            return np.asanyarray(coords)  # type: ignore[unreachable]
+            return np.asanyarray(coords)  # type: ignore[mypy:unreachable]
 
     def neighbors(self, ind: int | VectorLikeInt, rel: str = 'connectivity') -> list[int]:
         """Return the indices of neighboring cells.
@@ -5129,10 +5129,10 @@ class ExplicitStructuredGrid(_StructuredDataMixin, PointGrid, _vtk.vtkExplicitSt
             else:
                 grid = self.compute_connectivity(inplace=False)
                 array = grid.cell_data['ConnectivityFlags']
-            array = array.reshape((-1, 1))  # type: ignore[assignment]
-            array = array.astype(np.uint8)  # type: ignore[assignment]
-            array = np.unpackbits(array, axis=1)  # type: ignore[assignment]
-            array = array.sum(axis=1)  # type: ignore[assignment]
+            array = array.reshape((-1, 1))  # type: ignore[mypy:assignment]
+            array = array.astype(np.uint8)  # type: ignore[mypy:assignment]
+            array = np.unpackbits(array, axis=1)  # type: ignore[mypy:assignment]
+            array = array.sum(axis=1)  # type: ignore[mypy:assignment]
             self.cell_data['number_of_connections'] = array
             return self
         else:

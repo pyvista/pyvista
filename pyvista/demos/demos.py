@@ -453,7 +453,7 @@ def plot_beam(notebook: bool | None = None) -> None:  # noqa: FBT001
         scalars=d,
         scalar_bar_args={'title': 'Y Displacement'},
         rng=[-d.max(), d.max()],
-        cmap=cmap,  # type: ignore[arg-type]
+        cmap=cmap,  # type: ignore[mypy:arg-type]
     )
     pl.camera_position = cpos
     pl.add_text('Static Beam Example')
@@ -513,7 +513,7 @@ def plot_datasets(dataset_type: _DatasetTypeOptions | None = None) -> None:
     ang = np.linspace(0, np.pi / 2, 10)
     r = np.linspace(6, 10, 8)
     z = [0]
-    ang, r, z = np.meshgrid(ang, r, z)  # type: ignore[assignment]
+    ang, r, z = np.meshgrid(ang, r, z)  # type: ignore[mypy:assignment]
 
     x = r * np.sin(ang)
     y = r * np.cos(ang)

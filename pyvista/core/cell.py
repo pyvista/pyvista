@@ -64,7 +64,7 @@ def _get_vtk_id_type() -> type[np.int32 | np.longlong]:
     return np.int32
 
 
-class Cell(_BoundsSizeMixin, DataObject, _vtk.vtkGenericCell):  # type: ignore[misc]
+class Cell(_BoundsSizeMixin, DataObject, _vtk.vtkGenericCell):  # type: ignore[mypy:misc, ty:incompatible-method-override]
     """Wrapping of :vtk:`vtkCell`.
 
     This class provides the capability to access a given cell topology and can
@@ -145,7 +145,7 @@ class Cell(_BoundsSizeMixin, DataObject, _vtk.vtkGenericCell):  # type: ignore[m
         super().__init__()
         if vtk_cell is not None:
             if not isinstance(vtk_cell, _vtk.vtkCell):
-                msg = f'`vtk_cell` must be a vtkCell, not {type(vtk_cell)}'  # type: ignore[unreachable]
+                msg = f'`vtk_cell` must be a vtkCell, not {type(vtk_cell)}'  # type: ignore[mypy:unreachable]
                 raise TypeError(msg)
             # cell type must be set first before deep or shallow copy
             if cell_type is None:
@@ -418,7 +418,7 @@ class Cell(_BoundsSizeMixin, DataObject, _vtk.vtkGenericCell):  # type: ignore[m
         return self.GetNumberOfEdges()
 
     @property
-    def point_ids(self: Self) -> list[int]:
+    def point_ids(self: Self) -> list[int]:  # type: ignore[ty:incompatible-property-override]
         """Get the point IDs composing the cell.
 
         Returns
@@ -438,7 +438,7 @@ class Cell(_BoundsSizeMixin, DataObject, _vtk.vtkGenericCell):  # type: ignore[m
         return [point_ids.GetId(i) for i in range(point_ids.GetNumberOfIds())]
 
     @property
-    def points(self: Self) -> NDArray[np.float64]:
+    def points(self: Self) -> NDArray[np.float64]:  # type: ignore[ty:incompatible-property-override]
         """Get the point coordinates of the cell.
 
         Returns
@@ -490,7 +490,7 @@ class Cell(_BoundsSizeMixin, DataObject, _vtk.vtkGenericCell):  # type: ignore[m
 
         # must deep copy here as multiple sequental calls to GetEdge overwrite
         # the underlying pointer
-        return Cell(self.GetEdge(index), deep=True)  # type: ignore[abstract]
+        return Cell(self.GetEdge(index), deep=True)  # type: ignore[mypy:abstract, ty:abstract-class-instantiation]
 
     @property
     def edges(self: Self) -> list[Cell]:
@@ -567,10 +567,10 @@ class Cell(_BoundsSizeMixin, DataObject, _vtk.vtkGenericCell):  # type: ignore[m
         # must deep copy here as multiple sequental calls to GetFace overwrite
         # the underlying pointer
         cell = self.GetFace(index)
-        return Cell(cell, deep=True, cell_type=cast('CellType', cell.GetCellType()))  # type: ignore[abstract]
+        return Cell(cell, deep=True, cell_type=cast('CellType', cell.GetCellType()))  # type: ignore[mypy:abstract, ty:abstract-class-instantiation]
 
     @property
-    def bounds(self: Self) -> BoundsTuple:
+    def bounds(self: Self) -> BoundsTuple:  # type: ignore[ty:incompatible-property-override]
         """Get the cell bounds in ``(x_min, x_max, y_min, y_max, z_min, z_max)``.
 
         Returns
@@ -615,27 +615,27 @@ class Cell(_BoundsSizeMixin, DataObject, _vtk.vtkGenericCell):  # type: ignore[m
         para_center = [0.0, 0.0, 0.0]
         sub_id = self.GetParametricCenter(para_center)
         # EvaluateLocation requires mutable sub_id
-        sub_id = _vtk.mutable(sub_id)  # type: ignore[assignment]
+        sub_id = _vtk.mutable(sub_id)  # type: ignore[mypy:assignment]
         # center and weights are returned from EvaluateLocation
         center = [0.0, 0.0, 0.0]
         weights = [0.0] * self.n_points
-        self.EvaluateLocation(sub_id, para_center, center, weights)
+        self.EvaluateLocation(sub_id, para_center, center, weights)  # type: ignore[ty:invalid-argument-type]
         return cast('tuple[float, float, float]', tuple(center))
 
     def _get_attrs(self: Self) -> list[tuple[str, Any, str]]:
         """Return the representation methods (internal helper)."""
         attrs = []
         attrs.append(('Type', repr(self.type), '{}' * len(repr(self.type))))
-        attrs.append(('Linear', self.is_linear, '{}'))  # type: ignore[arg-type]
-        attrs.append(('Dimension', self.dimension, '{}'))  # type: ignore[arg-type]
-        attrs.append(('N Points', self.n_points, '{}'))  # type: ignore[arg-type]
-        attrs.append(('N Faces', self.n_faces, '{}'))  # type: ignore[arg-type]
-        attrs.append(('N Edges', self.n_edges, '{}'))  # type: ignore[arg-type]
+        attrs.append(('Linear', self.is_linear, '{}'))  # type: ignore[mypy:arg-type]
+        attrs.append(('Dimension', self.dimension, '{}'))  # type: ignore[mypy:arg-type]
+        attrs.append(('N Points', self.n_points, '{}'))  # type: ignore[mypy:arg-type]
+        attrs.append(('N Faces', self.n_faces, '{}'))  # type: ignore[mypy:arg-type]
+        attrs.append(('N Edges', self.n_edges, '{}'))  # type: ignore[mypy:arg-type]
         bds = self.bounds
         fmt = f'{pv.FLOAT_FORMAT}, {pv.FLOAT_FORMAT}'
-        attrs.append(('X Bounds', (bds[0], bds[1]), fmt))  # type: ignore[arg-type]
-        attrs.append(('Y Bounds', (bds[2], bds[3]), fmt))  # type: ignore[arg-type]
-        attrs.append(('Z Bounds', (bds[4], bds[5]), fmt))  # type: ignore[arg-type]
+        attrs.append(('X Bounds', (bds[0], bds[1]), fmt))  # type: ignore[mypy:arg-type]
+        attrs.append(('Y Bounds', (bds[2], bds[3]), fmt))  # type: ignore[mypy:arg-type]
+        attrs.append(('Z Bounds', (bds[4], bds[5]), fmt))  # type: ignore[mypy:arg-type]
 
         return attrs
 
@@ -675,7 +675,7 @@ class Cell(_BoundsSizeMixin, DataObject, _vtk.vtkGenericCell):  # type: ignore[m
         )
 
     # Cells are mutable, so they are not hashable.
-    __hash__ = None  # type: ignore[assignment]
+    __hash__ = None  # type: ignore[mypy:assignment]
 
     def copy(self: Self, *, deep: bool = True) -> Self:
         """Return a copy of the cell.
@@ -804,7 +804,7 @@ class CellArray(
         # https://gitlab.kitware.com/vtk/vtk/-/commit/82af9fa1e5a0ea5c0a827e91672cd42fe09575de
         size_is_valid = (
             self.GetNumberOfCells() + self.GetNumberOfConnectivityIds() == cells.size
-            if output is None  # type: ignore[redundant-expr]
+            if output is None  # type: ignore[mypy:redundant-expr]
             else output
         )
         # https://github.com/pyvista/pyvista/pull/5404
@@ -941,7 +941,7 @@ class CellArray(
         _set_cell_array_data(self, self.cell_offsets, connectivity)
 
     @property
-    def connectivity_array(self: Self) -> NDArray[np.signedinteger]:
+    def connectivity_array(self: Self) -> NDArray[np.signedinteger]:  # type: ignore[ty:incompatible-property-override]
         """Return the array with the point ids that define the cells' connectivity.
 
         .. deprecated:: 0.49
@@ -1212,7 +1212,7 @@ class CellArray(
         offsets = np.cumsum([len(c) for c in cells])
         offsets = np.concatenate([[0], offsets], dtype=pv.ID_TYPE)
         connectivity = np.concatenate([np.asarray(c) for c in cells], dtype=pv.ID_TYPE)
-        return cls.from_arrays(offsets, connectivity)  # type: ignore[arg-type]
+        return cls.from_arrays(offsets, connectivity)  # type: ignore[mypy:arg-type]
 
 
 # The following methods would be much nicer bound to CellArray,

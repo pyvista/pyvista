@@ -336,7 +336,7 @@ class AffineWidget3D(_NoNewAttrMixin):
                 plane_point=self._origin,
                 normal=self.axes[index],
             )
-        return point
+        return point  # type: ignore[ty:invalid-explicit-return]
 
     def _get_world_coord_trans(
         self, interactor: _vtk.vtkRenderWindowInteractor

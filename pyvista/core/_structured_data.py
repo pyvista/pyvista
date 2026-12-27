@@ -138,7 +138,7 @@ class _StructuredDataMixin:
                     z_max = 5.0)
 
         """
-        return self.GetExtent()  # type: ignore[attr-defined]
+        return self.GetExtent()  # type: ignore[mypy:attr-defined, ty:missing-attribute]
 
     @extent.setter
     def extent(self, new_extent: VectorLikeInt) -> None:
@@ -185,7 +185,7 @@ class _StructuredDataMixin:
 
     def _set_extent(self, extent: list[int]) -> None:
         """Set the extent of the underlying VTK dataset."""
-        self.SetExtent(extent)  # type: ignore[attr-defined]
+        self.SetExtent(extent)  # type: ignore[mypy:attr-defined, ty:missing-attribute]
 
     @property
     def offset(self) -> tuple[int, int, int]:  # numpydoc ignore=RT01

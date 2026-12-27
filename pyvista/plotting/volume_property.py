@@ -190,7 +190,7 @@ class VolumeProperty(
 
         """
         if not isinstance(lookup_table, pv.LookupTable):
-            msg = '`lookup_table` must be a `pyvista.LookupTable`'  # type: ignore[unreachable]
+            msg = '`lookup_table` must be a `pyvista.LookupTable`'  # type: ignore[mypy:unreachable]
             raise TypeError(msg)
         if self._lookup_table != lookup_table:
             self._lookup_table = lookup_table

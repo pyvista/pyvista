@@ -36,8 +36,8 @@ if TYPE_CHECKING:
 
     from numpy.typing import NDArray
 
-    from pyvista._typing_core import ArrayLikeFloat
-    from pyvista._typing_core import VectorLikeFloat
+    from pyvista._typing_core import ArrayLikeFloat  # type: ignore[ty:import-not-found]
+    from pyvista._typing_core import VectorLikeFloat  # type: ignore[ty:import-not-found]
 
     _T = TypeVar('_T')
 
@@ -261,11 +261,11 @@ class AnnotatedIntEnum(int, Enum):
         if isinstance(value, cls):
             return value
         elif isinstance(value, int):
-            return cls(value)  # type: ignore[call-arg]
+            return cls(value)  # type: ignore[mypy:call-arg]
         elif isinstance(value, str):
             return cls.from_str(value)
         else:
-            msg = f'Invalid type {type(value)} for class {cls.__name__}.'  # type: ignore[unreachable]
+            msg = f'Invalid type {type(value)} for class {cls.__name__}.'  # type: ignore[mypy:unreachable]
             raise TypeError(msg)
 
 
@@ -284,7 +284,7 @@ def has_module(module_name: str) -> bool:
         ``True`` if the module can be imported, otherwise ``False``.
 
     """
-    module_spec = importlib.util.find_spec(module_name)
+    module_spec = importlib.util.find_spec(module_name)  # type: ignore[ty:possibly-missing-submodule]
     return module_spec is not None
 
 
@@ -387,7 +387,7 @@ def enable_smp_tools(
 
     """
     if not isinstance(backend, str):
-        msg = '`backend` must be a string.'  # type: ignore[unreachable]
+        msg = '`backend` must be a string.'  # type: ignore[mypy:unreachable]
         raise TypeError(msg)
 
     backend_key = backend.lower()
@@ -513,7 +513,7 @@ class _AutoFreezeMeta(type):
     """Metaclass to automatically freeze a class when called."""
 
     def __call__(cls: type[_T], *args, **kwargs) -> _T:
-        obj = super().__call__(*args, **kwargs)  # type: ignore[misc]
+        obj = super().__call__(*args, **kwargs)  # type: ignore[mypy:misc, ty:invalid-super-argument]
         obj._no_new_attributes(cls)
         return obj
 
@@ -534,7 +534,7 @@ class _DataObjectMeta(_AutoFreezeABCMeta):
     def __getattr__(cls, name: str) -> Any:
         # Check sys.meta_path to avoid dynamic imports when Python is shutting down
         if sys.meta_path is None:  # pragma: no cover
-            return None  # type: ignore[unreachable]
+            return None  # type: ignore[mypy:unreachable]
 
         if _resolve_pending_accessor(name):
             return getattr(cls, name)
@@ -733,7 +733,7 @@ class _classproperty(property):  # noqa: N801
     """
 
     def __get__(self: property, owner_self: Any, owner_cls: type | None = None) -> Any:
-        return self.fget(owner_cls)  # type: ignore[misc]
+        return self.fget(owner_cls)  # type: ignore[mypy:misc, ty:not-callable]
 
 
 class _NameMixin:
@@ -753,12 +753,12 @@ class _NameMixin:
         """Get or set the unique name identifier used by PyVista."""
         if not hasattr(self, '_name') or self._name is None:
             address = (
-                self.GetAddressAsString('')
+                self.GetAddressAsString('')  # type: ignore[ty:not-callable]
                 if hasattr(self, 'GetAddressAsString')
                 else hex(id(self))
             )
             return f'{type(self).__name__}({address})'
-        return self._name
+        return self._name  # type: ignore[ty:invalid-explicit-return]
 
     @name.setter
     def name(self, value: str) -> None:
@@ -801,7 +801,7 @@ class _BoundsSizeMixin:
         (1.0, 1.0, 1.0)
 
         """
-        bounds = self.bounds  # type: ignore[attr-defined]
+        bounds = self.bounds  # type: ignore[mypy:attr-defined, ty:missing-attribute]
         return (
             bounds.x_max - bounds.x_min,
             bounds.y_max - bounds.y_min,

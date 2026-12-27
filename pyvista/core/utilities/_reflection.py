@@ -394,7 +394,7 @@ def _mirror_explicit_cells(output: ExplicitStructuredGrid, matrix: NDArray[np.fl
     cell_dimensions = np.array(dimensions) - 1
     cell_ids = _reorder_block(np.arange(n_cells), cell_dimensions, axes=axes, signs=signs)
     # The links describe the old cells, and setting the extent resets them in place
-    output.SetLinks(None)  # type: ignore[arg-type]
+    output.SetLinks(None)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
     # The extent setter rejects a change of dimensions
     output.SetExtent(*_extent_from(output.offset, np.array(dimensions)[axes]))
     corner_order = _mirrored_corner_order(axes, signs)
