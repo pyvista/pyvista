@@ -2537,6 +2537,8 @@ class DataSetFilters(DataObjectFilters):
     @overload
     def connectivity(self: PointSet, extraction_mode: _ConnectivityMode = ..., variable_input: float | VectorLikeFloat | None = ..., *, scalar_range: VectorLikeFloat | None = ..., scalars: str | None = ..., label_regions: bool = ..., region_assignment_mode: _RegionAssignmentMode = ..., region_ids: int | VectorLikeInt | None = ..., point_ids: int | VectorLikeInt | VectorLikeBool | None = ..., cell_ids: int | VectorLikeInt | VectorLikeBool | None = ..., closest_point: VectorLikeFloat | None = ..., inplace: bool = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[mypy:misc]  # noqa: E501
     @overload
+    def connectivity(self: _StructuredDataSet, extraction_mode: _ConnectivityMode = ..., variable_input: float | VectorLikeFloat | None = ..., *, scalar_range: VectorLikeFloat | None = ..., scalars: str | None = ..., label_regions: bool = ..., region_assignment_mode: _RegionAssignmentMode = ..., region_ids: int | VectorLikeInt | None = ..., point_ids: int | VectorLikeInt | VectorLikeBool | None = ..., cell_ids: int | VectorLikeInt | VectorLikeBool | None = ..., closest_point: VectorLikeFloat | None = ..., inplace: Literal[True], progress_bar: bool = ...) -> Never: ...  # type: ignore[mypy:misc]  # noqa: E501
+    @overload
     def connectivity(self: DataSet, extraction_mode: _ConnectivityMode = ..., variable_input: float | VectorLikeFloat | None = ..., *, scalar_range: VectorLikeFloat | None = ..., scalars: str | None = ..., label_regions: bool = ..., region_assignment_mode: _RegionAssignmentMode = ..., region_ids: int | VectorLikeInt | None = ..., point_ids: int | VectorLikeInt | VectorLikeBool | None = ..., cell_ids: int | VectorLikeInt | VectorLikeBool | None = ..., closest_point: VectorLikeFloat | None = ..., inplace: bool = ..., progress_bar: bool = ...) -> UnstructuredGrid: ...  # type: ignore[mypy:misc]  # noqa: E501
     # fmt: on
     def connectivity(  # type: ignore[mypy:misc]
@@ -2589,6 +2591,11 @@ class DataSetFilters(DataObjectFilters):
            must be one-dimensional. ``point_ids`` and ``cell_ids`` also accept a
            boolean mask, and ``'RegionId'`` is made the active point scalars
            whenever ``label_regions`` is set.
+
+        .. versionchanged:: 0.50
+           ``inplace=True`` raises ``TypeError`` instead of returning a copy when
+           the input is not :class:`~pyvista.PolyData` or
+           :class:`~pyvista.UnstructuredGrid`.
 
         Parameters
         ----------
@@ -2675,9 +2682,8 @@ class DataSetFilters(DataObjectFilters):
             ``extraction_mode`` is ``closest``.
 
         inplace : bool, default: False
-            If ``True`` the mesh is updated in-place, otherwise a copy
-            is returned. A copy is always returned if the input type is
-            not ``pyvista.PolyData`` or ``pyvista.UnstructuredGrid``.
+            Overwrite the original mesh with the result. Only possible if the input
+            is :class:`~pyvista.PolyData` or :class:`~pyvista.UnstructuredGrid`.
 
         progress_bar : bool, default: False
             Display a progress bar.
@@ -2982,9 +2988,7 @@ class DataSetFilters(DataObjectFilters):
         output.cell_data.pop('vtkOriginalCellIds', None)
         output.point_data.pop('vtkOriginalPointIds', None)
 
-        if inplace and isinstance(self, type(output)):
-            self.copy_from(output, deep=False)
-            output = self
+        output = _apply_inplace(self, output, inplace=inplace)
         # Make sure buggy scalars have been fixed
         _warn_if_invalid_data(output)
         return output
@@ -2994,6 +2998,8 @@ class DataSetFilters(DataObjectFilters):
     def extract_largest(self: PolyData, *, inplace: bool = ..., progress_bar: bool = ...) -> PolyData: ...  # type: ignore[mypy:misc, mypy:overload-overlap]  # noqa: E501
     @overload
     def extract_largest(self: PointSet, *, inplace: bool = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[mypy:misc]  # noqa: E501
+    @overload
+    def extract_largest(self: _StructuredDataSet, *, inplace: Literal[True], progress_bar: bool = ...) -> Never: ...  # type: ignore[mypy:misc]  # noqa: E501
     @overload
     def extract_largest(self: DataSet, *, inplace: bool = ..., progress_bar: bool = ...) -> UnstructuredGrid: ...  # type: ignore[mypy:misc]  # noqa: E501
     # fmt: on
@@ -3009,10 +3015,16 @@ class DataSetFilters(DataObjectFilters):
         isosurface. Works only if residues are not connected (share
         at least one point with) the main component of the image.
 
+        .. versionchanged:: 0.50
+           ``inplace=True`` raises ``TypeError`` instead of returning a copy when
+           the input is not :class:`~pyvista.PolyData` or
+           :class:`~pyvista.UnstructuredGrid`.
+
         Parameters
         ----------
         inplace : bool, default: False
-            Updates mesh in-place.
+            Overwrite the original mesh with the result. Only possible if the input
+            is :class:`~pyvista.PolyData` or :class:`~pyvista.UnstructuredGrid`.
 
         progress_bar : bool, default: False
             Display a progress bar to indicate progress.

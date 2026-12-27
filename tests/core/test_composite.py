@@ -1792,7 +1792,8 @@ def test_generic_filter_inplace(multiblock_all_no_pointset_with_nested_and_none,
     )
 
     output = multiblock_all_no_pointset_with_nested_and_none.generic_filter(
-        'extract_largest',
+        'translate',
+        (0, 0, 0),
         inplace=inplace,
     )
     flat_output = output.flatten(copy=False, check_duplicate_keys=False)
