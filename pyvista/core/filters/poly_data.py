@@ -2090,14 +2090,14 @@ class PolyDataFilters(DataSetFilters):
         """
         # Deprecated on v0.45.0, error on v0.50.0, remove on v0.51.0
         if attribute_error:
+            if _is_deprecation_due((0, 51)):  # pragma: no cover
+                msg = 'Remove the `attribute_error` parameter.'
+                raise RuntimeError(msg)
             msg = (
-                '`attribute_error=True` is deprecated and no longer supported. '
-                'Use `enable_all_attribute_error=True, normals=False` instead.'
+                'Since 0.45, use of `attribute_error=True` is deprecated. '
+                "Use 'enable_all_attribute_error' instead."
             )
             raise DeprecationError(msg)
-        if _is_deprecation_due((0, 51)):  # pragma: no cover
-            msg = 'Remove the `attribute_error` parameter.'
-            raise RuntimeError(msg)
 
         _check_all_triangles(self, operation='decimation')
 
