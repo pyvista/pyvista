@@ -3015,6 +3015,11 @@ class DataSetFilters(DataObjectFilters):
         isosurface. Works only if residues are not connected (share
         at least one point with) the main component of the image.
 
+        .. versionchanged:: 0.50
+           ``inplace=True`` raises ``TypeError`` instead of returning a copy when
+           the input is not :class:`~pyvista.PolyData` or
+           :class:`~pyvista.UnstructuredGrid`.
+
         Parameters
         ----------
         inplace : bool, default: False
