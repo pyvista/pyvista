@@ -159,9 +159,9 @@ class Cell(_BoundsSizeMixin, DataObject, _vtk.vtkGenericCell):  # type: ignore[m
                 else vtk_cell
             )
             if deep:
-                self.DeepCopy(source_cell)  # type: ignore[arg-type]
+                _vtk.vtkGenericCell.DeepCopy(self, source_cell)
             else:
-                self.ShallowCopy(source_cell)  # type: ignore[arg-type]
+                _vtk.vtkGenericCell.ShallowCopy(self, source_cell)
                 # vtkGenericCell.ShallowCopy updates the internal cell's PointIds
                 # pointer but leaves the outer vtkGenericCell.PointIds pointer stale.
                 # Call SetPointIds to synchronize both pointers.
