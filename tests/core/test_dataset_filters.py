@@ -5076,7 +5076,6 @@ def test_reconstruct_surface_poly(sphere):
     assert surf.is_all_triangles
 
 
-@pytest.mark.parametrize('sample_spacing', [None, 0, -1])
 @pytest.mark.parametrize(
     ('points', 'estimate'),
     [
@@ -5088,13 +5087,20 @@ def test_reconstruct_surface_poly(sphere):
     ],
     ids=['sphere', 'plane', 'thin_plane', 'image_2d', 'line'],
 )
-def test_reconstruct_surface_estimate_sample_spacing(points, estimate, sample_spacing):
+def test_reconstruct_surface_estimate_sample_spacing(points, estimate):
     mesh = pv.PolyData(points)
-    surf = mesh.reconstruct_surface(sample_spacing=sample_spacing)
+    surf = mesh.reconstruct_surface()
     expected = mesh.reconstruct_surface(sample_spacing=estimate)
     assert surf.n_cells
     assert surf.n_cells == expected.n_cells
     assert np.allclose(surf.points, expected.points)
+
+
+@pytest.mark.parametrize('sample_spacing', [0, -1])
+def test_reconstruct_surface_sample_spacing_raises(sphere, sample_spacing):
+    match = 'sample_spacing values must all be greater than 0'
+    with pytest.raises(ValueError, match=match):
+        sphere.reconstruct_surface(sample_spacing=sample_spacing)
 
 
 def test_reconstruct_surface_coincident_points():

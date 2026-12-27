@@ -5017,8 +5017,8 @@ class PolyDataFilters(DataSetFilters):
             errors on sharp boundaries.
 
         sample_spacing : float, optional
-            The spacing of the 3D sampling grid. If not set or not
-            positive, the spacing is estimated from the bounds of the
+            The spacing of the 3D sampling grid. Must be positive. If
+            not set, the spacing is estimated from the bounds of the
             points and the number of points ``n``. With the bounds
             sizes sorted as ``a >= b >= c``, the estimate is the
             largest of:
@@ -5029,7 +5029,8 @@ class PolyDataFilters(DataSetFilters):
 
             .. versionchanged:: 0.50
                 The estimate also considers points that lie near a
-                plane or a line.
+                plane or a line, and a value that is not positive
+                raises an error.
 
         progress_bar : bool, default: False
             Display a progress bar to indicate progress.
@@ -5057,7 +5058,14 @@ class PolyDataFilters(DataSetFilters):
         >>> pl.show()
 
         """
-        if (sample_spacing is None or sample_spacing <= 0) and self.n_points:
+        if sample_spacing is not None:
+            sample_spacing = _validation.validate_number(
+                sample_spacing,
+                must_be_in_range=[0, np.inf],
+                strict_lower_bound=True,
+                name='sample_spacing',
+            )
+        elif self.n_points:
             a, b, c = sorted(self.bounds_size, reverse=True)
             n = self.n_points
             sample_spacing = max((a * b * c / n) ** (1 / 3), (a * b / n) ** (1 / 2), a / n)
