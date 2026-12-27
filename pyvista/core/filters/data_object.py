@@ -3091,7 +3091,7 @@ class DataObjectFilters:
 
         """
         if self.is_empty:
-            return self.copy()
+            return self if inplace else self.copy()
         bounds_set = bounds is not None
         length_set = length is not None
         bounds_size_set = bounds_size is not None

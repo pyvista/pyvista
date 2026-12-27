@@ -56,8 +56,7 @@ class CompositeFilters(DataObjectFilters):
             If an ``inplace`` keyword is used, this ``MultiBlock`` is modified
             in-place along with all blocks. Blocks are updated one at a time, so
             if the filter raises for a block, the blocks before it are already
-            modified. A ``TypeError`` is raised if the filter returns a new
-            dataset for a block instead of updating it.
+            modified.
 
         .. note::
 
@@ -97,6 +96,12 @@ class CompositeFilters(DataObjectFilters):
 
                 The error keeps its own class. Previously every error was replaced by
                 a ``RuntimeError``.
+
+        TypeError
+            If ``inplace=True`` and the filter returns a new dataset for a block
+            instead of updating that block.
+
+            .. versionadded:: 0.50
 
         See Also
         --------
@@ -192,6 +197,19 @@ class CompositeFilters(DataObjectFilters):
 
         skip_none, skip_empty = get_iterator_kwargs(kwargs)
 
+        def describe_block(
+            ids_: tuple[int, ...], name_: str, block_: _TypeMultiBlockLeaf
+        ) -> str:  # numpydoc ignore=PR01
+            """Describe a block by its index, name and type."""
+            if len(ids_) == 1:
+                nested, index = ' ', str(ids_[0])
+            else:
+                nested, index = ' nested ', _format_nested_index(ids_)
+            return (
+                f'the{nested}block at index {index} with '
+                f"name '{name_}' and type {type(block_).__name__}"
+            )
+
         def apply_filter(  # noqa: PLR0917
             function_: str | Callable[..., _TypeMultiBlockLeaf],
             ids_: tuple[int, ...],
@@ -210,18 +228,9 @@ class CompositeFilters(DataObjectFilters):
                 func_name = (
                     function_.func if isinstance(function_, functools.partial) else function_
                 )
-                obj_name = type(block).__name__
-                index: int | str
-                if len(ids_) == 1:
-                    index = ids_[0]
-                    nested = ' '
-                else:
-                    nested = ' nested '
-                    index = _format_nested_index(ids)
                 msg = (
                     f"The filter '{func_name}'\n"
-                    f'could not be applied to the{nested}block at index {index} with '
-                    f"name '{name_}' and type {obj_name}"
+                    f'could not be applied to {describe_block(ids_, name_, block_)}'
                 )
                 e.args = (f'{msg}:\n{e}' if str(e) else f'{msg}.', *e.args[1:])
                 raise
@@ -246,8 +255,8 @@ class CompositeFilters(DataObjectFilters):
                     func_name = getattr(function, '__name__', function)
                     msg = (
                         f"The filter '{func_name}' returned a new {type(block_output).__name__} "
-                        f"for the block with name '{name}' and type {type(block).__name__}, "
-                        f'and did not update it in-place.'
+                        f'for {describe_block(ids, name, block)}. With `inplace=True` the '
+                        f'filter must update the block and return it or `None`.'
                     )
                     raise TypeError(msg)
             return self

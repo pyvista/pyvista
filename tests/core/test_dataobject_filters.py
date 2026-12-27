@@ -4529,6 +4529,17 @@ def test_resize_bounds(sphere, bounds, inplace):
     assert (sphere is resized) == inplace
 
 
+@pytest.mark.parametrize('inplace', [True, False])
+def test_resize_empty_inplace(inplace):
+    mesh = pv.PolyData()
+    resized = mesh.resize(bounds_size=2.0, inplace=inplace)
+    assert (resized is mesh) == inplace
+    assert resized.is_empty
+
+    multi = pv.MultiBlock([pv.Sphere(), mesh])
+    assert (multi.generic_filter('resize', bounds_size=2.0, inplace=inplace) is multi) == inplace
+
+
 def test_resize_bounds_preserve_aspect_ratio(sphere):
     """Test preserving aspect ratio when resizing bounds."""
     bounds = (-1, 1, -2, 2, -3, 3)

@@ -1810,16 +1810,20 @@ def test_generic_filter_inplace(multiblock_all_no_pointset_with_nested_and_none,
 
 
 def test_generic_filter_inplace_not_updated():
-    def copy_block(block, **_):
-        return block.copy()
+    def update_then_copy(block, **_):
+        block.field_data['updated'] = [1]
+        return block.copy() if isinstance(block, pv.ImageData) else block
 
-    multi = pv.MultiBlock([pv.Sphere(), pv.ImageData(dimensions=(2, 2, 2))])
+    nested = pv.MultiBlock([pv.ImageData(dimensions=(2, 2, 2))])
+    multi = pv.MultiBlock([pv.Sphere(), nested])
     match = (
-        "The filter 'copy_block' returned a new PolyData for the block with name 'Block-00' "
-        'and type PolyData, and did not update it in-place.'
+        "The filter 'update_then_copy' returned a new ImageData for the nested block at index "
+        "[1][0] with name 'Block-00' and type ImageData. With `inplace=True` the filter must "
+        'update the block and return it or `None`.'
     )
-    with pytest.raises(TypeError, match=match):
-        multi.generic_filter(copy_block, inplace=True)
+    with pytest.raises(TypeError, match=re.escape(match)):
+        multi.generic_filter(update_then_copy, inplace=True)
+    assert 'updated' in multi[0].field_data
 
 
 @pytest.mark.parametrize('output', [None, 'self', 'tuple'])
