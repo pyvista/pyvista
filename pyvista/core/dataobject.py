@@ -16,7 +16,6 @@ from pyvista import _vtk
 from pyvista.core._vtk_utilities import DisableVtkSnakeCase
 from pyvista.core._vtk_utilities import is_vtk_attribute
 from pyvista.core._vtk_utilities import vtkPyVistaOverride
-from pyvista.typing.mypy_plugin import promote_type
 
 from ._structured_data import _StructuredDataMixin
 from .datasetattributes import DataSetAttributes
@@ -81,13 +80,19 @@ def _raise_unexpected_writer_kwargs(
     raise TypeError(msg)
 
 
-@promote_type(_vtk.vtkDataObject)
+if TYPE_CHECKING:
+    _VTKDataObjectBase = _vtk.vtkDataObject
+else:
+    _VTKDataObjectBase = object
+
+
 @abstract_class
 class DataObject(
     _TextReprHTMLMixin,
     _NoNewAttrMixin,
     DisableVtkSnakeCase,
     vtkPyVistaOverride,
+    _VTKDataObjectBase,
     metaclass=_DataObjectMeta,
 ):
     """Methods common to all wrapped data objects.
@@ -948,13 +953,13 @@ class DataObject(
 
             for parent_type, writer_type in writers.items():
                 if isinstance(self, parent_type):
-                    writer = writer_type()  # type: ignore[unreachable]
+                    writer = writer_type()
                     break
             else:
                 msg = f'Cannot pickle dataset of type {self.GetDataObjectType()}'
                 raise TypeError(msg)
 
-            writer.SetInputDataObject(self)  # type: ignore[unreachable]
+            writer.SetInputDataObject(self)
             writer.SetWriteToOutputString(True)
             writer.SetDataModeToBinary()
             writer.SetCompressorTypeToNone()
@@ -962,12 +967,12 @@ class DataObject(
             to_serialize = writer.GetOutputString()
 
         else:
-            writer = _vtk.vtkDataSetWriter()
-            writer.SetInputDataObject(self)
-            writer.SetWriteToOutputString(True)
-            writer.SetFileTypeToBinary()
-            writer.Write()
-            to_serialize = writer.GetOutputStdString()
+            legacy_writer = _vtk.vtkDataSetWriter()
+            legacy_writer.SetInputDataObject(self)
+            legacy_writer.SetWriteToOutputString(True)
+            legacy_writer.SetFileTypeToBinary()
+            legacy_writer.Write()
+            to_serialize = legacy_writer.GetOutputStdString()
 
         state['vtk_serialized'] = to_serialize
 
@@ -1027,6 +1032,7 @@ class DataObject(
         )
         self.__dict__.update(state)
 
+        reader: _vtk.vtkXMLReader | _vtk.vtkDataSetReader
         if pickle_format.lower() == 'xml':
             # the generic VTK XML reader `vtkXMLGenericDataObjectReader` currently has a
             # bug where it does not pass all settings down to the sub-readers.
@@ -1043,13 +1049,13 @@ class DataObject(
 
             for parent_type, reader_type in readers.items():
                 if isinstance(self, parent_type):
-                    reader = reader_type()  # type: ignore[unreachable]
+                    reader = reader_type()
                     break
             else:
                 msg = f'Cannot unpickle dataset of type {self.GetDataObjectType()}'
                 raise TypeError(msg)
 
-            reader.ReadFromInputStringOn()  # type: ignore[unreachable]
+            reader.ReadFromInputStringOn()
             reader.SetInputString(vtk_serialized)
             reader.Update()
 
@@ -1064,7 +1070,7 @@ class DataObject(
             with vtk_verbosity('off'):
                 reader.Update()
 
-        mesh = wrap(reader.GetOutput())
+        mesh = wrap(reader.GetOutputDataObject(0))
 
         # copy data
         self.copy_structure(mesh)  # type: ignore[arg-type]

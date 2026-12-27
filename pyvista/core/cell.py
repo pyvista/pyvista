@@ -64,7 +64,7 @@ def _get_vtk_id_type() -> type[np.int32 | np.longlong]:
     return np.int32
 
 
-class Cell(_BoundsSizeMixin, DataObject, _vtk.vtkGenericCell):
+class Cell(_BoundsSizeMixin, DataObject, _vtk.vtkGenericCell):  # type: ignore[misc]
     """Wrapping of :vtk:`vtkCell`.
 
     This class provides the capability to access a given cell topology and can
@@ -159,9 +159,9 @@ class Cell(_BoundsSizeMixin, DataObject, _vtk.vtkGenericCell):
                 else vtk_cell
             )
             if deep:
-                self.DeepCopy(source_cell)
+                self.DeepCopy(source_cell)  # type: ignore[arg-type]
             else:
-                self.ShallowCopy(source_cell)
+                self.ShallowCopy(source_cell)  # type: ignore[arg-type]
                 # vtkGenericCell.ShallowCopy updates the internal cell's PointIds
                 # pointer but leaves the outer vtkGenericCell.PointIds pointer stale.
                 # Call SetPointIds to synchronize both pointers.

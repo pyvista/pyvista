@@ -22,7 +22,6 @@ import pyvista_validation as _validation
 import pyvista as pv
 from pyvista import _vtk
 from pyvista._warn_external import warn_external
-from pyvista.typing.mypy_plugin import promote_type
 
 from ._structured_data import _StructuredDataMixin
 from ._typing_core import BoundsTuple
@@ -137,9 +136,14 @@ class _ActiveArrayExistsInfoTuple(NamedTuple):
     name: str
 
 
-@promote_type(_vtk.vtkDataSet)
+if TYPE_CHECKING:
+    _VTKDataSetBase = _vtk.vtkDataSet
+else:
+    _VTKDataSetBase = object
+
+
 @abstract_class
-class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
+class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):
     """Methods in common to spatially referenced objects.
 
     Parameters
@@ -656,8 +660,8 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
             msg = '``preference`` must be either "point" or "cell"'
             raise ValueError(msg)
         if name is None:
-            self.GetCellData().SetActiveScalars(None)
-            self.GetPointData().SetActiveScalars(None)
+            self.GetCellData().SetActiveScalars(None)  # type: ignore[arg-type]
+            self.GetPointData().SetActiveScalars(None)  # type: ignore[arg-type]
             return FieldAssociation.NONE, pyvista_ndarray([])
         field = get_array_association(self, name, preference=preference)
         if field == FieldAssociation.NONE:
@@ -710,8 +714,8 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
 
         """
         if name is None:
-            self.GetCellData().SetActiveVectors(None)
-            self.GetPointData().SetActiveVectors(None)
+            self.GetCellData().SetActiveVectors(None)  # type: ignore[arg-type]
+            self.GetPointData().SetActiveVectors(None)  # type: ignore[arg-type]
             field = FieldAssociation.POINT
         else:
             field = get_array_association(self, name, preference=preference)
@@ -755,8 +759,8 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
 
         """
         if name is None:
-            self.GetCellData().SetActiveTensors(None)
-            self.GetPointData().SetActiveTensors(None)
+            self.GetCellData().SetActiveTensors(None)  # type: ignore[arg-type]
+            self.GetPointData().SetActiveTensors(None)  # type: ignore[arg-type]
             field = FieldAssociation.POINT
         else:
             field = get_array_association(self, name, preference=preference)
@@ -3333,7 +3337,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
 
         in_cell = np.empty(shape=co_point.shape[0], dtype=np.bool_)
         for i, node in enumerate(co_point):
-            is_inside = cell.EvaluatePosition(node, closest_point, sub_id, pcoords, dist2, weights)
+            is_inside = cell.EvaluatePosition(node, closest_point, sub_id, pcoords, dist2, weights)  # type: ignore[arg-type]
             if not 0 <= is_inside <= 1:
                 msg = f'Computational difficulty encountered for point {node} in cell {ind}'
                 raise RuntimeError(msg)
@@ -3585,7 +3589,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
         """
         if pv.vtk_version_info < (9, 4, 0):
             return max(self._distinct_cell_dimensions)
-        return self.GetMaxSpatialDimension()
+        return self.GetMaxSpatialDimension()  # type: ignore[return-value]
 
     @property
     def min_cell_dimensionality(self) -> _Dimensionality:
@@ -3645,7 +3649,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
             return 0
         if pv.vtk_version_info < (9, 5, 0):
             return min(self._distinct_cell_dimensions)
-        return self.GetMinSpatialDimension()
+        return self.GetMinSpatialDimension()  # type: ignore[return-value]
 
     @property
     def _has_hidden_cells(self) -> bool:
