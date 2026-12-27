@@ -76,6 +76,41 @@ def multiblock_optional_image() -> pv.MultiBlock[pv.ImageData | None]:
     return pv.MultiBlock([image(), None])
 
 
+def multiblock_rectilinear() -> pv.MultiBlock[pv.RectilinearGrid]:
+    """Return a composite declared to hold only `RectilinearGrid`."""
+    return pv.MultiBlock([rectilinear()])
+
+
+def multiblock_optional_rectilinear() -> pv.MultiBlock[pv.RectilinearGrid | None]:
+    """Return a composite of rectilinear grids whose blocks may be missing."""
+    return pv.MultiBlock([rectilinear(), None])
+
+
+def multiblock_structured() -> pv.MultiBlock[pv.StructuredGrid]:
+    """Return a composite declared to hold only `StructuredGrid`."""
+    return pv.MultiBlock([structured()])
+
+
+def multiblock_optional_structured() -> pv.MultiBlock[pv.StructuredGrid | None]:
+    """Return a composite of structured grids whose blocks may be missing."""
+    return pv.MultiBlock([structured(), None])
+
+
+def multiblock_explicit_structured() -> pv.MultiBlock[pv.ExplicitStructuredGrid]:
+    """Return a composite declared to hold only `ExplicitStructuredGrid`."""
+    return pv.MultiBlock([explicit_structured()])
+
+
+def multiblock_optional_explicit_structured() -> pv.MultiBlock[pv.ExplicitStructuredGrid | None]:
+    """Return a composite of explicit structured grids whose blocks may be missing."""
+    return pv.MultiBlock([explicit_structured(), None])
+
+
+def multiblock_none() -> pv.MultiBlock[None]:
+    """Return a composite declared to hold only missing blocks."""
+    return pv.MultiBlock([None])
+
+
 def multiblock_pointset() -> pv.MultiBlock[pv.PointSet]:
     """Return a composite declared to hold only `PointSet`."""
     return pv.MultiBlock([pointset()])
@@ -94,6 +129,16 @@ def multiblock_unstructured() -> pv.MultiBlock[pv.UnstructuredGrid]:
 def multiblock_dataset() -> pv.MultiBlock[pv.DataSet]:
     """Return a composite declared only as holding datasets."""
     return pv.MultiBlock([image()])
+
+
+def multiblock_inplace() -> pv.MultiBlock:
+    """Return a composite of two meshes that filters can modify in place."""
+    return pv.MultiBlock([poly(), unstructured()])
+
+
+def multiblock_dataset_inplace() -> pv.MultiBlock[pv.DataSet]:
+    """Return a composite declared only as holding datasets, with a block that works in place."""
+    return pv.MultiBlock([unstructured()])
 
 
 def with_arrays(mesh: _MeshType) -> _MeshType:
