@@ -2537,6 +2537,8 @@ class DataSetFilters(DataObjectFilters):
     @overload
     def connectivity(self: PointSet, extraction_mode: _ConnectivityMode = ..., variable_input: float | VectorLikeFloat | None = ..., *, scalar_range: VectorLikeFloat | None = ..., scalars: str | None = ..., label_regions: bool = ..., region_assignment_mode: _RegionAssignmentMode = ..., region_ids: int | VectorLikeInt | None = ..., point_ids: int | VectorLikeInt | VectorLikeBool | None = ..., cell_ids: int | VectorLikeInt | VectorLikeBool | None = ..., closest_point: VectorLikeFloat | None = ..., inplace: bool = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]  # noqa: E501
     @overload
+    def connectivity(self: _StructuredDataSet, extraction_mode: _ConnectivityMode = ..., variable_input: float | VectorLikeFloat | None = ..., *, scalar_range: VectorLikeFloat | None = ..., scalars: str | None = ..., label_regions: bool = ..., region_assignment_mode: _RegionAssignmentMode = ..., region_ids: int | VectorLikeInt | None = ..., point_ids: int | VectorLikeInt | VectorLikeBool | None = ..., cell_ids: int | VectorLikeInt | VectorLikeBool | None = ..., closest_point: VectorLikeFloat | None = ..., inplace: Literal[True], progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]  # noqa: E501
+    @overload
     def connectivity(self: DataSet, extraction_mode: _ConnectivityMode = ..., variable_input: float | VectorLikeFloat | None = ..., *, scalar_range: VectorLikeFloat | None = ..., scalars: str | None = ..., label_regions: bool = ..., region_assignment_mode: _RegionAssignmentMode = ..., region_ids: int | VectorLikeInt | None = ..., point_ids: int | VectorLikeInt | VectorLikeBool | None = ..., cell_ids: int | VectorLikeInt | VectorLikeBool | None = ..., closest_point: VectorLikeFloat | None = ..., inplace: bool = ..., progress_bar: bool = ...) -> UnstructuredGrid: ...  # type: ignore[misc]  # noqa: E501
     # fmt: on
     def connectivity(  # type: ignore[misc]
@@ -2590,10 +2592,10 @@ class DataSetFilters(DataObjectFilters):
            boolean mask, and ``'RegionId'`` is made the active point scalars
            whenever ``label_regions`` is set.
 
-        .. deprecated:: 0.50
-           Using ``inplace=True`` when the input is not :class:`~pyvista.PolyData`
-           or :class:`~pyvista.UnstructuredGrid`. A copy is returned for these
-           inputs, and a ``TypeError`` will be raised in a future version.
+        .. versionchanged:: 0.50
+           ``inplace=True`` raises ``TypeError`` instead of returning a copy when
+           the input is not :class:`~pyvista.PolyData` or
+           :class:`~pyvista.UnstructuredGrid`.
 
         Parameters
         ----------
@@ -2986,17 +2988,7 @@ class DataSetFilters(DataObjectFilters):
         output.cell_data.pop('vtkOriginalCellIds', None)
         output.point_data.pop('vtkOriginalPointIds', None)
 
-        if inplace and isinstance(self, type(output)):
-            self.copy_from(output, deep=False)
-            output = self
-        elif inplace:
-            # deprecated 0.50.0, convert to error in 0.53.0, remove 0.54.0
-            # Add `inplace: Literal[True]` overloads returning `Never` with the error
-            msg = (
-                f'Using `inplace=True` with {type(self).__name__} input is deprecated. The '
-                f'output is {type(output).__name__} and the input is not updated in-place.'
-            )
-            warn_external(msg, PyVistaDeprecationWarning)
+        output = _apply_inplace(self, output, inplace=inplace)
         # Make sure buggy scalars have been fixed
         _warn_if_invalid_data(output)
         return output
@@ -3006,6 +2998,8 @@ class DataSetFilters(DataObjectFilters):
     def extract_largest(self: PolyData, *, inplace: bool = ..., progress_bar: bool = ...) -> PolyData: ...  # type: ignore[misc, overload-overlap]  # noqa: E501
     @overload
     def extract_largest(self: PointSet, *, inplace: bool = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]  # noqa: E501
+    @overload
+    def extract_largest(self: _StructuredDataSet, *, inplace: Literal[True], progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]  # noqa: E501
     @overload
     def extract_largest(self: DataSet, *, inplace: bool = ..., progress_bar: bool = ...) -> UnstructuredGrid: ...  # type: ignore[misc]  # noqa: E501
     # fmt: on

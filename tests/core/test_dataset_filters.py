@@ -23,7 +23,6 @@ import pytest
 import pyvista as pv
 from pyvista import _vtk
 from pyvista import examples
-from pyvista._version import _is_deprecation_due
 from pyvista.core.celltype import CellType
 from pyvista.core.errors import DeprecationError
 from pyvista.core.errors import MissingDataError
@@ -1685,10 +1684,9 @@ def test_connectivity_inplace_and_output_type(
     if isinstance(dataset, (pv.UnstructuredGrid, pv.PolyData)):
         assert dataset.connectivity(inplace=True, **common_args) is dataset
     else:
-        match = f'Using `inplace=True` with {type(dataset).__name__} input is deprecated'
-        with pytest.warns(pv.PyVistaDeprecationWarning, match=match):
-            conn = dataset.connectivity(inplace=True, **common_args)
-        assert conn is not dataset
+        match = f'Cannot update {type(dataset).__name__} in-place'
+        with pytest.raises(TypeError, match=match):
+            dataset.connectivity(inplace=True, **common_args)
 
 
 @pytest.mark.parametrize('method', ['connectivity', 'extract_largest'])
@@ -1701,24 +1699,13 @@ def test_connectivity_inplace_and_output_type(
         examples.load_explicit_structured,
     ],
 )
-def test_connectivity_inplace_structured_deprecated(load, method):
+def test_connectivity_inplace_structured_raises(load, method):
     mesh = load()
     expected = mesh.copy()
-    match = f'Using `inplace=True` with {type(mesh).__name__} input is deprecated'
-    with pytest.warns(pv.PyVistaDeprecationWarning, match=match):
-        output = getattr(mesh, method)(inplace=True)
-    assert isinstance(output, pv.UnstructuredGrid)
+    match = f'Cannot update {type(mesh).__name__} in-place, the output is UnstructuredGrid.'
+    with pytest.raises(TypeError, match=match):
+        getattr(mesh, method)(inplace=True)
     assert mesh == expected
-
-    if _is_deprecation_due((0, 53)):  # pragma: no cover
-        msg = (
-            'Convert this deprecation warning into an error and type the call as `Never` '
-            'for `_StructuredDataSet`.'
-        )
-        raise RuntimeError(msg)
-    if _is_deprecation_due((0, 54)):  # pragma: no cover
-        msg = 'Remove the `connectivity` in-place deprecation.'
-        raise RuntimeError(msg)
 
 
 @pytest.mark.parametrize('method', ['connectivity', 'extract_largest'])
