@@ -1986,8 +1986,11 @@ class MultiBlock(
                 for i in range(*index.indices(self.n_blocks)):
                     self.__delitem__(i)
             return
-        if isinstance(index, str):
-            index = self.get_index_by_name(index)
+        index = (
+            self.get_index_by_name(index)
+            if isinstance(index, str)
+            else range(self.n_blocks)[index]
+        )
         self._remove_ref(index)
         self.RemoveBlock(index)
 

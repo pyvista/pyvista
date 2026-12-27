@@ -265,6 +265,39 @@ def test_del_slice(sphere):
     assert all(f'{i}' in multi.keys() for i in [0, 1, 2, 6, 7, 8, 9])
 
 
+@pytest.mark.parametrize(
+    ('index', 'expected_keys'),
+    [
+        (-1, ['0', '1', '2']),
+        (-2, ['0', '1', '3']),
+        (-4, ['1', '2', '3']),
+        (np.int64(-1), ['0', '1', '2']),
+    ],
+)
+def test_del_negative_index(index, expected_keys):
+    blocks = {f'{i}': pv.Sphere(phi_resolution=i + 3) for i in range(4)}
+    multi = MultiBlock(blocks)
+
+    del multi[index]
+
+    assert multi.keys() == expected_keys
+    assert [multi[k] for k in expected_keys] == [blocks[k] for k in expected_keys]
+    assert set(multi._refs) == {blocks[k].memory_address for k in expected_keys}
+
+
+@pytest.mark.parametrize('index', [3, -4])
+def test_del_index_out_of_range(index):
+    blocks = {f'{i}': pv.Sphere(phi_resolution=i + 3) for i in range(3)}
+    multi = MultiBlock(blocks)
+    refs_before = dict(multi._refs)
+
+    with pytest.raises(IndexError):
+        del multi[index]
+
+    assert multi.keys() == ['0', '1', '2']
+    assert multi._refs == refs_before
+
+
 def test_slicing_multiple_in_setitem(sphere):
     # equal length
     multi = MultiBlock({f'{i}': sphere for i in range(10)})
