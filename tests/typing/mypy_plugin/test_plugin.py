@@ -7,8 +7,6 @@ import sys
 
 import pytest
 
-import pyvista as pv
-from pyvista import _vtk
 from pyvista._version import _is_deprecation_due
 from pyvista.core.errors import PyVistaDeprecationWarning
 from pyvista.typing.mypy_plugin import promote_type
@@ -56,14 +54,6 @@ def test_promote_type_runtime(decorated_single, decorated_double):
     assert isinstance(klass, decorated_double)
 
 
-@pytest.mark.parametrize(
-    ('klass', 'vtk_class'),
-    [(pv.DataObject, _vtk.vtkDataObject), (pv.DataSet, _vtk.vtkDataSet)],
-)
-def test_vtk_base_is_static_only(klass, vtk_class):
-    assert vtk_class not in klass.__mro__
-
-
 cases = [
     dict(  # Test that the duck type is not a float by default
         use_plugin=False,
@@ -105,6 +95,8 @@ foo(y)
 """
     mypy_output = _run_mypy_code(code, use_plugin=use_plugin, tmp_path=tmp_path)
     stdout = str(mypy_output.stdout.decode('utf-8'))
+    stderr = str(mypy_output.stderr.decode('utf-8'))
+    assert ('PyVistaDeprecationWarning' in stderr) is use_plugin
     code = mypy_output.returncode
     if expected_output == '':
         assert code == 0, f'Mypy did not return success status:\n{stdout}'

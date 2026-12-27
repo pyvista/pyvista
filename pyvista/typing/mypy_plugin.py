@@ -24,6 +24,22 @@ if TYPE_CHECKING:  # pragma: no cover
 _T = TypeVar('_T', bound=type)
 
 
+def _warn_deprecated() -> None:
+    """Warn that the mypy plugin is deprecated."""
+    # deprecated 0.50.0, convert to error in 0.53.0, remove 0.54.0
+    if _is_deprecation_due((0, 53)):  # pragma: no cover
+        msg = 'Convert this deprecation warning into an error.'
+        raise RuntimeError(msg)
+    if _is_deprecation_due((0, 54)):  # pragma: no cover
+        msg = 'Remove the `pyvista.typing.mypy_plugin` module.'
+        raise RuntimeError(msg)
+    msg = (
+        '`promote_type` and the `pyvista.typing.mypy_plugin` mypy plugin are deprecated. '
+        'PyVista is type-checker agnostic and no longer requires mypy.'
+    )
+    warn_external(msg, PyVistaDeprecationWarning)
+
+
 def promote_type(*types: type[Any]) -> Callable[[_T], _T]:  # noqa: ARG001
     """Duck-type type-promotion decorator used by the mypy plugin.
 
@@ -49,18 +65,7 @@ def promote_type(*types: type[Any]) -> Callable[[_T], _T]:  # noqa: ARG001
         Decorated class.
 
     """
-    # deprecated 0.50.0, convert to error in 0.53.0, remove 0.54.0
-    if _is_deprecation_due((0, 53)):  # pragma: no cover
-        msg = 'Convert this deprecation warning into an error.'
-        raise RuntimeError(msg)
-    if _is_deprecation_due((0, 54)):  # pragma: no cover
-        msg = 'Remove the `pyvista.typing.mypy_plugin` module.'
-        raise RuntimeError(msg)
-    msg = (
-        '`promote_type` and the `pyvista.typing.mypy_plugin` mypy plugin are deprecated. '
-        'PyVista is type-checker agnostic and no longer requires mypy.'
-    )
-    warn_external(msg, PyVistaDeprecationWarning)
+    _warn_deprecated()
     return lambda obj: obj
 
 
@@ -104,4 +109,5 @@ if importlib.util.find_spec('mypy'):  # pragma: no cover
 
     def plugin(version: str) -> type[_PyVistaPlugin]:  # noqa: ARG001
         """Entry-point for mypy."""
+        _warn_deprecated()
         return _PyVistaPlugin
