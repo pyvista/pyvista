@@ -15,7 +15,6 @@ import pyvista_validation as _validation
 import pyvista as pv
 from pyvista import _vtk
 from pyvista._warn_external import warn_external
-from pyvista.core.errors import DeprecationError
 from pyvista.core.errors import MissingDataError
 from pyvista.core.errors import NotAllTrianglesError
 from pyvista.core.errors import PyVistaDeprecationWarning
@@ -3617,32 +3616,6 @@ class PolyDataFilters(DataSetFilters):
             self.copy_from(newmesh, deep=False)
             return self, ridx
         return newmesh, ridx
-
-    def flip_normals(self: PolyData) -> None:  # type: ignore[misc]
-        """Flip normals of a triangular mesh by reversing the point ordering.
-
-        .. deprecated:: 0.45
-
-            This filter is deprecated. Use ``flip_faces(inplace=True)`` instead.
-
-        Examples
-        --------
-        Flip the normals of a sphere and plot the normals before and
-        after the flip.
-
-        >>> import pyvista as pv
-        >>> sphere = pv.Sphere()
-        >>> sphere.plot_normals(mag=0.1)
-        >>> sphere.flip_normals()  # doctest:+SKIP
-        >>> sphere.plot_normals(mag=0.1, opacity=0.5)  # doctest:+SKIP
-
-        """
-        # Deprecated on v0.45.0, error on v0.49.0
-        msg = (
-            '`flip_normals` is deprecated. Use `flip_faces` instead. '
-            'Note that `inplace` is now `False` by default for the new filter.'
-        )
-        raise DeprecationError(msg)
 
     def _reverse_sense(  # type: ignore[misc]
         self: PolyData,

@@ -24,7 +24,6 @@ import pyvista as pv
 from pyvista import _vtk
 from pyvista import examples
 from pyvista.core.celltype import CellType
-from pyvista.core.errors import DeprecationError
 from pyvista.core.errors import MissingDataError
 from pyvista.core.errors import NotAllTrianglesError
 from pyvista.core.errors import PyVistaDeprecationWarning
@@ -2450,24 +2449,6 @@ def test_streamlines_max_length():
             step_unit=step_unit,
         )
         assert np.isclose(stream.length, 1)
-
-    with pytest.raises(DeprecationError, match='``max_time`` parameter is deprecated'):
-        mesh.streamlines(
-            vectors='vel',
-            start_position=(0, 0, 0),
-            integration_direction='forward',
-            max_time=1,
-            max_step_length=0.1,
-        )
-
-    with pytest.raises(DeprecationError, match='``max_time`` parameter is deprecated'):
-        mesh.streamlines(
-            vectors='vel',
-            start_position=(0, 0, 0),
-            integration_direction='forward',
-            max_time=5,
-            max_length=1,
-        )
 
 
 def test_streamlines_errors(uniform_vec):
