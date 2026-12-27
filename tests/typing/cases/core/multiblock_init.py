@@ -35,7 +35,7 @@ assert_types(pv.MultiBlock([poly()]), MultiBlock[PolyData])
 assert_types(pv.MultiBlock((poly(), poly())), MultiBlock[PolyData])
 assert_types(pv.MultiBlock({'mesh': poly()}), MultiBlock[PolyData])
 assert_types(pv.MultiBlock([poly(), None]), MultiBlock[PolyData | None])
-assert_types(pv.MultiBlock([poly(), image()]), MultiBlock[DataSet])  # type: ignore[ty:type-assertion-failure]
+assert_types(pv.MultiBlock([poly(), image()]), MultiBlock[DataSet])
 assert_types(pv.MultiBlock([multiblock_poly()]), MultiBlock[MultiBlock[PolyData]])
 
 # Copying keeps the block type
@@ -44,7 +44,7 @@ assert_types(pv.MultiBlock(multiblock_poly(), deep=True), MultiBlock[PolyData])
 
 # With no blocks to read it from, the block type stays open
 assert_types(pv.MultiBlock(), MultiBlock)
-assert_types(pv.MultiBlock([]), MultiBlock)  # type: ignore[ty:type-assertion-failure]
+assert_types(pv.MultiBlock([]), MultiBlock)
 assert_types(pv.MultiBlock(a_vtk_composite()), MultiBlock)
 assert_types(pv.MultiBlock(a_file()), MultiBlock)
 assert_types(pv.MultiBlock(Path(a_file())), MultiBlock)

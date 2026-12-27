@@ -45,6 +45,6 @@ assert_types(SubItem().describe(as_text=True), str)
 # Never called; an ignore is reported as unused if its call ever type checks
 def invalid_calls() -> None:  # pragma: no cover
     """Call the forwarding method with arguments that ``_describe`` rejects."""
-    Item().describe(bogus=1)  # type: ignore[mypy:call-overload, ty:no-matching-overload]
-    Item().describe(as_text='yes')  # type: ignore[mypy:call-overload, ty:no-matching-overload]
-    Item().describe(1)  # type: ignore[mypy:call-overload, ty:no-matching-overload]
+    Item().describe(bogus=1)  # type: ignore[call-overload]
+    Item().describe(as_text='yes')  # type: ignore[call-overload]
+    Item().describe(1)  # type: ignore[call-overload]
