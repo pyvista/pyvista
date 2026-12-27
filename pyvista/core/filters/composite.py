@@ -200,7 +200,7 @@ class CompositeFilters(DataObjectFilters):
         def describe_block(
             ids_: tuple[int, ...], name_: str, block_: _TypeMultiBlockLeaf
         ) -> str:  # numpydoc ignore=PR01
-            """Describe a block by its index, name and type."""
+            """Describe a block by its index, name, and type."""
             if len(ids_) == 1:
                 nested, index = ' ', str(ids_[0])
             else:
