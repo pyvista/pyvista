@@ -2228,6 +2228,16 @@ def test_forbid_invalid_series_file(tmp_path: Path, files, match):
         pv.get_reader(tmp_path / 'mesh.vtu.series')
 
 
+def test_series_reader_non_ascii_dataset_name(tmp_path: Path):
+    """Series files are UTF-8, regardless of the locale encoding."""
+    sphere = pv.Sphere()
+    sphere.save(tmp_path / 'mesh_é.vtp')
+    series = '{"file-series-version": "1.0", "files": [{"name": "mesh_é.vtp", "time": 0.0}]}'
+    (tmp_path / 'mesh.vtp.series').write_text(series, encoding='utf-8')
+
+    assert pv.read(tmp_path / 'mesh.vtp.series') == sphere
+
+
 def test_vrml_reader():
     filename = examples.download_grasshopper(load=False)
     reader = pv.get_reader(filename)
