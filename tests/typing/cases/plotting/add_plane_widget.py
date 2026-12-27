@@ -40,5 +40,5 @@ assert_types(pv.Plotter().add_plane_widget(None, implicit=a_flag()), _vtk.vtkImp
 # Never called; an ignore is reported as unused if its call ever type checks
 def invalid_calls() -> None:  # pragma: no cover
     """Call the plotter with arguments that the widget component rejects."""
-    pv.Plotter().add_plane_widget(None, bogus=1)  # type: ignore[call-overload]
-    pv.Plotter().add_plane_widget(None, factor='big')  # type: ignore[call-overload]
+    pv.Plotter().add_plane_widget(None, bogus=1)  # type: ignore[mypy:call-overload, ty:no-matching-overload]
+    pv.Plotter().add_plane_widget(None, factor='big')  # type: ignore[mypy:call-overload, ty:no-matching-overload]

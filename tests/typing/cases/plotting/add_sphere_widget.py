@@ -35,5 +35,5 @@ assert_types(pv.Plotter().add_sphere_widget(None, center=np.zeros(3)), _vtk.vtkS
 # Never called; an ignore is reported as unused if its call ever type checks
 def invalid_calls() -> None:  # pragma: no cover
     """Call the plotter with arguments that the widget component rejects."""
-    pv.Plotter().add_sphere_widget(None, bogus=1)  # type: ignore[call-overload]
-    pv.Plotter().add_sphere_widget(None, radius='big')  # type: ignore[call-overload]
+    pv.Plotter().add_sphere_widget(None, bogus=1)  # type: ignore[mypy:call-overload, ty:no-matching-overload]
+    pv.Plotter().add_sphere_widget(None, radius='big')  # type: ignore[mypy:call-overload, ty:no-matching-overload]
