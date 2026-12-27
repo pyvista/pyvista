@@ -1349,6 +1349,13 @@ def test_set_active_renderer_requires_column():
         pl.renderers.set_active_renderer(0)
 
 
+def test_subplot_requires_column():
+    pl = pv.Plotter(shape=(1, 2))
+    with pytest.raises(TypeError, match='"index_column" is required'):
+        pl.subplot(0)
+    pl.close()
+
+
 def test_shadow_renderer_raises_once_released():
     pl = pv.Plotter()
     renderers = pl.renderers
