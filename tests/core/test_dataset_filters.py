@@ -5057,6 +5057,41 @@ def test_reconstruct_surface_poly(sphere):
     assert surf.is_all_triangles
 
 
+@pytest.mark.parametrize(
+    ('points', 'estimate'),
+    [
+        (pv.Sphere().points, (np.prod(pv.Sphere().bounds_size) / pv.Sphere().n_points) ** (1 / 3)),
+        (pv.Plane().points, (1 / 121) ** (1 / 2)),
+        (pv.Plane().points + np.linspace([0, 0, 0], [0, 0, 1e-12], 121), (1 / 121) ** (1 / 2)),
+        (pv.ImageData(dimensions=(5, 1, 5)).points, (4 * 4 / 25) ** (1 / 2)),
+        ([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [2.0, 0.0, 0.0]], 2 / 3),
+    ],
+    ids=['sphere', 'plane', 'thin_plane', 'image_2d', 'line'],
+)
+def test_reconstruct_surface_estimate_sample_spacing(points, estimate):
+    mesh = pv.PolyData(points)
+    surf = mesh.reconstruct_surface()
+    expected = mesh.reconstruct_surface(sample_spacing=estimate)
+    assert surf.n_cells
+    assert surf.n_cells == expected.n_cells
+    assert np.allclose(surf.points, expected.points)
+
+
+@pytest.mark.parametrize('sample_spacing', [0, -1])
+def test_reconstruct_surface_sample_spacing_raises(sphere, sample_spacing):
+    match = 'sample_spacing values must all be greater than 0'
+    with pytest.raises(ValueError, match=match):
+        sphere.reconstruct_surface(sample_spacing=sample_spacing)
+
+
+def test_reconstruct_surface_coincident_points():
+    mesh = pv.PolyData([[1.0, 2.0, 3.0]] * 3)
+    match = 'all points are coincident'
+    with pytest.raises(ValueError, match=match):
+        mesh.reconstruct_surface()
+    assert mesh.reconstruct_surface(sample_spacing=0.05).n_cells
+
+
 def test_is_manifold(sphere, plane):
     assert sphere.is_manifold
     assert not plane.is_manifold
