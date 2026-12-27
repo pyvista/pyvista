@@ -40,9 +40,13 @@ PyVista groups its optional dependencies into extras. Install one with
 * ``io-override`` - Faster readers that replace the built-in ones for some
   formats.
 * ``jupyter`` - Interactive plotting in Jupyter notebooks.
+* ``marimo`` - Interactive plotting in marimo notebooks.
 * ``cvista`` - An alternative VTK backend. See :ref:`vtk_backend`.
-* ``all`` - Installs ``colormaps``, ``io``, ``io-override`` and ``jupyter``. It
-  does not include ``cvista``.
+* ``all`` - Installs ``colormaps``, ``io``, ``io-override``, ``jupyter`` and
+  ``marimo``. It does not include ``cvista``.
+
+The ``jupyter`` and ``marimo`` extras do not install Jupyter or marimo
+themselves.
 
 Each extra installs these packages:
 
@@ -84,8 +88,11 @@ Each extra installs these packages:
      - `pyvista-stl <https://github.com/pyvista/pyvista-stl>`_
      - Faster reading of STL files.
    * - ``jupyter``
-     - `trame-pyvista <https://github.com/pyvista/trame-pyvista>`_
+     - `trame-pyvista[jupyter] <https://github.com/pyvista/trame-pyvista>`_
      - Client and server-side rendering in Jupyter, built on `trame <https://github.com/Kitware/trame>`_.
+   * - ``marimo``
+     - `trame-pyvista[marimo] <https://github.com/pyvista/trame-pyvista>`_
+     - Interactive rendering in marimo, built on `trame <https://github.com/Kitware/trame>`_.
    * - ``cvista``
      - `cvista <https://github.com/pyvista/cvista>`_
      - A community fork of VTK. See :ref:`vtk_backend`.

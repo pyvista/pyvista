@@ -25,7 +25,7 @@ dependencies = [
   'pooch',
   'pyobjc-framework-Cocoa; sys_platform == "darwin"', # see pyvista/pulls/7828, 8423, and 8832
   'pyvista-validation==0.6.0', # Exact pin: the validation API is still unstable
-  'scooby>=0.5.1',
+  'scooby>=0.12.1',
   'typing-extensions>=4.10',
   'vtk!=9.4.0',
   'vtk!=9.4.1',
@@ -41,7 +41,7 @@ readme = 'README.md'
 requires-python = '>=3.11'
 
 [project.optional-dependencies]
-all = ['pyvista[colormaps,io,io-override,jupyter]']
+all = ['pyvista[colormaps,io,io-override,jupyter,marimo]']
 colormaps = ['cmcrameri', 'cmocean', 'colorcet']
 cvista = ['cvista[all]>=9.7.0.2,<9.8.0']
 io = [
@@ -53,6 +53,7 @@ io = [
 ]
 io-override = ['pyvista-miniply>=0.5.2', 'pyvista-stl>=0.5.3']
 jupyter = ['trame-pyvista[jupyter]']
+marimo = ['trame-pyvista[marimo]>=0.3.8']
 
 [dependency-groups]
 pinned = [ # Pinned versions of core dependencies
@@ -63,7 +64,7 @@ pinned = [ # Pinned versions of core dependencies
   'pillow>=13.0.0,<13.1.0', # GHSA-pchr-8j38-3x4p, GHSA-58r4-6rv3-gfh8, GHSA-p4wg-p73j-c528, GHSA-q45j-58j2-45rg, GHSA-8g5g-8vmr-9782: <13.0.0 vulnerable, patched in 13.0.0
   'pooch<1.10.0',
   'pyobjc-framework-Cocoa<13.2.0; sys_platform == "darwin"',
-  'scooby>=0.11.2,<0.13.0',
+  'scooby>=0.12.1,<0.13.0',
   'typing-extensions<4.17.0',
   'vtk<9.7.4',
 ]
@@ -123,7 +124,7 @@ test = [
   'sphinxext-opengraph<0.14.0',
   'sympy<1.15.0',
   'tqdm<4.71.0',
-  'trame-pyvista[jupyter]<0.4.0',
+  'trame-pyvista[jupyter]>=0.3.8,<0.4.0',
   'trimesh<5.3.0',
   'type-assert==0.6.0',
   'typing-extensions<4.17.0',
@@ -146,6 +147,7 @@ docs = [
   'jupyter-sphinx==0.5.3',
   'jupyterlab==4.6.6',
   'lxml==6.2.0',
+  'marimo==0.26.1',
   'matplotlib>=3.11; python_version >= "3.11"',
   'meshio==5.3.5',
   'mypy-extensions==1.2.0',
@@ -181,7 +183,7 @@ docs = [
   'sphinxcontrib-websupport==2.0.0',
   'sphinxext-opengraph==0.13.0',
   'sympy==1.14.0',
-  'trame-pyvista[jupyter]==0.3.7',
+  'trame-pyvista[jupyter]==0.3.8',
   'trimesh==5.2.2',
   { include-group = 'pinned' },
 ]
@@ -190,7 +192,7 @@ docs-test = [
   'pytest-pyvista[vtksz]==0.3.3',
   'pytest-xdist<3.9.0',
   'refleak>=0.2.2,<0.3.0', # tests/conftest.py imports it for the leak check
-  'trame-pyvista==0.3.7',
+  'trame-pyvista==0.3.8',
   'type-assert==0.6.0', # registers the type_assert_cases option
   { include-group = 'pinned' },
 ]
