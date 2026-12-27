@@ -1263,9 +1263,9 @@ worker processes, as the ``tox`` environment does.
 
             make typecheck
 
-The code is also checked with `ty <https://docs.astral.sh/ty/>`_, which runs as
-a ``pre-commit`` hook and is configured in the ``[tool.ty]`` sections of
-``pyproject.toml``.
+The code is also checked with ``ty`` (see its `documentation
+<https://docs.astral.sh/ty/>`_), which runs as a ``pre-commit`` hook and is
+configured in the ``[tool.ty]`` sections of ``pyproject.toml``.
 
 .. code-block:: bash
 
