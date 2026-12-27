@@ -34,6 +34,7 @@ assert_types(examples.load_hexbeam().extract_largest(), pv.UnstructuredGrid)
 assert_types(poly().extract_largest(inplace=True), pv.PolyData)
 assert_types(poly().extract_largest(progress_bar=True), pv.PolyData)
 
+# Structured inputs with ``inplace=True`` should return Never when the deprecation is an error
 assert_types(examples.load_hexbeam().extract_largest(inplace=True), pv.UnstructuredGrid)
 assert_types(examples.load_uniform().extract_largest(), pv.UnstructuredGrid)
 assert_types(examples.load_rectilinear().extract_largest(), pv.UnstructuredGrid)
