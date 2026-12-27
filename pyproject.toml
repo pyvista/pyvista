@@ -360,33 +360,42 @@ max_vtksz_file_size = 5 # MB
 
 [tool.mypy]
 check_untyped_defs = true
-disallow_any_generics = true
+disallow_any_generics = true # ty: missing-type-argument
 disallow_subclassing_any = true
-enable_error_code = ['ignore-without-code', 'redundant-expr', 'truthy-bool']
+enable_error_code = [
+  'ignore-without-code', # ty: blanket-ignore-comment
+  'redundant-expr', # ty: redundant-condition
+  'truthy-bool',
+]
 extra_checks = true
 follow_untyped_imports = true
 ignore_missing_imports = true
 native_parser = true
 no_implicit_reexport = true
 packages = ['pyvista']
-platform = 'linux'
+platform = 'linux' # ty: environment.python-platform
 pretty = true
 show_error_context = true
 strict_equality = true
-warn_redundant_casts = true
+warn_redundant_casts = true # ty: redundant-cast
 warn_unreachable = true
 warn_unused_configs = true
-warn_unused_ignores = true
+warn_unused_ignores = true # ty: unused-ignore-comment, unused-type-ignore-comment
 
 [tool.type-assert]
 checkers = ['mypy', 'ty']
 
 [tool.ty.environment]
-python-platform = 'linux'
+python-platform = 'linux' # mypy: platform
 
 [tool.ty.rules]
-unused-ignore-comment = 'error'
-unused-type-ignore-comment = 'error'
+blanket-ignore-comment = 'error' # mypy: ignore-without-code
+missing-type-argument = 'error' # mypy: disallow_any_generics
+unused-ignore-comment = 'error' # mypy: warn_unused_ignores
+unused-type-ignore-comment = 'error' # mypy: warn_unused_ignores
+
+[tool.ty.terminal]
+error-on-warning = true
 
 [tool.numpydoc_validation]
 checks = [

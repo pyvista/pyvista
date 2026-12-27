@@ -4201,7 +4201,7 @@ class ImageDataFilters(DataSetFilters):
     def _validate_dimensional_operation(  # type: ignore[mypy:misc]
         self: ImageData,
         operation_mask: VectorLikeBool | Literal[0, 1, 2, 3, '0D', '1D', '2D', '3D', 'preserve'],
-        operator: Callable,  # type: ignore[mypy:type-arg]
+        operator: Callable,  # type: ignore[mypy:type-arg, ty:missing-type-argument]
         operation_size: int | VectorLikeInt,
     ) -> tuple[NDArray[np.bool_], NDArray[np.int64]]:
         """Validate dimensional operations (internal helper).

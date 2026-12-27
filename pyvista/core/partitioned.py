@@ -32,7 +32,7 @@ if TYPE_CHECKING:
     from .utilities.writer import BaseWriter
 
 
-class PartitionedDataSet(DataObject, MutableSequence, _vtk.vtkPartitionedDataSet):  # type: ignore[mypy:type-arg, ty:incompatible-property-override]
+class PartitionedDataSet(DataObject, MutableSequence, _vtk.vtkPartitionedDataSet):  # type: ignore[mypy:type-arg, ty:incompatible-property-override, ty:missing-type-argument]
     """Wrapper for the :vtk:`vtkPartitionedDataSet` class.
 
     DataSet which composite dataset to encapsulates a dataset consisting of partitions.
