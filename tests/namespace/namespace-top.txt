@@ -8,7 +8,7 @@ AxesActor, <class 'pyvista.plotting.axes_actor.AxesActor'>
 BMPReader, <class 'pyvista.utilities.reader.BMPReader'>
 BUILDING_GALLERY, False
 BYUReader, <class 'pyvista.utilities.reader.BYUReader'>
-BackgroundPlotter, <class 'pyvista.plotting.BackgroundPlotter'>
+# BackgroundPlotter, <class 'pyvista.plotting.BackgroundPlotter'>
 BasePlotter, <class 'pyvista.plotting.plotting.BasePlotter'>
 BaseReader, <class 'pyvista.utilities.reader.BaseReader'>
 BinaryMarchingCubesReader, <class 'pyvista.utilities.reader.BinaryMarchingCubesReader'>
@@ -131,8 +131,8 @@ ProgressMonitor, <class 'pyvista.utilities.helpers.ProgressMonitor'>
 Property, <class 'pyvista.plotting._property.Property'>
 PyVistaDeprecationWarning, <class 'pyvista.utilities.misc.PyVistaDeprecationWarning'>
 Pyramid, <function Pyramid at 0x1641c0a60>
-QtDeprecationError, <class 'pyvista.plotting.QtDeprecationError'>
-QtInteractor, <class 'pyvista.plotting.QtInteractor'>
+# QtDeprecationError, <class 'pyvista.plotting.QtDeprecationError'>
+# QtInteractor, <class 'pyvista.plotting.QtInteractor'>
 Quadrilateral, <function Quadrilateral at 0x1641c0c10>
 Rectangle, <function Rectangle at 0x1641c0b80>
 RectilinearGrid, <class 'pyvista.core.grid.RectilinearGrid'>

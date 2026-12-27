@@ -362,9 +362,17 @@ class RenderPasses(_NoNewAttrMixin):
         else:
             self._renderer.SetPass(current_pass)  # type: ignore[union-attr]
 
+    @staticmethod
+    def _pass_name(render_pass: _vtk.vtkRenderPass) -> str:
+        """Return the name a pass is ordered by, which a backend override inherits."""
+        for class_name in PRE_PASS + POST_PASS:
+            if render_pass.IsA(class_name):
+                return class_name
+        return render_pass.GetClassName()
+
     def _add_pass(self, render_pass: _DelegatingPass) -> None:
         """Add a render pass."""
-        class_name = render_pass.GetClassName()
+        class_name = self._pass_name(render_pass)
 
         if class_name in PRE_PASS and render_pass in self._passes.get(class_name, []):
             return
@@ -389,7 +397,7 @@ class RenderPasses(_NoNewAttrMixin):
         Remove a pass and reassemble the pass ordering.
 
         """
-        class_name = render_pass.GetClassName()
+        class_name = self._pass_name(render_pass)
 
         if class_name not in self._passes:  # pragma: no cover
             return

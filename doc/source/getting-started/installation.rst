@@ -13,26 +13,82 @@ install PyVista with Anaconda.
 Dependencies
 ~~~~~~~~~~~~
 
-PyVista is built on top of the Visualization Toolkit (VTK) and NumPy - as such,
-the following projects are required dependencies of PyVista:
+PyVista is built on top of the Visualization Toolkit (VTK) and NumPy. The
+following projects are required dependencies of PyVista:
 
 * `vtk <https://pypi.org/project/vtk/>`_ - PyVista directly inherits types from the VTK library.
 * `NumPy <https://pypi.org/project/numpy/>`_ - NumPy arrays provide a core foundation for PyVista's data array access.
 * `matplotlib <https://pypi.org/project/matplotlib/>`_ - Used for colormaps and 2D plotting with :class:`pyvista.ChartMPL`.
 * `pillow <https://pypi.org/project/Pillow/>`_ - PIL fork used for saving screenshots.
-* `imageio <https://pypi.org/project/imageio/>`_ - This library is used for reading images and writing animations.
 * `pooch <https://pypi.org/project/pooch/>`_ - Data management for our example datasets so users can download tutorials on the fly.
 * `scooby <https://github.com/banesullivan/scooby>`_ - Reporting and debugging tools.
+* `cyclopts <https://pypi.org/project/cyclopts/>`_ - Powers the ``pyvista`` :ref:`command line interface <cli_api>`.
+* `pyvista-validation <https://github.com/pyvista/pyvista-validation>`_ - Validates and standardizes array-like input.
+* `typing-extensions <https://pypi.org/project/typing-extensions/>`_ - Type hints from newer Python versions.
+* `pyobjc-framework-Cocoa <https://pypi.org/project/pyobjc-framework-Cocoa/>`_ - Window handling on macOS. Installed on macOS only.
 
 
 Optional Dependencies
 ~~~~~~~~~~~~~~~~~~~~~
-PyVista includes several optional dependencies for visualization and reading a variety of additional file formats, including:
 
-* `cmocean <https://pypi.org/project/cmocean/>`_ - Colormaps for Oceanography.
-* `colorcet <https://colorcet.holoviz.org/>`_ - Perceptually accurate 256-color colormaps for use with Python.
-* `trame <https://github.com/Kitware/trame>`_ - Used for client and server-side rendering in Jupyter.
-* `meshio <https://pypi.org/project/meshio/>`_ - Input/Output for many mesh formats.
+PyVista groups its optional dependencies into extras. Install one with
+``pip install 'pyvista[<extra>]'``.
+
+* ``colormaps`` - More colormaps to choose from when plotting.
+* ``io`` - Reading and writing more file formats, including images, animations
+  and remote files.
+* ``io-override`` - Faster readers that replace the built-in ones for some
+  formats.
+* ``jupyter`` - Interactive plotting in Jupyter notebooks.
+* ``cvista`` - An alternative VTK backend. See :ref:`vtk_backend`.
+* ``all`` - Installs ``colormaps``, ``io``, ``io-override`` and ``jupyter``. It
+  does not include ``cvista``.
+
+Each extra installs these packages:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 15 30 55
+
+   * - Extra
+     - Package
+     - Purpose
+   * - ``colormaps``
+     - `cmcrameri <https://pypi.org/project/cmcrameri/>`_
+     - Perceptually uniform scientific colormaps.
+   * -
+     - `cmocean <https://pypi.org/project/cmocean/>`_
+     - Colormaps for oceanography.
+   * -
+     - `colorcet <https://colorcet.holoviz.org/>`_
+     - Perceptually accurate 256-color colormaps.
+   * - ``io``
+     - `fsspec <https://pypi.org/project/fsspec/>`_
+     - Reading files from remote locations such as ``s3://`` and ``gs://``.
+   * -
+     - `imageio <https://pypi.org/project/imageio/>`_
+     - Reading images and writing animations.
+   * -
+     - `meshio <https://pypi.org/project/meshio/>`_
+     - Input and output for many mesh formats.
+   * -
+     - `pyvista-frd-reader <https://pypi.org/project/pyvista-frd-reader/>`_
+     - Reading CalculiX FRD result files.
+   * -
+     - `pyvista-zstd <https://pypi.org/project/pyvista-zstd/>`_
+     - PyVista's own ``.pv`` file format, which uses ``zstd`` compression.
+   * - ``io-override``
+     - `pyvista-miniply <https://github.com/pyvista/pyvista-miniply>`_
+     - Faster reading of PLY files.
+   * -
+     - `pyvista-stl <https://github.com/pyvista/pyvista-stl>`_
+     - Faster reading of STL files.
+   * - ``jupyter``
+     - `trame-pyvista <https://github.com/pyvista/trame-pyvista>`_
+     - Client and server-side rendering in Jupyter, built on `trame <https://github.com/Kitware/trame>`_.
+   * - ``cvista``
+     - `cvista <https://github.com/pyvista/cvista>`_
+     - A community fork of VTK. See :ref:`vtk_backend`.
 
 
 PyPI
@@ -149,21 +205,15 @@ A human-readable landing page listing the current build is available at
    install from PyPI as usual.
 
 
-Optional Dependencies
-~~~~~~~~~~~~~~~~~~~~~
+Other Optional Packages
+~~~~~~~~~~~~~~~~~~~~~~~
 
-The following are a list of optional dependencies and their purpose:
+PyVista also uses these packages when they are installed. No extra installs them:
 
 +-----------------------------------+-----------------------------------------+
 | Package                           | Purpose                                 |
 +===================================+=========================================+
-| ``trame``                         | Interactive notebook rendering          |
-+-----------------------------------+-----------------------------------------+
 | ``sphinx_gallery``                | Capturing PyVista output for docs       |
-+-----------------------------------+-----------------------------------------+
-| ``colorcet``                      | Perceptually uniform colormaps          |
-+-----------------------------------+-----------------------------------------+
-| ``cmocean``                       | Oceanographic colormaps                 |
 +-----------------------------------+-----------------------------------------+
 | ``imageio-ffmpeg``                | Saving movie files                      |
 +-----------------------------------+-----------------------------------------+

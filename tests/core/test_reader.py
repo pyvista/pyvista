@@ -395,6 +395,72 @@ def test_reader_invalid_file():
         pv.DICOMReader('dummy/')
 
 
+@pytest.mark.parametrize(
+    'reader_cls',
+    [
+        pv.POpenFOAMReader,
+        pv.OpenFOAMReader,
+        pv.STLReader,
+        pv.PVDReader,
+        pytest.param(pv.EnSightReader, marks=pytest.mark.needs_io_extra),
+    ],
+)
+def test_reader_directory_not_supported(tmp_path: Path, reader_cls):
+    match = re.escape(
+        f"`{reader_cls.__name__}` does not support reading from a directory: '{tmp_path}'."
+    )
+    with pytest.raises(IsADirectoryError, match=match):
+        reader_cls(tmp_path)
+
+
+def test_reader_directory_path_setter_preserves_state(tmp_path: Path):
+    tmpfile = tmp_path / 'temp.vti'
+    pv.ImageData(dimensions=(2, 2, 2)).save(tmpfile)
+    reader = pv.XMLImageDataReader(tmpfile)
+    directory = tmp_path / 'subdir'
+    directory.mkdir()
+
+    match = re.escape(
+        f"`XMLImageDataReader` does not support reading from a directory: '{directory}'."
+    )
+    with pytest.raises(IsADirectoryError, match=match):
+        reader.path = directory
+    assert reader.path == str(tmpfile)
+    assert reader.read().n_points == 8
+
+
+def test_get_reader_directory_with_file_extension_raises(tmp_path: Path):
+    foam_dir = tmp_path / 'case.foam'
+    foam_dir.mkdir()
+    match = re.escape(
+        f"`POpenFOAMReader` does not support reading from a directory: '{foam_dir}'."
+    )
+    with pytest.raises(IsADirectoryError, match=match):
+        pv.get_reader(foam_dir)
+
+    force_match = re.escape(
+        f"`POpenFOAMReader` does not support reading from a directory: '{tmp_path}'."
+    )
+    with pytest.raises(IsADirectoryError, match=force_match):
+        pv.get_reader(tmp_path, force_ext='.foam')
+
+
+def test_read_directory_with_file_extension_raises(tmp_path: Path):
+    foam_dir = tmp_path / 'case.foam'
+    foam_dir.mkdir()
+    match = re.escape(
+        f"`POpenFOAMReader` does not support reading from a directory: '{foam_dir.resolve()}'."
+    )
+    with pytest.raises(IsADirectoryError, match=match):
+        pv.read(foam_dir)
+
+    force_match = re.escape(
+        f"`POpenFOAMReader` does not support reading from a directory: '{tmp_path.resolve()}'."
+    )
+    with pytest.raises(IsADirectoryError, match=force_match):
+        pv.read(tmp_path, force_ext='.foam')
+
+
 def test_reader_path_setter_pathlib(tmpdir):
     tmpfile = tmpdir.join('temp.vti')
     pv.ImageData().save(tmpfile.strpath)
@@ -2226,6 +2292,16 @@ def test_forbid_invalid_series_file(tmp_path: Path, files, match):
 
     with pytest.raises(ValueError, match=match):
         pv.get_reader(tmp_path / 'mesh.vtu.series')
+
+
+def test_series_reader_non_ascii_dataset_name(tmp_path: Path):
+    """Series files are UTF-8, regardless of the locale encoding."""
+    sphere = pv.Sphere()
+    sphere.save(tmp_path / 'mesh_é.vtp')
+    series = '{"file-series-version": "1.0", "files": [{"name": "mesh_é.vtp", "time": 0.0}]}'
+    (tmp_path / 'mesh.vtp.series').write_text(series, encoding='utf-8')
+
+    assert pv.read(tmp_path / 'mesh.vtp.series') == sphere
 
 
 def test_vrml_reader():

@@ -7,6 +7,8 @@ from typing import Never
 from type_assert import assert_types
 
 import pyvista as pv
+from tests.typing.meshes import multiblock_optional_pointset
+from tests.typing.meshes import multiblock_pointset
 from tests.typing.meshes import pointset
 
 
@@ -25,3 +27,5 @@ assert_types(a_grid().cell_quality(), pv.ImageData)
 assert_types(a_multiblock().cell_quality(), pv.MultiBlock)
 
 assert_types(pointset().cell_quality(), Never)
+assert_types(multiblock_pointset().cell_quality(), Never)
+assert_types(multiblock_optional_pointset().cell_quality(), Never)

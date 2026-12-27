@@ -22,8 +22,9 @@ import numpy as np
 
 import pyvista as pv
 from pyvista import _vtk
+from pyvista._version import _is_deprecation_due
 from pyvista._warn_external import warn_external
-from pyvista.core.errors import PyVistaDeprecationWarning
+from pyvista.core.errors import DeprecationError
 from pyvista.core.utilities.misc import _NoNewAttrMixin
 from pyvista.core.utilities.misc import try_callback
 
@@ -648,15 +649,13 @@ class PickingComponent(_NoNewAttrMixin):
 
         """
         self._validate_picker_not_in_use()
+        # Deprecated on v0.40.0, error on v0.50.0, remove on v0.51.0
         if 'use_mesh' in kwargs:
-            warn_external(
-                '`use_mesh` is deprecated. See `use_picker` instead.',
-                PyVistaDeprecationWarning,
-            )
-            use_mesh = kwargs.pop('use_mesh')
-        else:
-            use_mesh = False
-
+            if _is_deprecation_due((0, 51)):  # pragma: no cover
+                msg = 'Remove the `use_mesh` check.'
+                raise RuntimeError(msg)
+            msg = '`use_mesh` is deprecated. See `use_picker` instead.'
+            raise DeprecationError(msg)
         self_ = weakref.ref(self)
 
         def _end_pick_event(picker: _vtk.vtkAbstractPicker, _event: str) -> None:
@@ -692,16 +691,6 @@ class PickingComponent(_NoNewAttrMixin):
                 if callable(callback):
                     if use_picker:
                         _poked_context_callback(plotter, callback, point, picker)
-                    elif use_mesh:  # Lower priority
-                        # Only a picker that resolves a dataset and a point id
-                        # can serve this deprecated mode.
-                        point_picker = cast('_vtk.vtkPointPicker', picker)
-                        _poked_context_callback(
-                            plotter,
-                            callback,
-                            point_picker.GetDataSet(),
-                            point_picker.GetPointId(),
-                        )
                     else:
                         _poked_context_callback(plotter, callback, point)
 
