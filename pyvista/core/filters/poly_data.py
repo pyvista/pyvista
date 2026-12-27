@@ -5017,9 +5017,19 @@ class PolyDataFilters(DataSetFilters):
             errors on sharp boundaries.
 
         sample_spacing : float, optional
-            The spacing of the 3D sampling grid. If not set, a
-            reasonable guess will be made. It must be set when the
-            bounds of the points have zero size along any axis.
+            The spacing of the 3D sampling grid. If not set or not
+            positive, the spacing is estimated from the bounds of the
+            points and the number of points ``n``. With the bounds
+            sizes sorted as ``a >= b >= c``, the estimate is the
+            largest of:
+
+            - ``(a * b * c / n) ** (1 / 3)``, for points that fill a volume.
+            - ``(a * b / n) ** (1 / 2)``, for points that lie near a plane.
+            - ``a / n``, for points that lie near a line.
+
+            .. versionchanged:: 0.50
+                The estimate also considers points that lie near a
+                plane or a line.
 
         progress_bar : bool, default: False
             Display a progress bar to indicate progress.
@@ -5047,14 +5057,16 @@ class PolyDataFilters(DataSetFilters):
         >>> pl.show()
 
         """
-        estimate_spacing = sample_spacing is None or sample_spacing <= 0
-        if estimate_spacing and self.n_points and 0 in self.bounds_size:
-            msg = (
-                'The sample spacing cannot be estimated because the bounds of the points '
-                f'have zero size along at least one axis: {self.bounds_size}.\n'
-                'Set `sample_spacing` to a positive value.'
-            )
-            raise ValueError(msg)
+        if (sample_spacing is None or sample_spacing <= 0) and self.n_points:
+            a, b, c = sorted(self.bounds_size, reverse=True)
+            n = self.n_points
+            sample_spacing = max((a * b * c / n) ** (1 / 3), (a * b / n) ** (1 / 2), a / n)
+            if sample_spacing == 0:
+                msg = (
+                    'The sample spacing cannot be estimated because all points are '
+                    'coincident.\nSet `sample_spacing` to a positive value.'
+                )
+                raise ValueError(msg)
         alg = _vtk.vtkSurfaceReconstructionFilter()
         alg.SetInputDataObject(self)
         if nbr_sz is not None:

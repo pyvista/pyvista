@@ -5078,25 +5078,31 @@ def test_reconstruct_surface_poly(sphere):
 
 @pytest.mark.parametrize('sample_spacing', [None, 0, -1])
 @pytest.mark.parametrize(
-    'points',
+    ('points', 'estimate'),
     [
-        pv.Plane().points,
-        pv.ImageData(dimensions=(5, 1, 5)).points,
-        [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [2.0, 0.0, 0.0]],
-        [[1.0, 2.0, 3.0]] * 3,
+        (pv.Sphere().points, (np.prod(pv.Sphere().bounds_size) / pv.Sphere().n_points) ** (1 / 3)),
+        (pv.Plane().points, (1 / 121) ** (1 / 2)),
+        (pv.Plane().points + np.linspace([0, 0, 0], [0, 0, 1e-12], 121), (1 / 121) ** (1 / 2)),
+        (pv.ImageData(dimensions=(5, 1, 5)).points, (4 * 4 / 25) ** (1 / 2)),
+        ([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [2.0, 0.0, 0.0]], 2 / 3),
     ],
-    ids=['plane', 'image_2d', 'line', 'repeated_point'],
+    ids=['sphere', 'plane', 'thin_plane', 'image_2d', 'line'],
 )
-def test_reconstruct_surface_zero_size_bounds(points, sample_spacing):
-    match = 'sample spacing cannot be estimated'
-    with pytest.raises(ValueError, match=match):
-        pv.PolyData(points).reconstruct_surface(sample_spacing=sample_spacing)
-
-
-def test_reconstruct_surface_zero_size_bounds_sample_spacing(plane):
-    surf = pv.PolyData(plane.points).reconstruct_surface(sample_spacing=0.05)
+def test_reconstruct_surface_estimate_sample_spacing(points, estimate, sample_spacing):
+    mesh = pv.PolyData(points)
+    surf = mesh.reconstruct_surface(sample_spacing=sample_spacing)
+    expected = mesh.reconstruct_surface(sample_spacing=estimate)
     assert surf.n_cells
-    assert surf.is_all_triangles
+    assert surf.n_cells == expected.n_cells
+    assert np.allclose(surf.points, expected.points)
+
+
+def test_reconstruct_surface_coincident_points():
+    mesh = pv.PolyData([[1.0, 2.0, 3.0]] * 3)
+    match = 'all points are coincident'
+    with pytest.raises(ValueError, match=match):
+        mesh.reconstruct_surface()
+    assert mesh.reconstruct_surface(sample_spacing=0.05).n_cells
 
 
 def test_is_manifold(sphere, plane):
