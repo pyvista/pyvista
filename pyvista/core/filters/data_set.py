@@ -2590,6 +2590,11 @@ class DataSetFilters(DataObjectFilters):
            boolean mask, and ``'RegionId'`` is made the active point scalars
            whenever ``label_regions`` is set.
 
+        .. deprecated:: 0.50
+           Using ``inplace=True`` when the input is not :class:`~pyvista.PolyData`
+           or :class:`~pyvista.UnstructuredGrid`. A copy is returned for these
+           inputs, and a ``TypeError`` will be raised in a future version.
+
         Parameters
         ----------
         extraction_mode : str, default: "all"
@@ -2675,9 +2680,8 @@ class DataSetFilters(DataObjectFilters):
             ``extraction_mode`` is ``closest``.
 
         inplace : bool, default: False
-            If ``True`` the mesh is updated in-place, otherwise a copy
-            is returned. A copy is always returned if the input type is
-            not ``pyvista.PolyData`` or ``pyvista.UnstructuredGrid``.
+            Overwrite the original mesh with the result. Only possible if the input
+            is :class:`~pyvista.PolyData` or :class:`~pyvista.UnstructuredGrid`.
 
         progress_bar : bool, default: False
             Display a progress bar.
@@ -2985,6 +2989,14 @@ class DataSetFilters(DataObjectFilters):
         if inplace and isinstance(self, type(output)):
             self.copy_from(output, deep=False)
             output = self
+        elif inplace:
+            # deprecated 0.50.0, convert to error in 0.53.0, remove 0.54.0
+            # Add `inplace: Literal[True]` overloads returning `Never` with the error
+            msg = (
+                f'Using `inplace=True` with {type(self).__name__} input is deprecated. The '
+                f'output is {type(output).__name__} and the input is not updated in-place.'
+            )
+            warn_external(msg, PyVistaDeprecationWarning)
         # Make sure buggy scalars have been fixed
         _warn_if_invalid_data(output)
         return output
@@ -3012,7 +3024,8 @@ class DataSetFilters(DataObjectFilters):
         Parameters
         ----------
         inplace : bool, default: False
-            Updates mesh in-place.
+            Overwrite the original mesh with the result. Only possible if the input
+            is :class:`~pyvista.PolyData` or :class:`~pyvista.UnstructuredGrid`.
 
         progress_bar : bool, default: False
             Display a progress bar to indicate progress.
