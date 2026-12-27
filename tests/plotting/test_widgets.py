@@ -558,7 +558,7 @@ def test_clear_button_widgets_in_callback_resets_cursor(uniform):
     pl.add_mesh(uniform)
     size = 50
     position = (10.0, 10.0)
-    pl.add_checkbox_button_widget(
+    button = pl.add_checkbox_button_widget(
         callback=lambda _value: pl.clear_button_widgets(),
         value=True,
         size=size,
@@ -569,9 +569,11 @@ def test_clear_button_widgets_in_callback_resets_cursor(uniform):
     center = (int(position[0] + size / 2), int(position[1] + size / 2))
     pl.iren._mouse_move(*center)
     assert pl.render_window.GetCurrentCursor() != 0
+    assert pl.renderer.GetViewProps().IsItemPresent(button.GetRepresentation())
     pl.iren._mouse_left_button_click(*center)
 
     assert pl.widgets.button_widgets == []
+    assert not pl.renderer.GetViewProps().IsItemPresent(button.GetRepresentation())
     assert pl.render_window.GetCurrentCursor() == 0
     pl.close()
 
@@ -622,30 +624,55 @@ def test_clear_and_readd_button_widgets_in_callback_bounds_retention(uniform):
     pl.close()
 
 
+def test_clear_button_widgets_in_nested_callbacks():
+    """Retain both buttons until VTK finishes dispatching the outer event."""
+    pl = pv.Plotter()
+
+    def replace_buttons(_value):
+        pl.clear_button_widgets()
+        radio.InvokeEvent(_vtk.vtkCommand.StateChangedEvent)
+        pl.add_radio_button_widget(None, 'group')
+
+    checkbox = pl.add_checkbox_button_widget(replace_buttons)
+    radio = pl.add_radio_button_widget(pl.clear_radio_button_widgets, 'group')
+    checkbox.InvokeEvent(_vtk.vtkCommand.StateChangedEvent)
+
+    assert pl.widgets._retired_button_widgets == [checkbox, radio]
+    assert len(pl.widgets.radio_button_widget_dict['group']) == 1
+    pl.clear_button_widgets()
+    assert not pl.widgets._retired_button_widgets
+    pl.close()
+
+
 def test_clear_button_widgets_renders_when_shown(uniform):
     """Programmatic clear renders an already-shown plotter and resets hover cursor."""
     pl = pv.Plotter()
     pl.add_mesh(uniform)
     size = 50
     position = (10.0, 10.0)
-    pl.add_checkbox_button_widget(callback=None, value=True, size=size, position=position)
+    button = pl.add_checkbox_button_widget(callback=None, value=True, size=size, position=position)
     pl.show(auto_close=False)
 
     center = (int(position[0] + size / 2), int(position[1] + size / 2))
     pl.iren._mouse_move(*center)
     assert pl.render_window.GetCurrentCursor() != 0
 
+    rep = button.GetRepresentation()
     render_starts = []
-    pl.render_window.AddObserver('StartEvent', lambda *_: render_starts.append(1))
+    pl.render_window.AddObserver(
+        'StartEvent',
+        lambda *_: render_starts.append(bool(pl.renderer.GetViewProps().IsItemPresent(rep))),
+    )
     pl.clear_button_widgets()
 
     assert pl.widgets.button_widgets == []
+    assert not pl.renderer.GetViewProps().IsItemPresent(rep)
     assert pl.render_window.GetCurrentCursor() == 0
-    assert len(render_starts) == 1
+    assert render_starts == [False]
 
     # Calling again with no widgets does not trigger another render.
     pl.clear_button_widgets()
-    assert len(render_starts) == 1
+    assert render_starts == [False]
     pl.close()
 
 
@@ -670,7 +697,7 @@ def test_clear_radio_button_widgets_in_callback_resets_cursor(uniform):
     pl.add_mesh(uniform)
     size = 50
     position = (10.0, 10.0)
-    pl.add_radio_button_widget(
+    radio = pl.add_radio_button_widget(
         callback=pl.clear_radio_button_widgets,
         radio_button_group='group',
         value=False,
@@ -683,10 +710,12 @@ def test_clear_radio_button_widgets_in_callback_resets_cursor(uniform):
     center = (int(position[0] + size / 2), int(position[1] + size / 2))
     pl.iren._mouse_move(*center)
     assert pl.render_window.GetCurrentCursor() != 0
+    assert pl.renderer.GetViewProps().IsItemPresent(radio.GetRepresentation())
     pl.iren._mouse_left_button_click(*center)
 
     assert pl.widgets.radio_button_widget_dict == {}
     assert pl.widgets.radio_button_title_dict == {}
+    assert not pl.renderer.GetViewProps().IsItemPresent(radio.GetRepresentation())
     assert pl.render_window.GetCurrentCursor() == 0
     pl.close()
 
@@ -695,7 +724,7 @@ def test_clear_radio_button_widgets_renders_when_shown(uniform):
     """Programmatic radio clear renders once when widgets exist and no-ops when empty."""
     pl = pv.Plotter()
     pl.add_mesh(uniform)
-    pl.add_radio_button_widget(
+    radio = pl.add_radio_button_widget(
         callback=None,
         radio_button_group='group',
         value=True,
@@ -705,16 +734,21 @@ def test_clear_radio_button_widgets_renders_when_shown(uniform):
     )
     pl.show(auto_close=False)
 
+    rep = radio.GetRepresentation()
     render_starts = []
-    pl.render_window.AddObserver('StartEvent', lambda *_: render_starts.append(1))
+    pl.render_window.AddObserver(
+        'StartEvent',
+        lambda *_: render_starts.append(bool(pl.renderer.GetViewProps().IsItemPresent(rep))),
+    )
     pl.clear_radio_button_widgets()
 
     assert pl.widgets.radio_button_widget_dict == {}
     assert pl.widgets.radio_button_title_dict == {}
-    assert len(render_starts) == 1
+    assert not pl.renderer.GetViewProps().IsItemPresent(rep)
+    assert render_starts == [False]
 
     pl.clear_radio_button_widgets()
-    assert len(render_starts) == 1
+    assert render_starts == [False]
     pl.close()
 
 
@@ -728,14 +762,14 @@ def test_widget_radio_button(uniform):
     assert 'group' not in pl.widgets.radio_button_widget_dict
 
 
-def test_widget_radio_button_click(uniform):
+@pytest.mark.parametrize('callback', [None, lambda: None])
+def test_widget_radio_button_click(uniform, callback):
     pl = pv.Plotter()
-    func = lambda: None  # Does nothing
     pl.add_mesh(uniform)
     size = 50
     position = (10.0, 10.0)
     b = pl.add_radio_button_widget(
-        callback=func,
+        callback=callback,
         radio_button_group='group',
         value=False,
         size=size,

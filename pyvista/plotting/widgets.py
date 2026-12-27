@@ -2888,18 +2888,9 @@ class WidgetComponent(_NoNewAttrMixin):
         button_widget.On()
 
         def _the_callback(widget: _vtk.vtkButtonWidget, _event: str | None) -> None:  # noqa: ARG001
-            state = button_rep.GetState()
-            if callable(callback):
-                if self._in_button_callback == 0:
-                    self._retired_button_widgets.clear()
-                self._in_button_callback += 1
-                try:
-                    try_callback(callback, bool(state))
-                finally:
-                    self._in_button_callback -= 1
+            self._invoke_button_callback(callback, bool(button_rep.GetState()))
 
-        if self._in_button_callback == 0:
-            self._retired_button_widgets.clear()
+        self._clear_retired_button_widgets()
         button_widget.AddObserver(_vtk.vtkCommand.StateChangedEvent, _the_callback)
         self.button_widgets.append(button_widget)
         return button_widget
@@ -3084,30 +3075,33 @@ class WidgetComponent(_NoNewAttrMixin):
                 button_rep.SetState(1)
             else:
                 toggle_other_buttons_off(widget)
-            if callable(callback):
-                if self._in_button_callback == 0:
-                    self._retired_button_widgets.clear()
-                self._in_button_callback += 1
-                try:
-                    try_callback(callback)
-                finally:
-                    self._in_button_callback -= 1
+            self._invoke_button_callback(callback)
 
-        if self._in_button_callback == 0:
-            self._retired_button_widgets.clear()
+        self._clear_retired_button_widgets()
         button_widget.AddObserver(_vtk.vtkCommand.StateChangedEvent, _the_callback)
         self.radio_button_widget_dict[radio_button_group].append(button_widget)
         if value:
             toggle_other_buttons_off(button_widget)
         return button_widget
 
+    def _clear_retired_button_widgets(self) -> None:
+        """Release disabled buttons only after VTK has finished dispatching their events."""
+        if self._in_button_callback == 0:
+            self._retired_button_widgets.clear()
+
+    def _invoke_button_callback(self, callback: Callable[..., object] | None, *args: bool) -> None:
+        """Keep disabled buttons alive across nested button callbacks."""
+        self._clear_retired_button_widgets()
+        if not callable(callback):
+            return
+        self._in_button_callback += 1
+        try:
+            try_callback(callback, *args)
+        finally:
+            self._in_button_callback -= 1
+
     def _disable_button_widgets(self, widgets: list[_vtk.vtkButtonWidget]) -> bool:
         """Turn off button widgets, deferring release while a callback is active."""
-        if not widgets:
-            if self._in_button_callback == 0:
-                self._retired_button_widgets.clear()
-            return False
-
         reset_cursor = False
         for widget in widgets:
             rep = widget.GetRepresentation()
@@ -3118,6 +3112,9 @@ class WidgetComponent(_NoNewAttrMixin):
             ):
                 reset_cursor = True
             widget.Off()
+            # vtkButtonWidget.Off() leaves its representation attached to the renderer.
+            for renderer in self._plotter.renderers:
+                renderer.RemoveViewProp(rep)
 
         if self._in_button_callback > 0:
             self._retired_button_widgets.extend(widgets)
@@ -3127,7 +3124,7 @@ class WidgetComponent(_NoNewAttrMixin):
         if reset_cursor and self._plotter.render_window is not None:
             self._plotter.render_window.SetCurrentCursor(_VTK_CURSOR_DEFAULT)
 
-        return True
+        return bool(widgets)
 
     def _clear_radio_button_widgets(self, *, render: bool = True) -> None:
         """Remove all radio button widgets and optionally re-render."""
