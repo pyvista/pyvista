@@ -1266,8 +1266,7 @@ worker processes, as the ``tox`` environment does.
 The code is also checked with ``ty`` (see its `documentation
 <https://docs.astral.sh/ty/>`_), which is configured in the ``[tool.ty]``
 sections of ``pyproject.toml``. It checks the ``pyvista`` package, and runs in
-CI and as a ``pre-commit`` hook. Both run the ``ty`` tox environment, and the
-hook needs ``uv`` installed.
+CI and as a ``pre-commit`` hook.
 
 .. tab-set::
 

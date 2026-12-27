@@ -85,8 +85,9 @@ repos:
     hooks:
       - id: ty
         name: "Type check with ty"
-        language: system
-        entry: uv run --isolated --no-default-groups --group tox tox run -e ty
+        language: python
+        entry: uv run --isolated --no-default-groups --group typing ty check pyvista
+        additional_dependencies: [uv]
         files: ^(pyvista/.*\.py|pyproject\.toml)$
         pass_filenames: false
       - id: warn_external

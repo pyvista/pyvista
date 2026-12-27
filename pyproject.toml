@@ -78,7 +78,7 @@ typing = [
   'scipy-stubs<1.18.0',
   'sphinx<9.2.0',
   'trimesh<5.3.0',
-  'ty<1.6.0',
+  'ty==1.5.0',
   'types-docutils<0.24.0',
   { include-group = 'pinned' },
 ]
