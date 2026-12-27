@@ -18,6 +18,14 @@ from pyvista.core.errors import VTKVersionError
 if TYPE_CHECKING:
     from typing_extensions import TypeIs
 
+# Abstract PyVista classes cannot inherit from abstract VTK classes, but their concrete
+# subclasses do, so the VTK base is declared to type checkers only.
+if TYPE_CHECKING:
+    _VTKDataObjectBase = _vtk.vtkDataObject
+    _VTKDataSetBase = _vtk.vtkDataSet
+else:
+    _VTKDataObjectBase = _VTKDataSetBase = object
+
 # A wrapped VTK class' ``__module__`` is rooted at the active backend; accept both.
 _VTK_MODULE_PREFIXES = tuple({'vtkmodules.', f'{_vtk._VTK_ROOT}.'})
 

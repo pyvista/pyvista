@@ -14,6 +14,7 @@ import numpy as np
 import pyvista as pv
 from pyvista import _vtk
 from pyvista.core._vtk_utilities import DisableVtkSnakeCase
+from pyvista.core._vtk_utilities import _VTKDataObjectBase
 from pyvista.core._vtk_utilities import is_vtk_attribute
 from pyvista.core._vtk_utilities import vtkPyVistaOverride
 
@@ -78,12 +79,6 @@ def _raise_unexpected_writer_kwargs(
         f'pyvista.register_writer.'
     )
     raise TypeError(msg)
-
-
-if TYPE_CHECKING:
-    _VTKDataObjectBase = _vtk.vtkDataObject
-else:
-    _VTKDataObjectBase = object
 
 
 @abstract_class

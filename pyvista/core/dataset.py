@@ -25,6 +25,7 @@ from pyvista._warn_external import warn_external
 
 from ._structured_data import _StructuredDataMixin
 from ._typing_core import BoundsTuple
+from ._vtk_utilities import _VTKDataSetBase
 from .dataobject import DataObject
 from .datasetattributes import DataSetAttributes
 from .datasetattributes import _active_scalars_name
@@ -134,12 +135,6 @@ class _ActiveArrayExistsInfoTuple(NamedTuple):
 
     association: FieldAssociation
     name: str
-
-
-if TYPE_CHECKING:
-    _VTKDataSetBase = _vtk.vtkDataSet
-else:
-    _VTKDataSetBase = object
 
 
 @abstract_class
