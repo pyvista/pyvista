@@ -37,7 +37,7 @@ _ColorModeOptions = Literal['map', 'direct']
 _ProjectionOptions = Literal['auto', 'cube', 'sphere']
 
 
-class Texture(DataObject, _vtk.vtkTexture):
+class Texture(DataObject, _vtk.vtkTexture):  # type: ignore[misc]
     """Wrap :vtk:`vtkTexture`.
 
     Textures can be used to apply images to surfaces, as in the case of

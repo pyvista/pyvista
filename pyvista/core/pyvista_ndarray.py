@@ -95,7 +95,7 @@ class pyvista_ndarray(_NoNewAttrMixin, np.ndarray):  # noqa: N801  # numpydoc ig
             if isinstance(dataset, _vtk.VTKObjectWrapper):
                 reference.Set(dataset.VTKObject)
             else:
-                reference.Set(cast('_vtk.vtkDataSet', dataset))
+                reference.Set(dataset)
             obj.__dict__['dataset'] = reference
         if association is not FieldAssociation.NONE:
             obj.__dict__['association'] = association

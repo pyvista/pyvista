@@ -369,7 +369,6 @@ native_parser = true
 no_implicit_reexport = true
 packages = ['pyvista']
 platform = 'linux'
-plugins = ['pyvista.typing.mypy_plugin']
 pretty = true
 show_error_context = true
 strict_equality = true
