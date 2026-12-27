@@ -75,6 +75,7 @@ if TYPE_CHECKING:
 
     from pyvista import DataSet
     from pyvista import DataSetAttributes
+    from pyvista import ExplicitStructuredGrid
     from pyvista import Grid
     from pyvista import ImageData
     from pyvista import MultiBlock
@@ -82,6 +83,7 @@ if TYPE_CHECKING:
     from pyvista import PointSet
     from pyvista import PolyData
     from pyvista import RectilinearGrid
+    from pyvista import StructuredGrid
     from pyvista import UnstructuredGrid
     from pyvista import pyvista_ndarray
     from pyvista.core._typing_core import RotationLike
@@ -5887,6 +5889,22 @@ class DataObjectFilters:
     def triangulate(self: MultiBlock[PointSet | None], *, inplace: bool = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # MultiBlock[PointSet], which raises
     def triangulate(self: MultiBlock[PointSet], *, inplace: bool = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
+    @overload  # MultiBlock[ImageData | None] in place, which raises
+    def triangulate(self: MultiBlock[ImageData | None], *, inplace: Literal[True], progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
+    @overload  # MultiBlock[ImageData] in place, which raises
+    def triangulate(self: MultiBlock[ImageData], *, inplace: Literal[True], progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
+    @overload  # MultiBlock[RectilinearGrid | None] in place, which raises
+    def triangulate(self: MultiBlock[RectilinearGrid | None], *, inplace: Literal[True], progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
+    @overload  # MultiBlock[RectilinearGrid] in place, which raises
+    def triangulate(self: MultiBlock[RectilinearGrid], *, inplace: Literal[True], progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
+    @overload  # MultiBlock[StructuredGrid | None] in place, which raises
+    def triangulate(self: MultiBlock[StructuredGrid | None], *, inplace: Literal[True], progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
+    @overload  # MultiBlock[StructuredGrid] in place, which raises
+    def triangulate(self: MultiBlock[StructuredGrid], *, inplace: Literal[True], progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
+    @overload  # MultiBlock[ExplicitStructuredGrid | None] in place, which raises
+    def triangulate(self: MultiBlock[ExplicitStructuredGrid | None], *, inplace: Literal[True], progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
+    @overload  # MultiBlock[ExplicitStructuredGrid] in place, which raises
+    def triangulate(self: MultiBlock[ExplicitStructuredGrid], *, inplace: Literal[True], progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # MultiBlock[PolyData | None]
     def triangulate(self: MultiBlock[PolyData | None], *, inplace: bool = ..., progress_bar: bool = ...) -> MultiBlock[PolyData | None]: ...  # type: ignore[misc]
     @overload  # MultiBlock[PolyData]
