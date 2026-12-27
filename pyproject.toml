@@ -126,7 +126,7 @@ test = [
   'tqdm<4.71.0',
   'trame-pyvista[jupyter]<0.4.0',
   'trimesh<5.3.0',
-  'type-assert==0.6.0',
+  'type-assert @ git+https://github.com/pyvista/type-assert@v0.7.0',
   'typing-extensions<4.17.0',
   { include-group = 'typing' },
 ]
@@ -192,7 +192,7 @@ docs-test = [
   'pytest-xdist<3.9.0',
   'refleak>=0.2.2,<0.3.0', # tests/conftest.py imports it for the leak check
   'trame-pyvista==0.3.7',
-  'type-assert==0.6.0', # registers the type_assert_cases option
+  'type-assert @ git+https://github.com/pyvista/type-assert@v0.7.0', # registers the type_assert_cases option
   { include-group = 'pinned' },
 ]
 
@@ -378,15 +378,15 @@ warn_unreachable = true
 warn_unused_configs = true
 warn_unused_ignores = true
 
+[tool.type-assert]
+checkers = ['mypy', 'ty']
+
 [tool.ty.environment]
 python-platform = 'linux'
 
 [tool.ty.rules]
 unused-ignore-comment = 'error'
 unused-type-ignore-comment = 'error'
-
-[tool.ty.src]
-include = ['pyvista']
 
 [tool.numpydoc_validation]
 checks = [

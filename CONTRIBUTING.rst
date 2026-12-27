@@ -1271,6 +1271,8 @@ a ``pre-commit`` hook and is configured in the ``[tool.ty]`` sections of
 
     pre-commit run ty --all-files
 
+This checks the ``pyvista`` package, the same as ``ty check pyvista``.
+
 Both checkers read the same ``# type: ignore`` comment, and every code in it
 names the checker it is for:
 
