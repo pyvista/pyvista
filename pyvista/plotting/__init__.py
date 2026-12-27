@@ -88,8 +88,6 @@ from .themes import _set_plot_theme_from_env as _set_plot_theme_from_env
 from .themes import load_theme as load_theme
 from .themes import set_plot_theme as set_plot_theme
 from .tools import FONTS as FONTS
-from .tools import check_math_text_support as check_math_text_support
-from .tools import check_matplotlib_vtk_compatibility as check_matplotlib_vtk_compatibility
 from .tools import create_axes_marker as create_axes_marker
 from .tools import create_axes_orientation_box as create_axes_orientation_box
 from .tools import normalize as normalize
@@ -101,40 +99,6 @@ from .utilities.sphinx_gallery import _get_sg_image_scraper as _get_sg_image_scr
 from .volume import Volume as Volume
 from .volume_property import VolumeProperty as VolumeProperty
 from .widgets import WidgetComponent as WidgetComponent
-
-
-class QtDeprecationError(Exception):  # numpydoc ignore=PR01
-    """Deprecation Error for features that moved to ``pyvistaqt``."""
-
-    message = """`{}` has moved to pyvistaqt.
-    You can install this from PyPI with: `pip install pyvistaqt`
-    Then import it via: `from pyvistaqt import {}`
-    `{}` is no longer accessible by `pyvista.{}`
-    See https://github.com/pyvista/pyvistaqt
-"""
-
-    def __init__(self, feature_name: str) -> None:
-        """Empty init."""
-        Exception.__init__(self, self.message.format(*[feature_name] * 4))
-
-
-class BackgroundPlotter:  # numpydoc ignore=PR01
-    """This class has been moved to pyvistaqt."""  # noqa: D404
-
-    def __init__(self, *args, **kwargs) -> None:  # noqa: ARG002
-        """Empty init."""
-        msg = 'BackgroundPlotter'
-        raise QtDeprecationError(msg)
-
-
-class QtInteractor:  # numpydoc ignore=PR01
-    """This class has been moved to pyvistaqt."""  # noqa: D404
-
-    def __init__(self, *args, **kwargs) -> None:  # noqa: ARG002
-        """Empty init."""
-        msg = 'QtInteractor'
-        raise QtDeprecationError(msg)
-
 
 global_theme: _GlobalTheme = _GlobalTheme()
 

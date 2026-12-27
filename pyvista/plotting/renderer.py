@@ -25,7 +25,6 @@ from pyvista import vtk_version_info
 from pyvista._warn_external import warn_external
 from pyvista.core._typing_core import BoundsTuple
 from pyvista.core._vtk_utilities import DisableVtkSnakeCase
-from pyvista.core.errors import PyVistaDeprecationWarning
 from pyvista.core.errors import VTKVersionError
 from pyvista.core.formatting_html import _copy_btn
 from pyvista.core.formatting_html import _load_css
@@ -33,7 +32,6 @@ from pyvista.core.formatting_html import _metadata_html
 from pyvista.core.utilities.helpers import wrap
 from pyvista.core.utilities.misc import _BoundsSizeMixin
 from pyvista.core.utilities.misc import _NoNewAttrMixin
-from pyvista.core.utilities.misc import assert_empty_kwargs
 from pyvista.core.utilities.misc import try_callback
 
 from .actor import Actor
@@ -2015,7 +2013,6 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
         padding: float = 0.0,
         use_3d_text: bool | None = None,
         render: bool = False,
-        **kwargs: str,
     ) -> CubeAxesActor:
         """Add bounds axes.
 
@@ -2168,9 +2165,6 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
             If the render window is being shown, trigger a render
             after showing bounds.
 
-        **kwargs : dict, optional
-            Deprecated keyword arguments.
-
         Returns
         -------
         pyvista.CubeAxesActor
@@ -2248,23 +2242,6 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
             fmt = self._theme.font.fmt
         if fmt is None:
             fmt = '%.1f' if vtk_less_than_96 else '{0:.1f}'  # fallback
-
-        if 'xlabel' in kwargs:  # pragma: no cover
-            xtitle = kwargs.pop('xlabel')
-            warn_external(
-                '`xlabel` is deprecated. Use `xtitle` instead.', PyVistaDeprecationWarning
-            )
-        if 'ylabel' in kwargs:  # pragma: no cover
-            ytitle = kwargs.pop('ylabel')
-            warn_external(
-                '`ylabel` is deprecated. Use `ytitle` instead.', PyVistaDeprecationWarning
-            )
-        if 'zlabel' in kwargs:  # pragma: no cover
-            ztitle = kwargs.pop('zlabel')
-            warn_external(
-                '`zlabel` is deprecated. Use `ztitle` instead.', PyVistaDeprecationWarning
-            )
-        assert_empty_kwargs(**kwargs)
 
         color = Color(color, default_color=self._theme.font.color)
 
