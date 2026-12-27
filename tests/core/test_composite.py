@@ -1817,9 +1817,9 @@ def test_generic_filter_inplace_not_updated():
     nested = pv.MultiBlock([pv.ImageData(dimensions=(2, 2, 2))])
     multi = pv.MultiBlock([pv.Sphere(), nested])
     match = (
-        "The filter 'update_then_copy' returned a new ImageData for the nested block at index "
-        "[1][0] with name 'Block-00' and type ImageData. With `inplace=True` the filter must "
-        'update the block and return it or `None`.'
+        "The filter 'update_then_copy' returned a new ImageData for\n"
+        "the nested block at index [1][0] with name 'Block-00' and type ImageData.\n"
+        'With `inplace=True` the filter must update the block and return it or `None`.'
     )
     with pytest.raises(TypeError, match=re.escape(match)):
         multi.generic_filter(update_then_copy, inplace=True)

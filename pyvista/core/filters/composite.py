@@ -254,9 +254,11 @@ class CompositeFilters(DataObjectFilters):
                 if isinstance(block_output, pv.DataObject) and block_output is not block:
                     func_name = getattr(function, '__name__', function)
                     msg = (
-                        f"The filter '{func_name}' returned a new {type(block_output).__name__} "
-                        f'for {describe_block(ids, name, block)}. With `inplace=True` the '
-                        f'filter must update the block and return it or `None`.'
+                        f"The filter '{func_name}' returned a new "
+                        f'{type(block_output).__name__} for\n'
+                        f'{describe_block(ids, name, block)}.\n'
+                        f'With `inplace=True` the filter must update the block and return it '
+                        f'or `None`.'
                     )
                     raise TypeError(msg)
             return self
