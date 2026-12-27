@@ -513,18 +513,24 @@ def read(
 
 
 def _needs_reader_object(
-    ext: str, *, progress_bar: bool, validate: bool | None, kwargs: dict[str, Any]
+    ext: str,
+    *,
+    progress_bar: bool,
+    validate: bool | None,
+    kwargs: dict[str, Any],
+    is_dir: bool = False,
 ) -> bool:
     """Return ``True`` when the caller asked for something a handler cannot serve.
 
     ``progress_bar`` and ``validate`` are reader-object features, and for a
     built-in extension ``kwargs`` name attributes of the built-in reader. An
     override of such an extension therefore steps aside rather than
-    reinterpreting any of the three.
+    reinterpreting any of the three. It also steps aside for a directory, which
+    the built-in reader accepts or rejects itself.
     """
     from pyvista.core.utilities.reader import _CLASS_READERS  # noqa: PLC0415
 
-    asked = progress_bar or validate is not None or bool(kwargs)
+    asked = is_dir or progress_bar or validate is not None or bool(kwargs)
     return asked and ext in _CLASS_READERS
 
 
@@ -603,7 +609,11 @@ def _read_dispatch(  # noqa: PLR0911
     # Check for registered custom extension readers
     ext_handler = _get_ext_handler(ext)
     if ext_handler is not None and not _needs_reader_object(
-        ext, progress_bar=progress_bar, validate=validate, kwargs=kwargs
+        ext,
+        progress_bar=progress_bar,
+        validate=validate,
+        kwargs=kwargs,
+        is_dir=filename.is_dir(),
     ):
         return ext_handler(str(filename), **kwargs)
 

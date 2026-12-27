@@ -104,6 +104,10 @@ def get_reader(filename: str | Path, force_ext: str | None = None) -> Any:
 
     .. include:: /api/readers/readers_table.rst
 
+    .. versionchanged:: 0.50
+        A directory that cannot be read raises :class:`IsADirectoryError` instead of
+        :class:`ValueError`.
+
     Parameters
     ----------
     filename : str, Path
@@ -167,8 +171,11 @@ def get_reader(filename: str | Path, force_ext: str | None = None) -> Any:
         if files and all(file.suffix == '.dcm' for file in files):
             return DICOMReader(filename)
 
-        msg = f'`pyvista.get_reader` does not support reading from directory:\n\t{filename}'
-        raise ValueError(msg)
+        msg = (
+            f"Reading from a directory is only supported for a directory of DICOM ('.dcm') "
+            f"files: '{filename}'."
+        )
+        raise IsADirectoryError(msg)
 
     from pyvista.core.utilities.reader_registry import _get_ext_handler  # noqa: PLC0415
     from pyvista.core.utilities.reader_registry import _missing_reader_message  # noqa: PLC0415

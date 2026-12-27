@@ -297,6 +297,31 @@ def test_read_kwargs_fall_back_to_the_builtin_reader(tmp_path):
     mock.assert_called_once_with(str(test_file.resolve()))
 
 
+def test_read_directory_falls_back_to_the_builtin_reader(tmp_path):
+    directory = (tmp_path / 'mesh.vtp').resolve()
+    directory.mkdir()
+    mock = MagicMock()
+    pv.register_reader('.vtp', mock, override=True)
+
+    match = re.escape(
+        f"`XMLPolyDataReader` does not support reading from a directory: '{directory}'."
+    )
+    with pytest.raises(IsADirectoryError, match=match):
+        pv.read(directory)
+    mock.assert_not_called()
+
+
+def test_read_directory_with_custom_extension(tmp_path):
+    directory = tmp_path / 'store.myformat'
+    directory.mkdir()
+    sphere = pv.Sphere()
+    mock = MagicMock(return_value=sphere)
+    pv.register_reader('.myformat', mock)
+
+    assert pv.read(directory) is sphere
+    mock.assert_called_once_with(str(directory.resolve()))
+
+
 def test_uri_kwargs_fall_back_to_the_builtin_reader(tmp_path):
     """The remote path gates the handler on kwargs exactly as the local one does."""
     vtp_file = tmp_path / 'mesh.vtp'
