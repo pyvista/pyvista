@@ -1263,6 +1263,24 @@ worker processes, as the ``tox`` environment does.
 
             make typecheck
 
+The code is also checked with `ty <https://docs.astral.sh/ty/>`_, which runs as
+a ``pre-commit`` hook and is configured in the ``[tool.ty]`` sections of
+``pyproject.toml``.
+
+.. code-block:: bash
+
+    pre-commit run ty --all-files
+
+Both checkers read the same ``# type: ignore`` comment, and every code in it
+names the checker it is for:
+
+.. code-block:: python
+
+    mesh.SetBlock(index, block)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+
+List only the checkers that report an error on the line. Each checker reports
+its own codes that are no longer needed.
+
 Typing Tests
 ^^^^^^^^^^^^
 Mypy only sees the annotations, so a hint can be wrong without Mypy noticing:

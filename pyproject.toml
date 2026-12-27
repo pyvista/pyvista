@@ -73,11 +73,12 @@ integration = []
 
 typing = [
   'meshio<5.4.0',
-  'mypy<2.6.0',
+  'mypy>=2.5.0,<2.6.0',
   'numpy>=2.0.0',
   'scipy-stubs<1.18.0',
   'sphinx<9.2.0',
   'trimesh<5.3.0',
+  'ty<1.6.0',
   'types-docutils<0.24.0',
   { include-group = 'pinned' },
 ]
@@ -376,6 +377,16 @@ warn_redundant_casts = true
 warn_unreachable = true
 warn_unused_configs = true
 warn_unused_ignores = true
+
+[tool.ty.environment]
+python-platform = 'linux'
+
+[tool.ty.rules]
+unused-ignore-comment = 'error'
+unused-type-ignore-comment = 'error'
+
+[tool.ty.src]
+include = ['pyvista']
 
 [tool.numpydoc_validation]
 checks = [
