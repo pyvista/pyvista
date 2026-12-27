@@ -35,7 +35,8 @@ def promote_type(*types: type[Any]) -> Callable[[_T], _T]:  # noqa: ARG001
         This decorator does nothing at runtime and merely passes the object through.
 
     .. deprecated:: 0.50.0
-        This decorator and the mypy plugin are deprecated.
+        This decorator and the mypy plugin are deprecated. PyVista is type-checker
+        agnostic and no longer requires mypy.
 
     Parameters
     ----------
@@ -55,7 +56,10 @@ def promote_type(*types: type[Any]) -> Callable[[_T], _T]:  # noqa: ARG001
     if _is_deprecation_due((0, 54)):  # pragma: no cover
         msg = 'Remove the `pyvista.typing.mypy_plugin` module.'
         raise RuntimeError(msg)
-    msg = '`promote_type` and the `pyvista.typing.mypy_plugin` mypy plugin are deprecated.'
+    msg = (
+        '`promote_type` and the `pyvista.typing.mypy_plugin` mypy plugin are deprecated. '
+        'PyVista is type-checker agnostic and no longer requires mypy.'
+    )
     warn_external(msg, PyVistaDeprecationWarning)
     return lambda obj: obj
 
