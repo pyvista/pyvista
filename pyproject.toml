@@ -362,11 +362,7 @@ max_vtksz_file_size = 5 # MB
 check_untyped_defs = true
 disallow_any_generics = true # ty: missing-type-argument
 disallow_subclassing_any = true
-enable_error_code = [
-  'ignore-without-code', # ty: blanket-ignore-comment
-  'redundant-expr', # ty: redundant-condition
-  'truthy-bool',
-]
+enable_error_code = ['ignore-without-code', 'redundant-expr', 'truthy-bool']
 extra_checks = true
 follow_untyped_imports = true
 ignore_missing_imports = true
@@ -386,7 +382,7 @@ warn_unused_ignores = true # ty: unused-ignore-comment, unused-type-ignore-comme
 python-platform = 'linux' # mypy: platform
 
 [tool.ty.rules]
-blanket-ignore-comment = 'error' # mypy: ignore-without-code
+blanket-ignore-comment = 'error'
 missing-type-argument = 'error' # mypy: disallow_any_generics
 unused-ignore-comment = 'error' # mypy: warn_unused_ignores
 unused-type-ignore-comment = 'error' # mypy: warn_unused_ignores
