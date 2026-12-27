@@ -1264,14 +1264,23 @@ worker processes, as the ``tox`` environment does.
             make typecheck
 
 The code is also checked with ``ty`` (see its `documentation
-<https://docs.astral.sh/ty/>`_), which runs as a ``pre-commit`` hook and is
-configured in the ``[tool.ty]`` sections of ``pyproject.toml``.
+<https://docs.astral.sh/ty/>`_), which is configured in the ``[tool.ty]``
+sections of ``pyproject.toml``. It checks the ``pyvista`` package, and runs in
+CI and as a ``pre-commit`` hook.
 
-.. code-block:: bash
+.. tab-set::
 
-    pre-commit run ty --all-files
+    .. tab-item:: tox
 
-This checks the ``pyvista`` package, the same as ``ty check pyvista``.
+        .. code-block:: bash
+
+            tox run -e ty
+
+    .. tab-item:: pre-commit
+
+        .. code-block:: bash
+
+            pre-commit run ty --all-files
 
 Both checkers read the same ``# type: ignore`` comment, and every code in it
 names the checker it is for:
