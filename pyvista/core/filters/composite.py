@@ -54,7 +54,10 @@ class CompositeFilters(DataObjectFilters):
         .. note::
 
             If an ``inplace`` keyword is used, this ``MultiBlock`` is modified
-            in-place along with all blocks.
+            in-place along with all blocks. Blocks are updated one at a time, so
+            if the filter raises for a block, the blocks before it are already
+            modified. A ``TypeError`` is raised if the filter returns a new
+            dataset for a block instead of updating it.
 
         .. note::
 
@@ -238,7 +241,15 @@ class CompositeFilters(DataObjectFilters):
             for ids, name, block in get_iterator(
                 self, skip_none_=skip_none, skip_empty_=skip_empty
             ):
-                apply_filter(function, ids, name, block)
+                block_output = apply_filter(function, ids, name, block)
+                if isinstance(block_output, pv.DataObject) and block_output is not block:
+                    func_name = getattr(function, '__name__', function)
+                    msg = (
+                        f"The filter '{func_name}' returned a new {type(block_output).__name__} "
+                        f"for the block with name '{name}' and type {type(block).__name__}, "
+                        f'and did not update it in-place.'
+                    )
+                    raise TypeError(msg)
             return self
 
         # Create a copy and replace all the blocks
