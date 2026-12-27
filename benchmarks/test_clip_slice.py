@@ -30,6 +30,26 @@ def test_clip_plane_crinkle(hex_grid, benchmark):
     assert benchmark(hex_grid.clip, 'x', crinkle=True).n_cells
 
 
+def test_clip_slab_image(image, benchmark):
+    """Clip an image by a slab."""
+    assert benchmark(image.clip_slab, 4, (1, 1, 0.3)).n_cells
+
+
+def test_clip_slab_unstructured(hex_grid, benchmark):
+    """Clip an unstructured grid of hexahedra by a slab."""
+    assert benchmark(hex_grid.clip_slab, 2, (1, 1, 0.3)).n_cells
+
+
+def test_clip_slab_invert(hex_grid, benchmark):
+    """Clip an unstructured grid by the outside of a slab."""
+    assert benchmark(hex_grid.clip_slab, 2, (1, 1, 0.3), invert=True).n_cells
+
+
+def test_clip_slab_crinkle(hex_grid, benchmark):
+    """Crinkle clip an unstructured grid by a slab."""
+    assert benchmark(hex_grid.clip_slab, 2, (1, 1, 0.3), crinkle=True).n_cells
+
+
 def test_clip_surface_image(image, benchmark):
     """Clip an image by a closed surface."""
     surface = pv.Sphere(radius=6, center=image.center)

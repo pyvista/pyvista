@@ -243,6 +243,12 @@ _CELL_TYPE_INFO = dict(
         The pixel is a primary two-dimensional cell defined by an ordered list of four
         points.
 
+        .. note::
+            A pixel is a :attr:`~pyvista.CellType.QUAD` that is aligned with the
+            coordinate axes. Use
+            :meth:`~pyvista.UnstructuredGridFilters.convert_axis_aligned_cells`
+            to convert pixels to the more general quadrilaterals.
+
         .. warning::
             This definition of a pixel differs from the conventional definition which
             describes a single constant-valued element in an image. The meaning of this
@@ -258,6 +264,13 @@ _CELL_TYPE_INFO = dict(
 
         The quadrilateral is a primary two-dimensional cell. It is defined by an ordered
         list of four points lying in a plane.
+
+        .. note::
+            A quadrilateral is the more general form of a
+            :attr:`~pyvista.CellType.PIXEL`, which must be aligned with the coordinate
+            axes. Use
+            :meth:`~pyvista.UnstructuredGridFilters.convert_axis_aligned_cells`
+            to convert pixels to quadrilaterals.
         """,
     ),
     TETRA=_CellTypeTuple(
@@ -279,6 +292,12 @@ _CELL_TYPE_INFO = dict(
         The voxel is a primary three-dimensional cell defined by an ordered list of
         eight points.
 
+        .. note::
+            A voxel is a :attr:`~pyvista.CellType.HEXAHEDRON` that is aligned with the
+            coordinate axes. Use
+            :meth:`~pyvista.UnstructuredGridFilters.convert_axis_aligned_cells`
+            to convert voxels to the more general hexahedra.
+
         .. warning::
             This definition of a voxel differs from the conventional definition which
             describes a single constant-valued volume element. The meaning of this
@@ -294,6 +313,13 @@ _CELL_TYPE_INFO = dict(
 
         The hexahedron is a primary three-dimensional cell consisting of six
         quadrilateral faces, twelve edges, and eight vertices.
+
+        .. note::
+            A hexahedron is the more general form of a
+            :attr:`~pyvista.CellType.VOXEL`, which must be aligned with the coordinate
+            axes. Use
+            :meth:`~pyvista.UnstructuredGridFilters.convert_axis_aligned_cells`
+            to convert voxels to hexahedra.
         """,
     ),
     WEDGE=_CellTypeTuple(

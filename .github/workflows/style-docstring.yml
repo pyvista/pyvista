@@ -64,8 +64,8 @@ jobs:
         with:
           key: ${{ needs.cache-pyvista-data.outputs.key }}
 
-      - name: Install tox-uv
-        run: pip install tox-uv
+      - name: Install tox
+        run: pip install --group tox
 
       - name: Test Package Docstrings
         run: tox run -e doctest-modules
@@ -94,8 +94,8 @@ jobs:
           packages: libgl1 libglx-mesa0
           version: 3.0
 
-      - name: Install tox-uv
-        run: pip install tox-uv
+      - name: Install tox
+        run: pip install --group tox
 
       - name: Check Docstring Example Names
         run: tox run -e doctest-names

@@ -206,8 +206,8 @@ jobs:
         with:
           python-version: 3.15
 
-      - name: Install tox-uv
-        run: pip install tox-uv
+      - name: Install tox
+        run: pip install --group tox
 
       - name: Download doc failed image artifacts
         continue-on-error: true
@@ -307,8 +307,8 @@ jobs:
         with:
           python-version: 3.15
 
-      - name: Install tox-uv
-        run: pip install tox-uv
+      - name: Install tox
+        run: pip install --group tox
 
       - name: Download all failed image artifacts
         continue-on-error: true

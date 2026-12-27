@@ -299,6 +299,8 @@ sphinx_examples_as_code_conf = {
     # Replace sphinx-gallery's own per-example download footer/note with
     # this extension's nicer, cross-reference-aware .py/.ipynb downloads.
     'gallery_downloads': True,
+    # Start each download with its dependencies and a uv command that runs it
+    'script_metadata': True,
 }
 # Copy each gallery download to gallery/<format>/examples/<section>/ for MyBinder
 sphinx_examples_as_code_conf['export_dir'] = '../_build/examples-as-code'
