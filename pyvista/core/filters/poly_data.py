@@ -14,7 +14,9 @@ import pyvista_validation as _validation
 
 import pyvista as pv
 from pyvista import _vtk
+from pyvista._version import _is_deprecation_due
 from pyvista._warn_external import warn_external
+from pyvista.core.errors import DeprecationError
 from pyvista.core.errors import MissingDataError
 from pyvista.core.errors import NotAllTrianglesError
 from pyvista.core.errors import PyVistaDeprecationWarning
@@ -1977,16 +1979,12 @@ class PolyDataFilters(DataSetFilters):
         volume_preservation : bool, default: False
             Decide whether to activate volume preservation which greatly
             reduces errors in triangle normal direction. If ``False``,
-            volume preservation is disabled and if ``attribute_error``
+            volume preservation is disabled and if ``enable_all_attribute_error``
             is active, these errors can be large.
 
-        attribute_error : bool, default: False
-            Decide whether to include data attributes in the error metric. If
-            ``False``, then only geometric error is used to control the
-            decimation. If ``True``, the following flags are used to specify
-            which attributes are to be included in the error calculation.
-
+        attribute_error : bool, optional
             .. deprecated:: 0.45.0
+               Use ``enable_all_attribute_error=True`` and ``normals=False`` instead.
 
         scalars : bool, default: False
             This flags control specifically if the **scalar** attributes
@@ -2090,18 +2088,18 @@ class PolyDataFilters(DataSetFilters):
         ... )
 
         """
-        _check_all_triangles(self, operation='decimation')
-
-        has_attribute_error = False if attribute_error is None else attribute_error
-        if has_attribute_error:  # pragma: no cover
-            warn_external(
-                'Since 0.45, use of `attribute_error=True` is deprecated.'
-                "Use 'enable_all_attribute_error' instead.",
-                PyVistaDeprecationWarning,
+        # Deprecated on v0.45.0, error on v0.50.0, remove on v0.51.0
+        if attribute_error:
+            if _is_deprecation_due((0, 51)):  # pragma: no cover
+                msg = 'Remove the `attribute_error` parameter.'
+                raise RuntimeError(msg)
+            msg = (
+                'Since 0.45, use of `attribute_error=True` is deprecated. '
+                "Use 'enable_all_attribute_error' instead."
             )
-            enable_all_attribute_error = True
-            if normals is None:
-                normals = False
+            raise DeprecationError(msg)
+
+        _check_all_triangles(self, operation='decimation')
 
         # Get each attributes if defined, otherwise fallback to the
         # enable_all_attribute_error value
