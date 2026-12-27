@@ -22,6 +22,7 @@ import numpy as np
 
 import pyvista as pv
 from pyvista import _vtk
+from pyvista._version import _is_deprecation_due
 from pyvista._warn_external import warn_external
 from pyvista.core.errors import DeprecationError
 from pyvista.core.utilities.misc import _NoNewAttrMixin
@@ -655,7 +656,7 @@ class PickingComponent(_NoNewAttrMixin):
                 'and read the dataset and point id from the picker passed to the callback.'
             )
             raise DeprecationError(msg)
-        if pv.version_info >= (0, 51):  # pragma: no cover
+        if _is_deprecation_due((0, 51)):  # pragma: no cover
             msg = 'Remove the `use_mesh` check.'
             raise RuntimeError(msg)
         self_ = weakref.ref(self)

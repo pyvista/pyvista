@@ -4889,7 +4889,7 @@ class DataObjectFilters:
                 'All points are always used.'
             )
             raise DeprecationError(msg)
-        if pv.version_info >= (0, 51):  # pragma: no cover
+        if _is_deprecation_due((0, 51)):  # pragma: no cover
             msg = 'Remove the `use_all_points` parameter.'
             raise RuntimeError(msg)
 

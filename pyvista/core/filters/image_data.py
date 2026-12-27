@@ -19,6 +19,7 @@ import pyvista_validation as _validation
 
 import pyvista as pv
 from pyvista import _vtk
+from pyvista._version import _is_deprecation_due
 from pyvista._warn_external import warn_external
 from pyvista.core.errors import AmbiguousDataError
 from pyvista.core.errors import DeprecationError
@@ -1183,7 +1184,7 @@ class ImageDataFilters(DataSetFilters):
 
         """
         # Deprecated on v0.47.0, error on v0.50.0, remove on v0.51.0
-        if pv.version_info >= (0, 51):  # pragma: no cover
+        if _is_deprecation_due((0, 51)):  # pragma: no cover
             msg = 'Remove this deprecated filter.'
             raise RuntimeError(msg)
         msg = 'image_dilate_erode is deprecated. Use dilate, erode, open, or close instead.'
