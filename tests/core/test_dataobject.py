@@ -936,3 +936,11 @@ def test_del_while_interpreter_is_finalizing(monkeypatch, sphere):
     monkeypatch.setattr(sys, 'is_finalizing', lambda: True)
 
     finalizer(sphere)
+
+
+@pytest.mark.parametrize(
+    ('klass', 'vtk_class'),
+    [(pv.DataObject, pv._vtk.vtkDataObject), (pv.DataSet, pv._vtk.vtkDataSet)],
+)
+def test_vtk_base_is_static_only(klass, vtk_class):
+    assert vtk_class not in klass.__mro__

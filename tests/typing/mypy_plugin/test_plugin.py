@@ -7,6 +7,8 @@ import sys
 
 import pytest
 
+from pyvista._version import _is_deprecation_due
+from pyvista.core.errors import PyVistaDeprecationWarning
 from pyvista.typing.mypy_plugin import promote_type
 from tests.conftest import PYVISTA_ROOT_DIR
 
@@ -18,7 +20,10 @@ MYPY_CONFIG_FILE_USE_PLUGIN = str(Path(TEST_DIR) / 'mypy_use_plugin.ini')
 
 @pytest.fixture
 def decorated_single():
-    @promote_type(float)
+    with pytest.warns(PyVistaDeprecationWarning, match='are deprecated'):
+        decorator = promote_type(float)
+
+    @decorator
     class Foo:
         pass
 
@@ -27,7 +32,10 @@ def decorated_single():
 
 @pytest.fixture
 def decorated_double():
-    @promote_type(float, str)
+    with pytest.warns(PyVistaDeprecationWarning, match='are deprecated'):
+        decorator = promote_type(float, str)
+
+    @decorator
     class Foo:
         pass
 
@@ -35,6 +43,10 @@ def decorated_double():
 
 
 def test_promote_type_runtime(decorated_single, decorated_double):
+    if _is_deprecation_due((0, 53)):  # pragma: no cover
+        msg = 'Convert this deprecation warning into an error.'
+        raise RuntimeError(msg)
+
     klass = decorated_single()
     assert isinstance(klass, decorated_single)
 
@@ -83,6 +95,8 @@ foo(y)
 """
     mypy_output = _run_mypy_code(code, use_plugin=use_plugin, tmp_path=tmp_path)
     stdout = str(mypy_output.stdout.decode('utf-8'))
+    stderr = str(mypy_output.stderr.decode('utf-8'))
+    assert ('PyVistaDeprecationWarning' in stderr) is use_plugin
     code = mypy_output.returncode
     if expected_output == '':
         assert code == 0, f'Mypy did not return success status:\n{stdout}'
