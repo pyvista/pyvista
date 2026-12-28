@@ -60,7 +60,18 @@ if TYPE_CHECKING:
 
 # Only the concrete subclasses inherit from VTK, so the VTK base is declared to type checkers only.
 if TYPE_CHECKING:
-    _VTKChartBase = _vtk.vtkChart
+
+    class _VTKChartBase(_vtk.vtkContextItem):
+        """VTK base shared by all charts, with the methods that ``ChartMPL`` does not have."""
+
+        GetSize: Any
+        SetSize: Any
+        GetTitle: Any
+        SetTitle: Any
+        GetLegend: Any
+        GetShowLegend: Any
+        SetShowLegend: Any
+
     _VTKPlotBase = _vtk.vtkPlot
 else:
     _VTKChartBase = _VTKPlotBase = object
@@ -1713,7 +1724,7 @@ class _Chart(DocSubs, _VTKChartBase):
 
     @property
     @doc_subs
-    def legend(self) -> _vtk.vtkChartLegend:  # type: ignore[ty:incompatible-property-override]  # numpydoc ignore=RT01
+    def legend(self) -> _vtk.vtkChartLegend:  # numpydoc ignore=RT01
         """Return the chart's legend.
 
         Examples
@@ -4386,7 +4397,7 @@ class BoxPlot(_NoNewAttrMixin, DisableVtkSnakeCase, _MultiCompPlot, _vtk.vtkPlot
         self._quartiles.Update()
 
 
-class ChartBox(_NoNewAttrMixin, DisableVtkSnakeCase, _Chart, _vtk.vtkChartBox):
+class ChartBox(_NoNewAttrMixin, DisableVtkSnakeCase, _Chart, _vtk.vtkChartBox):  # type: ignore[ty:incompatible-property-override]
     """Dedicated chart for drawing box plots.
 
     Parameters
@@ -4851,7 +4862,7 @@ class ChartPie(_NoNewAttrMixin, DisableVtkSnakeCase, _Chart, _vtk.vtkChartPie): 
         _Chart.loc.fset(self, val)  # type: ignore[attr-defined]
 
 
-class ChartMPL(_NoNewAttrMixin, DisableVtkSnakeCase, _Chart, _vtk.vtkImageItem):  # type: ignore[misc, ty:incompatible-method-override]
+class ChartMPL(_NoNewAttrMixin, DisableVtkSnakeCase, _Chart, _vtk.vtkImageItem):
     """Create new chart from an existing matplotlib figure.
 
     Parameters
