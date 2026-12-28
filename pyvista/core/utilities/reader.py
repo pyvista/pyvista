@@ -152,10 +152,10 @@ def get_reader(filename: str | Path, force_ext: str | None = None) -> Any:
 
     # Plugins first, so ``override=True`` wins here as it does in ``pv.read``.
     # Without it, registration refuses an extension already in _CLASS_READERS.
-    reader_class = _get_ext_reader_class(ext)
-    is_dir = Path(filename).is_dir()
+    by_name = force_ext is not None or not Path(filename).is_dir()
+    reader_class = _get_ext_reader_class(ext) if by_name or ext not in _CLASS_READERS else None
 
-    if reader_class is None and (force_ext is not None or not is_dir):
+    if reader_class is None and by_name:
         reader_class = _CLASS_READERS.get(ext) or next(
             (
                 candidate
@@ -172,7 +172,7 @@ def get_reader(filename: str | Path, force_ext: str | None = None) -> Any:
     from pyvista.core.utilities.reader_registry import _get_ext_handler  # noqa: PLC0415
     from pyvista.core.utilities.reader_registry import _is_plugin_ext  # noqa: PLC0415
 
-    if is_dir:
+    if not by_name:
         has_handler = _is_plugin_ext(ext) and _get_ext_handler(ext) is not None
         files = list(Path(filename).iterdir())
         if not has_handler and files and all(file.suffix == '.dcm' for file in files):

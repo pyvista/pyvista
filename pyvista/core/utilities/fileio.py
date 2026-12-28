@@ -455,8 +455,7 @@ def read(
         callable as ``handler(path, **kwargs)`` instead. ``progress_bar`` and
         ``validate`` are never forwarded, and a callable that overrides an
         extension PyVista already reads is bypassed entirely so that these
-        arguments keep naming attributes of the built-in reader. A directory
-        always goes to the callable.
+        arguments keep naming attributes of the built-in reader.
 
         .. versionadded:: 0.49
 
@@ -521,7 +520,7 @@ def _needs_reader_object(
     ``progress_bar`` and ``validate`` are reader-object features, and for a
     built-in extension ``kwargs`` name attributes of the built-in reader. An
     override of such an extension therefore steps aside rather than
-    reinterpreting any of the three. A directory is the caller's exception.
+    reinterpreting any of the three.
     """
     from pyvista.core.utilities.reader import _CLASS_READERS  # noqa: PLC0415
 
@@ -562,7 +561,6 @@ def _read_dispatch(  # noqa: PLR0911
         return multi
 
     # Circular import: reader_registry -> reader -> fileio
-    from pyvista.core.utilities.reader import _CLASS_READERS  # noqa: PLC0415
     from pyvista.core.utilities.reader_registry import LocalFileRequiredError  # noqa: PLC0415
     from pyvista.core.utilities.reader_registry import _download_uri  # noqa: PLC0415
     from pyvista.core.utilities.reader_registry import _get_ext_handler  # noqa: PLC0415
@@ -603,25 +601,15 @@ def _read_dispatch(  # noqa: PLR0911
     if ext in _PICKLE_FILE_EXT:
         _raise_pickle_removed()
 
-    # The extension in a directory's name only selects a plugin, which always receives it
-    is_dir = filename.is_dir()
-    by_name = not is_dir or force_ext is not None or _is_plugin_ext(ext)
+    # The extension in a directory's name only selects a plugin for an extension of its own
+    by_name = not filename.is_dir() or force_ext is not None or _is_plugin_ext(ext)
 
     # Check for registered custom extension readers
     ext_handler = _get_ext_handler(ext) if by_name else None
-    if ext_handler is not None and (
-        is_dir
-        or not _needs_reader_object(
-            ext, progress_bar=progress_bar, validate=validate, kwargs=kwargs
-        )
+    if ext_handler is not None and not _needs_reader_object(
+        ext, progress_bar=progress_bar, validate=validate, kwargs=kwargs
     ):
-        if not (is_dir and ext in _CLASS_READERS):
-            return ext_handler(str(filename), **kwargs)
-        try:
-            return ext_handler(str(filename), **kwargs)
-        except Exception as err:
-            msg = f"Unable to read directory: '{filename}'. Provide a file path instead."
-            raise IsADirectoryError(msg) from err
+        return ext_handler(str(filename), **kwargs)
 
     if by_name and (missing := _missing_reader_message(ext, str(filename))) is not None:
         raise ImportError(missing)

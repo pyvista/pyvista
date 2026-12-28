@@ -324,8 +324,8 @@ def register_reader(
       already reads route to the built-in reader instead.
 
     Either kind also receives a directory whose name ends with the
-    extension, so a format stored as a directory can be registered. A
-    directory goes to a callable even when reader arguments are passed.
+    extension, so a format stored as a directory can be registered. An
+    override of an extension PyVista already reads does not receive directories.
 
     .. versionadded:: 0.48.0
 
@@ -488,7 +488,9 @@ def _get_ext_reader_class(ext: str) -> type[BaseReader[Any]] | None:
 
 
 def _is_plugin_ext(ext: str) -> bool:
-    """Return ``True`` when a registered plugin, not a companion package, reads ``ext``."""
+    """Return ``True`` when a plugin reads ``ext`` and no built-in or companion reader does."""
+    if ext in _CLASS_READERS:
+        return False
     _resolve_ext(ext)
     source = _custom_ext_reader_sources.get(ext)
     if source is None:

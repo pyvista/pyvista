@@ -298,7 +298,7 @@ def test_read_kwargs_fall_back_to_the_builtin_reader(tmp_path):
 
 
 @pytest.mark.parametrize(
-    ('ext', 'override'), [('.myformat', False), ('.vtp', True), ('.pv', False)]
+    ('ext', 'override'), [('.myformat', False), ('.pv', False), ('.pv', True)]
 )
 def test_read_directory_with_registered_handler(tmp_path, ext, override):
     """A handler receives a directory named with its extension, with any reader arguments."""
@@ -312,15 +312,19 @@ def test_read_directory_with_registered_handler(tmp_path, ext, override):
     mock.assert_called_once_with(str(directory.resolve()), level=2)
 
 
-def test_read_directory_override_error_becomes_is_a_directory_error(tmp_path):
+@pytest.mark.parametrize('func', [pv.get_reader, pv.read])
+@pytest.mark.parametrize('as_class', [True, False])
+def test_directory_is_not_passed_to_an_override(tmp_path, func, as_class):
     directory = (tmp_path / 'mesh.vtp').resolve()
     directory.mkdir()
-    pv.register_reader('.vtp', MagicMock(side_effect=RuntimeError('boom')), override=True)
+    handler = _MockReader if as_class else MagicMock()
+    pv.register_reader('.vtp', handler, override=True)
 
     match = re.escape(f"Unable to read directory: '{directory}'. Provide a file path instead.")
-    with pytest.raises(IsADirectoryError, match=match) as excinfo:
-        pv.read(directory)
-    assert isinstance(excinfo.value.__cause__, RuntimeError)
+    with pytest.raises(IsADirectoryError, match=match):
+        func(directory)
+    if not as_class:
+        handler.assert_not_called()
 
 
 def test_read_directory_custom_handler_error_propagates(tmp_path):
