@@ -667,6 +667,14 @@ def _set_reader_attributes(reader: BaseReader[Any], **kwargs) -> None:
         setattr(reader, name, value)
 
 
+def _texture_directory_message(filename: str | Path) -> str:
+    """Return the error message for a directory that cannot be read as a texture."""
+    return (
+        f"Unable to read a texture from directory: '{filename}'. Use `pyvista.cubemap` to read "
+        f'a cubemap from a directory of images.'
+    )
+
+
 def read_texture(filename: str | Path, *, progress_bar: bool = False) -> Texture:
     """Load a texture from an image file.
 
@@ -675,7 +683,7 @@ def read_texture(filename: str | Path, *, progress_bar: bool = False) -> Texture
 
     Parameters
     ----------
-    filename : str
+    filename : str | Path
         The path of the texture file to read.
 
     progress_bar : bool, default: False
@@ -709,6 +717,8 @@ def read_texture(filename: str | Path, *, progress_bar: bool = False) -> Texture
             msg = 'Problem reading the image with VTK.'
             raise ValueError(msg)
         return pv.Texture(image)
+    except IsADirectoryError as err:
+        raise IsADirectoryError(_texture_directory_message(filename)) from err
     except (KeyError, ValueError):
         # Otherwise, use the imageio reader
         pass

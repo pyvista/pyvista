@@ -18,6 +18,7 @@ from pyvista.core.dataobject import DataObject
 from pyvista.core.errors import VTKVersionError
 from pyvista.core.formatting_html import _key_value_section
 from pyvista.core.formatting_html import build_repr_html
+from pyvista.core.utilities.fileio import _texture_directory_message
 from pyvista.core.utilities.fileio import _try_imageio_imread
 from pyvista.core.utilities.misc import AnnotatedIntEnum
 
@@ -201,13 +202,9 @@ class Texture(DataObject, _vtk.vtkTexture):  # type: ignore[misc, ty:incompatibl
                 msg = 'Problem reading the image with VTK.'
                 raise RuntimeError(msg)
             self._from_image_data(image)
-        except (KeyError, ValueError, OSError) as err:
-            if Path(filename).expanduser().is_dir():
-                msg = (
-                    f"Unable to read a texture from directory: '{filename}'. Use "
-                    f'`pyvista.cubemap` to read a cubemap from a directory of images.'
-                )
-                raise IsADirectoryError(msg) from err
+        except IsADirectoryError as err:
+            raise IsADirectoryError(_texture_directory_message(filename)) from err
+        except (KeyError, ValueError, OSError):
             self._from_array(_try_imageio_imread(filename))  # pragma: no cover
 
     def _from_texture(self, texture: _vtk.vtkTexture) -> None:

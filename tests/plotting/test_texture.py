@@ -343,17 +343,20 @@ def test_texture_from_path():
     assert np.array_equal(texture.to_array(), pv.Texture(examples.mapfile).to_array())
 
 
+@pytest.mark.parametrize('func', [pv.Texture, pv.read_texture])
 @pytest.mark.parametrize('path_type', [str, Path])
-def test_texture_from_directory_raises(tmp_path, path_type):
+def test_texture_from_directory_raises(tmp_path, func, path_type):
+    tmp_path = tmp_path.resolve()
     match = re.escape(
         f"Unable to read a texture from directory: '{tmp_path}'. Use `pyvista.cubemap` to read "
         f'a cubemap from a directory of images.'
     )
     with pytest.raises(IsADirectoryError, match=match):
-        pv.Texture(path_type(tmp_path))
+        func(path_type(tmp_path))
 
 
 @pytest.mark.needs_download
-def test_texture_from_dicom_directory():
+@pytest.mark.parametrize('func', [pv.Texture, pv.read_texture])
+def test_texture_from_dicom_directory(func):
     directory = examples.download_dicom_stack(load=False)
-    assert pv.Texture(directory).dimensions == (512, 512)
+    assert func(directory).dimensions == (512, 512)
