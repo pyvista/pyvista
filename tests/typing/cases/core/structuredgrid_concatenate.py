@@ -10,7 +10,7 @@ from tests.typing.meshes import structured
 
 def shifted() -> pv.StructuredGrid:
     """Return a structured grid placed beside the shared one."""
-    return structured().translate((3.0, 0.0, 0.0))
+    return structured().translate((3.0, 0.0, 0.0))  # type: ignore[ty:invalid-explicit-return]
 
 
 # Two structured grids join into one

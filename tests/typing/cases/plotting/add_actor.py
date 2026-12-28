@@ -55,6 +55,6 @@ assert_types(APlotter().add_actor(pv.Volume()), tuple[pv.Volume, _vtk.vtkVolumeP
 # Never called; an ignore is reported as unused if its call ever type checks
 def invalid_calls() -> None:  # pragma: no cover
     """Call the plotter with arguments that ``Renderer.add_actor`` rejects."""
-    a_plotter().add_actor(an_actor(), bogus=1)  # type: ignore[call-overload]
-    a_plotter().add_actor(an_actor(), name=1)  # type: ignore[call-overload]
-    a_plotter().add_actor('actor')  # type: ignore[call-overload]
+    a_plotter().add_actor(an_actor(), bogus=1)  # type: ignore[call-overload, ty:no-matching-overload]
+    a_plotter().add_actor(an_actor(), name=1)  # type: ignore[call-overload, ty:no-matching-overload]
+    a_plotter().add_actor('actor')  # type: ignore[call-overload, ty:no-matching-overload]

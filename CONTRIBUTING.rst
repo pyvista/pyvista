@@ -1370,6 +1370,7 @@ claim it makes rather than after where it sits in the file:
 
     tests/typing/cases/core/wrap.py::pv.wrap(pv.PolyData()) -> pv.PolyData [runtime]
     tests/typing/cases/core/wrap.py::pv.wrap(pv.PolyData()) -> pv.PolyData [static: mypy]
+    tests/typing/cases/core/wrap.py::pv.wrap(pv.PolyData()) -> pv.PolyData [static: ty]
 
 The runtime half compiles the file's setup, runs it in a namespace of its own
 and then executes that one case against it, so a case cannot reach another
@@ -1377,9 +1378,9 @@ case's state and reordering a file changes nothing. It walks containers
 exhaustively, so it catches a ``None`` at any position in a ``list[DataSet]``,
 not only the first element.
 
-The static half reads a single Mypy run, made once per session in a separate
-process, and reports the diagnostics landing on that case's lines. Mypy failing
-to run fails only these tests. Lines that are not cases are covered by a
+The static half reads a single run of each checker, made once per session in a
+separate process, and reports the diagnostics landing on that case's lines. A
+checker failing to run fails only its own tests. Lines that are not cases are covered by a
 ``setup`` test, one per file, so a broken import reads as a broken import.
 
 Skipping a Case
@@ -1394,7 +1395,7 @@ in its own file:
         'pv.wrap(_vtk.vtkExplicitStructuredGrid())': 'VTK segfaults on an empty grid',
     }
 
-Only the runtime half is skipped; Mypy still checks the case. The mapping is
+Only the runtime half is skipped; the checkers still check the case. The mapping is
 read after the file's setup has run, so making an entry conditional is ordinary
 Python. An entry naming an expression that no case makes fails the ``setup``
 test, so a skip cannot quietly outlive the case it was written for.
@@ -1414,9 +1415,16 @@ options are errors, so the package belongs in every dependency group whose
 environment runs pytest against this configuration, not only the ones that run
 the typing tests.
 
-The checkers it drives are selectable with ``type_assert_checkers``, which
-defaults to Mypy and accepts more than one. Report anything wrong with the
-framework itself against that repository rather than this one.
+The checkers it drives are listed in the ``[tool.type-assert]`` table, and a
+case has to hold under each of them:
+
+.. code-block:: toml
+
+    [tool.type-assert]
+    checkers = ['mypy', 'ty']
+
+Report anything wrong with the framework itself against that repository rather
+than this one.
 
 Documenting Type Aliases
 ^^^^^^^^^^^^^^^^^^^^^^^^
