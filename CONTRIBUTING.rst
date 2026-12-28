@@ -1269,8 +1269,10 @@ sections of ``pyproject.toml``. It checks the ``pyvista`` package, and runs in
 CI and as a ``pre-commit`` hook.
 
 .. tab-set::
+    :sync-group: category
 
     .. tab-item:: tox
+        :sync: tox
 
         .. code-block:: bash
 
