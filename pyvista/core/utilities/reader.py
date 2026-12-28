@@ -106,8 +106,7 @@ def get_reader(filename: str | Path, force_ext: str | None = None) -> Any:
 
     .. versionchanged:: 0.50
         A directory that cannot be read raises :class:`IsADirectoryError` instead of
-        :class:`ValueError`, and the extension in a directory's name no longer selects
-        a built-in reader that only reads files.
+        :class:`ValueError`.
 
     Parameters
     ----------
