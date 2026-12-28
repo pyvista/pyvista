@@ -657,13 +657,12 @@ def test_save(extension, binary, tmpdir, hexbeam):
 
 
 def test_ensight_save_uppercase_extension(tmp_path, hexbeam):
-    """EnSight always names its main file ``<name>.0.case``, and it reads back."""
-    writer = pv.EnSightWriter(tmp_path / 'tmp.CASE', hexbeam)
-    writer.write()
+    """The main file keeps an uppercase extension after the process number."""
+    hexbeam.save(tmp_path / 'tmp.CASE')
 
-    assert writer.written_path.name == 'tmp.0.case'
-    assert writer.written_path.name in {path.name for path in tmp_path.iterdir()}
-    assert pv.read(writer.written_path)[0].n_cells == hexbeam.n_cells
+    cases = [path for path in tmp_path.iterdir() if path.suffix.lower() == '.case']
+    assert [path.name for path in cases] == ['tmp.0.CASE']
+    assert pv.read(cases[0])[0].n_cells == hexbeam.n_cells
 
 
 @pytest.mark.parametrize('binary', [True, False])
