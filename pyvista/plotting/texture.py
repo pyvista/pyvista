@@ -18,7 +18,7 @@ from pyvista.core.dataobject import DataObject
 from pyvista.core.errors import VTKVersionError
 from pyvista.core.formatting_html import _key_value_section
 from pyvista.core.formatting_html import build_repr_html
-from pyvista.core.utilities.fileio import _texture_directory_message
+from pyvista.core.utilities.fileio import _raise_if_texture_directory
 from pyvista.core.utilities.fileio import _try_imageio_imread
 from pyvista.core.utilities.misc import AnnotatedIntEnum
 
@@ -54,8 +54,8 @@ class Texture(DataObject, _vtk.vtkTexture):  # type: ignore[misc, ty:incompatibl
 
     .. versionchanged:: 0.50
 
-        A :class:`~pathlib.Path` is accepted as a filename, and a directory that cannot
-        be read raises :class:`IsADirectoryError`.
+        A :class:`~pathlib.Path` is accepted as a filename, and a directory raises
+        :class:`IsADirectoryError` instead of :class:`ValueError`.
 
     Parameters
     ----------
@@ -196,14 +196,13 @@ class Texture(DataObject, _vtk.vtkTexture):  # type: ignore[misc, ty:incompatibl
 
     def _from_file(self, filename: str | Path, **kwargs: Any) -> None:
         """Read the texture from an image file."""
+        _raise_if_texture_directory(filename)
         try:
             image = pv.read(filename, cls=pv.ImageData, **kwargs)
             if image.n_points < 2:  # pragma: no cover
                 msg = 'Problem reading the image with VTK.'
                 raise RuntimeError(msg)
             self._from_image_data(image)
-        except IsADirectoryError as err:
-            raise IsADirectoryError(_texture_directory_message(filename)) from err
         except (KeyError, ValueError, OSError):
             self._from_array(_try_imageio_imread(filename))  # pragma: no cover
 

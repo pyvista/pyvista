@@ -343,20 +343,23 @@ def test_texture_from_path():
     assert np.array_equal(texture.to_array(), pv.Texture(examples.mapfile).to_array())
 
 
+def test_brush_texture_from_path():
+    brush = pv.charts.Brush(texture=Path(examples.mapfile))
+    assert np.array_equal(brush.texture.to_array(), pv.Texture(examples.mapfile).to_array())
+
+
 @pytest.mark.parametrize('func', [pv.Texture, pv.read_texture])
 @pytest.mark.parametrize('path_type', [str, Path])
-def test_texture_from_directory_raises(tmp_path, func, path_type):
+def test_texture_from_directory_raises(tmp_path, monkeypatch, func, path_type):
     tmp_path = tmp_path.resolve()
+    (tmp_path / 'slice.dcm').touch()  # DICOM directories are read as volumes
     match = re.escape(
-        f"Unable to read a texture from directory: '{tmp_path}'. Use `pyvista.cubemap` to read "
-        f'a cubemap from a directory of images.'
+        f"Unable to read a texture from directory: '{tmp_path}'. Provide a file path instead, "
+        f'or use `pyvista.cubemap` to read a cubemap from a directory of six images.'
     )
     with pytest.raises(IsADirectoryError, match=match):
         func(path_type(tmp_path))
 
-
-@pytest.mark.needs_download
-@pytest.mark.parametrize('func', [pv.Texture, pv.read_texture])
-def test_texture_from_dicom_directory(func):
-    directory = examples.download_dicom_stack(load=False)
-    assert func(directory).dimensions == (512, 512)
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(IsADirectoryError, match=match):
+        func(path_type(''))

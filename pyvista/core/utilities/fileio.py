@@ -667,12 +667,15 @@ def _set_reader_attributes(reader: BaseReader[Any], **kwargs) -> None:
         setattr(reader, name, value)
 
 
-def _texture_directory_message(filename: str | Path) -> str:
-    """Return the error message for a directory that cannot be read as a texture."""
-    return (
-        f"Unable to read a texture from directory: '{filename}'. Use `pyvista.cubemap` to read "
-        f'a cubemap from a directory of images.'
-    )
+def _raise_if_texture_directory(filename: str | Path) -> None:
+    """Raise ``IsADirectoryError`` when a texture is read from a directory."""
+    path = Path(filename).expanduser().resolve()
+    if path.is_dir():
+        msg = (
+            f"Unable to read a texture from directory: '{path}'. Provide a file path instead, "
+            f'or use `pyvista.cubemap` to read a cubemap from a directory of six images.'
+        )
+        raise IsADirectoryError(msg)
 
 
 def read_texture(filename: str | Path, *, progress_bar: bool = False) -> Texture:
@@ -708,6 +711,7 @@ def read_texture(filename: str | Path, *, progress_bar: bool = False) -> Texture
     <class 'pyvista.plotting.texture.Texture'>
 
     """
+    _raise_if_texture_directory(filename)
     filename = Path(filename).expanduser().resolve()
     try:
         # initialize the reader using the extension to find it
@@ -717,8 +721,6 @@ def read_texture(filename: str | Path, *, progress_bar: bool = False) -> Texture
             msg = 'Problem reading the image with VTK.'
             raise ValueError(msg)
         return pv.Texture(image)
-    except IsADirectoryError as err:
-        raise IsADirectoryError(_texture_directory_message(filename)) from err
     except (KeyError, ValueError):
         # Otherwise, use the imageio reader
         pass
