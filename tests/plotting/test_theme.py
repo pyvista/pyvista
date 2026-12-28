@@ -21,7 +21,10 @@ import pyvista.plotting
 from pyvista.plotting._typing import ThemeOptions
 from pyvista.plotting.themes import DarkTheme
 from pyvista.plotting.themes import Theme
+from pyvista.plotting.themes import _ColorbarConfig
 from pyvista.plotting.themes import _set_plot_theme_from_env
+from pyvista.plotting.themes import _SliderStyleConfig
+from pyvista.plotting.themes import _VerticalColorbarConfig
 
 # Theme attributes which supply the default of a Property attribute.
 THEME_PROPERTY_DEFAULTS = {
@@ -667,6 +670,26 @@ def test_load_theme_skips_jupyter_extension_available(tmp_path, default_theme):
 
     loaded_theme = pv.load_theme(filename)
     assert loaded_theme == pv.plotting.themes.DarkTheme()
+
+
+@pytest.mark.parametrize(
+    ('config', 'optional'),
+    [
+        (_ColorbarConfig, {'stacking_gap'}),
+        (_VerticalColorbarConfig, {'stacking_gap'}),
+        (_SliderStyleConfig, set()),
+    ],
+)
+def test_config_defaults_are_set(config, optional):
+    unset = {key for key, value in config().to_dict().items() if value is None}
+    assert unset == optional
+
+
+@pytest.mark.parametrize('name', ['colorbar_horizontal', 'colorbar_vertical'])
+def test_load_theme_partial_colorbar(default_theme, name):
+    loaded_theme = Theme.from_dict({name: {'width': 0.3}})
+    getattr(default_theme, name).width = 0.3
+    assert getattr(loaded_theme, name) == getattr(default_theme, name)
 
 
 def test_load_theme_unknown_key(default_theme):
