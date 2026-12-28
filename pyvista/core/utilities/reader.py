@@ -4830,13 +4830,7 @@ def __getattr__(name: str) -> Any:
 
 
 def _extract_base_reader_generic_arg(cls: type[BaseReader[Any]]) -> str | None:
-    """Return the forward-reference name from a ``BaseReader[X]`` base.
-
-    Walks ``cls.__orig_bases__`` looking for a ``BaseReader[X]`` base and
-    returns ``X`` as a string (the forward-reference text, or a real
-    class's ``__name__``). Returns ``None`` when the class is not a
-    parameterized :class:`BaseReader` subclass.
-    """
+    """Return the name of ``X`` from a ``BaseReader[X]`` base, if it has one."""
     return _extract_generic_arg(cls, BaseReader)
 
 

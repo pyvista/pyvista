@@ -16,6 +16,7 @@ import pyvista_validation as _validation
 from typing_extensions import TypeVar
 
 import pyvista as pv
+from pyvista import _vtk
 from pyvista.core._vtk_utilities import vtk_version_info
 from pyvista.core.filters.composite import _format_nested_index
 from pyvista.core.utilities import _file_formats as _formats
@@ -32,7 +33,6 @@ if TYPE_CHECKING:
     from typing_extensions import TypeIs
 
     from pyvista import DataObject
-    from pyvista import _vtk
 
     # Writers with ``Get/SetFileType``
     _FileTypeWriter: TypeAlias = _vtk.vtkDataWriter | _vtk.vtkPLYWriter | _vtk.vtkSTLWriter
@@ -141,12 +141,17 @@ class BaseWriter(_FileIOBase, Generic[_T_Writer_co]):
     """
 
     def __init_subclass__(cls, **kwargs) -> None:
-        """Set the VTK class name from a ``BaseWriter[X]`` base unless the class declares one."""
+        """Set the VTK class name from a ``BaseWriter[X]`` base unless it has one."""
         super().__init_subclass__(**kwargs)
-        if '_vtk_class_name' in cls.__dict__ or '__orig_bases__' not in cls.__dict__:
-            return
-        if name := _extract_generic_arg(cls, BaseWriter):
-            cls._vtk_class_name = name.rpartition('.')[2]
+        if not cls._vtk_class_name and (arg := _extract_generic_arg(cls, BaseWriter)):
+            name = arg.rpartition('.')[2]
+            if name not in _vtk._VTK_CLASS_TO_MODULE:
+                msg = (
+                    f'{cls.__name__} must parameterize BaseWriter with a VTK class '
+                    f'available in pyvista._vtk, got {arg!r}.'
+                )
+                raise TypeError(msg)
+            cls._vtk_class_name = name
 
     def __init__(self, path: str | Path, data_object: DataObject) -> None:
         """Initialize writer."""

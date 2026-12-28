@@ -88,11 +88,11 @@ def _extract_generic_arg(cls: type, generic: type) -> str | None:
         origin = get_origin(base)
         if not (isinstance(origin, type) and issubclass(origin, generic)):
             continue
-        for arg in get_args(base):
-            if isinstance(arg, ForwardRef):
-                return arg.__forward_arg__
-            if isinstance(arg, type):
-                return arg.__name__
+        arg = get_args(base)[0]
+        if isinstance(arg, ForwardRef):
+            return arg.__forward_arg__
+        if isinstance(arg, type):
+            return arg.__name__
     return None
 
 

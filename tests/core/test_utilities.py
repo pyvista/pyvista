@@ -3861,8 +3861,15 @@ def _writer_params():
 READER_CLASSES = get_concrete_classes(pv.core.utilities.reader, pv.BaseReader)
 
 
-class _UnrelatedGeneric(Generic[TypeVar('T')]):
+_T = TypeVar('_T')
+
+
+class _UnrelatedGeneric(Generic[_T]):
     """Generic base which is not a writer."""
+
+
+class _GenericSTLWriter(pv.STLWriter, Generic[_T]):
+    """Writer with a type parameter which is not its VTK class."""
 
 
 @pytest.mark.parametrize(
@@ -3878,6 +3885,7 @@ class _UnrelatedGeneric(Generic[TypeVar('T')]):
         ),
         ((pv.STLWriter,), {}, 'vtkSTLWriter'),
         ((pv.STLWriter, _UnrelatedGeneric['PolyData']), {}, 'vtkSTLWriter'),
+        ((_GenericSTLWriter[int],), {}, 'vtkSTLWriter'),
     ],
 )
 def test_writer_subclass_vtk_class(bases, namespace, expected):
@@ -3886,6 +3894,15 @@ def test_writer_subclass_vtk_class(bases, namespace, expected):
     child = type('Child', (cls,), {})
     assert cls._vtk_class is getattr(_vtk, expected)
     assert child._vtk_class is getattr(_vtk, expected)
+
+
+@pytest.mark.parametrize('arg', ['PolyData', '_vtk.vtkPLYWritr', pv.PolyData])
+def test_writer_subclass_invalid_vtk_class(arg):
+    """Test that a writer must be parameterized with a known VTK class."""
+    name = arg if isinstance(arg, str) else arg.__name__
+    match = re.escape(f'VTK class available in pyvista._vtk, got {name!r}.')
+    with pytest.raises(TypeError, match=match):
+        new_class('Custom', (pv.BaseWriter[arg],))
 
 
 @pytest.mark.parametrize('writer_cls', _writer_params())
