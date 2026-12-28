@@ -30,7 +30,7 @@ from .opts import PickerType
 
 if TYPE_CHECKING:
     from collections.abc import Callable
-    from collections.abc import Iterator
+    from collections.abc import Generator
 
     from numpy.typing import NDArray
 
@@ -1498,8 +1498,8 @@ class RenderWindowInteractor(_NoNewAttrMixin):
         msg = 'Poked renderer not found in Plotter.'
         raise RuntimeError(msg)
 
-    @contextlib.contextmanager  # type: ignore[ty:deprecated]
-    def poked_subplot(self) -> Iterator[None]:
+    @contextlib.contextmanager
+    def poked_subplot(self) -> Generator[None]:
         """Activate the subplot that was last interacted."""
         plotter = self._get_plotter_not_none()
         active_renderer_index = plotter.renderers._active_index
