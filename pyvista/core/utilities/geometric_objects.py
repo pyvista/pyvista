@@ -1642,7 +1642,7 @@ def Box(
     )
     if not quads:
         mesh = mesh.triangulate()
-    return mesh  # type: ignore[ty:invalid-explicit-return]
+    return mesh
 
 
 def Cone(

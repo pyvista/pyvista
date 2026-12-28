@@ -1321,7 +1321,7 @@ class MultiBlock(  # type: ignore[ty:incompatible-property-override]
     @center.setter
     def center(self, center: VectorLikeFloat) -> None:
         valid_center = _validation.validate_array3(center, name='center')
-        self.translate(valid_center - self.center, inplace=True)  # type: ignore[ty:invalid-argument-type]
+        self.translate(valid_center - self.center, inplace=True)
 
     @property
     def length(self) -> float:

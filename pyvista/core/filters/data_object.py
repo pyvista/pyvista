@@ -100,7 +100,6 @@ if TYPE_CHECKING:
     from pyvista.core.utilities.arrays import PointLiteral
     from pyvista.core.utilities.cell_quality import _CellQualityLiteral
 
-    _MeshType_co = TypeVar('_MeshType_co', DataSet, MultiBlock, covariant=True)
     _T = TypeVar('_T')
     _RectilinearComponents = tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.intp]]
 
@@ -2108,13 +2107,13 @@ class DataObjectFilters:
         return cast('_DataSetOrMultiBlockType', output)  # type: ignore[ty:redundant-cast]
 
     def transform(  # type: ignore[misc]
-        self: _MeshType_co,
+        self: _DataSetOrMultiBlockType,
         trans: TransformLike,
         *,
         transform_all_input_vectors: bool = False,
         inplace: bool | None = None,
         progress_bar: bool = False,
-    ) -> _MeshType_co:
+    ) -> _DataSetOrMultiBlockType:
         """Transform this mesh with a 4x4 transform.
 
         .. warning::
@@ -2268,7 +2267,7 @@ class DataObjectFilters:
             raise DeprecationError(msg)
 
         if isinstance(self, pv.MultiBlock):
-            return self.generic_filter(  # type: ignore[ty:invalid-explicit-return]
+            return self.generic_filter(  # type: ignore[return-value, ty:invalid-explicit-return]
                 'transform',
                 trans=trans,
                 transform_all_input_vectors=transform_all_input_vectors,
@@ -2392,17 +2391,17 @@ class DataObjectFilters:
             point_data.active_scalars_name = active_point_scalars_name
             cell_data.active_scalars_name = active_cell_scalars_name
 
-        return output  # type: ignore[ty:invalid-explicit-return]
+        return output
 
     def reflect(  # type: ignore[misc]
-        self: _MeshType_co,
+        self: _DataSetOrMultiBlockType,
         normal: VectorLikeFloat,
         *,
         point: VectorLikeFloat | None = None,
         inplace: bool = False,
         transform_all_input_vectors: bool = False,
         progress_bar: bool = False,
-    ) -> _MeshType_co:
+    ) -> _DataSetOrMultiBlockType:
         """Reflect a dataset across a plane.
 
         .. warning::
@@ -2453,7 +2452,7 @@ class DataObjectFilters:
 
         """
         t = Transform().reflect(normal, point=point)
-        return self.transform(
+        return self.transform(  # type: ignore[return-value]
             t,
             transform_all_input_vectors=transform_all_input_vectors,
             inplace=inplace,
@@ -2461,13 +2460,13 @@ class DataObjectFilters:
         )
 
     def rotate_x(  # type: ignore[misc]
-        self: _MeshType_co,
+        self: _DataSetOrMultiBlockType,
         angle: float,
         *,
         point: VectorLikeFloat | None = None,
         transform_all_input_vectors: bool = False,
         inplace: bool = False,
-    ) -> _MeshType_co:
+    ) -> _DataSetOrMultiBlockType:
         """Rotate mesh about the x-axis.
 
         .. note::
@@ -2518,20 +2517,20 @@ class DataObjectFilters:
 
         """
         t = Transform().rotate_x(angle, point=point)
-        return self.transform(
+        return self.transform(  # type: ignore[return-value]
             t,
             transform_all_input_vectors=transform_all_input_vectors,
             inplace=inplace,
         )
 
     def rotate_y(  # type: ignore[misc]
-        self: _MeshType_co,
+        self: _DataSetOrMultiBlockType,
         angle: float,
         *,
         point: VectorLikeFloat | None = None,
         transform_all_input_vectors: bool = False,
         inplace: bool = False,
-    ) -> _MeshType_co:
+    ) -> _DataSetOrMultiBlockType:
         """Rotate mesh about the y-axis.
 
         .. note::
@@ -2581,20 +2580,20 @@ class DataObjectFilters:
 
         """
         t = Transform().rotate_y(angle, point=point)
-        return self.transform(
+        return self.transform(  # type: ignore[return-value]
             t,
             transform_all_input_vectors=transform_all_input_vectors,
             inplace=inplace,
         )
 
     def rotate_z(  # type: ignore[misc]
-        self: _MeshType_co,
+        self: _DataSetOrMultiBlockType,
         angle: float,
         *,
         point: VectorLikeFloat | None = None,
         transform_all_input_vectors: bool = False,
         inplace: bool = False,
-    ) -> _MeshType_co:
+    ) -> _DataSetOrMultiBlockType:
         """Rotate mesh about the z-axis.
 
         .. note::
@@ -2645,21 +2644,21 @@ class DataObjectFilters:
 
         """
         t = Transform().rotate_z(angle, point=point)
-        return self.transform(
+        return self.transform(  # type: ignore[return-value]
             t,
             transform_all_input_vectors=transform_all_input_vectors,
             inplace=inplace,
         )
 
     def rotate_vector(  # type: ignore[misc]
-        self: _MeshType_co,
+        self: _DataSetOrMultiBlockType,
         vector: VectorLikeFloat,
         angle: float,
         *,
         point: VectorLikeFloat | None = None,
         transform_all_input_vectors: bool = False,
         inplace: bool = False,
-    ) -> _MeshType_co:
+    ) -> _DataSetOrMultiBlockType:
         """Rotate mesh about a vector.
 
         .. note::
@@ -2713,20 +2712,20 @@ class DataObjectFilters:
 
         """
         t = Transform().rotate_vector(vector, angle, point=point)
-        return self.transform(
+        return self.transform(  # type: ignore[return-value]
             t,
             transform_all_input_vectors=transform_all_input_vectors,
             inplace=inplace,
         )
 
     def rotate(  # type: ignore[misc]
-        self: _MeshType_co,
+        self: _DataSetOrMultiBlockType,
         rotation: RotationLike,
         *,
         point: VectorLikeFloat | None = None,
         transform_all_input_vectors: bool = False,
         inplace: bool = False,
-    ) -> _MeshType_co:
+    ) -> _DataSetOrMultiBlockType:
         """Rotate mesh about a point with a rotation matrix or ``Rotation`` object.
 
         .. note::
@@ -2787,18 +2786,18 @@ class DataObjectFilters:
 
         """
         t = Transform().rotate(rotation, point=point)
-        return self.transform(
+        return self.transform(  # type: ignore[return-value]
             t,
             transform_all_input_vectors=transform_all_input_vectors,
             inplace=inplace,
         )
 
     def translate(  # type: ignore[misc]
-        self: _MeshType_co,
+        self: _DataSetOrMultiBlockType,
         xyz: VectorLikeFloat,
         transform_all_input_vectors: bool = False,  # noqa: FBT001, FBT002
         inplace: bool = False,  # noqa: FBT001, FBT002
-    ) -> _MeshType_co:
+    ) -> _DataSetOrMultiBlockType:
         """Translate the mesh.
 
         .. note::
@@ -2842,20 +2841,20 @@ class DataObjectFilters:
 
         """
         transform = Transform().translate(xyz)
-        return self.transform(
+        return self.transform(  # type: ignore[return-value]
             transform,
             transform_all_input_vectors=transform_all_input_vectors,
             inplace=inplace,
         )
 
     def scale(  # type: ignore[misc]
-        self: _MeshType_co,
+        self: _DataSetOrMultiBlockType,
         xyz: float | VectorLikeFloat,
         *,
         transform_all_input_vectors: bool = False,
         inplace: bool = False,
         point: VectorLikeFloat | None = None,
-    ) -> _MeshType_co:
+    ) -> _DataSetOrMultiBlockType:
         """Scale the mesh.
 
         .. note::
@@ -2915,14 +2914,14 @@ class DataObjectFilters:
 
         """
         transform = Transform().scale(xyz, point=point)
-        return self.transform(
+        return self.transform(  # type: ignore[return-value]
             transform,
             transform_all_input_vectors=transform_all_input_vectors,
             inplace=inplace,
         )
 
     def resize(  # type: ignore[misc]
-        self: _MeshType_co,
+        self: _DataSetOrMultiBlockType,
         *,
         bounds: VectorLikeFloat | None = None,
         bounds_size: float | VectorLikeFloat | None = None,
@@ -2931,7 +2930,7 @@ class DataObjectFilters:
         preserve_aspect_ratio: bool | None = None,
         transform_all_input_vectors: bool = False,
         inplace: bool = False,
-    ) -> _MeshType_co:
+    ) -> _DataSetOrMultiBlockType:
         """Resize the dataset's bounds.
 
         This filter rescales and translates the mesh to fit specified bounds. This is useful for
@@ -3091,7 +3090,7 @@ class DataObjectFilters:
 
         """
         if self.is_empty:
-            return self if inplace else self.copy()
+            return self if inplace else self.copy()  # type: ignore[return-value]
         bounds_set = bounds is not None
         length_set = length is not None
         bounds_size_set = bounds_size is not None
@@ -3163,17 +3162,17 @@ class DataObjectFilters:
         transform.translate(-current_center)
         transform.scale(scale_factors)
         transform.translate(target_center)
-        return self.transform(
+        return self.transform(  # type: ignore[return-value]
             transform, transform_all_input_vectors=transform_all_input_vectors, inplace=inplace
         )
 
     def flip_x(  # type: ignore[misc]
-        self: _MeshType_co,
+        self: _DataSetOrMultiBlockType,
         *,
         point: VectorLikeFloat | None = None,
         transform_all_input_vectors: bool = False,
         inplace: bool = False,
-    ) -> _MeshType_co:
+    ) -> _DataSetOrMultiBlockType:
         """Flip mesh about the x-axis.
 
         .. note::
@@ -3223,19 +3222,19 @@ class DataObjectFilters:
         if point is None:
             point = self.center
         t = Transform().reflect((1, 0, 0), point=point)
-        return self.transform(
+        return self.transform(  # type: ignore[return-value]
             t,
             transform_all_input_vectors=transform_all_input_vectors,
             inplace=inplace,
         )
 
     def flip_y(  # type: ignore[misc]
-        self: _MeshType_co,
+        self: _DataSetOrMultiBlockType,
         *,
         point: VectorLikeFloat | None = None,
         transform_all_input_vectors: bool = False,
         inplace: bool = False,
-    ) -> _MeshType_co:
+    ) -> _DataSetOrMultiBlockType:
         """Flip mesh about the y-axis.
 
         .. note::
@@ -3285,19 +3284,19 @@ class DataObjectFilters:
         if point is None:
             point = self.center
         t = Transform().reflect((0, 1, 0), point=point)
-        return self.transform(
+        return self.transform(  # type: ignore[return-value]
             t,
             transform_all_input_vectors=transform_all_input_vectors,
             inplace=inplace,
         )
 
     def flip_z(  # type: ignore[misc]
-        self: _MeshType_co,
+        self: _DataSetOrMultiBlockType,
         *,
         point: VectorLikeFloat | None = None,
         transform_all_input_vectors: bool = False,
         inplace: bool = False,
-    ) -> _MeshType_co:
+    ) -> _DataSetOrMultiBlockType:
         """Flip mesh about the z-axis.
 
         .. note::
@@ -3347,20 +3346,20 @@ class DataObjectFilters:
         if point is None:
             point = self.center
         t = Transform().reflect((0, 0, 1), point=point)
-        return self.transform(
+        return self.transform(  # type: ignore[return-value]
             t,
             transform_all_input_vectors=transform_all_input_vectors,
             inplace=inplace,
         )
 
     def flip_normal(  # type: ignore[misc]
-        self: _MeshType_co,
+        self: _DataSetOrMultiBlockType,
         normal: VectorLikeFloat,
         *,
         point: VectorLikeFloat | None = None,
         transform_all_input_vectors: bool = False,
         inplace: bool = False,
-    ) -> _MeshType_co:
+    ) -> _DataSetOrMultiBlockType:
         """Flip mesh about the normal.
 
         .. note::
@@ -3413,7 +3412,7 @@ class DataObjectFilters:
         if point is None:
             point = self.center
         t = Transform().reflect(normal, point=point)
-        return self.transform(
+        return self.transform(  # type: ignore[return-value]
             t,
             transform_all_input_vectors=transform_all_input_vectors,
             inplace=inplace,
