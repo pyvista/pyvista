@@ -1287,10 +1287,11 @@ checker reports its own codes that are no longer needed.
 
 Typing Tests
 ^^^^^^^^^^^^
-Mypy only sees the annotations, so a hint can be wrong without Mypy noticing:
-the annotated type and the type a function actually returns may disagree, and
-complex ``@overload`` definitions may not resolve to the overload they were
-meant to. The typing tests pin both halves, so a mismatch between them fails.
+A type checker only sees the annotations, so a hint can be wrong without it
+noticing: the annotated type and the type a function actually returns may
+disagree, and complex ``@overload`` definitions may not resolve to the overload
+they were meant to. The typing tests pin both halves, so a mismatch between
+them fails.
 
 Install the regular test requirements with:
 
@@ -1337,7 +1338,7 @@ the type it should have.
     assert_types(list(multi().recursive_iterator('names')), list[str])
 
 ``assert_types`` comes from `type-assert <https://github.com/pyvista/type-assert>`_
-and is two things at once. To Mypy it is
+and is two things at once. To a type checker it is
 `typing_extensions.assert_type <https://typing-extensions.readthedocs.io/en/latest/#typing_extensions.assert_type>`_,
 which requires the expression's inferred type to match the second argument
 *exactly*: a supertype is a failure, not a pass. At runtime it is a checker
@@ -1380,8 +1381,9 @@ not only the first element.
 
 The static half reads a single run of each checker, made once per session in a
 separate process, and reports the diagnostics landing on that case's lines. A
-checker failing to run fails only its own tests. Lines that are not cases are covered by a
-``setup`` test, one per file, so a broken import reads as a broken import.
+checker failing to run fails only its own tests. Lines that are not cases are
+covered by a ``setup`` test, one per file, so a broken import reads as a broken
+import.
 
 Skipping a Case
 """""""""""""""
@@ -1395,26 +1397,20 @@ in its own file:
         'pv.wrap(_vtk.vtkExplicitStructuredGrid())': 'VTK segfaults on an empty grid',
     }
 
-Only the runtime half is skipped; the checkers still check the case. The mapping is
-read after the file's setup has run, so making an entry conditional is ordinary
-Python. An entry naming an expression that no case makes fails the ``setup``
-test, so a skip cannot quietly outlive the case it was written for.
+Only the runtime half is skipped; the checkers still check the case. The
+mapping is read after the file's setup has run, so making an entry conditional
+is ordinary Python. An entry naming an expression that no case makes fails the
+``setup`` test, so a skip cannot quietly outlive the case it was written for.
 
 The Framework
 """""""""""""
 The machinery lives in `type-assert <https://github.com/pyvista/type-assert>`_,
 a standalone package that knows nothing about PyVista. It registers itself as a
 pytest plugin and is configured in the ``[tool.type-assert]`` table of
-``pyproject.toml``:
-
-.. code-block:: toml
-
-    [tool.type-assert]
-    cases = 'tests/typing/cases'
-    checkers = ['mypy', 'ty']
-
-``cases`` is the directory of case files. ``checkers`` lists the checkers it
-drives, and a case has to hold under each of them.
+``pyproject.toml``: ``cases`` is the directory of case files, and ``checkers``
+lists the checkers it drives. A case has to hold under each of them. Where one
+checker infers a different type, the case carries that checker's ignore code,
+which is reported as unused once the checker agrees.
 
 Report anything wrong with the framework itself against that repository rather
 than this one.
