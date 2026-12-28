@@ -1237,9 +1237,10 @@ Type Checking
 PyVista uses `mypy <https://mypy.readthedocs.io/>`_ and
 `ty <https://docs.astral.sh/ty/>`_ for static type checking. Configuration lives
 in the ``[tool.mypy]`` and ``[tool.ty]`` sections of ``pyproject.toml``. Both
-check the ``pyvista`` package and run in CI, and ``ty`` also runs as a
-``pre-commit`` hook. ``-n 2`` checks with two worker processes, as the ``tox``
-environment does.
+check the ``pyvista`` package and run in CI. ``ty`` is much faster than ``mypy``,
+so it also runs as a ``pre-commit`` hook. ``mypy`` does not run in
+``pre-commit``. ``-n 2`` makes ``mypy`` check with two worker processes, as the
+``tox`` environment does.
 
 .. tab-set::
     :sync-group: category
@@ -1274,8 +1275,8 @@ environment does.
 
             pre-commit run ty --all-files
 
-Both checkers read the same ``# type: ignore`` comment. A mypy code is written
-as is, and a ``ty`` code takes the ``ty:`` prefix:
+Both checkers read the same ``# type: ignore`` comment. A ``mypy`` code is
+written as is, and a ``ty`` code takes the ``ty:`` prefix:
 
 .. code-block:: python
 
