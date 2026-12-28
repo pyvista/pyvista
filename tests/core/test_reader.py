@@ -443,7 +443,6 @@ def test_empty_directory_raises(tmp_path, func):
         func(tmp_path)
 
 
-@pytest.mark.skip_vtk_output_check(reason='the slice is an empty file')
 @pytest.mark.parametrize(
     ('name', 'slice_name'), [('scan.vtp', 'slice.dcm'), ('scan.dcm', 'IM0000')]
 )
@@ -451,7 +450,9 @@ def test_get_reader_dicom_directory_named_with_file_extension(tmp_path, name, sl
     directory = tmp_path / name
     directory.mkdir()
     (directory / slice_name).touch()
-    assert isinstance(pv.get_reader(directory), pv.DICOMReader)
+    with pv.VtkErrorCatcher():  # the slice is an empty file
+        reader = pv.get_reader(directory)
+    assert isinstance(reader, pv.DICOMReader)
 
 
 def test_get_reader_directory_with_file_extension_raises(tmp_path: Path):
