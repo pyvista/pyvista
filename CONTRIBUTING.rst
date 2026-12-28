@@ -1404,24 +1404,17 @@ The Framework
 """""""""""""
 The machinery lives in `type-assert <https://github.com/pyvista/type-assert>`_,
 a standalone package that knows nothing about PyVista. It registers itself as a
-pytest plugin and takes one setting in ``pyproject.toml``:
-
-.. code-block:: toml
-
-    type_assert_cases = 'tests/typing/cases'
-
-That setting sits in the shared ``[tool.pytest.ini_options]``, and unknown
-options are errors, so the package belongs in every dependency group whose
-environment runs pytest against this configuration, not only the ones that run
-the typing tests.
-
-The checkers it drives are listed in the ``[tool.type-assert]`` table, and a
-case has to hold under each of them:
+pytest plugin and is configured in the ``[tool.type-assert]`` table of
+``pyproject.toml``:
 
 .. code-block:: toml
 
     [tool.type-assert]
+    cases = 'tests/typing/cases'
     checkers = ['mypy', 'ty']
+
+``cases`` is the directory of case files. ``checkers`` lists the checkers it
+drives, and a case has to hold under each of them.
 
 Report anything wrong with the framework itself against that repository rather
 than this one.
