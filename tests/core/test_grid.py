@@ -1299,7 +1299,7 @@ def test_cast_keeps_offset(cast):
         (slice(-2, None, 2), slice(None), 0),
     ],
 )
-def test_slice_structured_with_step_matches_image_data(offset, key):
+def test_slice_structured_with_step(offset, key):
     image = pv.ImageData(dimensions=(9, 7, 5), offset=offset)
     grid = image.cast_to_structured_grid()
     sliced = grid[key]

@@ -4471,11 +4471,25 @@ def test_extract_subset_rate_voi_not_multiple_raises(voi, rate):
         f'sampling rate {rate} when `rebase_coordinates` is False.'
     )
     with pytest.raises(ValueError, match=re.escape(match)):
-        image.extract_subset(voi, rate=rate, rebase_coordinates=False)
+        image.extract_subset(voi, rate=np.array(rate), rebase_coordinates=False)
 
     image['id'] = np.arange(image.n_points)
     subset = image.extract_subset(voi, rate=rate)
     assert np.allclose(subset.points, image.points[subset['id']])
+
+
+@pytest.mark.parametrize(
+    ('rate', 'match'),
+    [
+        ((2, 1), 'rate has shape (2,) which is not allowed.'),
+        (2, 'rate has shape () which is not allowed.'),
+        ((2.5, 1, 1), 'rate must have integer-like values.'),
+    ],
+)
+@pytest.mark.parametrize('rebase_coordinates', [True, False])
+def test_extract_subset_rate_invalid_raises(uniform, rate, match, rebase_coordinates):
+    with pytest.raises(ValueError, match=re.escape(match)):
+        uniform.extract_subset(uniform.extent, rate=rate, rebase_coordinates=rebase_coordinates)
 
 
 @pytest.mark.parametrize(

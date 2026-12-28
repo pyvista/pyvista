@@ -34,8 +34,7 @@ class StructuredGridFilters(DataSetFilters):
         indices that specify a rectangular region in the data. They are in
         the same index space as the extent, so they include the offset. You
         can also specify a sampling rate to subsample the data, which divides
-        the extent of each sampled axis by its rate, as for
-        :meth:`pyvista.ImageDataFilters.extract_subset`.
+        the extent of each sampled axis by its rate, rounding down.
 
         Typical applications of this filter are to extract a slice
         from a volume for image processing, subsampling large volumes
@@ -92,8 +91,7 @@ class StructuredGridFilters(DataSetFilters):
         output = _get_output(alg, output_type=pv.StructuredGrid)
         rates = [int(r) for r in rate]
         if any(r != 1 for r in rates):
-            # VTK rebases a sampled axis to 0. Divide its extent by the rate instead, as for
-            # ImageData, rounding down.
+            # VTK rebases a sampled axis to 0. Divide its extent by the rate, rounding down.
             extent = self.extent  # type: ignore[attr-defined, ty:missing-attribute]
             output.offset = [
                 offset if r == 1 else max(int(voi[2 * i]), extent[2 * i]) // r
