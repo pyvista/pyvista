@@ -455,6 +455,17 @@ def test_get_reader_dicom_directory_named_with_file_extension(tmp_path, name, sl
     assert isinstance(reader, pv.DICOMReader)
 
 
+@pytest.mark.parametrize('force_ext', ['', '.no_data'])
+@pytest.mark.parametrize('func', [pv.get_reader, pv.read])
+def test_directory_with_unknown_force_ext(tmp_path, func, force_ext):
+    with pytest.raises(IsADirectoryError, match='Unable to read directory'):
+        func(tmp_path, force_ext=force_ext)
+
+    (tmp_path / 'slice.dcm').touch()
+    with pv.VtkErrorCatcher():  # the slice is an empty file
+        assert isinstance(pv.get_reader(tmp_path, force_ext=force_ext), pv.DICOMReader)
+
+
 def test_get_reader_directory_with_file_extension_raises(tmp_path: Path):
     foam_dir = tmp_path / 'case.foam'
     foam_dir.mkdir()

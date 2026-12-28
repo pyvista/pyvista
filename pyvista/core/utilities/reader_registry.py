@@ -323,9 +323,9 @@ def register_reader(
       is the exception: reader arguments for an extension PyVista
       already reads route to the built-in reader instead.
 
-    Either kind also receives a directory whose name ends with the
-    extension, so a format stored as a directory can be registered. An
-    override of an extension PyVista already reads does not receive directories.
+    A directory whose name ends with the extension is passed to the reader
+    too, unless the reader overrides a built-in reader that only reads files.
+    A reader class must wrap a reader that defines ``SetDirectoryName``.
 
     .. versionadded:: 0.48.0
 
@@ -487,10 +487,12 @@ def _get_ext_reader_class(ext: str) -> type[BaseReader[Any]] | None:
     return _custom_class_readers.get(ext)
 
 
-def _is_plugin_ext(ext: str) -> bool:
-    """Return ``True`` when a plugin reads ``ext`` and no built-in or companion reader does."""
-    if ext in _CLASS_READERS:
-        return False
+def _ext_selects_reader(filename: str | Path, ext: str, force_ext: str | None) -> bool:
+    """Return ``False`` for a directory only named like a format that is read from files."""
+    if force_ext or not Path(filename).is_dir():
+        return True
+    if (builtin := _CLASS_READERS.get(ext)) is not None:
+        return hasattr(builtin._vtk_class, 'SetDirectoryName')
     _resolve_ext(ext)
     source = _custom_ext_reader_sources.get(ext)
     if source is None:

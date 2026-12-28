@@ -563,8 +563,8 @@ def _read_dispatch(  # noqa: PLR0911
     # Circular import: reader_registry -> reader -> fileio
     from pyvista.core.utilities.reader_registry import LocalFileRequiredError  # noqa: PLC0415
     from pyvista.core.utilities.reader_registry import _download_uri  # noqa: PLC0415
+    from pyvista.core.utilities.reader_registry import _ext_selects_reader  # noqa: PLC0415
     from pyvista.core.utilities.reader_registry import _get_ext_handler  # noqa: PLC0415
-    from pyvista.core.utilities.reader_registry import _is_plugin_ext  # noqa: PLC0415
     from pyvista.core.utilities.reader_registry import _missing_reader_message  # noqa: PLC0415
     from pyvista.core.utilities.reader_registry import has_scheme  # noqa: PLC0415
 
@@ -601,17 +601,15 @@ def _read_dispatch(  # noqa: PLR0911
     if ext in _PICKLE_FILE_EXT:
         _raise_pickle_removed()
 
-    # The extension in a directory's name only selects a plugin for an extension of its own
-    by_name = not filename.is_dir() or force_ext is not None or _is_plugin_ext(ext)
-
     # Check for registered custom extension readers
-    ext_handler = _get_ext_handler(ext) if by_name else None
+    use_ext = _ext_selects_reader(filename, ext, force_ext)
+    ext_handler = _get_ext_handler(ext) if use_ext else None
     if ext_handler is not None and not _needs_reader_object(
         ext, progress_bar=progress_bar, validate=validate, kwargs=kwargs
     ):
         return ext_handler(str(filename), **kwargs)
 
-    if by_name and (missing := _missing_reader_message(ext, str(filename))) is not None:
+    if use_ext and (missing := _missing_reader_message(ext, str(filename))) is not None:
         raise ImportError(missing)
 
     try:

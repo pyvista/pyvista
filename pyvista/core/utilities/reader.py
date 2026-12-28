@@ -145,21 +145,22 @@ def get_reader(filename: str | Path, force_ext: str | None = None) -> Any:
 
     """
     # Circular import: reader_registry -> reader
+    from pyvista.core.utilities.reader_registry import _ext_selects_reader  # noqa: PLC0415
     from pyvista.core.utilities.reader_registry import _get_ext_handler  # noqa: PLC0415
     from pyvista.core.utilities.reader_registry import _get_ext_reader_class  # noqa: PLC0415
-    from pyvista.core.utilities.reader_registry import _is_plugin_ext  # noqa: PLC0415
     from pyvista.core.utilities.reader_registry import _missing_reader_message  # noqa: PLC0415
     from pyvista.core.utilities.reader_registry import _optional_reader_class_name  # noqa: PLC0415
 
     ext = _get_ext_force(filename, force_ext)
 
+    use_ext = _ext_selects_reader(filename, ext, force_ext)
+
     # Plugins first, so ``override=True`` wins here as it does in ``pv.read``.
     # Without it, registration refuses an extension already in _CLASS_READERS.
-    by_name = force_ext is not None or not Path(filename).is_dir()
-    reader_class = _get_ext_reader_class(ext) if by_name or ext not in _CLASS_READERS else None
+    reader_class = (_get_ext_reader_class(ext) or _CLASS_READERS.get(ext)) if use_ext else None
 
-    if reader_class is None:
-        builtin = _CLASS_READERS.get(ext) or next(
+    if reader_class is None and use_ext:
+        reader_class = next(
             (
                 candidate
                 for _, pattern, candidate in _CLASS_READER_PATTERNS
@@ -167,15 +168,12 @@ def get_reader(filename: str | Path, force_ext: str | None = None) -> Any:
             ),
             None,
         )
-        # A directory's name only selects a built-in reader that reads directories
-        if by_name or hasattr(getattr(builtin, '_vtk_class', None), 'SetDirectoryName'):
-            reader_class = builtin
 
     if reader_class is not None:
         return reader_class(filename)
 
-    if not by_name:
-        has_handler = _is_plugin_ext(ext)
+    if Path(filename).is_dir():
+        has_handler = use_ext and _get_ext_handler(ext) is not None
         files = list(Path(filename).iterdir())
         if not has_handler and files and all(file.suffix == '.dcm' for file in files):
             return DICOMReader(filename)

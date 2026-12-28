@@ -327,6 +327,27 @@ def test_directory_is_not_passed_to_an_override(tmp_path, func, as_class):
         handler.assert_not_called()
 
 
+def test_directory_is_passed_to_an_override_of_a_directory_reader(tmp_path):
+    directory = tmp_path / 'scan.dcm'
+    directory.mkdir()
+    sphere = pv.Sphere()
+    pv.register_reader('.dcm', MagicMock(return_value=sphere), override=True)
+    assert pv.read(directory) is sphere
+
+    pv.register_reader('.dcm', _MockDirectoryReader, override=True)
+    assert isinstance(pv.get_reader(directory), _MockDirectoryReader)
+    assert pv.read(directory).n_points
+
+
+def test_read_directory_with_force_ext_uses_the_handler(tmp_path):
+    sphere = pv.Sphere()
+    mock = MagicMock(return_value=sphere)
+    pv.register_reader('.vtp', mock, override=True)
+
+    assert pv.read(tmp_path, force_ext='.vtp') is sphere
+    mock.assert_called_once_with(str(tmp_path.resolve()))
+
+
 def test_read_directory_custom_handler_error_propagates(tmp_path):
     directory = tmp_path / 'store.myformat'
     directory.mkdir()
@@ -355,8 +376,12 @@ def test_get_reader_directory_with_registered_handler(tmp_path):
 
 @pytest.mark.parametrize('func', [pv.get_reader, pv.read])
 def test_directory_with_registered_class(tmp_path, func):
-    """A registered reader class is selected by the extension in a directory's name."""
+    """A registered class receives the directory, and raises unless it reads directories."""
     directory = (tmp_path / 'store.myclassfmt').resolve()
+    directory.mkdir()
+    pv.register_reader('.mydirfmt', _MockDirectoryReader)
+    assert func(directory.rename(tmp_path / 'store.mydirfmt')) is not None
+
     directory.mkdir()
     pv.register_reader('.myclassfmt', _MockReader)
 
@@ -772,6 +797,19 @@ class _MockReader(pv.BaseReader['PolyData']):
     @theta_resolution.setter
     def theta_resolution(self, value):
         self.reader.theta_resolution = value
+
+
+class _MockVTKDirectoryReader(_MockVTKReader):
+    """Pure-Python stand-in for a VTK reader that reads directories."""
+
+    def SetDirectoryName(self, directory):  # noqa: N802
+        self.directory = directory
+
+
+class _MockDirectoryReader(pv.BaseReader['PolyData']):
+    """Reader class a plugin would register for a format stored as a directory."""
+
+    _class_reader = _MockVTKDirectoryReader
 
 
 class _MockTimeReader(pv.BaseReader['PolyData'], pv.TimeReader):
