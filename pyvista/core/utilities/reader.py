@@ -48,6 +48,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
     from collections.abc import Sequence
     import re
+    from typing import TypeAlias
 
     # These are referenced as string forward references in ``BaseReader``
     # generic parameterization on subclasses (e.g. ``BaseReader['PolyData']``)
@@ -68,7 +69,7 @@ if TYPE_CHECKING:
     from pyvista import UnstructuredGrid  # noqa: F401
 
     # Readers with every method ``PointCellDataSelection`` calls
-    _ArraySelectionReader = (
+    _ArraySelectionReader: TypeAlias = (
         _vtk.vtkCGNSReader
         | _vtk.vtkGenericEnSightReader
         | _vtk.vtkOpenFOAMReader

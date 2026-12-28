@@ -26,6 +26,8 @@ from pyvista.core.utilities.fileio import _warn_multiblock_nested_field_data
 from pyvista.core.utilities.misc import abstract_class
 
 if TYPE_CHECKING:
+    from typing import TypeAlias
+
     from numpy.typing import NDArray
     from typing_extensions import TypeIs
 
@@ -33,13 +35,13 @@ if TYPE_CHECKING:
     from pyvista import _vtk
 
     # Writers with ``Get/SetFileType``
-    _FileTypeWriter = _vtk.vtkDataWriter | _vtk.vtkPLYWriter | _vtk.vtkSTLWriter
+    _FileTypeWriter: TypeAlias = _vtk.vtkDataWriter | _vtk.vtkPLYWriter | _vtk.vtkSTLWriter
 
     # Writers with ``Get/SetDataMode``
-    _XMLFileWriter = _vtk.vtkXMLWriter | _vtk.vtkXMLPartitionedDataSetWriter
+    _XMLFileWriter: TypeAlias = _vtk.vtkXMLWriter | _vtk.vtkXMLPartitionedDataSetWriter
 
     # Closest common bases of the wrapped writers which have ``Get/SetFileName``
-    _FileNameWriter = (
+    _FileNameWriter: TypeAlias = (
         _FileTypeWriter
         | _vtk.vtkEnSightWriter
         | _vtk.vtkHDFWriter
