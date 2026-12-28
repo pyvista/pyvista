@@ -1,0 +1,18 @@
+"""Typing cases for the ``writer`` property of the writer classes."""
+
+from __future__ import annotations
+
+from type_assert import assert_types
+
+import pyvista as pv
+from pyvista import _vtk
+from pyvista.core.utilities.writer import EnSightWriter
+from pyvista.core.utilities.writer import PLYWriter
+from pyvista.core.utilities.writer import PolyDataWriter
+from tests.typing.meshes import poly
+
+MESH = poly()
+
+assert_types(PLYWriter('mesh.ply', MESH).writer, _vtk.vtkPLYWriter)
+assert_types(PolyDataWriter('mesh.vtk', MESH).writer, _vtk.vtkPolyDataWriter)
+assert_types(EnSightWriter('mesh.case', pv.UnstructuredGrid()).writer, _vtk.vtkEnSightWriter)

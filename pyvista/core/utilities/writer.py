@@ -24,11 +24,35 @@ from pyvista.core.utilities.misc import abstract_class
 
 if TYPE_CHECKING:
     from numpy.typing import NDArray
+    from typing_extensions import TypeIs
 
     from pyvista import DataObject
     from pyvista import _vtk
 
+    # Writers with ``Get/SetFileType``
+    _FileTypeWriter = _vtk.vtkDataWriter | _vtk.vtkPLYWriter | _vtk.vtkSTLWriter
+
+    # Writers with ``Get/SetDataMode``
+    _XMLFileWriter = _vtk.vtkXMLWriter | _vtk.vtkXMLPartitionedDataSetWriter
+
+    # Closest common bases of the wrapped writers which have ``Get/SetFileName``
+    _FileNameWriter = (
+        _FileTypeWriter
+        | _vtk.vtkEnSightWriter
+        | _vtk.vtkHDFWriter
+        | _vtk.vtkHoudiniPolyDataWriter
+        | _vtk.vtkIVWriter
+        | _vtk.vtkImageWriter
+        | _vtk.vtkOBJWriter
+        | _XMLFileWriter
+    )
+
 _DataFormatOptions = Literal['binary', 'ascii']
+
+
+def _has_data_mode(writer: _FileTypeWriter | _XMLFileWriter) -> TypeIs[_XMLFileWriter]:
+    """Return whether the writer sets its format with a data mode instead of a file type."""
+    return hasattr(writer, 'GetDataMode')
 
 
 @abstract_class
@@ -58,7 +82,7 @@ class _DataFormatMixin:
 
     @property
     @abstractmethod
-    def writer(self) -> _vtk.vtkWriter:  # numpydoc ignore=RT01
+    def writer(self) -> _FileTypeWriter | _XMLFileWriter:  # numpydoc ignore=RT01
         """Return the VTK writer this class configures."""
 
     def __init__(self, *args, **kwargs) -> None:
@@ -68,29 +92,23 @@ class _DataFormatMixin:
     @property
     def data_format(self) -> _DataFormatOptions:  # numpydoc ignore=RT01
         """Return or set whether the file is written as ``'ascii'`` or ``'binary'``."""
-        try:
-            mode = self.writer.GetDataMode()  # type: ignore[attr-defined, ty:missing-attribute]
-        except AttributeError:
-            mode = self.writer.GetFileType()  # type: ignore[attr-defined, ty:missing-attribute]
+        writer = self.writer
+        mode = writer.GetDataMode() if _has_data_mode(writer) else writer.GetFileType()
         return self._format_mapping[mode]
 
     @data_format.setter
     def data_format(self, data_format: _DataFormatOptions) -> None:
         _validation.check_contains(get_args(_DataFormatOptions), data_format, name='data format')
-        if data_format == 'binary':
-            try:
-                # DataWriter, PLYWriter, STLWriter
-                self.writer.SetDataModeToBinary()  # type: ignore[attr-defined, ty:missing-attribute]
-            except AttributeError:
-                # XMLWriter
-                self.writer.SetFileTypeToBinary()  # type: ignore[attr-defined, ty:missing-attribute]
+        writer = self.writer
+        if _has_data_mode(writer):
+            if data_format == 'binary':
+                writer.SetDataModeToBinary()
+            else:
+                writer.SetDataModeToAscii()
+        elif data_format == 'binary':
+            writer.SetFileTypeToBinary()
         else:
-            try:
-                # DataWriter, PLYWriter, STLWriter
-                self.writer.SetDataModeToAscii()  # type: ignore[attr-defined, ty:missing-attribute]
-            except AttributeError:
-                # XMLWriter
-                self.writer.SetFileTypeToASCII()  # type: ignore[attr-defined, ty:missing-attribute]
+            writer.SetFileTypeToASCII()
 
 
 @abstract_class
@@ -134,7 +152,7 @@ class BaseWriter(_FileIOBase):
         return [mesh_type._WRITERS for mesh_type in all_mesh_types]  # type: ignore[ty:invalid-explicit-return]
 
     @property
-    def writer(self) -> _vtk.vtkWriter:
+    def writer(self) -> _FileNameWriter:
         """Return the vtk writer object.
 
         Returns
@@ -162,11 +180,11 @@ class BaseWriter(_FileIOBase):
             The path of the file to write to.
 
         """
-        return self.writer.GetFileName()  # type: ignore[attr-defined, ty:missing-attribute]
+        return self.writer.GetFileName()
 
     @path.setter
     def path(self, path: str | Path) -> None:
-        self.writer.SetFileName(str(path))  # type: ignore[attr-defined, ty:missing-attribute]
+        self.writer.SetFileName(str(path))
 
     @property
     def data_object(self) -> DataObject:  # numpydoc ignore=RT01
@@ -243,6 +261,7 @@ class DataSetWriter(BaseWriter, _DataFormatMixin):
 
     """
 
+    writer: _vtk.vtkDataSetWriter
     _vtk_class_name = 'vtkDataSetWriter'
     _format = _formats.LEGACY_VTK
 
@@ -387,18 +406,19 @@ class PLYWriter(BaseWriter, _DataFormatMixin):
 
     """
 
+    writer: _vtk.vtkPLYWriter
     _vtk_class_name = 'vtkPLYWriter'
     _format = _formats.PLY
 
     @property
     def texture(self) -> str | None:  # numpydoc ignore=RT01
         """Get or set a texture array to be written."""
-        return self.writer.GetArrayName()  # type: ignore[attr-defined, ty:missing-attribute]
+        return self.writer.GetArrayName()
 
     @texture.setter
     def texture(self, texture: str | NDArray[np.uint8] | None) -> None:
         if texture is None:
-            self.writer.SetArrayName(None)  # type: ignore[attr-defined, ty:missing-attribute]
+            self.writer.SetArrayName(None)  # type: ignore[arg-type, ty:invalid-argument-type]
             return
         _validation.check_instance(texture, (str, np.ndarray), name='texture')
         if isinstance(texture, str):
@@ -410,11 +430,11 @@ class PLYWriter(BaseWriter, _DataFormatMixin):
             self.data_object[array_name] = texture  # type: ignore[ty:invalid-assignment]
 
         _validation.check_subdtype(array, 'uint8', name='texture')
-        self.writer.SetArrayName(array_name)  # type: ignore[attr-defined, ty:missing-attribute]
+        self.writer.SetArrayName(array_name)
 
         # enable alpha channel if applicable
         enable_alpha = array.shape[-1] == 4
-        self.writer.SetEnableAlpha(enable_alpha)  # type: ignore[attr-defined, ty:missing-attribute]
+        self.writer.SetEnableAlpha(enable_alpha)
 
 
 class PNGWriter(BaseWriter):
@@ -452,6 +472,7 @@ class PolyDataWriter(BaseWriter, _DataFormatMixin):
 
     """
 
+    writer: _vtk.vtkPolyDataWriter
     _vtk_class_name = 'vtkPolyDataWriter'
     _format = _formats.LEGACY_VTK
 
@@ -465,6 +486,7 @@ class RectilinearGridWriter(BaseWriter, _DataFormatMixin):
 
     """
 
+    writer: _vtk.vtkRectilinearGridWriter
     _vtk_class_name = 'vtkRectilinearGridWriter'
     _format = _formats.LEGACY_VTK
 
@@ -478,6 +500,7 @@ class STLWriter(BaseWriter, _DataFormatMixin):
 
     """
 
+    writer: _vtk.vtkSTLWriter
     _vtk_class_name = 'vtkSTLWriter'
     _format = _formats.STL
 
@@ -491,6 +514,7 @@ class SimplePointsWriter(BaseWriter, _DataFormatMixin):
 
     """
 
+    writer: _vtk.vtkSimplePointsWriter
     _vtk_class_name = 'vtkSimplePointsWriter'
     _format = _formats.XYZ_POINTS
 
@@ -504,6 +528,7 @@ class StructuredGridWriter(BaseWriter, _DataFormatMixin):
 
     """
 
+    writer: _vtk.vtkStructuredGridWriter
     _vtk_class_name = 'vtkStructuredGridWriter'
     _format = _formats.LEGACY_VTK
 
@@ -530,6 +555,7 @@ class UnstructuredGridWriter(BaseWriter, _DataFormatMixin):
 
     """
 
+    writer: _vtk.vtkUnstructuredGridWriter
     _vtk_class_name = 'vtkUnstructuredGridWriter'
     _format = _formats.LEGACY_VTK
 
@@ -553,6 +579,7 @@ class EnSightWriter(BaseWriter):
 
     """
 
+    writer: _vtk.vtkEnSightWriter
     _vtk_class_name = 'vtkEnSightWriter'
     _format = _formats.ENSIGHT
 
@@ -560,8 +587,8 @@ class EnSightWriter(BaseWriter):
     def path(self) -> str:  # numpydoc ignore=RT01
         """Return or set the filename or directory of the writer."""
         # vtkEnSightWriter has no single FileName concept, only Path/BaseName.
-        path = Path(self.writer.GetPath())  # type: ignore[attr-defined, ty:missing-attribute]
-        basename = self.writer.GetBaseName()  # type: ignore[attr-defined, ty:missing-attribute]
+        path = Path(self.writer.GetPath())
+        basename = self.writer.GetBaseName()
         return str(path / basename) if basename else str(path)
 
     @path.setter
@@ -570,14 +597,14 @@ class EnSightWriter(BaseWriter):
         # which splits FileName on the last '/' and breaks on Windows backslash
         # paths (falls back to Path="./" and mangles the rest into BaseName).
         raw_path = Path(path)
-        self.writer.SetPath(str(raw_path.parent))  # type: ignore[attr-defined, ty:missing-attribute]
-        self.writer.SetBaseName(raw_path.stem)  # type: ignore[attr-defined, ty:missing-attribute]
+        self.writer.SetPath(str(raw_path.parent))
+        self.writer.SetBaseName(raw_path.stem)
 
     def _execute_before_write(self) -> None:
         # ProcessNumber can still change after path is set (e.g. via writer_kwargs),
         # so the final filename must be resolved here, not in the path setter.
         raw_path = Path(self.path)
-        process_number = self.writer.GetProcessNumber()  # type: ignore[attr-defined, ty:missing-attribute]
+        process_number = self.writer.GetProcessNumber()
         self.written_path = raw_path.parent / f'{raw_path.stem}.{process_number}.case'
 
 
@@ -601,6 +628,7 @@ class _XMLWriter(BaseWriter, _DataFormatMixin):
 
     """
 
+    writer: _XMLFileWriter
     _format_mapping = _DataFormatMixin._ascii0_binary1
 
     def __init__(self, *args, **kwargs) -> None:
@@ -618,13 +646,13 @@ class _XMLWriter(BaseWriter, _DataFormatMixin):
         _validation.check_contains(supported, must_contain=compression, name='compression')
         self._compression = compression
         if compression is None:
-            self.writer.SetCompressorTypeToNone()  # type: ignore[attr-defined, ty:missing-attribute]
+            self.writer.SetCompressorTypeToNone()
         elif compression == 'zlib':
-            self.writer.SetCompressorTypeToZLib()  # type: ignore[attr-defined, ty:missing-attribute]
+            self.writer.SetCompressorTypeToZLib()
         elif compression == 'lz4':
-            self.writer.SetCompressorTypeToLZ4()  # type: ignore[attr-defined, ty:missing-attribute]
+            self.writer.SetCompressorTypeToLZ4()
         else:
-            self.writer.SetCompressorTypeToLZMA()  # type: ignore[attr-defined, ty:missing-attribute]
+            self.writer.SetCompressorTypeToLZMA()
 
 
 class XMLImageDataWriter(_XMLWriter):

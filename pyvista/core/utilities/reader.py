@@ -16,6 +16,7 @@ from typing import ForwardRef
 from typing import Generic
 from typing import Literal
 from typing import Never
+from typing import Protocol
 from typing import TypeVar
 from typing import cast
 from typing import get_args
@@ -67,6 +68,19 @@ if TYPE_CHECKING:
     from pyvista import StructuredGrid  # noqa: F401
     from pyvista import Table
     from pyvista import UnstructuredGrid  # noqa: F401
+
+    class _ArraySelectionReader(Protocol):
+        """VTK reader with selectable point and cell arrays."""
+
+        def GetNumberOfPointArrays(self) -> int: ...
+        def GetPointArrayName(self, index: int, /) -> str: ...
+        def GetPointArrayStatus(self, name: str, /) -> int: ...
+        def SetPointArrayStatus(self, name: str, status: int, /) -> None: ...
+        def GetNumberOfCellArrays(self) -> int: ...
+        def GetCellArrayName(self, index: int, /) -> str: ...
+        def GetCellArrayStatus(self, name: str, /) -> int: ...
+        def SetCellArrayStatus(self, name: str, status: int, /) -> None: ...
+
 
 HDF_HELP = 'https://docs.vtk.org/en/latest/vtk_file_formats/index.html#vtkhdf'
 _CLASS_READERS: dict[str, type[BaseReader[Any]]] = {}
@@ -527,6 +541,12 @@ class PointCellDataSelection(_NoNewAttrMixin):
 
     """
 
+    if TYPE_CHECKING:
+
+        @property
+        def reader(self) -> _ArraySelectionReader:
+            """Return the VTK reader this class configures."""
+
     @property
     def number_point_arrays(self) -> int:
         """Return the number of point arrays.
@@ -537,7 +557,7 @@ class PointCellDataSelection(_NoNewAttrMixin):
             Number of point arrays.
 
         """
-        return self.reader.GetNumberOfPointArrays()  # type: ignore[attr-defined, ty:missing-attribute]
+        return self.reader.GetNumberOfPointArrays()
 
     @property
     def point_array_names(self) -> list[str]:
@@ -549,7 +569,7 @@ class PointCellDataSelection(_NoNewAttrMixin):
             List of all point array names.
 
         """
-        return [self.reader.GetPointArrayName(i) for i in range(self.number_point_arrays)]  # type: ignore[attr-defined, ty:missing-attribute]
+        return [self.reader.GetPointArrayName(i) for i in range(self.number_point_arrays)]
 
     def enable_point_array(self, name: str) -> None:
         """Enable point array with name.
@@ -560,7 +580,7 @@ class PointCellDataSelection(_NoNewAttrMixin):
             Point array name.
 
         """
-        self.reader.SetPointArrayStatus(name, 1)  # type: ignore[attr-defined, ty:missing-attribute]
+        self.reader.SetPointArrayStatus(name, 1)
 
     def disable_point_array(self, name: str) -> None:
         """Disable point array with name.
@@ -571,7 +591,7 @@ class PointCellDataSelection(_NoNewAttrMixin):
             Point array name.
 
         """
-        self.reader.SetPointArrayStatus(name, 0)  # type: ignore[attr-defined, ty:missing-attribute]
+        self.reader.SetPointArrayStatus(name, 0)
 
     def point_array_status(self, name: str) -> bool:
         """Get status of point array with name.
@@ -587,7 +607,7 @@ class PointCellDataSelection(_NoNewAttrMixin):
             Whether reading the cell array is enabled.
 
         """
-        return bool(self.reader.GetPointArrayStatus(name))  # type: ignore[attr-defined, ty:missing-attribute]
+        return bool(self.reader.GetPointArrayStatus(name))
 
     def enable_all_point_arrays(self) -> None:
         """Enable all point arrays."""
@@ -621,7 +641,7 @@ class PointCellDataSelection(_NoNewAttrMixin):
             Number of cell arrays.
 
         """
-        return self.reader.GetNumberOfCellArrays()  # type: ignore[attr-defined, ty:missing-attribute]
+        return self.reader.GetNumberOfCellArrays()
 
     @property
     def cell_array_names(self) -> list[str]:
@@ -633,7 +653,7 @@ class PointCellDataSelection(_NoNewAttrMixin):
             List of all cell array names.
 
         """
-        return [self.reader.GetCellArrayName(i) for i in range(self.number_cell_arrays)]  # type: ignore[attr-defined, ty:missing-attribute]
+        return [self.reader.GetCellArrayName(i) for i in range(self.number_cell_arrays)]
 
     def enable_cell_array(self, name: str) -> None:
         """Enable cell array with name.
@@ -644,7 +664,7 @@ class PointCellDataSelection(_NoNewAttrMixin):
             Cell array name.
 
         """
-        self.reader.SetCellArrayStatus(name, 1)  # type: ignore[attr-defined, ty:missing-attribute]
+        self.reader.SetCellArrayStatus(name, 1)
 
     def disable_cell_array(self, name: str) -> None:
         """Disable cell array with name.
@@ -655,7 +675,7 @@ class PointCellDataSelection(_NoNewAttrMixin):
             Cell array name.
 
         """
-        self.reader.SetCellArrayStatus(name, 0)  # type: ignore[attr-defined, ty:missing-attribute]
+        self.reader.SetCellArrayStatus(name, 0)
 
     def cell_array_status(self, name: str) -> bool:
         """Get status of cell array with name.
@@ -671,7 +691,7 @@ class PointCellDataSelection(_NoNewAttrMixin):
             Whether reading the cell array is enabled.
 
         """
-        return bool(self.reader.GetCellArrayStatus(name))  # type: ignore[attr-defined, ty:missing-attribute]
+        return bool(self.reader.GetCellArrayStatus(name))
 
     def enable_all_cell_arrays(self) -> None:
         """Enable all cell arrays."""
