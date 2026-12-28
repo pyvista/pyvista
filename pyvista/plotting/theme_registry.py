@@ -318,7 +318,7 @@ def _resolve_theme_like(theme: str | Theme) -> Theme:
         return resolved
     if isinstance(theme, Theme):
         return theme
-    msg = (  # type: ignore[mypy:unreachable]
+    msg = (  # type: ignore[unreachable]
         f'Expected a ``pyvista.plotting.themes.Theme`` or ``str``, not {type(theme).__name__}'
     )
     raise TypeError(msg)
@@ -474,5 +474,5 @@ def _register_discovered_theme(name: str, obj: object, *, source: str) -> None:
     # ``obj`` was just narrowed to ``type[Theme] | Theme`` by the
     # ``is_class or is_instance`` check, but mypy can't see through the
     # boolean union. Safe to assign.
-    _discovered_entry_point_themes[normalized] = obj  # type: ignore[mypy:assignment]
+    _discovered_entry_point_themes[normalized] = obj  # type: ignore[assignment]
     _discovered_entry_point_sources[normalized] = source

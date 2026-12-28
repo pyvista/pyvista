@@ -190,7 +190,7 @@ class Light(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkLight):
                 )
                 raise ValueError(msg) from None
         elif not isinstance(light_type, int):
-            msg = f'Parameter light_type must be int or str, not {type(light_type).__name__}.'  # type: ignore[mypy:unreachable]
+            msg = f'Parameter light_type must be int or str, not {type(light_type).__name__}.'  # type: ignore[unreachable]
             raise TypeError(msg)
         # LightType is an int subclass
 
@@ -260,7 +260,7 @@ class Light(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkLight):
             for j in range(4)
         )
 
-    __hash__ = None  # type: ignore[mypy:assignment]  # https://github.com/pyvista/pyvista/pull/7671
+    __hash__ = None  # type: ignore[assignment]  # https://github.com/pyvista/pyvista/pull/7671
 
     def __del__(self) -> None:
         """Clean up when the light is being destroyed."""
@@ -858,7 +858,7 @@ class Light(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkLight):
     def light_type(self, ltype: int) -> None:
         if not isinstance(ltype, int):
             # note that LightType is an int subclass
-            msg = f'Light type must be an integer subclass instance, got {ltype} instead.'  # type: ignore[mypy:unreachable]
+            msg = f'Light type must be an integer subclass instance, got {ltype} instead.'  # type: ignore[unreachable]
             raise TypeError(msg)
         self.SetLightType(ltype)
 
@@ -1053,7 +1053,7 @@ class Light(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkLight):
             new_light.transform_matrix = self.transform_matrix
 
         # light actors are private, always copy, but copy visibility state as well
-        new_light.actor.SetVisibility(self.actor.GetVisibility())  # type: ignore[mypy:union-attr, ty:missing-union-attribute]
+        new_light.actor.SetVisibility(self.actor.GetVisibility())  # type: ignore[union-attr, ty:missing-union-attribute]
 
         return new_light
 
@@ -1131,7 +1131,7 @@ class Light(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkLight):
 
         """
         if not isinstance(vtk_light, _vtk.vtkLight):
-            msg = f'Expected vtk.vtkLight object, got {type(vtk_light).__name__} instead.'  # type: ignore[mypy:unreachable]
+            msg = f'Expected vtk.vtkLight object, got {type(vtk_light).__name__} instead.'  # type: ignore[unreachable]
             raise TypeError(msg)
 
         light = cls()
@@ -1188,7 +1188,7 @@ class Light(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkLight):
         """
         if not self.positional or self.cone_angle >= 90:
             return
-        self.actor.VisibilityOn()  # type: ignore[mypy:union-attr, ty:missing-union-attribute]
+        self.actor.VisibilityOn()  # type: ignore[union-attr, ty:missing-union-attribute]
 
     def hide_actor(self) -> None:
         """Hide the actor for a positional light that depicts the geometry of the beam.
@@ -1204,7 +1204,7 @@ class Light(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkLight):
         """
         if not self.positional:
             return
-        self.actor.VisibilityOff()  # type: ignore[mypy:union-attr, ty:missing-union-attribute]
+        self.actor.VisibilityOff()  # type: ignore[union-attr, ty:missing-union-attribute]
 
     @property
     def renderers(self) -> list[Renderer]:  # numpydoc ignore=RT01

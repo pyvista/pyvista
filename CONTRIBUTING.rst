@@ -1282,15 +1282,15 @@ CI and as a ``pre-commit`` hook.
 
             pre-commit run ty --all-files
 
-Both checkers read the same ``# type: ignore`` comment, and every code in it
-names the checker it is for:
+Both checkers read the same ``# type: ignore`` comment. A mypy code is written
+as is, and a ``ty`` code takes the ``ty:`` prefix:
 
 .. code-block:: python
 
-    mesh.SetBlock(index, block)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+    mesh.SetBlock(index, block)  # type: ignore[arg-type, ty:invalid-argument-type]
 
-List only the checkers that report an error on the line. Each checker reports
-its own codes that are no longer needed.
+List only the codes of the checkers that report an error on the line. Each
+checker reports its own codes that are no longer needed.
 
 Typing Tests
 ^^^^^^^^^^^^

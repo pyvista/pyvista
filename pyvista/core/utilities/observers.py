@@ -53,7 +53,7 @@ def set_error_output_file(
     """
     filename = Path(filename).expanduser().resolve()
     fileOutputWindow = _vtk.vtkFileOutputWindow()
-    fileOutputWindow.SetFileName(filename)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+    fileOutputWindow.SetFileName(filename)  # type: ignore[arg-type, ty:invalid-argument-type]
     outputWindow = _vtk.vtkOutputWindow()
     outputWindow.SetInstance(fileOutputWindow)
     return fileOutputWindow, outputWindow
@@ -370,7 +370,7 @@ class Observer(_NoNewAttrMixin):
             raise RuntimeError(msg)
         if hasattr(algorithm, 'GetExecutive') and algorithm.GetExecutive() is not None:  # type: ignore[ty:not-callable]
             algorithm.GetExecutive().AddObserver(self.event_type, self)  # type: ignore[ty:not-callable]
-        algorithm.AddObserver(self.event_type, self)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+        algorithm.AddObserver(self.event_type, self)  # type: ignore[arg-type, ty:invalid-argument-type]
         self.__observing = True
 
 
@@ -451,7 +451,7 @@ class ProgressMonitor(_NoNewAttrMixin):
         else:
             progress = obj.GetProgress()
             step = progress - self._old_progress
-            self._progress_bar.update(step)  # type: ignore[mypy:union-attr, ty:missing-union-attribute]
+            self._progress_bar.update(step)  # type: ignore[union-attr, ty:missing-union-attribute]
             self._old_progress = progress
 
     def __enter__(self) -> tqdm:
@@ -475,9 +475,9 @@ class ProgressMonitor(_NoNewAttrMixin):
 
     def __exit__(self, *args: object) -> None:
         """Exit event for ``with`` context."""
-        self._progress_bar.total = 1  # type: ignore[mypy:union-attr, ty:invalid-assignment]
-        self._progress_bar.refresh()  # type: ignore[mypy:union-attr, ty:missing-union-attribute]
-        self._progress_bar.close()  # type: ignore[mypy:union-attr, ty:missing-union-attribute]
+        self._progress_bar.total = 1  # type: ignore[union-attr, ty:invalid-assignment]
+        self._progress_bar.refresh()  # type: ignore[union-attr, ty:missing-union-attribute]
+        self._progress_bar.close()  # type: ignore[union-attr, ty:missing-union-attribute]
         self.algorithm.RemoveObservers(self.event_type)
         if self._old_handler is not None:
             signal.signal(signal.SIGINT, self._old_handler)

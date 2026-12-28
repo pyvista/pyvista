@@ -40,7 +40,7 @@ try:
 except ImportError:  # pragma: no cover
     # typing for newer versions of matplotlib
     # in newer versions cm is a module
-    from matplotlib import cm as colormaps  # type: ignore[mypy:assignment]
+    from matplotlib import cm as colormaps  # type: ignore[assignment]
     from matplotlib import colors
 
 if TYPE_CHECKING:
@@ -2255,7 +2255,7 @@ class Color(_NoNewAttrMixin):
             return NotImplemented
         try:
             # Any color-like value is comparable, and anything else is not
-            other_color = Color(other)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+            other_color = Color(other)  # type: ignore[arg-type, ty:invalid-argument-type]
         except (TypeError, ValueError):
             return NotImplemented
         return self.int_rgba == other_color.int_rgba
@@ -2313,7 +2313,7 @@ def _validate_color_sequence(
     """
     try:
         # Assume we have one color; a sequence raises and is handled below.
-        color_list = [Color(color)]  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+        color_list = [Color(color)]  # type: ignore[arg-type, ty:invalid-argument-type]
         n_colors = 1 if n_colors is None else n_colors
         return tuple(color_list * n_colors)
     except ValueError:
@@ -2438,7 +2438,7 @@ def get_cmap_safe(cmap: ColormapOptions) -> colors.Colormap:
     else:  # input is a list
         for item in cmap:
             if not isinstance(item, str):
-                msg = 'When inputting a list as a cmap, each item should be a string.'  # type: ignore[mypy:unreachable]
+                msg = 'When inputting a list as a cmap, each item should be a string.'  # type: ignore[unreachable]
                 raise TypeError(msg)
 
         cmap_obj = ListedColormap(cmap)

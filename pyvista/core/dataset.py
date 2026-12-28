@@ -655,8 +655,8 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
             msg = '``preference`` must be either "point" or "cell"'
             raise ValueError(msg)
         if name is None:
-            self.GetCellData().SetActiveScalars(None)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
-            self.GetPointData().SetActiveScalars(None)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+            self.GetCellData().SetActiveScalars(None)  # type: ignore[arg-type, ty:invalid-argument-type]
+            self.GetPointData().SetActiveScalars(None)  # type: ignore[arg-type, ty:invalid-argument-type]
             return FieldAssociation.NONE, pyvista_ndarray([])
         field = get_array_association(self, name, preference=preference)
         if field == FieldAssociation.NONE:
@@ -709,8 +709,8 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
 
         """
         if name is None:
-            self.GetCellData().SetActiveVectors(None)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
-            self.GetPointData().SetActiveVectors(None)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+            self.GetCellData().SetActiveVectors(None)  # type: ignore[arg-type, ty:invalid-argument-type]
+            self.GetPointData().SetActiveVectors(None)  # type: ignore[arg-type, ty:invalid-argument-type]
             field = FieldAssociation.POINT
         else:
             field = get_array_association(self, name, preference=preference)
@@ -754,8 +754,8 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
 
         """
         if name is None:
-            self.GetCellData().SetActiveTensors(None)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
-            self.GetPointData().SetActiveTensors(None)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+            self.GetCellData().SetActiveTensors(None)  # type: ignore[arg-type, ty:invalid-argument-type]
+            self.GetPointData().SetActiveTensors(None)  # type: ignore[arg-type, ty:invalid-argument-type]
             field = FieldAssociation.POINT
         else:
             field = get_array_association(self, name, preference=preference)
@@ -842,7 +842,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
         # Update the array's name before reassigning. This prevents taking a copy of the array in
         # `DataSetAttributes._prepare_array` which can lead to the array being garbage collected.
         # See issue #5244.
-        arr.VTKObject.SetName(new_name)  # type: ignore[mypy:union-attr, ty:missing-union-attribute]
+        arr.VTKObject.SetName(new_name)  # type: ignore[union-attr, ty:missing-union-attribute]
         data[new_name] = arr
 
         # Restore active attributes
@@ -1566,7 +1566,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
             name = index
             preference = 'cell'
         else:
-            msg = (  # type: ignore[mypy:unreachable]
+            msg = (  # type: ignore[unreachable]
                 f'Index ({index}) not understood.'
                 ' Index must be a string name or a tuple of string name and string preference.'
             )
@@ -1591,7 +1591,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
         #   there would be the same number of cells as points but we'd want
         #   the data to be on the nodes.
         if scalars is None:
-            msg = 'Empty array unable to be added.'  # type: ignore[mypy:unreachable]
+            msg = 'Empty array unable to be added.'  # type: ignore[unreachable]
             raise TypeError(msg)
         else:
             scalars = np.asanyarray(scalars)
@@ -1922,7 +1922,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
 
     # fmt: off
     @overload  # PointSet with cell data, which raises
-    def cast_to_pointset(self: PointSet, *, pass_cell_data: Literal[True]) -> Never: ...  # type: ignore[mypy:misc]
+    def cast_to_pointset(self: PointSet, *, pass_cell_data: Literal[True]) -> Never: ...  # type: ignore[misc]
     @overload  # DataSet
     def cast_to_pointset(self: DataSet, *, pass_cell_data: bool = ...) -> PointSet: ...
     # fmt: on
@@ -1969,7 +1969,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
 
     # fmt: off
     @overload  # PointSet with cell data, which raises
-    def cast_to_poly_points(self: PointSet, *, pass_cell_data: Literal[True]) -> Never: ...  # type: ignore[mypy:misc]
+    def cast_to_poly_points(self: PointSet, *, pass_cell_data: Literal[True]) -> Never: ...  # type: ignore[misc]
     @overload  # DataSet
     def cast_to_poly_points(self: DataSet, *, pass_cell_data: bool = ...) -> PolyData: ...
     # fmt: on
@@ -2101,7 +2101,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
             msg = 'Given point must be a length three sequence.'
             raise TypeError(msg)
         if not isinstance(n, int):
-            msg = '`n` must be a positive integer.'  # type: ignore[mypy:unreachable]
+            msg = '`n` must be a positive integer.'  # type: ignore[unreachable]
             raise TypeError(msg)
         if n < 1:
             msg = '`n` must be a positive integer.'
@@ -2110,9 +2110,9 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
         locator = self._point_locator
         if n > 1:
             id_list = _vtk.vtkIdList()
-            locator.FindClosestNPoints(n, point, id_list)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+            locator.FindClosestNPoints(n, point, id_list)  # type: ignore[arg-type, ty:invalid-argument-type]
             return vtk_id_list_to_array(id_list)
-        return locator.FindClosestPoint(point)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+        return locator.FindClosestPoint(point)  # type: ignore[arg-type, ty:invalid-argument-type]
 
     # fmt: off
     # ruff: disable[E501]
@@ -2256,8 +2256,8 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
             sub_id = _vtk.mutable(0)
             dist2 = _vtk.mutable(0.0)
 
-            locator.FindClosestPoint(node, closest_point, cell, cell_id, sub_id, dist2)  # type: ignore[mypy:call-overload, ty:invalid-argument-type]
-            closest_cells.append(int(cell_id))  # type: ignore[mypy:call-overload, ty:invalid-argument-type]
+            locator.FindClosestPoint(node, closest_point, cell, cell_id, sub_id, dist2)  # type: ignore[call-overload, ty:invalid-argument-type]
+            closest_cells.append(int(cell_id))  # type: ignore[call-overload, ty:invalid-argument-type]
             closest_points.append(closest_point)
 
         out_cells: int | NDArray[np.int_] = (
@@ -2350,7 +2350,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
     # fmt: off
     # ruff: disable[E501]
     @overload  # PointSet, which raises
-    def find_cells_along_line(self: PointSet, pointa: VectorLikeFloat, pointb: VectorLikeFloat, tolerance: float | None = ...) -> Never: ...  # type: ignore[mypy:misc]
+    def find_cells_along_line(self: PointSet, pointa: VectorLikeFloat, pointb: VectorLikeFloat, tolerance: float | None = ...) -> Never: ...  # type: ignore[misc]
     @overload  # DataSet
     def find_cells_along_line(self: DataSet, pointa: VectorLikeFloat, pointb: VectorLikeFloat, tolerance: float | None = ...) -> NDArray[np.int_]: ...
     # ruff: enable[E501]
@@ -2744,7 +2744,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
         # Note: we have to use vtkGenericCell here since
         # GetCell(vtkIdType cellId, vtkGenericCell* cell) is thread-safe,
         # while GetCell(vtkIdType cellId) is not.
-        cell = pv.Cell()  # type: ignore[mypy:abstract, ty:abstract-class-instantiation]
+        cell = pv.Cell()  # type: ignore[abstract, ty:abstract-class-instantiation]
         self.GetCell(index, cell)
         cell.SetCellType(self.GetCellType(index))
         return cell
@@ -2886,7 +2886,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
 
         """
         if isinstance(self, _vtk.vtkExplicitStructuredGrid):
-            msg = 'For an ExplicitStructuredGrid, use the `neighbors` method'  # type: ignore[mypy:unreachable]
+            msg = 'For an ExplicitStructuredGrid, use the `neighbors` method'  # type: ignore[unreachable]
             raise TypeError(msg)
 
         # Build links as recommended:
@@ -3263,7 +3263,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
     # fmt: off
     # ruff: disable[E501]
     @overload  # PointSet, which raises
-    def point_is_inside_cell(self: PointSet, ind: int, point: VectorLikeFloat | MatrixLikeFloat) -> Never: ...  # type: ignore[mypy:misc]
+    def point_is_inside_cell(self: PointSet, ind: int, point: VectorLikeFloat | MatrixLikeFloat) -> Never: ...  # type: ignore[misc]
     @overload
     def point_is_inside_cell(self: DataSet, ind: int, point: Sequence[float] | _VectorSequence) -> bool: ...
     @overload
@@ -3312,7 +3312,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
         """
         _raise_if_pointset(self)
         if not isinstance(ind, (int, np.integer)):
-            msg = f'ind must be an int, got {type(ind)}'  # type: ignore[mypy:unreachable]
+            msg = f'ind must be an int, got {type(ind)}'  # type: ignore[unreachable]
             raise TypeError(msg)
 
         if not 0 <= ind < self.n_cells:
@@ -3332,7 +3332,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
 
         in_cell = np.empty(shape=co_point.shape[0], dtype=np.bool_)
         for i, node in enumerate(co_point):
-            is_inside = cell.EvaluatePosition(node, closest_point, sub_id, pcoords, dist2, weights)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+            is_inside = cell.EvaluatePosition(node, closest_point, sub_id, pcoords, dist2, weights)  # type: ignore[arg-type, ty:invalid-argument-type]
             if not 0 <= is_inside <= 1:
                 msg = f'Computational difficulty encountered for point {node} in cell {ind}'
                 raise RuntimeError(msg)
@@ -3476,7 +3476,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
 
         # Align points first to make rank computation more robust
         aligned_points = self.align_xyz().points
-        return int(np.linalg.matrix_rank(aligned_points))  # type: ignore[mypy:return-value, ty:invalid-explicit-return]
+        return int(np.linalg.matrix_rank(aligned_points))  # type: ignore[return-value, ty:invalid-explicit-return]
 
     @property
     def max_cell_dimensionality(self: Self) -> _Dimensionality:
@@ -3584,7 +3584,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
         """
         if pv.vtk_version_info < (9, 4, 0):
             return max(self._distinct_cell_dimensions)
-        return self.GetMaxSpatialDimension()  # type: ignore[mypy:return-value, ty:invalid-explicit-return]
+        return self.GetMaxSpatialDimension()  # type: ignore[return-value, ty:invalid-explicit-return]
 
     @property
     def min_cell_dimensionality(self) -> _Dimensionality:
@@ -3644,7 +3644,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
             return 0
         if pv.vtk_version_info < (9, 5, 0):
             return min(self._distinct_cell_dimensions)
-        return self.GetMinSpatialDimension()  # type: ignore[mypy:return-value, ty:invalid-explicit-return]
+        return self.GetMinSpatialDimension()  # type: ignore[return-value, ty:invalid-explicit-return]
 
     @property
     def _has_hidden_cells(self) -> bool:
@@ -3663,7 +3663,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
             if self._has_hidden_cells:
                 return {cell_type.dimension for cell_type in self.distinct_cell_types}
             dims = np.array(self.dimensions)
-            return {int(3 - (dims == 1).sum())}  # type: ignore[mypy:arg-type, ty:invalid-explicit-return]
+            return {int(3 - (dims == 1).sum())}  # type: ignore[arg-type, ty:invalid-explicit-return]
         elif isinstance(self, pv.PolyData):
             distinct_dimensions = set()
             if self.n_faces > 0 or self.n_strips > 0:
@@ -3672,12 +3672,12 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
                 distinct_dimensions.add(1)
             if self.n_verts > 0:
                 distinct_dimensions.add(0)
-            return distinct_dimensions  # type: ignore[mypy:return-value]
+            return distinct_dimensions  # type: ignore[return-value]
         elif isinstance(self, pv.UnstructuredGrid):
             distinct_dimensions = set()
             for cell_type in self.distinct_cell_types:
                 distinct_dimensions.add(cell_type.dimension)
-            return distinct_dimensions  # type: ignore[mypy:return-value]
+            return distinct_dimensions  # type: ignore[return-value]
         msg = f'Unexpected mesh type {type(self)}'
         raise RuntimeError(msg)
 

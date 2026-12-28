@@ -300,7 +300,7 @@ class RectilinearGrid(Grid, RectilinearGridFilters, _vtk.vtkRectilinearGrid):  #
                 self._from_arrays(
                     x=np.asanyarray(args[0]),
                     y=np.asanyarray(args[1]),
-                    z=np.asanyarray(args[2]),  # type: ignore[mypy:misc, ty:index-out-of-bounds]
+                    z=np.asanyarray(args[2]),  # type: ignore[misc, ty:index-out-of-bounds]
                     check_duplicates=check_duplicates,
                 )
             elif all([arg0_is_arr, arg1_is_arr]):
@@ -404,7 +404,7 @@ class RectilinearGrid(Grid, RectilinearGridFilters, _vtk.vtkRectilinearGrid):  #
         x, y, z = np.meshgrid(self.x, self.y, self.z, indexing='ij')
         return x, y, z
 
-    @property  # type: ignore[mypy:override]
+    @property  # type: ignore[override]
     def points(self: Self) -> NDArray[_Real]:
         """Return a copy of the points as an ``(n, 3)`` NumPy array.
 
@@ -742,7 +742,7 @@ class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):  # type: ignore[ty:i
             elif isinstance(uinput, (str, Path)):
                 self._from_file(uinput)
             else:
-                msg = (  # type: ignore[mypy:unreachable]
+                msg = (  # type: ignore[unreachable]
                     'First argument, ``uinput`` must be either ``vtkImageData`` '
                     f'or a path, not {type(uinput)}.  Use keyword arguments to '
                     'specify dimensions, spacing, and origin. For example:\n\n'
@@ -795,7 +795,7 @@ class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):  # type: ignore[ty:i
         """Search for a data array or slice with IJK indexing."""
         # Return point, cell, or field data
         if isinstance(key, str) or (
-            isinstance(key, tuple) and len(key) > 0 and isinstance(key[0], str)  # type: ignore[mypy:redundant-expr]
+            isinstance(key, tuple) and len(key) > 0 and isinstance(key[0], str)  # type: ignore[redundant-expr]
         ):
             return super().__getitem__(key)
         return self.extract_subset(self._compute_voi_from_index(key), rebase_coordinates=False)
@@ -815,8 +815,8 @@ class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):  # type: ignore[ty:i
         _validation.check_contains(
             ['extent', 'dimensions'], must_contain=index_mode, name='index_mode'
         )
-        if not (isinstance(indices, tuple) and len(indices) == 3):  # type: ignore[mypy:redundant-expr]
-            msg = 'Exactly 3 slices must be specified, one for each IJK-coordinate axis.'  # type: ignore[mypy:unreachable]
+        if not (isinstance(indices, tuple) and len(indices) == 3):  # type: ignore[redundant-expr]
+            msg = 'Exactly 3 slices must be specified, one for each IJK-coordinate axis.'  # type: ignore[unreachable]
             raise IndexError(msg)
 
         dims = self.dimensions
@@ -883,7 +883,7 @@ class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):  # type: ignore[ty:i
             raise IndexError(msg)
         return clipped
 
-    @property  # type: ignore[mypy:override]
+    @property  # type: ignore[override]
     def points(self: Self) -> NDArray[np.floating]:
         """Build a copy of the implicitly defined points as a NumPy array.
 
@@ -1031,7 +1031,7 @@ class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):  # type: ignore[ty:i
         >>> pl.show()
 
         """
-        return self.GetOrigin()  # type: ignore[mypy:return-value, ty:invalid-explicit-return]
+        return self.GetOrigin()  # type: ignore[return-value, ty:invalid-explicit-return]
 
     @origin.setter
     def origin(self: Self, origin: VectorLikeFloat) -> None:

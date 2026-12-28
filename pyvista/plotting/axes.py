@@ -84,7 +84,7 @@ class Axes(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkAxes):
 
     @origin.setter
     def origin(self, value: VectorLikeFloat) -> None:
-        self.SetOrigin(value)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+        self.SetOrigin(value)  # type: ignore[arg-type, ty:invalid-argument-type]
 
     def show_actor(self) -> None:
         """Show an actor of axes.
@@ -136,6 +136,6 @@ class Axes(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkAxes):
 
     def __del__(self) -> None:
         """Clean the attributes of the class."""
-        self.axes_actor = None  # type: ignore[mypy:assignment]
-        self.actor = None  # type: ignore[mypy:assignment]
-        self.mapper = None  # type: ignore[mypy:assignment]
+        self.axes_actor = None  # type: ignore[assignment]
+        self.actor = None  # type: ignore[assignment]
+        self.mapper = None  # type: ignore[assignment]

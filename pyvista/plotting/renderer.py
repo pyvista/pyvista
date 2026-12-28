@@ -368,7 +368,7 @@ class CameraPosition(_NoNewAttrMixin):
             return NotImplemented
         return self.to_list() == vectors
 
-    __hash__ = None  # type: ignore[mypy:assignment]  # https://github.com/pyvista/pyvista/pull/7671
+    __hash__ = None  # type: ignore[assignment]  # https://github.com/pyvista/pyvista/pull/7671
 
     @property
     def position(self) -> tuple[float, float, float]:  # numpydoc ignore=RT01
@@ -809,7 +809,7 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
     def _place_ruler(self, ruler: _vtk.vtkAxisActor2D) -> None:
         """Put a ruler's end points where the renderer scale moves the scene."""
         scale = np.array(self.scale, dtype=float)
-        point_a, point_b = ruler._unscaled_points  # type: ignore[mypy:attr-defined, ty:missing-attribute]
+        point_a, point_b = ruler._unscaled_points  # type: ignore[attr-defined, ty:missing-attribute]
         ruler.GetPositionCoordinate().SetValue(*(point_a * scale))
         ruler.GetPosition2Coordinate().SetValue(*(point_b * scale))
 
@@ -1014,7 +1014,7 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
     def border_color(self) -> Color | None:  # numpydoc ignore=RT01
         """Return the border color."""
         if self.has_border:
-            return Color(self._border_actor.GetProperty().GetColor())  # type: ignore[mypy:union-attr, ty:missing-union-attribute]
+            return Color(self._border_actor.GetProperty().GetColor())  # type: ignore[union-attr, ty:missing-union-attribute]
         return None
 
     def _drop_border_actor(self) -> None:
@@ -1284,7 +1284,7 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
                 else f'{type(actor).__name__}({actor.GetAddressAsString("")})'
             )
         # Every kind of prop carries its name as a dynamic attribute
-        actor.name = name  # type: ignore[mypy:attr-defined, ty:invalid-assignment]
+        actor.name = name  # type: ignore[attr-defined, ty:invalid-assignment]
         actor.SetPickable(pickable)
         # Apply this renderer's scale to the actor (which can be further scaled)
         if isinstance(actor, _vtk.vtkProp3D):
@@ -2770,7 +2770,7 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
          <Light (Camera Light) at 0x7f1dd8155f40>]
 
         """
-        return list(self.GetLights())  # type: ignore[mypy:call-overload, ty:invalid-argument-type]
+        return list(self.GetLights())  # type: ignore[call-overload, ty:invalid-argument-type]
 
     def remove_all_lights(self) -> None:
         """Remove all lights from the renderer."""
@@ -4090,7 +4090,7 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
             )
             self.SetEnvironmentRotationMatrix(pv.vtkmatrix_from_array(rotation_matrix))
 
-        self.SetBackgroundTexture(texture if show_background else None)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+        self.SetBackgroundTexture(texture if show_background else None)  # type: ignore[arg-type, ty:invalid-argument-type]
         self.Modified()
 
     def remove_environment_texture(self) -> None:
@@ -4111,7 +4111,7 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
         """
         self.UseImageBasedLightingOff()
         self.SetEnvironmentTexture(None)
-        self.SetBackgroundTexture(None)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+        self.SetBackgroundTexture(None)  # type: ignore[arg-type, ty:invalid-argument-type]
         self.Modified()
 
     def close(self) -> None:
@@ -4174,7 +4174,7 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
         if self._box_object is not None:
             self.remove_bounding_box(render=render)
         if self._shadow_pass is not None:
-            self.disable_shadows()  # type: ignore[mypy:unreachable]
+            self.disable_shadows()  # type: ignore[unreachable]
         try:
             if self._charts is not None:
                 self._charts.deep_clean()
@@ -4697,14 +4697,14 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
 
         ruler.GetPositionCoordinate().SetCoordinateSystemToWorld()
         ruler.GetPosition2Coordinate().SetCoordinateSystemToWorld()
-        ruler.GetPositionCoordinate().SetReferenceCoordinate(None)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+        ruler.GetPositionCoordinate().SetReferenceCoordinate(None)  # type: ignore[arg-type, ty:invalid-argument-type]
         point_a = _validation.validate_array3(pointa, dtype_out=float, name='pointa')
         point_b = _validation.validate_array3(pointb, dtype_out=float, name='pointb')
         if flip_side:
             # VTK draws to the right of the axis direction
             point_a, point_b = point_b, point_a
             flip_range = not flip_range
-        ruler._unscaled_points = (point_a, point_b)  # type: ignore[mypy:attr-defined, ty:missing-attribute]
+        ruler._unscaled_points = (point_a, point_b)  # type: ignore[attr-defined, ty:missing-attribute]
         self._place_ruler(ruler)
 
         distance = np.linalg.norm(point_a - point_b)
@@ -4884,7 +4884,7 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
             if pv.vtk_version_info >= (9, 4):
                 legend_scale.SetLabelModeToCoordinates()
             else:
-                legend_scale.SetLabelModeToXYCoordinates()  # type: ignore[mypy:attr-defined, ty:missing-attribute]
+                legend_scale.SetLabelModeToXYCoordinates()  # type: ignore[attr-defined, ty:missing-attribute]
         else:
             legend_scale.SetLabelModeToDistance()
         legend_scale.SetBottomAxisVisibility(bottom_axis_visibility)

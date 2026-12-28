@@ -241,7 +241,7 @@ def _distortion_state(prop: _vtk.vtkProp) -> _DistortionState | None:
 
 def _set_distortion_state(prop: _vtk.vtkProp, state: _DistortionState | None) -> None:
     """Stash the distortion state on a prop, which only :class:`Actor` declares."""
-    prop._camera_distortion_state = state  # type: ignore[mypy:attr-defined, ty:missing-attribute]
+    prop._camera_distortion_state = state  # type: ignore[attr-defined, ty:missing-attribute]
 
 
 def close_all() -> bool:
@@ -338,9 +338,9 @@ def _warn_xserver() -> None:  # pragma: no cover
         return
 
     if not hasattr(_warn_xserver, 'has_support'):
-        _warn_xserver.has_support = pv.system_supports_plotting()  # type: ignore[mypy:attr-defined, ty:missing-attribute]
+        _warn_xserver.has_support = pv.system_supports_plotting()  # type: ignore[attr-defined, ty:missing-attribute]
 
-    if not _warn_xserver.has_support:  # type: ignore[mypy:attr-defined, ty:missing-attribute]
+    if not _warn_xserver.has_support:  # type: ignore[attr-defined, ty:missing-attribute]
         # check if a display has been set
         if 'DISPLAY' in os.environ:
             return
@@ -825,7 +825,7 @@ class BasePlotter(_BoundsSizeMixin):
             raise FileNotFoundError(msg)
 
         importer = _vtk.vtkGLTFImporter()
-        importer.SetFileName(filename)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+        importer.SetFileName(filename)  # type: ignore[arg-type, ty:invalid-argument-type]
         importer.SetRenderWindow(self.render_window)
         importer.Update()
 
@@ -862,7 +862,7 @@ class BasePlotter(_BoundsSizeMixin):
             raise FileNotFoundError(msg)
 
         importer = _vtk.vtkVRMLImporter()
-        importer.SetFileName(filename)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+        importer.SetFileName(filename)  # type: ignore[arg-type, ty:invalid-argument-type]
         importer.SetRenderWindow(self.render_window)
         importer.Update()
 
@@ -897,7 +897,7 @@ class BasePlotter(_BoundsSizeMixin):
             raise FileNotFoundError(msg)
 
         importer = _vtk.vtk3DSImporter()
-        importer.SetFileName(filename)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+        importer.SetFileName(filename)  # type: ignore[arg-type, ty:invalid-argument-type]
         importer.SetRenderWindow(self.render_window)
         importer.Update()
 
@@ -943,7 +943,7 @@ class BasePlotter(_BoundsSizeMixin):
             raise FileNotFoundError(msg)
 
         importer = _vtk.vtkOBJImporter()
-        importer.SetFileName(filename)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+        importer.SetFileName(filename)  # type:ignore[arg-type, ty:invalid-argument-type]
         if filename_mtl is None:
             filename_mtl_path = filename.with_suffix('.mtl')
         else:
@@ -1223,7 +1223,7 @@ class BasePlotter(_BoundsSizeMixin):
             raise RuntimeError(msg)
 
         exporter = _vtk.vtkVRMLExporter()
-        exporter.SetFileName(filename)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+        exporter.SetFileName(filename)  # type: ignore[arg-type, ty:invalid-argument-type]
         exporter.SetRenderWindow(self.render_window)
         exporter.Write()
 
@@ -1616,11 +1616,11 @@ class BasePlotter(_BoundsSizeMixin):
             self.render_window.SetMultiSamples(multi_samples)
             return
         elif aa_type not in ['ssaa', 'fxaa']:
-            msg = f'Invalid `aa_type` "{aa_type}". Should be either "fxaa", "ssaa", or "msaa"'  # type: ignore[mypy:unreachable]
+            msg = f'Invalid `aa_type` "{aa_type}". Should be either "fxaa", "ssaa", or "msaa"'  # type: ignore[unreachable]
             raise ValueError(msg)
         else:
             # disable MSAA as SSAA or FXAA is being enabled
-            self.render_window.SetMultiSamples(0)  # type: ignore[mypy:union-attr, ty:missing-union-attribute]
+            self.render_window.SetMultiSamples(0)  # type: ignore[union-attr, ty:missing-union-attribute]
 
         if all_renderers:
             for renderer in self.renderers:
@@ -1646,7 +1646,7 @@ class BasePlotter(_BoundsSizeMixin):
         >>> pl.show()
 
         """
-        self.render_window.SetMultiSamples(0)  # type: ignore[mypy:union-attr, ty:missing-union-attribute]
+        self.render_window.SetMultiSamples(0)  # type: ignore[union-attr, ty:missing-union-attribute]
 
         if all_renderers:
             for renderer in self.renderers:
@@ -2410,11 +2410,11 @@ class BasePlotter(_BoundsSizeMixin):
         [400, 400]
 
         """
-        return list(self.render_window.GetSize())  # type: ignore[mypy:union-attr, ty:missing-union-attribute]
+        return list(self.render_window.GetSize())  # type: ignore[union-attr, ty:missing-union-attribute]
 
     @window_size.setter
     def window_size(self, window_size: Sequence[int]) -> None:
-        self.render_window.SetSize(window_size[0], window_size[1])  # type: ignore[mypy:union-attr, ty:missing-union-attribute]
+        self.render_window.SetSize(window_size[0], window_size[1])  # type: ignore[union-attr, ty:missing-union-attribute]
         self._window_size_unset = False
         self.render()
 
@@ -3588,7 +3588,7 @@ class BasePlotter(_BoundsSizeMixin):
 
         """
         if not isinstance(dataset, _vtk.vtkCompositeDataSet):
-            msg = f'Invalid type ({type(dataset)}). Must be a composite dataset.'  # type: ignore[mypy:unreachable]
+            msg = f'Invalid type ({type(dataset)}). Must be a composite dataset.'  # type: ignore[unreachable]
             raise TypeError(msg)
         # always convert
         dataset = dataset.as_polydata_blocks(copy=copy_mesh)
@@ -3670,7 +3670,7 @@ class BasePlotter(_BoundsSizeMixin):
             specular=specular,
             specular_power=specular_power,
             show_edges=show_edges,
-            color=self.renderer.next_color if color is None or color is True else color,  # type: ignore[mypy:comparison-overlap]
+            color=self.renderer.next_color if color is None or color is True else color,  # type: ignore[comparison-overlap]
             style=style,
             edge_color=edge_color,
             render_points_as_spheres=render_points_as_spheres,
@@ -3700,7 +3700,7 @@ class BasePlotter(_BoundsSizeMixin):
                     scalars = point_name if point_name is not None else cell_name
 
             elif not isinstance(scalars, str):
-                msg = f'`scalars` must be a string for `add_composite`, not ({type(scalars)})'  # type: ignore[mypy:unreachable]
+                msg = f'`scalars` must be a string for `add_composite`, not ({type(scalars)})'  # type: ignore[unreachable]
                 raise TypeError(msg)
 
             if scalars is not None:
@@ -4464,7 +4464,7 @@ class BasePlotter(_BoundsSizeMixin):
 
         # Convert the VTK data object to a pyvista wrapped object if necessary
         if not is_pyvista_dataset(mesh):
-            mesh = wrap(mesh)  # type: ignore[mypy:unreachable]
+            mesh = wrap(mesh)  # type: ignore[unreachable]
             if not is_pyvista_dataset(mesh):
                 msg = f'Object type ({type(mesh)}) not supported for plotting in PyVista.'
                 raise TypeError(msg)
@@ -4475,8 +4475,8 @@ class BasePlotter(_BoundsSizeMixin):
                 mesh, algo = algorithm_to_mesh_handler(algo)
             else:
                 mesh = mesh.cast_to_polydata(deep=False)
-        elif isinstance(mesh, (pv.MultiBlock, pv.PartitionedDataSet)):  # type: ignore[mypy:unreachable]
-            if not isinstance(mesh, pv.MultiBlock):  # type: ignore[mypy:unreachable]
+        elif isinstance(mesh, (pv.MultiBlock, pv.PartitionedDataSet)):  # type: ignore[unreachable]
+            if not isinstance(mesh, pv.MultiBlock):  # type: ignore[unreachable]
                 mesh = mesh.cast_to_multiblock()
             if algo is not None:
                 msg = (
@@ -4760,7 +4760,7 @@ class BasePlotter(_BoundsSizeMixin):
             if isinstance(texture, np.ndarray):
                 texture = numpy_to_texture(texture)
             if not isinstance(texture, (_vtk.vtkTexture, _vtk.vtkOpenGLTexture)):
-                msg = f'Invalid texture type ({type(texture)})'  # type: ignore[mypy:unreachable]
+                msg = f'Invalid texture type ({type(texture)})'  # type: ignore[unreachable]
                 raise TypeError(msg)
             if mesh.GetPointData().GetTCoords() is None:
                 msg = 'Input mesh does not have texture coordinates to support the texture.'
@@ -4836,7 +4836,7 @@ class BasePlotter(_BoundsSizeMixin):
             specular=specular,
             specular_power=specular_power,
             show_edges=show_edges,
-            color=self.renderer.next_color if color is None or color is True else color,  # type: ignore[mypy:comparison-overlap]
+            color=self.renderer.next_color if color is None or color is True else color,  # type: ignore[comparison-overlap]
             style=style if style != 'points_gaussian' else 'points',
             edge_color=edge_color,
             render_lines_as_tubes=render_lines_as_tubes,
@@ -4875,7 +4875,7 @@ class BasePlotter(_BoundsSizeMixin):
                 backface_kwargs.update(backface_params)
                 backface_prop = Property(**backface_kwargs)
             else:
-                msg = (  # type: ignore[mypy:unreachable]
+                msg = (  # type: ignore[unreachable]
                     'Backface params must be a pyvista.Property or a dict, '
                     f'not {type(backface_params).__name__}.'
                 )
@@ -4948,7 +4948,7 @@ class BasePlotter(_BoundsSizeMixin):
     ) -> None:
         """Add a legend label based on an actor and its scalars."""
         if not isinstance(label, str):
-            msg = 'Label must be a string'  # type: ignore[mypy:unreachable]
+            msg = 'Label must be a string'  # type: ignore[unreachable]
             raise TypeError(msg)
 
         if isinstance(self.mesh, pv.DataSet) and self.mesh._glyph_geom is not None:
@@ -5327,7 +5327,7 @@ class BasePlotter(_BoundsSizeMixin):
 
         if mapper is None:
             # Default mapper choice. Overridden later if UnstructuredGrid
-            mapper = self._theme.volume_mapper  # type: ignore[mypy:assignment, ty:invalid-assignment]
+            mapper = self._theme.volume_mapper  # type: ignore[assignment, ty:invalid-assignment]
 
         # only render when the plotter has already been shown
         if render is None:
@@ -5445,7 +5445,7 @@ class BasePlotter(_BoundsSizeMixin):
             scalars = volume.active_scalars
             # Don't allow plotting of string arrays by default
             if scalars is not None and np.issubdtype(scalars.dtype, np.number):
-                scalar_bar_args.setdefault('title', volume.active_scalars_info[1])  # type: ignore[mypy:typeddict-item, ty:no-matching-overload]
+                scalar_bar_args.setdefault('title', volume.active_scalars_info[1])  # type: ignore[typeddict-item, ty:no-matching-overload]
             else:
                 msg = 'No scalars to use for volume rendering.'
                 raise MissingDataError(msg)
@@ -5456,7 +5456,7 @@ class BasePlotter(_BoundsSizeMixin):
             scalars = get_array(volume, scalars, preference=preference, err=True)
             scalar_bar_args.setdefault('title', title)
         elif not isinstance(scalars, np.ndarray):
-            scalars = np.asarray(scalars)  # type: ignore[mypy:unreachable]
+            scalars = np.asarray(scalars)  # type: ignore[unreachable]
         scalars = cast('NDArray[np.floating]', scalars)
 
         if not np.issubdtype(scalars.dtype, np.number):
@@ -5684,7 +5684,7 @@ class BasePlotter(_BoundsSizeMixin):
         mapper = DataSetMapper(theme=self._theme)
         mapper.SetInputConnection(alg.GetOutputPort())
         actor, prop = self.add_actor(mapper)
-        prop.SetColor(Color(color).float_rgb)  # type: ignore[mypy:call-overload, ty:invalid-argument-type]
+        prop.SetColor(Color(color).float_rgb)  # type: ignore[call-overload, ty:invalid-argument-type]
         prop.SetOpacity(opacity)
         prop.SetLineWidth(line_width)
 
@@ -5933,7 +5933,7 @@ class BasePlotter(_BoundsSizeMixin):
                 self.renderers[view_index].reset_camera()
                 self.renderers[view_index].camera_set = False
         else:
-            msg = f'Expected type is None, int, list or tuple: {type(views)} is given'  # type: ignore[mypy:unreachable]
+            msg = f'Expected type is None, int, list or tuple: {type(views)} is given'  # type: ignore[unreachable]
             raise TypeError(msg)
 
     @_wraps(ScalarBars.add_scalar_bar)
@@ -6008,7 +6008,7 @@ class BasePlotter(_BoundsSizeMixin):
 
         # optionally run just prior to exiting the plotter
         if self._before_close_callback is not None:
-            self._before_close_callback(self)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+            self._before_close_callback(self)  # type: ignore[arg-type, ty:invalid-argument-type]
             self._before_close_callback = None
 
         # Suppress interactor-initiated renders for the rest of teardown.
@@ -6594,7 +6594,7 @@ class BasePlotter(_BoundsSizeMixin):
             if self.camera.parallel_projection:
                 zval = -(zbuff * (far - near) + near)
             else:
-                zval = 2 * near * far / ((zbuff - 0.5) * 2 * (far - near) - near - far)  # type: ignore[mypy:assignment]
+                zval = 2 * near * far / ((zbuff - 0.5) * 2 * (far - near) - near - far)  # type: ignore[assignment]
 
             # Consider image values outside clipping range as nans
             self._image_depth_null = np.logical_or(zval < -far, np.isclose(zval, -far))
@@ -6679,7 +6679,7 @@ class BasePlotter(_BoundsSizeMixin):
 
         """
         if not isinstance(lines, np.ndarray):
-            msg = 'Input should be an array of point segments'  # type: ignore[mypy:unreachable]
+            msg = 'Input should be an array of point segments'  # type: ignore[unreachable]
             raise TypeError(msg)
 
         lines_polydata: PolyData = (
@@ -6698,7 +6698,7 @@ class BasePlotter(_BoundsSizeMixin):
         # legend label
         if label:
             if not isinstance(label, str):
-                msg = 'Label must be a string'  # type: ignore[mypy:unreachable]
+                msg = 'Label must be a string'  # type: ignore[unreachable]
                 raise TypeError(msg)
             addr = actor.GetAddressAsString('')
             self.renderer._labels[addr] = (lines_polydata, label, Color(color))
@@ -6899,7 +6899,7 @@ class BasePlotter(_BoundsSizeMixin):
 
         """
         if font_family is None:
-            font_family = self._theme.font.family  # type: ignore[mypy:assignment, ty:invalid-assignment]
+            font_family = self._theme.font.family  # type: ignore[assignment, ty:invalid-assignment]
         if font_size is None:
             font_size = self._theme.font.size
         point_color = Color(point_color, default_color=self._theme.color)
@@ -7082,7 +7082,7 @@ class BasePlotter(_BoundsSizeMixin):
         if not is_pyvista_dataset(points):
             points, _ = _coerce_pointslike_arg(points, copy=False)
         if not isinstance(labels, (str, list)):
-            msg = 'labels must be a string name of the scalars array to use or list of scalars'  # type: ignore[mypy:unreachable]
+            msg = 'labels must be a string name of the scalars array to use or list of scalars'  # type: ignore[unreachable]
             raise TypeError(msg)
         if fmt is None:
             fmt = self._theme.font.fmt
@@ -7091,7 +7091,7 @@ class BasePlotter(_BoundsSizeMixin):
         if isinstance(points, np.ndarray):
             scalars = labels
         elif is_pyvista_dataset(points):
-            scalars = points.point_data[labels]  # type: ignore[mypy:assignment, mypy:index, ty:invalid-argument-type]
+            scalars = points.point_data[labels]  # type: ignore[assignment, index, ty:invalid-argument-type]
         phrase = f'{preamble} {fmt}'
 
         if pv.vtk_version_info < (9, 6, 0):  # pragma: no branch
@@ -7155,7 +7155,7 @@ class BasePlotter(_BoundsSizeMixin):
 
         """
         if style not in ['points', 'points_gaussian']:
-            msg = (  # type: ignore[mypy:unreachable]
+            msg = (  # type: ignore[unreachable]
                 f'Invalid style {style} for add_points. Should be either "points" or '
                 '"points_gaussian".'
             )
@@ -7342,7 +7342,7 @@ class BasePlotter(_BoundsSizeMixin):
             )
             raise ValueError(msg)
         writer.CompressOff()
-        writer.SetFilePrefix(filepath.with_suffix(''))  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+        writer.SetFilePrefix(filepath.with_suffix(''))  # type: ignore[arg-type, ty:invalid-argument-type]
         writer.SetRenderWindow(self.render_window)
         modes[extension]()
         writer.SetTitle(title)
@@ -7725,7 +7725,7 @@ class BasePlotter(_BoundsSizeMixin):
         if path is None:
             path = self.generate_orbital_path(viewup=viewup)
         if not is_pyvista_dataset(path):
-            path = pv.PolyData(path)  # type: ignore[mypy:unreachable]
+            path = pv.PolyData(path)  # type: ignore[unreachable]
         points = path.points
 
         # Make sure the whole scene is visible
@@ -7817,7 +7817,7 @@ class BasePlotter(_BoundsSizeMixin):
 
         exporter = _vtk.vtkOBJExporter()
         # remove the extension as VTK always adds it in
-        exporter.SetFilePrefix(filename.with_suffix(''))  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+        exporter.SetFilePrefix(filename.with_suffix(''))  # type: ignore[arg-type, ty:invalid-argument-type]
         exporter.SetRenderWindow(self.render_window)
         exporter.Write()
 
@@ -7898,9 +7898,9 @@ class BasePlotter(_BoundsSizeMixin):
         # Need to change the number of layers to support an additional
         # background layer
         if not self._has_background_layer:
-            self.render_window.SetNumberOfLayers(3)  # type: ignore[mypy:union-attr, ty:missing-union-attribute]
+            self.render_window.SetNumberOfLayers(3)  # type: ignore[union-attr, ty:missing-union-attribute]
         renderer = self.renderers.add_background_renderer(image_path, scale, as_global=as_global)
-        self.render_window.AddRenderer(renderer)  # type: ignore[mypy:union-attr, ty:missing-union-attribute]
+        self.render_window.AddRenderer(renderer)  # type: ignore[union-attr, ty:missing-union-attribute]
 
         # set up autoscaling of the image
         if auto_resize:  # pragma: no cover
@@ -8934,25 +8934,25 @@ class Plotter(_NoNewAttrMixin, BasePlotter):
 
         # initialize render window
         self._render_window = _vtk.vtkRenderWindow()
-        self.render_window.SetMultiSamples(0)  # type: ignore[mypy:union-attr, ty:missing-union-attribute]
-        self.render_window.SetBorders(True)  # type: ignore[mypy:union-attr, ty:missing-union-attribute]
+        self.render_window.SetMultiSamples(0)  # type: ignore[union-attr, ty:missing-union-attribute]
+        self.render_window.SetBorders(True)  # type: ignore[union-attr, ty:missing-union-attribute]
         if line_smoothing:
-            self.render_window.LineSmoothingOn()  # type: ignore[mypy:union-attr, ty:missing-union-attribute]
+            self.render_window.LineSmoothingOn()  # type: ignore[union-attr, ty:missing-union-attribute]
         if point_smoothing:
-            self.render_window.PointSmoothingOn()  # type: ignore[mypy:union-attr, ty:missing-union-attribute]
+            self.render_window.PointSmoothingOn()  # type: ignore[union-attr, ty:missing-union-attribute]
         if polygon_smoothing:
-            self.render_window.PolygonSmoothingOn()  # type: ignore[mypy:union-attr, ty:missing-union-attribute]
+            self.render_window.PolygonSmoothingOn()  # type: ignore[union-attr, ty:missing-union-attribute]
 
         for renderer in self.renderers:
-            self.render_window.AddRenderer(renderer)  # type: ignore[mypy:union-attr, ty:missing-union-attribute]
+            self.render_window.AddRenderer(renderer)  # type: ignore[union-attr, ty:missing-union-attribute]
 
         # Add the shadow renderer to allow us to capture interactions within
         # a given viewport
         # https://vtk.org/pipermail/vtkusers/2018-June/102030.html
-        number_or_layers = self.render_window.GetNumberOfLayers()  # type: ignore[mypy:union-attr, ty:missing-union-attribute]
+        number_or_layers = self.render_window.GetNumberOfLayers()  # type: ignore[union-attr, ty:missing-union-attribute]
         current_layer = self.renderer.GetLayer()
-        self.render_window.SetNumberOfLayers(number_or_layers + 1)  # type: ignore[mypy:union-attr, ty:missing-union-attribute]
-        self.render_window.AddRenderer(self.renderers.shadow_renderer)  # type: ignore[mypy:union-attr, ty:missing-union-attribute]
+        self.render_window.SetNumberOfLayers(number_or_layers + 1)  # type: ignore[union-attr, ty:missing-union-attribute]
+        self.render_window.AddRenderer(self.renderers.shadow_renderer)  # type: ignore[union-attr, ty:missing-union-attribute]
         self.renderers.shadow_renderer.SetLayer(current_layer + 1)
         self.renderers.shadow_renderer.SetInteractive(False)  # never needs to capture
 
@@ -8962,13 +8962,13 @@ class Plotter(_NoNewAttrMixin, BasePlotter):
         # copies of the same boundary line.
         border_overlay = self.renderers.border_overlay_renderer
         if border_overlay is not None:
-            number_or_layers = self.render_window.GetNumberOfLayers()  # type: ignore[mypy:union-attr, ty:missing-union-attribute]
-            self.render_window.SetNumberOfLayers(number_or_layers + 1)  # type: ignore[mypy:union-attr, ty:missing-union-attribute]
-            self.render_window.AddRenderer(border_overlay)  # type: ignore[mypy:union-attr, ty:missing-union-attribute]
+            number_or_layers = self.render_window.GetNumberOfLayers()  # type: ignore[union-attr, ty:missing-union-attribute]
+            self.render_window.SetNumberOfLayers(number_or_layers + 1)  # type: ignore[union-attr, ty:missing-union-attribute]
+            self.render_window.AddRenderer(border_overlay)  # type: ignore[union-attr, ty:missing-union-attribute]
             border_overlay.SetLayer(number_or_layers)
 
         if self.off_screen:
-            self.render_window.SetOffScreenRendering(1)  # type: ignore[mypy:union-attr, ty:missing-union-attribute]
+            self.render_window.SetOffScreenRendering(1)  # type: ignore[union-attr, ty:missing-union-attribute]
             # On macOS, vtkCocoaRenderWindow creates an NSWindow even for
             # off-screen rendering, which shows a dock icon and requires
             # the main thread.  Disconnecting from NSView creates a
@@ -8986,7 +8986,7 @@ class Plotter(_NoNewAttrMixin, BasePlotter):
 
         # Add ren win and interactor
         self.iren = RenderWindowInteractor(self, light_follow_camera=False, interactor=interactor)
-        self.iren.set_render_window(self.render_window)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+        self.iren.set_render_window(self.render_window)  # type: ignore[arg-type, ty:invalid-argument-type]
         self.reset_key_events()
         self._get_iren_not_none().enable_interactor_style()
         self.iren.add_observer('KeyPressEvent', self.key_press_event)
@@ -9014,7 +9014,7 @@ class Plotter(_NoNewAttrMixin, BasePlotter):
 
         # set anti_aliasing based on theme
         if self.theme.anti_aliasing:
-            self.enable_anti_aliasing(self.theme.anti_aliasing)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+            self.enable_anti_aliasing(self.theme.anti_aliasing)  # type: ignore[arg-type, ty:invalid-argument-type]
 
         if self.theme.camera.parallel_projection:
             self.enable_parallel_projection()
@@ -9246,7 +9246,7 @@ class Plotter(_NoNewAttrMixin, BasePlotter):
             self.render_window.SetSize(window_size[0], window_size[1])
 
         # reset unless camera for the first render unless camera is set
-        self.camera_position = cpos  # type: ignore[mypy:assignment, ty:invalid-assignment]
+        self.camera_position = cpos  # type: ignore[assignment, ty:invalid-assignment]
         self._on_first_render_request()
 
         # handle plotter notebook
@@ -9288,12 +9288,12 @@ class Plotter(_NoNewAttrMixin, BasePlotter):
         if interactive and not self.off_screen:  # pragma: no cover
             try:  # interrupts will be caught here
                 log.debug('Starting iren')
-                self.iren.update_style()  # type: ignore[mypy:union-attr, ty:missing-union-attribute]
+                self.iren.update_style()  # type: ignore[union-attr, ty:missing-union-attribute]
                 if not interactive_update:
                     # Workaround for Windows interactor unresponsiveness after focus changes.
                     # See: https://github.com/pyvista/pyvista/issues/8383
                     if os.name == 'nt':
-                        vtk_iren = self.iren.interactor  # type: ignore[mypy:union-attr]
+                        vtk_iren = self.iren.interactor  # type: ignore[union-attr]
                         while True:
                             tstart_frame = time.time()
                             vtk_iren.ProcessEvents()
@@ -9308,7 +9308,7 @@ class Plotter(_NoNewAttrMixin, BasePlotter):
                                 # instead of time.sleep use MsgWaitForMultipleObjects
                                 # to pump window messages to avoid the window appearing
                                 # unresponsive
-                                ctypes.windll.user32.MsgWaitForMultipleObjects(  # type: ignore[mypy:attr-defined]
+                                ctypes.windll.user32.MsgWaitForMultipleObjects(  # type: ignore[attr-defined]
                                     0,
                                     None,
                                     False,
@@ -9316,7 +9316,7 @@ class Plotter(_NoNewAttrMixin, BasePlotter):
                                     0x04FF,  # QS_ALLINPUT
                                 )
                     else:
-                        self.iren.start()  # type: ignore[mypy:union-attr, ty:missing-union-attribute]
+                        self.iren.start()  # type: ignore[union-attr, ty:missing-union-attribute]
 
             except KeyboardInterrupt:
                 log.debug('KeyboardInterrupt')
@@ -9330,11 +9330,11 @@ class Plotter(_NoNewAttrMixin, BasePlotter):
         # render window.
         # Ignore if using a Jupyter display
         _ren_win = self.render_window
-        _is_current = _ren_win is not None and _ren_win.IsCurrent()  # type: ignore[mypy:redundant-expr]
+        _is_current = _ren_win is not None and _ren_win.IsCurrent()  # type: ignore[redundant-expr]
         if _ren_win is None:
             # Render window was already cleaned up (e.g. plotter.close()
             # called from a key event callback). Nothing left to do.
-            pass  # type: ignore[mypy:unreachable]  # pragma: no cover
+            pass  # type: ignore[unreachable]  # pragma: no cover
         elif jupyter_disp is None and not _is_current:
             self._clear_render_window()  # The render window is deleted
             # proper screenshots cannot be saved if this happens
@@ -9505,7 +9505,7 @@ class Plotter(_NoNewAttrMixin, BasePlotter):
         """
         alg = _vtk.vtkCursor3D()
         alg.SetModelBounds(bounds)
-        alg.SetFocalPoint(focal_point)  # type: ignore[mypy:call-overload, ty:invalid-argument-type]
+        alg.SetFocalPoint(focal_point)  # type: ignore[call-overload, ty:invalid-argument-type]
         alg.AllOn()
         mapper = DataSetMapper(theme=self._theme)
         mapper.SetInputConnection(alg.GetOutputPort())
@@ -9549,7 +9549,7 @@ class Plotter(_NoNewAttrMixin, BasePlotter):
 
         def _append_actor_dataset(prop: _vtk.vtkProp) -> None:
             try:
-                mapper = prop.GetMapper()  # type: ignore[mypy:attr-defined, ty:missing-attribute]
+                mapper = prop.GetMapper()  # type: ignore[attr-defined, ty:missing-attribute]
                 dataset = _mapper_get_data_set_input(mapper)
             except AttributeError:
                 return

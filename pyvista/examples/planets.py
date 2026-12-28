@@ -76,7 +76,7 @@ def load_planet(
             See this dataset in the Dataset Gallery for more info.
 
     """
-    return _dataset_planet.load(  # type: ignore[mypy:return-value, ty:invalid-explicit-return]
+    return _dataset_planet.load(  # type: ignore[return-value, ty:invalid-explicit-return]
         radius=radius, lat_resolution=lat_resolution, lon_resolution=lon_resolution
     )
 
@@ -458,7 +458,7 @@ def load_planet_rings(*, inner: float = 0.25, outer: float = 0.5, c_res: int = 5
             Download the surface of Saturn.
 
     """
-    return _dataset_planet_rings.load(inner=inner, outer=outer, c_res=c_res)  # type: ignore[mypy:return-value, ty:invalid-explicit-return]
+    return _dataset_planet_rings.load(inner=inner, outer=outer, c_res=c_res)  # type: ignore[return-value, ty:invalid-explicit-return]
 
 
 def _planet_rings_load_func(

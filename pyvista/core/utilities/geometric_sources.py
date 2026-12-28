@@ -1129,7 +1129,7 @@ class CubeSource(_AlgorithmSource, _vtk.vtkCubeSource):
                 '(x_min, x_max, y_min, y_max, z_min, z_max)'
             )
             raise TypeError(msg)
-        self.SetBounds(bounds)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+        self.SetBounds(bounds)  # type: ignore[arg-type, ty:invalid-argument-type]
 
     @property
     def center(self: CubeSource) -> tuple[float, float, float]:
@@ -1261,7 +1261,7 @@ class CubeSource(_AlgorithmSource, _vtk.vtkCubeSource):
             DEFAULT_PRECISION: 'float32',
             SINGLE_PRECISION: 'float32',
             DOUBLE_PRECISION: 'float64',
-        }[precision]  # type: ignore[mypy:index]
+        }[precision]  # type: ignore[index]
 
     @points_dtype.setter
     def points_dtype(self: CubeSource, points_dtype: str) -> None:
@@ -2258,7 +2258,7 @@ class PlatonicSolidSource(_AlgorithmSource, _vtk.vtkPlatonicSolidSource):
             self.SetSolidType(self._kinds[kind])
             return
 
-        msg = f'Invalid Platonic solid index type "{type(kind).__name__}".'  # type: ignore[mypy:unreachable]
+        msg = f'Invalid Platonic solid index type "{type(kind).__name__}".'  # type: ignore[unreachable]
         raise ValueError(msg)
 
     @property
@@ -2470,7 +2470,7 @@ class PlaneSource(_AlgorithmSource, _vtk.vtkPlaneSource):
             Location in ``[x, y, z]``.
 
         """
-        self.SetPoint2(point_b)  # type: ignore[mypy:call-overload, ty:invalid-argument-type]
+        self.SetPoint2(point_b)  # type: ignore[call-overload, ty:invalid-argument-type]
 
     @property
     def output(self: PlaneSource) -> PolyData:  # type: ignore[ty:incompatible-property-override]
@@ -2732,7 +2732,7 @@ class BoxSource(_AlgorithmSource, _vtk.vtkTessellatedBoxSource):
                 '(x_min, x_max, y_min, y_max, z_min, z_max)'
             )
             raise TypeError(msg)
-        self.SetBounds(bounds)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+        self.SetBounds(bounds)  # type: ignore[arg-type, ty:invalid-argument-type]
 
     @property
     def level(self: BoxSource) -> int:
@@ -3043,7 +3043,7 @@ class SuperquadricSource(_AlgorithmSource, _vtk.vtkSuperquadricSource):
             or ellipsoidal (``False``).
 
         """
-        return self.GetToroidal()  # type: ignore[mypy:return-value, ty:invalid-explicit-return]
+        return self.GetToroidal()  # type: ignore[return-value, ty:invalid-explicit-return]
 
     @toroidal.setter
     def toroidal(self: SuperquadricSource, toroidal: bool) -> None:
@@ -3773,7 +3773,7 @@ class AxesGeometrySource(_TextReprHTMLMixin, _NoNewAttrMixin):
             name = 'custom'
             part = geometry
         else:
-            msg = f'Geometry must be a string or pyvista.DataSet. Got {type(geometry)}.'  # type: ignore[mypy:unreachable]
+            msg = f'Geometry must be a string or pyvista.DataSet. Got {type(geometry)}.'  # type: ignore[unreachable]
             raise TypeError(msg)
         part_z = AxesGeometrySource._normalize_part(part)
         return name, (part_z.rotate_y(90), part_z.rotate_x(-90), part_z)  # type: ignore[ty:invalid-explicit-return]
@@ -3884,7 +3884,7 @@ class OrthogonalPlanesSource(_NoNewAttrMixin):
             valid_sign = [sign] * 3
         else:
             _validation.check_length(sign, exact_length=3)
-            [_check_sign(s) for s in sign]  # type: ignore[mypy:func-returns-value]
+            [_check_sign(s) for s in sign]  # type: ignore[func-returns-value]
             valid_sign = sign
         self._normal_sign = (valid_sign[0], valid_sign[1], valid_sign[2])
 
@@ -4226,7 +4226,7 @@ class CubeFacesSource(CubeSource):
         self.frame_width = frame_width
         self.shrink_factor = shrink_factor
         self.explode_factor = explode_factor
-        self.names = names  # type: ignore[mypy:assignment, ty:invalid-assignment]
+        self.names = names  # type: ignore[assignment, ty:invalid-assignment]
 
     @property
     def frame_width(self: CubeFacesSource) -> float | None:  # numpydoc ignore=RT01
@@ -4453,7 +4453,7 @@ class CubeFacesSource(CubeSource):
             return frame_points, frame_faces
 
         # Get initial cube output
-        cube = CubeSource.output.fget(self)  # type: ignore[mypy:attr-defined]
+        cube = CubeSource.output.fget(self)  # type: ignore[attr-defined]
 
         # Extract list of points for each face in the desired order
         cube_points, cube_faces = cube.points, cube.regular_faces
@@ -4516,7 +4516,7 @@ class CubeFacesSource(CubeSource):
                 face_poly.faces = frame_faces
 
     @property
-    def output(self: CubeFacesSource) -> MultiBlock[PolyData]:  # type: ignore[mypy:override, ty:incompatible-property-override]
+    def output(self: CubeFacesSource) -> MultiBlock[PolyData]:  # type: ignore[override, ty:incompatible-property-override]
         """Get the output of the source.
 
         The output is a :class:`pyvista.MultiBlock` with six blocks: one for each

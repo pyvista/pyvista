@@ -91,7 +91,7 @@ class _XYZTuple(NamedTuple):
 def _validate_single_color(color: ColorLike | Sequence[ColorLike]) -> Color:
     """Return a single color, raising if a sequence of multiple colors is given."""
     # ``Color`` accepts any single color and rejects a sequence of colors
-    return Color(color)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+    return Color(color)  # type: ignore[arg-type, ty:invalid-argument-type]
 
 
 @abstract_class
@@ -187,7 +187,7 @@ class _XYZAssembly(  # type: ignore[ty:incompatible-property-override]  # numpyd
 
         self.position = position
         self.orientation = orientation
-        self.scale = scale  # type: ignore[mypy:assignment, ty:invalid-assignment]
+        self.scale = scale  # type: ignore[assignment, ty:invalid-assignment]
         self.origin = origin
         self.user_matrix = user_matrix
 
@@ -606,7 +606,7 @@ class AxesAssembly(_XYZAssembly):
 
         _XYZAssembly.__init__(
             self,
-            xyz_actors=tuple(zip(self._shaft_actors, self._tip_actors, strict=True)),  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+            xyz_actors=tuple(zip(self._shaft_actors, self._tip_actors, strict=True)),  # type: ignore[arg-type, ty:invalid-argument-type]
             xyz_label_actors=self._label_actors,
             x_label=x_label,
             y_label=y_label,
@@ -674,99 +674,99 @@ class AxesAssembly(_XYZAssembly):
         return '\n'.join(attr)
 
     @property
-    @functools.wraps(AxesGeometrySource.shaft_length.fget)  # type: ignore[mypy:attr-defined]
+    @functools.wraps(AxesGeometrySource.shaft_length.fget)  # type: ignore[attr-defined]
     def shaft_length(self) -> tuple[float, float, float]:  # numpydoc ignore=RT01
         """Wrap AxesGeometrySource."""
         return self._shaft_and_tip_geometry_source.shaft_length
 
     @shaft_length.setter
-    @functools.wraps(AxesGeometrySource.shaft_length.fset)  # type: ignore[mypy:attr-defined]
+    @functools.wraps(AxesGeometrySource.shaft_length.fset)  # type: ignore[attr-defined]
     def shaft_length(self, length: float | VectorLikeFloat) -> None:
         self._shaft_and_tip_geometry_source.shaft_length = length
         self._update_geometry()
 
     @property
-    @functools.wraps(AxesGeometrySource.tip_length.fget)  # type: ignore[mypy:attr-defined]
+    @functools.wraps(AxesGeometrySource.tip_length.fget)  # type: ignore[attr-defined]
     def tip_length(self) -> tuple[float, float, float]:  # numpydoc ignore=RT01
         """Wrap AxesGeometrySource."""
         return self._shaft_and_tip_geometry_source.tip_length
 
     @tip_length.setter
-    @functools.wraps(AxesGeometrySource.tip_length.fset)  # type: ignore[mypy:attr-defined]
+    @functools.wraps(AxesGeometrySource.tip_length.fset)  # type: ignore[attr-defined]
     def tip_length(self, length: float | VectorLikeFloat) -> None:
         self._shaft_and_tip_geometry_source.tip_length = length
         self._update_geometry()
 
     @property
-    @functools.wraps(AxesGeometrySource.shaft_radius.fget)  # type: ignore[mypy:attr-defined]
+    @functools.wraps(AxesGeometrySource.shaft_radius.fget)  # type: ignore[attr-defined]
     def shaft_radius(self) -> tuple[float, float, float]:  # numpydoc ignore=RT01
         """Wrap AxesGeometrySource."""
         return self._shaft_and_tip_geometry_source.shaft_radius
 
     @shaft_radius.setter
-    @functools.wraps(AxesGeometrySource.shaft_radius.fset)  # type: ignore[mypy:attr-defined]
+    @functools.wraps(AxesGeometrySource.shaft_radius.fset)  # type: ignore[attr-defined]
     def shaft_radius(self, radius: float | VectorLikeFloat) -> None:
         self._shaft_and_tip_geometry_source.shaft_radius = radius
         self._update_geometry()
 
     @property
-    @functools.wraps(AxesGeometrySource.tip_radius.fget)  # type: ignore[mypy:attr-defined]
+    @functools.wraps(AxesGeometrySource.tip_radius.fget)  # type: ignore[attr-defined]
     def tip_radius(self) -> tuple[float, float, float]:  # numpydoc ignore=RT01
         """Wrap AxesGeometrySource."""
         return self._shaft_and_tip_geometry_source.tip_radius
 
     @tip_radius.setter
-    @functools.wraps(AxesGeometrySource.tip_radius.fset)  # type: ignore[mypy:attr-defined]
+    @functools.wraps(AxesGeometrySource.tip_radius.fset)  # type: ignore[attr-defined]
     def tip_radius(self, radius: float | VectorLikeFloat) -> None:
         self._shaft_and_tip_geometry_source.tip_radius = radius
         self._update_geometry()
 
     @property
-    @functools.wraps(AxesGeometrySource.shaft_type.fget)  # type: ignore[mypy:attr-defined]
+    @functools.wraps(AxesGeometrySource.shaft_type.fget)  # type: ignore[attr-defined]
     def shaft_type(self) -> str:  # numpydoc ignore=RT01
         """Wrap AxesGeometrySource."""
         return self._shaft_and_tip_geometry_source.shaft_type
 
     @shaft_type.setter
-    @functools.wraps(AxesGeometrySource.shaft_type.fset)  # type: ignore[mypy:attr-defined]
+    @functools.wraps(AxesGeometrySource.shaft_type.fset)  # type: ignore[attr-defined]
     def shaft_type(self, shaft_type: AxesGeometrySource.GeometryTypes | DataSet) -> None:
         self._shaft_and_tip_geometry_source.shaft_type = shaft_type
         self._update_geometry()
 
     @property
-    @functools.wraps(AxesGeometrySource.tip_type.fget)  # type: ignore[mypy:attr-defined]
+    @functools.wraps(AxesGeometrySource.tip_type.fget)  # type: ignore[attr-defined]
     def tip_type(self) -> str:  # numpydoc ignore=RT01
         """Wrap AxesGeometrySource."""
         return self._shaft_and_tip_geometry_source.tip_type
 
     @tip_type.setter
-    @functools.wraps(AxesGeometrySource.tip_type.fset)  # type: ignore[mypy:attr-defined]
+    @functools.wraps(AxesGeometrySource.tip_type.fset)  # type: ignore[attr-defined]
     def tip_type(self, tip_type: AxesGeometrySource.GeometryTypes | DataSet) -> None:
         self._shaft_and_tip_geometry_source.tip_type = tip_type
         self._update_geometry()
 
     @property
-    @functools.wraps(Prop3D.scale.fget)  # type: ignore[mypy:attr-defined]
+    @functools.wraps(Prop3D.scale.fget)  # type: ignore[attr-defined]
     def scale(self) -> tuple[float, float, float]:  # numpydoc ignore=RT01
         """Wrap Prop3D.scale."""
-        return _Prop3DMixin.scale.fget(self)  # type: ignore[mypy:attr-defined]
+        return _Prop3DMixin.scale.fget(self)  # type: ignore[attr-defined]
 
     @scale.setter
-    @functools.wraps(Prop3D.scale.fset)  # type: ignore[mypy:attr-defined]
+    @functools.wraps(Prop3D.scale.fset)  # type: ignore[attr-defined]
     def scale(self, scale: float | VectorLikeFloat) -> None:
-        _Prop3DMixin.scale.fset(self, scale)  # type: ignore[mypy:attr-defined, ty:invalid-argument-type]
+        _Prop3DMixin.scale.fset(self, scale)  # type: ignore[attr-defined, ty:invalid-argument-type]
         self._update_scale()
 
     @property
-    @functools.wraps(Prop3D.user_matrix.fget)  # type: ignore[mypy:attr-defined]
+    @functools.wraps(Prop3D.user_matrix.fget)  # type: ignore[attr-defined]
     def user_matrix(self) -> NDArray[np.float64]:  # numpydoc ignore=RT01
         """Wrap Prop3D.user_matrix."""
-        return _Prop3DMixin.user_matrix.fget(self)  # type: ignore[mypy:attr-defined]
+        return _Prop3DMixin.user_matrix.fget(self)  # type: ignore[attr-defined]
 
     @user_matrix.setter
-    @functools.wraps(Prop3D.user_matrix.fset)  # type: ignore[mypy:attr-defined]
+    @functools.wraps(Prop3D.user_matrix.fset)  # type: ignore[attr-defined]
     def user_matrix(self, value: TransformLike | None) -> None:
-        _Prop3DMixin.user_matrix.fset(self, value)  # type: ignore[mypy:attr-defined]
+        _Prop3DMixin.user_matrix.fset(self, value)  # type: ignore[attr-defined]
         self._update_scale()
 
     @property
@@ -1114,7 +1114,7 @@ class AxesAssembly(_XYZAssembly):
 
         # Validate input as a sequence of values
         if 'color' in name:
-            values = _validate_color_sequence(value, len(actors))  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+            values = _validate_color_sequence(value, len(actors))  # type: ignore[arg-type, ty:invalid-argument-type]
         elif isinstance(value, Sequence) and not isinstance(value, str):
             # Number sequence
             values = value
@@ -1454,10 +1454,10 @@ class AxesAssemblySymmetric(AxesAssembly):
 
         _XYZAssembly.__init__(
             self,
-            xyz_actors=tuple(zip(self._shaft_actors, self._tip_actors, strict=True)),  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+            xyz_actors=tuple(zip(self._shaft_actors, self._tip_actors, strict=True)),  # type: ignore[arg-type, ty:invalid-argument-type]
             xyz_label_actors=tuple(  # type: ignore[ty:invalid-argument-type]
                 zip(self._label_actors, self._label_actors_symmetric, strict=True)
-            ),  # type: ignore[mypy:arg-type]
+            ),  # type: ignore[arg-type]
             x_label=x_label,
             y_label=y_label,
             z_label=z_label,
@@ -1478,7 +1478,7 @@ class AxesAssemblySymmetric(AxesAssembly):
         )
         self._set_default_label_props()
 
-    @property  # type: ignore[mypy:override]
+    @property  # type: ignore[override]
     def labels(self) -> tuple[str, str, str, str, str, str]:  # numpydoc ignore=RT01
         """Return or set the axes labels.
 
@@ -1540,7 +1540,7 @@ class AxesAssemblySymmetric(AxesAssembly):
         self._label_actors[axis].input = label_plus
         self._label_actors_symmetric[axis].input = label_minus
 
-    @property  # type: ignore[mypy:override]
+    @property  # type: ignore[override]
     def x_label(self) -> tuple[str, str]:  # numpydoc ignore=RT01
         """Return or set the labels for the positive and negative x-axis.
 
@@ -1572,7 +1572,7 @@ class AxesAssemblySymmetric(AxesAssembly):
     def x_label(self, label: str | _LabelSequence) -> None:  # type: ignore[ty:incompatible-property-override]
         self._set_axis_label(_AxisEnum.x, label)
 
-    @property  # type: ignore[mypy:override]
+    @property  # type: ignore[override]
     def y_label(self) -> tuple[str, str]:  # numpydoc ignore=RT01
         """Return or set the labels for the positive and negative y-axis.
 
@@ -1604,7 +1604,7 @@ class AxesAssemblySymmetric(AxesAssembly):
     def y_label(self, label: str | _LabelSequence) -> None:  # type: ignore[ty:incompatible-property-override]
         self._set_axis_label(_AxisEnum.y, label)
 
-    @property  # type: ignore[mypy:override]
+    @property  # type: ignore[override]
     def z_label(self) -> tuple[str, str]:  # numpydoc ignore=RT01
         """Return or set the labels for the positive and negative z-axis.
 
@@ -1900,7 +1900,7 @@ class PlanesAssembly(_XYZAssembly):
             name=name,
         )
 
-        self.opacity = opacity  # type: ignore[mypy:assignment, ty:invalid-assignment]
+        self.opacity = opacity  # type: ignore[assignment, ty:invalid-assignment]
         self.label_mode = label_mode
         self.label_offset = label_offset
         self.label_edge = label_edge

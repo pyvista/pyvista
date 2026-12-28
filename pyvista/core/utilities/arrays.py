@@ -124,7 +124,7 @@ def parse_field_choice(
     elif isinstance(field, FieldAssociation):
         return field
     else:
-        msg = f'Data field ({field}) not supported.'  # type: ignore[mypy:unreachable]
+        msg = f'Data field ({field}) not supported.'  # type: ignore[unreachable]
         raise TypeError(msg)
 
 
@@ -154,7 +154,7 @@ def _coerce_pointslike_arg(
     """
     array: _NumericArray = np.asarray(points) if isinstance(points, Sequence) else points
     if not isinstance(array, np.ndarray):
-        msg = 'Given points must be convertible to a numerical array.'  # type: ignore[mypy:unreachable]
+        msg = 'Given points must be convertible to a numerical array.'  # type: ignore[unreachable]
         raise TypeError(msg)
 
     if array.ndim > 2:
@@ -211,7 +211,7 @@ def copy_vtk_array(array: _vtk.vtkAbstractArray, *, deep: bool = True) -> _vtk.v
 
     """
     if not isinstance(array, _vtk.vtkAbstractArray):
-        msg = f'Invalid type {type(array)}.'  # type: ignore[mypy:unreachable]
+        msg = f'Invalid type {type(array)}.'  # type: ignore[unreachable]
         raise TypeError(msg)
 
     new_array = _vtk.vtkAbstractArray.CreateArray(array.GetDataType())
@@ -852,7 +852,7 @@ def array_from_vtkmatrix(
     elif isinstance(matrix, _vtk.vtkMatrix4x4):
         shape = (4, 4)
     else:
-        msg = (  # type: ignore[mypy:unreachable]
+        msg = (  # type: ignore[unreachable]
             'Expected vtk.vtkMatrix3x3 or vtk.vtkMatrix4x4 input,'
             f' got {type(matrix).__name__} instead.'
         )
@@ -885,7 +885,7 @@ def vtkmatrix_from_array(array: MatrixLikeFloat) -> _vtk.vtkMatrix3x3 | _vtk.vtk
     if array.shape == (3, 3):
         matrix = _vtk.vtkMatrix3x3()
     elif array.shape == (4, 4):
-        matrix = _vtk.vtkMatrix4x4()  # type: ignore[mypy:assignment]
+        matrix = _vtk.vtkMatrix4x4()  # type: ignore[assignment]
     else:
         msg = f'Invalid shape {array.shape}, must be (3, 3) or (4, 4).'
         raise ValueError(msg)
@@ -1044,7 +1044,7 @@ _JSONValueType = (
 )
 
 
-class _SerializedDictArray(DisableVtkSnakeCase, UserDict, _vtk.vtkStringArray):  # type: ignore[mypy:type-arg, ty:missing-type-argument]
+class _SerializedDictArray(DisableVtkSnakeCase, UserDict, _vtk.vtkStringArray):  # type: ignore[type-arg, ty:missing-type-argument]
     """Dict-like object with a JSON-serialized string array representation.
 
     This class behaves just like a regular dict, except its contents
@@ -1186,7 +1186,7 @@ class _SerializedDictArray(DisableVtkSnakeCase, UserDict, _vtk.vtkStringArray): 
         del self.data[key]
         self._update_string()
 
-    def __ior__(self, other: Any) -> Self:  # type: ignore[mypy:misc]
+    def __ior__(self, other: Any) -> Self:  # type: ignore[misc]
         self.update(other)
         return self
 

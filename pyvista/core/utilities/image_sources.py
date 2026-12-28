@@ -85,7 +85,7 @@ class ImageEllipsoidSource(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkImageEl
             The extent of the whole output image.
 
         """
-        self.SetWholeExtent(whole_extent)  # type: ignore[mypy:call-overload, ty:invalid-argument-type]
+        self.SetWholeExtent(whole_extent)  # type: ignore[call-overload, ty:invalid-argument-type]
 
     @property
     def center(self) -> tuple[float, float, float]:
@@ -109,7 +109,7 @@ class ImageEllipsoidSource(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkImageEl
             The center of the ellipsoid.
 
         """
-        self.SetCenter(center)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+        self.SetCenter(center)  # type: ignore[arg-type, ty:invalid-argument-type]
 
     @property
     def radius(self) -> tuple[float, float, float]:
@@ -133,7 +133,7 @@ class ImageEllipsoidSource(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkImageEl
             The radius of the ellipsoid.
 
         """
-        self.SetRadius(radius)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+        self.SetRadius(radius)  # type: ignore[arg-type, ty:invalid-argument-type]
 
     @property
     def output(self) -> ImageData:  # type: ignore[ty:incompatible-property-override]
@@ -206,7 +206,7 @@ class ImageMandelbrotSource(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkImageM
             The extent of the whole output image.
 
         """
-        self.SetWholeExtent(whole_extent)  # type: ignore[mypy:call-overload, ty:invalid-argument-type]
+        self.SetWholeExtent(whole_extent)  # type: ignore[call-overload, ty:invalid-argument-type]
 
     @property
     def maxiter(self) -> int:
@@ -323,7 +323,7 @@ class ImageNoiseSource(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkImageNoiseS
           The extent of the whole output image.
 
         """
-        self.SetWholeExtent(whole_extent)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+        self.SetWholeExtent(whole_extent)  # type: ignore[arg-type, ty:invalid-argument-type]
 
     @property
     def minimum(self) -> float:
@@ -483,12 +483,12 @@ class ImageSinusoidSource(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkImageSin
 
         """
         self.SetWholeExtent(
-            whole_extent[0],  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
-            whole_extent[1],  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
-            whole_extent[2],  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
-            whole_extent[3],  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
-            whole_extent[4],  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
-            whole_extent[5],  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+            whole_extent[0],  # type: ignore[arg-type, ty:invalid-argument-type]
+            whole_extent[1],  # type: ignore[arg-type, ty:invalid-argument-type]
+            whole_extent[2],  # type: ignore[arg-type, ty:invalid-argument-type]
+            whole_extent[3],  # type: ignore[arg-type, ty:invalid-argument-type]
+            whole_extent[4],  # type: ignore[arg-type, ty:invalid-argument-type]
+            whole_extent[5],  # type: ignore[arg-type, ty:invalid-argument-type]
         )
 
     @property
@@ -513,7 +513,7 @@ class ImageSinusoidSource(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkImageSin
             The direction of the sinusoid.
 
         """
-        self.SetDirection(direction)  # type: ignore[mypy:call-overload, ty:invalid-argument-type]
+        self.SetDirection(direction)  # type: ignore[call-overload, ty:invalid-argument-type]
 
     @property
     def period(self) -> float:
@@ -675,7 +675,7 @@ class ImageGaussianSource(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkImageGau
           The center of the Gaussian.
 
         """
-        self.SetCenter(center)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+        self.SetCenter(center)  # type: ignore[arg-type, ty:invalid-argument-type]
 
     @property
     def whole_extent(self) -> tuple[int, int, int, int, int, int]:
@@ -703,12 +703,12 @@ class ImageGaussianSource(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkImageGau
 
         """
         self.SetWholeExtent(
-            whole_extent[0],  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
-            whole_extent[1],  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
-            whole_extent[2],  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
-            whole_extent[3],  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
-            whole_extent[4],  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
-            whole_extent[5],  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+            whole_extent[0],  # type: ignore[arg-type, ty:invalid-argument-type]
+            whole_extent[1],  # type: ignore[arg-type, ty:invalid-argument-type]
+            whole_extent[2],  # type: ignore[arg-type, ty:invalid-argument-type]
+            whole_extent[3],  # type: ignore[arg-type, ty:invalid-argument-type]
+            whole_extent[4],  # type: ignore[arg-type, ty:invalid-argument-type]
+            whole_extent[5],  # type: ignore[arg-type, ty:invalid-argument-type]
         )
 
     @property
@@ -862,7 +862,7 @@ class ImageGridSource(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkImageGridSou
             The extent of the whole output image.
 
         """
-        self.SetDataExtent(extent)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+        self.SetDataExtent(extent)  # type: ignore[arg-type, ty:invalid-argument-type]
 
     @property
     def spacing(self) -> tuple[float, float, float]:
@@ -886,7 +886,7 @@ class ImageGridSource(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkImageGridSou
             The pixel spacing.
 
         """
-        self.SetDataSpacing(spacing)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+        self.SetDataSpacing(spacing)  # type: ignore[arg-type, ty:invalid-argument-type]
 
     @property
     def output(self) -> ImageData:  # type: ignore[ty:incompatible-property-override]

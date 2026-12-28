@@ -51,11 +51,11 @@ class Volume(Prop3D, _vtk.vtkVolume):  # type: ignore[ty:incompatible-property-o
                     z_max = 9.0)
 
         """
-        return self.GetMapper()  # type: ignore[mypy:return-value, ty:invalid-explicit-return]
+        return self.GetMapper()  # type: ignore[return-value, ty:invalid-explicit-return]
 
     @mapper.setter
     def mapper(self, obj: _BaseMapper) -> None:
-        self.SetMapper(obj)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+        self.SetMapper(obj)  # type: ignore[arg-type, ty:invalid-argument-type]
 
     @property
     def prop(self) -> VolumeProperty:  # numpydoc ignore=RT01
@@ -74,7 +74,7 @@ class Volume(Prop3D, _vtk.vtkVolume):  # type: ignore[ty:incompatible-property-o
         0
 
         """
-        return self.GetProperty()  # type: ignore[mypy:return-value, ty:invalid-explicit-return]
+        return self.GetProperty()  # type: ignore[return-value, ty:invalid-explicit-return]
 
     @prop.setter
     def prop(self, obj: VolumeProperty) -> None:

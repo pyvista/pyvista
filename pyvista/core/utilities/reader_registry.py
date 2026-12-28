@@ -261,7 +261,7 @@ def _download_uri(uri: str, ext: str) -> str:
         # without checking it came from the same URL.
         download_dir = tempfile.mkdtemp(prefix='pyvista_download_')
         _temp_dirs.append(download_dir)
-        result = pooch.retrieve(  # type: ignore[mypy:attr-defined]  # pooch doesn't export retrieve in __all__
+        result = pooch.retrieve(  # type: ignore[attr-defined]  # pooch doesn't export retrieve in __all__
             uri, known_hash=None, fname=f'download{suffix}', path=download_dir
         )
         _temp_files.append(result)

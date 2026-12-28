@@ -37,7 +37,7 @@ _ColorModeOptions = Literal['map', 'direct']
 _ProjectionOptions = Literal['auto', 'cube', 'sphere']
 
 
-class Texture(DataObject, _vtk.vtkTexture):  # type: ignore[mypy:misc, ty:incompatible-method-override]
+class Texture(DataObject, _vtk.vtkTexture):  # type: ignore[misc, ty:incompatible-method-override]
     """Wrap :vtk:`vtkTexture`.
 
     Textures can be used to apply images to surfaces, as in the case of
@@ -633,7 +633,7 @@ class Texture(DataObject, _vtk.vtkTexture):  # type: ignore[mypy:misc, ty:incomp
 
     def __repr__(self) -> str:
         """Return the object representation."""
-        return pv.DataSet.__repr__(self)  # type: ignore[mypy:type-var, ty:invalid-argument-type]
+        return pv.DataSet.__repr__(self)  # type: ignore[type-var, ty:invalid-argument-type]
 
     def _repr_html_(self) -> str:
         """Return a pretty representation for Jupyter notebooks."""
@@ -830,7 +830,7 @@ class Texture(DataObject, _vtk.vtkTexture):  # type: ignore[mypy:misc, ty:incomp
             msg = '`wrap` requires VTK v9.1.0 or newer.'
             raise VTKVersionError(msg)
 
-        return Texture.WrapType(self.GetWrap())  # type: ignore[mypy:call-arg]
+        return Texture.WrapType(self.GetWrap())  # type: ignore[call-arg]
 
     @wrap.setter
     def wrap(self, value: Texture.WrapType | int) -> None:

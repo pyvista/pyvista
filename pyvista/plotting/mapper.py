@@ -1189,8 +1189,8 @@ class _BaseDataSetMapper(_TextReprHTMLMixin, _BaseMapper):
             if rgb:
                 pass
             elif scalars.ndim == 2 and (
-                scalars.shape[0] == self.dataset.n_points  # type: ignore[mypy:union-attr, ty:missing-union-attribute]
-                or scalars.shape[0] == self.dataset.n_cells  # type: ignore[mypy:union-attr, ty:missing-union-attribute]
+                scalars.shape[0] == self.dataset.n_points  # type: ignore[union-attr, ty:missing-union-attribute]
+                or scalars.shape[0] == self.dataset.n_cells  # type: ignore[union-attr, ty:missing-union-attribute]
             ):
                 scalars, scalars_name = reduce_component_scalars(scalars, scalars_name, component)
             else:
@@ -1643,7 +1643,7 @@ class PointGaussianMapper(_BaseDataSetMapper, _vtk.vtkPointGaussianMapper):  # t
 
     def use_default_splat(self) -> None:
         """Clear the fragment shader and use the default splat."""
-        self.SetSplatShaderCode(None)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+        self.SetSplatShaderCode(None)  # type: ignore[arg-type, ty:invalid-argument-type]
         self.scale_factor /= 1.5
 
     def __repr__(self) -> str:

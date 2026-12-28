@@ -142,8 +142,8 @@ class _FileIOBase(ABC, _NoNewAttrMixin):
         extensions = set()
         for mapping in cls._get_extension_mappings():
             for ext, typ in mapping.items():
-                if typ is cls:  # type: ignore[mypy:comparison-overlap]
-                    extensions.add(ext)  # type: ignore[mypy:unreachable]
+                if typ is cls:  # type: ignore[comparison-overlap]
+                    extensions.add(ext)  # type: ignore[unreachable]
         return tuple(sorted(extensions))
 
     @classmethod
@@ -201,7 +201,7 @@ class _FileIOBase(ABC, _NoNewAttrMixin):
         patterns = {
             pattern
             for pattern, typ in cls._get_extension_pattern_mappings()
-            if typ is cls  # type: ignore[mypy:comparison-overlap, mypy:redundant-expr]
+            if typ is cls  # type: ignore[comparison-overlap, redundant-expr]
         }
         return tuple(sorted(patterns, key=lambda pattern: pattern.pattern))
 
@@ -803,7 +803,7 @@ def read_exodus(
         elif isinstance(sideset, str):
             name = sideset
         else:
-            msg = f'Could not parse sideset ID/name: {sideset} with type {type(sideset)}'  # type: ignore[mypy:unreachable]
+            msg = f'Could not parse sideset ID/name: {sideset} with type {type(sideset)}'  # type: ignore[unreachable]
             raise TypeError(msg)
 
         reader.SetSideSetArrayStatus(name, 1)
@@ -1014,10 +1014,10 @@ def _read_grdecl(
                     for x in data:
                         if '*' in x:
                             size, new_x = x.split('*')
-                            keywords[key] += int(size) * [float(new_x)]  # type: ignore[mypy:operator, ty:unsupported-operator]
+                            keywords[key] += int(size) * [float(new_x)]  # type: ignore[operator, ty:unsupported-operator]
 
                         else:
-                            keywords[key].append(float(x))  # type: ignore[mypy:union-attr, ty:missing-union-attribute]
+                            keywords[key].append(float(x))  # type: ignore[union-attr, ty:missing-union-attribute]
 
                 else:
                     keywords[key] = data
@@ -1287,10 +1287,10 @@ def from_meshio(mesh: meshio.Mesh) -> UnstructuredGrid:
             numnodes = vtk_type_to_numnodes[vtk_type]
             if numnodes == -1:
                 # Count nodes in each cell
-                fill_values = np.array([[len(data)] for data in c.data], dtype=c.data.dtype)  # type: ignore[mypy:union-attr, ty:missing-union-attribute]
+                fill_values = np.array([[len(data)] for data in c.data], dtype=c.data.dtype)  # type: ignore[union-attr, ty:missing-union-attribute]
             else:
-                fill_values = np.full((len(c.data), 1), numnodes, dtype=c.data.dtype)  # type: ignore[mypy:union-attr, ty:missing-union-attribute]
-            cells.append(np.hstack((fill_values, c.data)).ravel())  # type: ignore[mypy:arg-type]
+                fill_values = np.full((len(c.data), 1), numnodes, dtype=c.data.dtype)  # type: ignore[union-attr, ty:missing-union-attribute]
+            cells.append(np.hstack((fill_values, c.data)).ravel())  # type: ignore[arg-type]
 
         cell_type += [vtk_type] * len(c.data)
 
@@ -1483,7 +1483,7 @@ def to_meshio(mesh: DataSet) -> meshio.Mesh:
         for k, v in vtk_cell_data.items()
     }
 
-    return meshio.Mesh(mesh.points, cells, point_data=point_data, cell_data=cell_data)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+    return meshio.Mesh(mesh.points, cells, point_data=point_data, cell_data=cell_data)  # type: ignore[arg-type, ty:invalid-argument-type]
 
 
 def read_meshio(filename: str | Path, file_format: str | None = None) -> UnstructuredGrid:
@@ -1786,10 +1786,10 @@ def to_trimesh(  # numpydoc ignore=RT01
 
     if pass_point_data:
         vertex_attributes = dict((point_data := mesh.point_data).items())
-        vertex_normals = vertex_attributes.pop(point_data.active_normals_name, None)  # type: ignore[mypy:arg-type]
+        vertex_normals = vertex_attributes.pop(point_data.active_normals_name, None)  # type: ignore[arg-type]
         # Store texture coordinates
         texture_coordinates = vertex_attributes.pop(
-            point_data.active_texture_coordinates_name,  # type: ignore[mypy:arg-type]
+            point_data.active_texture_coordinates_name,  # type: ignore[arg-type]
             None,
         )
         visual = (
@@ -1802,7 +1802,7 @@ def to_trimesh(  # numpydoc ignore=RT01
 
     if pass_cell_data:
         face_attributes = dict((cell_data := mesh.cell_data).items())
-        face_normals = face_attributes.pop(cell_data.active_normals_name, None)  # type: ignore[mypy:arg-type]
+        face_normals = face_attributes.pop(cell_data.active_normals_name, None)  # type: ignore[arg-type]
     else:
         face_attributes = None
         face_normals = None
@@ -1820,8 +1820,8 @@ def to_trimesh(  # numpydoc ignore=RT01
         faces=surf.regular_faces,
         vertex_normals=vertex_normals,
         face_normals=face_normals,
-        face_attributes=face_attributes,  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
-        vertex_attributes=vertex_attributes,  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+        face_attributes=face_attributes,  # type: ignore[arg-type, ty:invalid-argument-type]
+        vertex_attributes=vertex_attributes,  # type: ignore[arg-type, ty:invalid-argument-type]
         metadata=metadata,
         visual=visual,
         process=False,

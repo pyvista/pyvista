@@ -645,7 +645,7 @@ class MultiBlock(  # type: ignore[ty:incompatible-property-override]
                 id_out = tuple(id_) if nested_ids else id_[0]
                 yield id_out, name, block
             else:  # pragma: no cover
-                msg = f"Unexpected contents '{contents}'."  # type: ignore[mypy:unreachable]
+                msg = f"Unexpected contents '{contents}'."  # type: ignore[unreachable]
                 raise RuntimeError(msg)
 
     def move_nested_field_data_to_root(
@@ -1409,7 +1409,7 @@ class MultiBlock(  # type: ignore[ty:incompatible-property-override]
         blocks: Sequence[_TypeMultiBlockLeaf] = self
         return sum(block.volume for block in blocks if block)
 
-    def get_data_range(  # type: ignore[mypy:override, ty:incompatible-method-override]
+    def get_data_range(  # type: ignore[override, ty:incompatible-method-override]
         self,
         name: str | None,
         *,
@@ -1778,7 +1778,7 @@ class MultiBlock(  # type: ignore[ty:incompatible-property-override]
         index = range(self.n_blocks)[index]
         # Safely cast as vtkInformation since `None` case is caught by IndexError above
         meta = cast('_vtk.vtkInformation', self.GetMetaData(index))
-        return meta.Get(_vtk.vtkCompositeDataSet.NAME())  # type: ignore[mypy:return-value]
+        return meta.Get(_vtk.vtkCompositeDataSet.NAME())  # type:ignore[return-value]
 
     def keys(self) -> list[str]:
         """Get all the block names in the dataset.
@@ -1998,7 +1998,7 @@ class MultiBlock(  # type: ignore[ty:incompatible-property-override]
         """Remove python reference to the dataset."""
         dataset = self[index]
         if hasattr(dataset, 'memory_address'):
-            self._refs.pop(dataset.memory_address, None)  # type: ignore[mypy:union-attr]
+            self._refs.pop(dataset.memory_address, None)  # type: ignore[union-attr]
 
     def __eq__(self, other: object) -> bool:
         """Equality comparison."""
@@ -2018,7 +2018,7 @@ class MultiBlock(  # type: ignore[ty:incompatible-property-override]
             self_mesh != other_mesh for self_mesh, other_mesh in zip(self, other, strict=True)
         )
 
-    __hash__ = None  # type: ignore[mypy:assignment]  # https://github.com/pyvista/pyvista/pull/7671
+    __hash__ = None  # type: ignore[assignment]  # https://github.com/pyvista/pyvista/pull/7671
 
     def insert(
         self,
@@ -2159,11 +2159,11 @@ class MultiBlock(  # type: ignore[ty:incompatible-property-override]
             elif data is None or (empty and data.n_points < 1):
                 null_blocks.append(i)
         # Now remove the null/empty meshes
-        null_blocks = np.array(null_blocks, dtype=int)  # type: ignore[mypy:assignment]
+        null_blocks = np.array(null_blocks, dtype=int)  # type: ignore[assignment]
         for i in range(len(null_blocks)):
             # Cast as int because windows is super annoying
             del self[int(null_blocks[i])]
-            null_blocks -= 1  # type: ignore[mypy:assignment, mypy:operator]
+            null_blocks -= 1  # type: ignore[assignment, operator]
 
     def _get_attrs(self) -> list[tuple[str, Any, str]]:
         """Return the representation methods (internal helper)."""
@@ -2305,7 +2305,7 @@ class MultiBlock(  # type: ignore[ty:incompatible-property-override]
         newobject.copy_meta_from(self, deep=deep)
         return newobject
 
-    def shallow_copy(  # type: ignore[mypy:override, ty:incompatible-method-override]
+    def shallow_copy(  # type: ignore[override, ty:incompatible-method-override]
         self,
         to_copy: MultiBlock[Any] | _vtk.vtkMultiBlockDataSet,
         *,
@@ -2344,7 +2344,7 @@ class MultiBlock(  # type: ignore[ty:incompatible-property-override]
         self._sync_user_dict()
         self.wrap_nested()
 
-    def deep_copy(  # type: ignore[mypy:override, ty:incompatible-method-override]
+    def deep_copy(  # type: ignore[override, ty:incompatible-method-override]
         self, to_copy: MultiBlock[Any] | _vtk.vtkMultiBlockDataSet
     ) -> None:
         """Overwrite this MultiBlock with another MultiBlock as a deep copy.
@@ -2812,11 +2812,11 @@ class MultiBlock(  # type: ignore[ty:incompatible-property-override]
             # bool and uint8 do not display properly, must convert to float
             self._convert_to_real_scalars(data_attr, scalars_name)
             if scalars.dtype == np.bool_:
-                dtype = np.bool_  # type: ignore[mypy:assignment]
+                dtype = np.bool_  # type: ignore[assignment]
         elif scalars.ndim > 1:
             # multi-component
             if not isinstance(component, (int, type(None))):
-                msg = '`component` must be either None or an integer'  # type: ignore[mypy:unreachable]
+                msg = '`component` must be either None or an integer'  # type: ignore[unreachable]
                 raise TypeError(msg)
             if component is not None:
                 if component >= scalars.shape[1] or component < 0:

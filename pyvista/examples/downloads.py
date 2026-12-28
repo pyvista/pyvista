@@ -86,7 +86,7 @@ if TYPE_CHECKING:
     from pyvista import UnstructuredGrid
 
 # disable pooch verbose logging
-POOCH_LOGGER = pooch.get_logger()  # type: ignore[mypy:attr-defined]
+POOCH_LOGGER = pooch.get_logger()  # type: ignore[attr-defined]
 POOCH_LOGGER.setLevel(logging.CRITICAL)
 
 
@@ -97,7 +97,7 @@ _DATA_VARNAME = 'PYVISTA_DATA'
 # deprecated 0.49.0, convert to error in 0.52.0, remove 0.53.0
 _VTK_DATA_VARNAME = 'PYVISTA_VTK_DATA'
 
-_DEFAULT_USER_DATA_PATH = str(pooch.os_cache(f'pyvista_{CACHE_VERSION}'))  # type: ignore[mypy:attr-defined]
+_DEFAULT_USER_DATA_PATH = str(pooch.os_cache(f'pyvista_{CACHE_VERSION}'))  # type: ignore[attr-defined]
 _DEFAULT_VTK_DATA_SOURCE = 'https://github.com/pyvista/data/raw/master/Data/'
 # VTK 9.7 corrected the wedge point ordering; the `_v2` wedge datasets follow it
 _WEDGE_V2 = pv.vtk_version_info >= (9, 7)
@@ -185,7 +185,7 @@ _warn_if_path_not_accessible(USER_DATA_PATH, _user_data_path_warn_msg)
 # Note that our fetcher doesn't have a registry (or we have an empty registry)
 # with hashes because we don't want to have to add in all of them individually
 # to the registry since we're not (at the moment) concerned about hashes.
-FETCHER = pooch.create(  # type: ignore[mypy:attr-defined]
+FETCHER = pooch.create(  # type: ignore[attr-defined]
     path=USER_DATA_PATH,
     base_url=SOURCE,
     registry={},
@@ -199,7 +199,7 @@ def _gltf_loader(name: str) -> _SingleFileDownloadableDatasetLoader:
         'sheen_chair': 'SheenChair/glTF-Binary/SheenChair.glb',
     }
     base_url = 'https://github.com/KhronosGroup/glTF-Sample-Models/raw/main/2.0/'
-    fetcher = pooch.create(  # type: ignore[mypy:attr-defined]
+    fetcher = pooch.create(  # type: ignore[attr-defined]
         path=USER_DATA_PATH,
         base_url=base_url,
         registry=dict.fromkeys(paths.values()),
@@ -331,7 +331,7 @@ def _download_file(filename: str) -> str | list[str]:
     return _locked_fetch(
         FETCHER,
         filename,
-        processor=pooch.Unzip() if filename.endswith('.zip') else None,  # type: ignore[mypy:attr-defined]
+        processor=pooch.Unzip() if filename.endswith('.zip') else None,  # type: ignore[attr-defined]
         downloader=_file_copier if _FILE_CACHE else None,
     )
 
@@ -382,7 +382,7 @@ def _download_archive_file_or_folder(
     except (FileNotFoundError, RuntimeError):
         pass
     # Return folder, or re-raise error by calling function again
-    folder = str(Path(USER_DATA_PATH) / (filename + '.unzip') / target_file)  # type: ignore[mypy:operator, ty:unsupported-operator]
+    folder = str(Path(USER_DATA_PATH) / (filename + '.unzip') / target_file)  # type: ignore[operator, ty:unsupported-operator]
     return (
         folder if Path(folder).is_dir() else _download_archive(filename, target_file=target_file)
     )
@@ -4332,7 +4332,7 @@ def _kitchen_split_load_func(mesh: StructuredGrid) -> MultiBlock:
     for key, extent in extents.items():
         alg = _vtk.vtkStructuredGridGeometryFilter()
         alg.SetInputDataObject(mesh)
-        alg.SetExtent(extent)  # type: ignore[mypy:call-overload, ty:invalid-argument-type]
+        alg.SetExtent(extent)  # type: ignore[call-overload, ty:invalid-argument-type]
         alg.Update()
         result = _get_output(alg, output_type=pv.PolyData)
         kitchen[key] = result
@@ -8856,7 +8856,7 @@ class _WholeBodyCTUtilities:
         if spec is not None:
             module = importlib.util.module_from_spec(spec)
             sys.modules[spec.name] = module
-            spec.loader.exec_module(module)  # type: ignore[mypy:union-attr, ty:missing-union-attribute]
+            spec.loader.exec_module(module)  # type:ignore[union-attr, ty:missing-union-attribute]
             return dict(sorted(module.colors.items()))
         else:
             msg = 'Unable to load colors.'

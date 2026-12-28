@@ -850,8 +850,8 @@ class ScalarBars(_NoNewAttrMixin):
             # An interactive bar is drawn from its representation, which is built before
             # the bar is laid out and would otherwise put it back where it started
             rep = widget.GetRepresentation()
-            rep.GetPositionCoordinate().SetValue(*scalar_bar.GetPosition())  # type: ignore[mypy:attr-defined, ty:missing-attribute]
-            rep.GetPosition2Coordinate().SetValue(  # type: ignore[mypy:attr-defined, ty:missing-attribute]
+            rep.GetPositionCoordinate().SetValue(*scalar_bar.GetPosition())  # type: ignore[attr-defined, ty:missing-attribute]
+            rep.GetPosition2Coordinate().SetValue(  # type: ignore[attr-defined, ty:missing-attribute]
                 scalar_bar.GetWidth(), scalar_bar.GetHeight()
             )
 
@@ -945,7 +945,7 @@ class ScalarBars(_NoNewAttrMixin):
 
         """
         try:
-            mapper = actor.GetMapper()  # type: ignore[mypy:attr-defined, ty:missing-attribute]
+            mapper = actor.GetMapper()  # type: ignore[attr-defined, ty:missing-attribute]
         except AttributeError:
             return
 
@@ -1542,11 +1542,11 @@ class ScalarBars(_NoNewAttrMixin):
             raise ValueError(msg)
 
         if cmap is not None:
-            lookup_table = pv.LookupTable(cmap=cmap, scalar_range=clim)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+            lookup_table = pv.LookupTable(cmap=cmap, scalar_range=clim)  # type: ignore[arg-type, ty:invalid-argument-type]
 
         if mapper is None:
             mapper = pv.DataSetMapper(theme=theme)
-            mapper.lookup_table = lookup_table  # type: ignore[mypy:assignment, ty:invalid-assignment]
+            mapper.lookup_table = lookup_table  # type: ignore[assignment, ty:invalid-assignment]
 
         if interactive is None:
             interactive = theme.interactive
@@ -1774,13 +1774,13 @@ class ScalarBars(_NoNewAttrMixin):
 
             scalar_widget.On()
             if vertical is True or vertical is None:
-                rep.SetOrientation(1)  # type: ignore[mypy:attr-defined, ty:missing-attribute] # 0 = Horizontal, 1 = Vertical
+                rep.SetOrientation(1)  # type: ignore[attr-defined, ty:missing-attribute] # 0 = Horizontal, 1 = Vertical
             else:
                 # y position determined empirically
                 y = -position_y / 2 - height - scalar_bar.GetPosition()[1]
-                rep.GetPositionCoordinate().SetValue(width, y)  # type: ignore[mypy:attr-defined, ty:missing-attribute]
-                rep.GetPosition2Coordinate().SetValue(height, width)  # type: ignore[mypy:attr-defined, ty:missing-attribute]
-                rep.SetOrientation(0)  # type: ignore[mypy:attr-defined, ty:missing-attribute] # 0 = Horizontal, 1 = Vertical
+                rep.GetPositionCoordinate().SetValue(width, y)  # type: ignore[attr-defined, ty:missing-attribute]
+                rep.GetPosition2Coordinate().SetValue(height, width)  # type: ignore[attr-defined, ty:missing-attribute]
+                rep.SetOrientation(0)  # type: ignore[attr-defined, ty:missing-attribute] # 0 = Horizontal, 1 = Vertical
             self._scalar_bar_widgets[title] = scalar_widget
 
         if use_opacity:

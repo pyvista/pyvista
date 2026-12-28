@@ -232,7 +232,7 @@ class BaseVTKReader(ABC):
             Function called when the event is triggered.
 
         """
-        self._observers.append([event_type, callback])  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+        self._observers.append([event_type, callback])  # type: ignore[arg-type, ty:invalid-argument-type]
 
     def RemoveObservers(self, *args) -> None:  # noqa: ARG002  # numpydoc ignore=PR01
         """Remove Observer."""
@@ -251,7 +251,7 @@ class BaseVTKReader(ABC):
             Event type whose observers are called.
 
         """
-        for event_type_allowed, observer in self._observers:  # type: ignore[mypy:misc, ty:not-iterable]
+        for event_type_allowed, observer in self._observers:  # type: ignore[misc, ty:not-iterable]
             if event_type_allowed == event_type:
                 observer(self, event_type)
 
@@ -404,7 +404,7 @@ class BaseReader(_FileIOBase, Generic[_T_Output_co]):
         """
         if self._filename is not None:
             return self._filename
-        return self.__directory  # type: ignore[mypy:return-value, ty:invalid-explicit-return]
+        return self.__directory  # type: ignore[return-value, ty:invalid-explicit-return]
 
     @path.setter
     def path(self, path: str | Path) -> None:
@@ -523,7 +523,7 @@ class PointCellDataSelection(_NoNewAttrMixin):
             Number of point arrays.
 
         """
-        return self.reader.GetNumberOfPointArrays()  # type: ignore[mypy:attr-defined, ty:missing-attribute]
+        return self.reader.GetNumberOfPointArrays()  # type: ignore[attr-defined, ty:missing-attribute]
 
     @property
     def point_array_names(self) -> list[str]:
@@ -535,7 +535,7 @@ class PointCellDataSelection(_NoNewAttrMixin):
             List of all point array names.
 
         """
-        return [self.reader.GetPointArrayName(i) for i in range(self.number_point_arrays)]  # type: ignore[mypy:attr-defined, ty:missing-attribute]
+        return [self.reader.GetPointArrayName(i) for i in range(self.number_point_arrays)]  # type: ignore[attr-defined, ty:missing-attribute]
 
     def enable_point_array(self, name: str) -> None:
         """Enable point array with name.
@@ -546,7 +546,7 @@ class PointCellDataSelection(_NoNewAttrMixin):
             Point array name.
 
         """
-        self.reader.SetPointArrayStatus(name, 1)  # type: ignore[mypy:attr-defined, ty:missing-attribute]
+        self.reader.SetPointArrayStatus(name, 1)  # type: ignore[attr-defined, ty:missing-attribute]
 
     def disable_point_array(self, name: str) -> None:
         """Disable point array with name.
@@ -557,7 +557,7 @@ class PointCellDataSelection(_NoNewAttrMixin):
             Point array name.
 
         """
-        self.reader.SetPointArrayStatus(name, 0)  # type: ignore[mypy:attr-defined, ty:missing-attribute]
+        self.reader.SetPointArrayStatus(name, 0)  # type: ignore[attr-defined, ty:missing-attribute]
 
     def point_array_status(self, name: str) -> bool:
         """Get status of point array with name.
@@ -573,7 +573,7 @@ class PointCellDataSelection(_NoNewAttrMixin):
             Whether reading the cell array is enabled.
 
         """
-        return bool(self.reader.GetPointArrayStatus(name))  # type: ignore[mypy:attr-defined, ty:missing-attribute]
+        return bool(self.reader.GetPointArrayStatus(name))  # type: ignore[attr-defined, ty:missing-attribute]
 
     def enable_all_point_arrays(self) -> None:
         """Enable all point arrays."""
@@ -607,7 +607,7 @@ class PointCellDataSelection(_NoNewAttrMixin):
             Number of cell arrays.
 
         """
-        return self.reader.GetNumberOfCellArrays()  # type: ignore[mypy:attr-defined, ty:missing-attribute]
+        return self.reader.GetNumberOfCellArrays()  # type: ignore[attr-defined, ty:missing-attribute]
 
     @property
     def cell_array_names(self) -> list[str]:
@@ -619,7 +619,7 @@ class PointCellDataSelection(_NoNewAttrMixin):
             List of all cell array names.
 
         """
-        return [self.reader.GetCellArrayName(i) for i in range(self.number_cell_arrays)]  # type: ignore[mypy:attr-defined, ty:missing-attribute]
+        return [self.reader.GetCellArrayName(i) for i in range(self.number_cell_arrays)]  # type: ignore[attr-defined, ty:missing-attribute]
 
     def enable_cell_array(self, name: str) -> None:
         """Enable cell array with name.
@@ -630,7 +630,7 @@ class PointCellDataSelection(_NoNewAttrMixin):
             Cell array name.
 
         """
-        self.reader.SetCellArrayStatus(name, 1)  # type: ignore[mypy:attr-defined, ty:missing-attribute]
+        self.reader.SetCellArrayStatus(name, 1)  # type: ignore[attr-defined, ty:missing-attribute]
 
     def disable_cell_array(self, name: str) -> None:
         """Disable cell array with name.
@@ -641,7 +641,7 @@ class PointCellDataSelection(_NoNewAttrMixin):
             Cell array name.
 
         """
-        self.reader.SetCellArrayStatus(name, 0)  # type: ignore[mypy:attr-defined, ty:missing-attribute]
+        self.reader.SetCellArrayStatus(name, 0)  # type: ignore[attr-defined, ty:missing-attribute]
 
     def cell_array_status(self, name: str) -> bool:
         """Get status of cell array with name.
@@ -657,7 +657,7 @@ class PointCellDataSelection(_NoNewAttrMixin):
             Whether reading the cell array is enabled.
 
         """
-        return bool(self.reader.GetCellArrayStatus(name))  # type: ignore[mypy:attr-defined, ty:missing-attribute]
+        return bool(self.reader.GetCellArrayStatus(name))  # type: ignore[attr-defined, ty:missing-attribute]
 
     def enable_all_cell_arrays(self) -> None:
         """Enable all cell arrays."""
@@ -2154,7 +2154,7 @@ class _PVDReader(BaseVTKReader):
                     float(element_attrib.get('timestep', 0)),
                     int(element_attrib.get('part', 0)),
                     element_attrib['file'],
-                    element_attrib.get('group'),  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+                    element_attrib.get('group'),  # type: ignore[arg-type, ty:invalid-argument-type]
                 ),
             )
 
@@ -2182,7 +2182,7 @@ class _PVDReader(BaseVTKReader):
         """
         self._active_datasets = self._time_mapping[time_value]
         self._active_readers = [
-            get_reader(Path(self._directory) / dataset.path)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+            get_reader(Path(self._directory) / dataset.path)  # type: ignore[arg-type, ty:invalid-argument-type]
             for dataset in self._active_datasets
         ]
 
@@ -3266,7 +3266,7 @@ class _GIFReader(BaseVTKReader):
         self._data_object = pv.ImageData(dimensions=(img.size[0], img.size[1], 1))
 
         # load each frame to the grid (RGB since gifs do not support transparency
-        self._n_frames = img.n_frames  # type: ignore[mypy:attr-defined, ty:missing-attribute]
+        self._n_frames = img.n_frames  # type: ignore[attr-defined, ty:missing-attribute]
         pillow_get_data = (
             Image.Image.get_flattened_data
             if PILLOW_VERSION_INFO >= (12, 1)
@@ -3868,7 +3868,7 @@ class ExodusIIReader(BaseReader['MultiBlock'], PointCellDataSelection, TimeReade
         global_extractor = _vtk.vtkExtractExodusGlobalTemporalVariables()
         global_extractor.SetInputConnection(self.reader.GetOutputPort())
         global_extractor.Update()
-        return wrap(global_extractor.GetOutputDataObject(0))  # type: ignore[mypy:return-value]
+        return wrap(global_extractor.GetOutputDataObject(0))  # type: ignore[return-value]
 
     @property
     def element_blocks(self) -> ExodusIIBlockSet:
@@ -4283,7 +4283,7 @@ class ExodusIIReader(BaseReader['MultiBlock'], PointCellDataSelection, TimeReade
             return self.reader.GetSideSetArrayName(name)
         if isinstance(name, str):
             return name
-        msg = f'Could not parse sideset ID/name: {name} with type {type(name)}'  # type: ignore[mypy:unreachable]
+        msg = f'Could not parse sideset ID/name: {name} with type {type(name)}'  # type: ignore[unreachable]
         raise TypeError(msg)
 
     def enable_side_set_array(self, name: str | int) -> None:
@@ -4663,7 +4663,7 @@ class _SeriesReader(BaseVTKReader, Generic[_SeriesEachReader]):
         self._active_dataset = self._time_mapping[time_value]
         self._reader_type = cast('type[_SeriesEachReader]', self._reader_type)
         self._active_reader = (
-            self._reader_type(Path(self._directory) / self._active_dataset.name)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+            self._reader_type(Path(self._directory) / self._active_dataset.name)  # type: ignore[arg-type, ty:invalid-argument-type]
         )
 
 

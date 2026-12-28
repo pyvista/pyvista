@@ -75,7 +75,7 @@ class Prop3D(_NoNewAttrMixin, _NameMixin, _BoundsSizeMixin, DisableVtkSnakeCase,
 
     @scale.setter
     def scale(self, value: float | VectorLikeFloat) -> None:
-        self.SetScale(value)  # type: ignore[mypy:arg-type, ty:no-matching-overload]
+        self.SetScale(value)  # type: ignore[arg-type, ty:no-matching-overload]
 
     @property
     def position(self) -> tuple[float, float, float]:  # numpydoc ignore=RT01
@@ -100,7 +100,7 @@ class Prop3D(_NoNewAttrMixin, _NameMixin, _BoundsSizeMixin, DisableVtkSnakeCase,
 
     @position.setter
     def position(self, value: VectorLikeFloat) -> None:
-        self.SetPosition(value)  # type: ignore[mypy:call-overload, ty:invalid-argument-type]
+        self.SetPosition(value)  # type: ignore[call-overload, ty:invalid-argument-type]
 
     def rotate_x(self, angle: float) -> None:
         """Rotate the entity about the x-axis.
@@ -273,7 +273,7 @@ class Prop3D(_NoNewAttrMixin, _NameMixin, _BoundsSizeMixin, DisableVtkSnakeCase,
 
     @orientation.setter
     def orientation(self, value: VectorLikeFloat) -> None:
-        self.SetOrientation(value)  # type: ignore[mypy:call-overload, ty:invalid-argument-type]
+        self.SetOrientation(value)  # type: ignore[call-overload, ty:invalid-argument-type]
 
     @property
     def origin(self) -> tuple[float, float, float]:  # numpydoc ignore=RT01
@@ -288,7 +288,7 @@ class Prop3D(_NoNewAttrMixin, _NameMixin, _BoundsSizeMixin, DisableVtkSnakeCase,
 
     @origin.setter
     def origin(self, value: VectorLikeFloat) -> None:
-        self.SetOrigin(value)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+        self.SetOrigin(value)  # type: ignore[arg-type, ty:invalid-argument-type]
 
     @property
     def bounds(self) -> BoundsTuple:  # type: ignore[ty:incompatible-property-override]  # numpydoc ignore=RT01
@@ -599,61 +599,61 @@ class _Prop3DMixin(_BoundsSizeMixin, ABC):
         self._prop3d = Actor()
 
     @property
-    @functools.wraps(Prop3D.scale.fget)  # type: ignore[mypy:attr-defined]
+    @functools.wraps(Prop3D.scale.fget)  # type: ignore[attr-defined]
     def scale(self) -> tuple[float, float, float]:  # numpydoc ignore=RT01
         """Wrap :attr:`pyvista.Prop3D.scale`."""
         return self._prop3d.scale
 
     @scale.setter
-    @functools.wraps(Prop3D.scale.fset)  # type: ignore[mypy:attr-defined]
+    @functools.wraps(Prop3D.scale.fset)  # type: ignore[attr-defined]
     def scale(self, scale: VectorLikeFloat) -> None:
         self._prop3d.scale = scale
         self._post_set_update()
 
     @property
-    @functools.wraps(Prop3D.position.fget)  # type: ignore[mypy:attr-defined]
+    @functools.wraps(Prop3D.position.fget)  # type: ignore[attr-defined]
     def position(self) -> tuple[float, float, float]:  # numpydoc ignore=RT01
         """Wrap :attr:`pyvista.Prop3D.position`."""
         return self._prop3d.position
 
     @position.setter
-    @functools.wraps(Prop3D.position.fset)  # type: ignore[mypy:attr-defined]
+    @functools.wraps(Prop3D.position.fset)  # type: ignore[attr-defined]
     def position(self, position: VectorLikeFloat) -> None:
         self._prop3d.position = position
         self._post_set_update()
 
     @property
-    @functools.wraps(Prop3D.orientation.fget)  # type: ignore[mypy:attr-defined]
+    @functools.wraps(Prop3D.orientation.fget)  # type: ignore[attr-defined]
     def orientation(self) -> tuple[float, float, float]:  # numpydoc ignore=RT01
         """Wrap :attr:`pyvista.Prop3D.orientation`."""
         return self._prop3d.orientation
 
     @orientation.setter
-    @functools.wraps(Prop3D.orientation.fset)  # type: ignore[mypy:attr-defined]
+    @functools.wraps(Prop3D.orientation.fset)  # type: ignore[attr-defined]
     def orientation(self, orientation: VectorLikeFloat) -> None:
         self._prop3d.orientation = orientation
         self._post_set_update()
 
     @property
-    @functools.wraps(Prop3D.origin.fget)  # type: ignore[mypy:attr-defined]
+    @functools.wraps(Prop3D.origin.fget)  # type: ignore[attr-defined]
     def origin(self) -> tuple[float, float, float]:  # numpydoc ignore=RT01
         """Wrap :attr:`pyvista.Prop3D.origin`."""
         return self._prop3d.origin
 
     @origin.setter
-    @functools.wraps(Prop3D.origin.fset)  # type: ignore[mypy:attr-defined]
+    @functools.wraps(Prop3D.origin.fset)  # type: ignore[attr-defined]
     def origin(self, origin: VectorLikeFloat) -> None:
         self._prop3d.origin = origin
         self._post_set_update()
 
     @property
-    @functools.wraps(Prop3D.user_matrix.fget)  # type: ignore[mypy:attr-defined]
+    @functools.wraps(Prop3D.user_matrix.fget)  # type: ignore[attr-defined]
     def user_matrix(self) -> NDArray[np.float64]:  # numpydoc ignore=RT01
         """Wrap :attr:`pyvista.Prop3D.user_matrix`."""
         return self._prop3d.user_matrix
 
     @user_matrix.setter
-    @functools.wraps(Prop3D.user_matrix.fset)  # type: ignore[mypy:attr-defined]
+    @functools.wraps(Prop3D.user_matrix.fset)  # type: ignore[attr-defined]
     def user_matrix(self, matrix: TransformLike | None) -> None:
         self._prop3d.user_matrix = matrix
         self._post_set_update()
@@ -678,13 +678,13 @@ class _Prop3DMixin(_BoundsSizeMixin, ABC):
         """Return the object's 3D bounds."""
 
     @property
-    @functools.wraps(Prop3D.bounds.fget)  # type: ignore[mypy:attr-defined]
+    @functools.wraps(Prop3D.bounds.fget)  # type: ignore[attr-defined]
     def bounds(self) -> BoundsTuple:  # numpydoc ignore=RT01
         """Wrap :attr:`pyvista.Prop3D.bounds`."""
         return BoundsTuple(*self._get_bounds())
 
     @property
-    @functools.wraps(Prop3D.center.fget)  # type: ignore[mypy:attr-defined]
+    @functools.wraps(Prop3D.center.fget)  # type: ignore[attr-defined]
     def center(self) -> tuple[float, float, float]:  # numpydoc ignore=RT01
         """Wrap :attr:`pyvista.Prop3D.center`."""
         bnds = self.bounds
@@ -695,7 +695,7 @@ class _Prop3DMixin(_BoundsSizeMixin, ABC):
         )
 
     @property
-    @functools.wraps(Prop3D.length.fget)  # type: ignore[mypy:attr-defined]
+    @functools.wraps(Prop3D.length.fget)  # type: ignore[attr-defined]
     def length(self) -> float:  # numpydoc ignore=RT01
         """Wrap :attr:`pyvista.Prop3D.length`."""
         bnds = self.bounds

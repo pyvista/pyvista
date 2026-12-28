@@ -84,7 +84,7 @@ class pyvista_ndarray(_NoNewAttrMixin, np.ndarray):  # noqa: N801  # numpydoc ig
         elif isinstance(array, Iterable):
             obj = np.asarray(array).view(cls)
         else:
-            msg = (  # type: ignore[mypy:unreachable]
+            msg = (  # type: ignore[unreachable]
                 f'pyvista_ndarray got an invalid type {type(array)}. '
                 'Expected an Iterable or vtk.vtkAbstractArray'
             )
@@ -124,7 +124,7 @@ class pyvista_ndarray(_NoNewAttrMixin, np.ndarray):  # noqa: N801  # numpydoc ig
                 VTKObject=getattr(obj, 'VTKObject', None),
             )
 
-    def __setitem__(  # type: ignore[mypy:override, ty:incompatible-method-override]
+    def __setitem__(  # type: ignore[override, ty:incompatible-method-override]
         self: pyvista_ndarray, key: _Index | tuple[_Index, ...], value: Any
     ) -> None:
         """Implement [] set operator.

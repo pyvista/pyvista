@@ -260,12 +260,12 @@ class Actor(_TextReprHTMLMixin, Prop3D, _vtk.vtkActor):  # type: ignore[ty:incom
           N Arrays:   1
 
         """
-        return self.GetMapper()  # type: ignore[mypy:return-value, ty:invalid-explicit-return]
+        return self.GetMapper()  # type: ignore[return-value, ty:invalid-explicit-return]
 
     @mapper.setter
     def mapper(self, obj: _vtk.vtkMapper | _BaseMapper | None) -> None:
         # VTK's stubs do not allow clearing the mapper with ``None``, but VTK does
-        self.SetMapper(obj)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+        self.SetMapper(obj)  # type: ignore[arg-type, ty:invalid-argument-type]
 
     @property
     def prop(self) -> Property:  # numpydoc ignore=RT01
@@ -283,7 +283,7 @@ class Actor(_TextReprHTMLMixin, Prop3D, _vtk.vtkActor):  # type: ignore[ty:incom
         >>> pl.show()
 
         """
-        return self.GetProperty()  # type: ignore[mypy:return-value, ty:invalid-explicit-return]
+        return self.GetProperty()  # type: ignore[return-value, ty:invalid-explicit-return]
 
     @prop.setter
     def prop(self, obj: Property) -> None:
@@ -608,11 +608,11 @@ class Actor(_TextReprHTMLMixin, Prop3D, _vtk.vtkActor):  # type: ignore[ty:incom
         """
         if self.GetBackfaceProperty() is None:
             self.SetBackfaceProperty(self.prop.copy())
-        return self.GetBackfaceProperty()  # type: ignore[mypy:return-value, ty:invalid-explicit-return]
+        return self.GetBackfaceProperty()  # type: ignore[return-value, ty:invalid-explicit-return]
 
     @backface_prop.setter
     def backface_prop(self, value: Property | None) -> None:
-        self.SetBackfaceProperty(value)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]  # VTK accepts None
+        self.SetBackfaceProperty(value)  # type: ignore[arg-type, ty:invalid-argument-type]  # VTK accepts None
 
     def add_shader_replacement(
         self,
@@ -708,7 +708,7 @@ class Actor(_TextReprHTMLMixin, Prop3D, _vtk.vtkActor):  # type: ignore[ty:incom
 
         # If this feature already owns this slot, clear the old one first
         if _feature_name in registry and key in registry[_feature_name]:
-            shader_prop.ClearShaderReplacement(  # type: ignore[mypy:attr-defined, ty:missing-attribute]
+            shader_prop.ClearShaderReplacement(  # type: ignore[attr-defined, ty:missing-attribute]
                 vtk_enum,
                 original,
                 replace_first,
@@ -716,7 +716,7 @@ class Actor(_TextReprHTMLMixin, Prop3D, _vtk.vtkActor):  # type: ignore[ty:incom
             registry[_feature_name].remove(key)
 
         # Add the replacement
-        shader_prop.AddShaderReplacement(  # type: ignore[mypy:attr-defined, ty:missing-attribute]
+        shader_prop.AddShaderReplacement(  # type: ignore[attr-defined, ty:missing-attribute]
             vtk_enum,
             original,
             replace_first,
@@ -757,7 +757,7 @@ class Actor(_TextReprHTMLMixin, Prop3D, _vtk.vtkActor):  # type: ignore[ty:incom
             for shader_type_val, original, replace_first in registry[_feature_name]:
                 vtk_enum = getattr(_vtk.vtkShader, shader_type_val.value.capitalize())
                 # vtkOpenGLShaderProperty at runtime; stubs only know vtkShaderProperty
-                shader_prop.ClearShaderReplacement(  # type: ignore[mypy:attr-defined, ty:missing-attribute]
+                shader_prop.ClearShaderReplacement(  # type: ignore[attr-defined, ty:missing-attribute]
                     vtk_enum,
                     original,
                     replace_first,
@@ -1035,7 +1035,7 @@ class Actor(_TextReprHTMLMixin, Prop3D, _vtk.vtkActor):  # type: ignore[ty:incom
         else:
             # The mapper property is typed as _BaseMapper (never None) but can
             # be None at runtime when no mapper has been assigned.
-            mapper: _BaseMapper | None = self.mapper  # type: ignore[mypy:assignment, mypy:unused-ignore]
+            mapper: _BaseMapper | None = self.mapper  # type: ignore[assignment,unused-ignore]
             if mapper is None:
                 msg = 'Actor must have a mapper to enable MIP without explicit clim.'
                 raise ValueError(msg)

@@ -75,7 +75,7 @@ class _vtkWrapperMeta(type):  # noqa: N801
     def __init__(cls, clsname: str, bases: tuple[type, ...], attrs: dict[str, Any]) -> None:
         # Restore the signature of classes inheriting from _vtkWrapper
         # Based on https://stackoverflow.com/questions/49740290/call-from-metaclass-shadows-signature-of-init
-        sig = inspect.signature(cls.__init__)  # type: ignore[mypy:misc]
+        sig = inspect.signature(cls.__init__)  # type: ignore[misc]
         params = list(sig.parameters.values())
         params.insert(
             len(params) - 1 if params[-1].kind == inspect.Parameter.VAR_KEYWORD else len(params),
@@ -85,7 +85,7 @@ class _vtkWrapperMeta(type):  # noqa: N801
         super().__init__(clsname, bases, attrs)
 
     def __call__(cls, *args: Any, _wrap: Any = None, **kwargs: Any) -> Any:
-        obj = cls.__new__(cls, *args, **kwargs)  # type: ignore[mypy:arg-type, mypy:var-annotated]
+        obj = cls.__new__(cls, *args, **kwargs)  # type: ignore[arg-type, var-annotated]
         obj._wrapped = _wrap  # type: ignore[ty:missing-attribute]
         obj.__init__(*args, **kwargs)
         return obj
@@ -126,7 +126,7 @@ class DocSubs:
     _DOC_SUBS: dict[str, str] | None = None
     # Internal dictionary to store registered member functions/properties and their
     # (to be substituted) docs.
-    _DOC_STORE = {}  # type: ignore[mypy:var-annotated] # noqa: RUF012
+    _DOC_STORE = {}  # type: ignore[var-annotated] # noqa: RUF012
     # Tag used to mark members that require docstring substitutions.
     _DOC_TAG = ':DOC_SUBS:'
 
@@ -171,9 +171,9 @@ class DocSubs:
                 return member(*args, **kwargs)
 
         elif isinstance(member, property):
-            mem_sub = property(member.fget, member.fset, member.fdel)  # type: ignore[mypy:assignment]
+            mem_sub = property(member.fget, member.fset, member.fdel)  # type: ignore[assignment]
         else:
-            msg = 'Members other than methods and properties are currently not supported.'  # type: ignore[mypy:unreachable]
+            msg = 'Members other than methods and properties are currently not supported.'  # type: ignore[unreachable]
             raise NotImplementedError(msg)
         return mem_sub
 
@@ -191,7 +191,7 @@ def doc_subs(member: Callable[..., Any]) -> Callable[..., Any]:  # numpydoc igno
     """
     # Ensure we are operating on a method
     if not callable(member):  # pragma: no cover
-        msg = '`member` must be a callable.'  # type: ignore[mypy:unreachable]
+        msg = '`member` must be a callable.'  # type: ignore[unreachable]
         raise TypeError(msg)
 
     # Safeguard against None docstring when using -OO
@@ -329,7 +329,7 @@ class Pen(_vtkWrapper, _vtk.vtkPen):
         if val is None:
             val = ''
         _check_line_style(val)
-        self.SetLineType(self.LINE_STYLES[val]['id'])  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+        self.SetLineType(self.LINE_STYLES[val]['id'])  # type: ignore[arg-type, ty:invalid-argument-type]
         self._line_style = val
 
 
@@ -1297,7 +1297,7 @@ class _Chart(DocSubs):
     @property
     def _scene(self) -> _vtk.vtkContextScene | None:
         """Get a reference to the :vtk:`vtkScene` in which this chart is drawn."""
-        return self.GetScene()  # type: ignore[mypy:attr-defined, ty:missing-attribute]
+        return self.GetScene()  # type: ignore[attr-defined, ty:missing-attribute]
 
     @property
     def _renderer(self) -> _vtk.vtkRenderer | None:
@@ -1343,12 +1343,12 @@ class _Chart(DocSubs):
     @property
     def _geometry(self) -> tuple[float, ...]:
         """Chart geometry (x, y position of bottom left corner and width and height in pixels)."""
-        return tuple(self.GetSize())  # type: ignore[mypy:attr-defined, ty:missing-attribute]
+        return tuple(self.GetSize())  # type: ignore[attr-defined, ty:missing-attribute]
 
     @_geometry.setter
     def _geometry(self, val: VectorLikeFloat) -> None:
         """Set the chart geometry."""
-        self.SetSize(_vtk.vtkRectf(*val))  # type: ignore[mypy:attr-defined, ty:missing-attribute]
+        self.SetSize(_vtk.vtkRectf(*val))  # type: ignore[attr-defined, ty:missing-attribute]
 
     @property
     def _interactive(self) -> bool:
@@ -1360,11 +1360,11 @@ class _Chart(DocSubs):
         :func:`Renderer.set_chart_interaction` method instead.
 
         """
-        return self.GetInteractive()  # type: ignore[mypy:attr-defined, ty:missing-attribute]
+        return self.GetInteractive()  # type: ignore[attr-defined, ty:missing-attribute]
 
     @_interactive.setter
     def _interactive(self, val: bool) -> None:
-        self.SetInteractive(val)  # type: ignore[mypy:attr-defined, ty:missing-attribute]
+        self.SetInteractive(val)  # type: ignore[attr-defined, ty:missing-attribute]
 
     def _is_within(self, pos: VectorLikeFloat) -> bool:
         """Check whether the specified position (in pixels) lies within this chart's geometry."""
@@ -1651,11 +1651,11 @@ class _Chart(DocSubs):
            >>> chart.show()
 
         """
-        return self.GetVisible()  # type: ignore[mypy:attr-defined, ty:missing-attribute]
+        return self.GetVisible()  # type: ignore[attr-defined, ty:missing-attribute]
 
     @visible.setter
     def visible(self, val: bool) -> None:
-        self.SetVisible(val)  # type: ignore[mypy:attr-defined, ty:missing-attribute]
+        self.SetVisible(val)  # type: ignore[attr-defined, ty:missing-attribute]
 
     @doc_subs
     def toggle(self) -> None:
@@ -1698,11 +1698,11 @@ class _Chart(DocSubs):
            >>> chart.show()
 
         """
-        return self.GetTitle()  # type: ignore[mypy:attr-defined, ty:missing-attribute]
+        return self.GetTitle()  # type: ignore[attr-defined, ty:missing-attribute]
 
     @title.setter
     def title(self, val: str) -> None:
-        self.SetTitle(val)  # type: ignore[mypy:attr-defined, ty:missing-attribute]
+        self.SetTitle(val)  # type: ignore[attr-defined, ty:missing-attribute]
 
     @property
     @doc_subs
@@ -1723,7 +1723,7 @@ class _Chart(DocSubs):
            >>> chart.show()
 
         """
-        return self.GetLegend()  # type: ignore[mypy:attr-defined, ty:missing-attribute]
+        return self.GetLegend()  # type: ignore[attr-defined, ty:missing-attribute]
 
     @property
     @doc_subs
@@ -1748,11 +1748,11 @@ class _Chart(DocSubs):
            >>> chart.show()
 
         """
-        return self.GetShowLegend()  # type: ignore[mypy:attr-defined, ty:missing-attribute]
+        return self.GetShowLegend()  # type: ignore[attr-defined, ty:missing-attribute]
 
     @legend_visible.setter
     def legend_visible(self, val: bool) -> None:
-        self.SetShowLegend(val)  # type: ignore[mypy:attr-defined, ty:missing-attribute]
+        self.SetShowLegend(val)  # type: ignore[attr-defined, ty:missing-attribute]
 
     @doc_subs
     def show(
@@ -2036,7 +2036,7 @@ class _Plot(DocSubs):
     @label.setter
     def label(self, val: str | None) -> None:
         self._label = '' if val is None else val
-        self.SetLabel(self._label)  # type: ignore[mypy:attr-defined, ty:missing-attribute]
+        self.SetLabel(self._label)  # type: ignore[attr-defined, ty:missing-attribute]
 
     @property
     @doc_subs
@@ -2061,11 +2061,11 @@ class _Plot(DocSubs):
            >>> chart.show()
 
         """
-        return self.GetVisible()  # type: ignore[mypy:attr-defined, ty:missing-attribute]
+        return self.GetVisible()  # type: ignore[attr-defined, ty:missing-attribute]
 
     @visible.setter
     def visible(self, val: bool) -> None:
-        self.SetVisible(val)  # type: ignore[mypy:attr-defined, ty:missing-attribute]
+        self.SetVisible(val)  # type: ignore[attr-defined, ty:missing-attribute]
 
     @doc_subs
     def toggle(self) -> None:
@@ -2120,7 +2120,7 @@ class _MultiCompPlot(_Plot):
         self._color_series = _vtk.vtkColorSeries()
         self._lookup_table = self._color_series.CreateLookupTable(_vtk.vtkColorSeries.CATEGORICAL)
         self._labels = _vtk.vtkStringArray()
-        self.SetLabels(self._labels)  # type: ignore[mypy:attr-defined, ty:missing-attribute]
+        self.SetLabels(self._labels)  # type: ignore[attr-defined, ty:missing-attribute]
         self.color_scheme = self.DEFAULT_COLOR_SCHEME
 
     def _set_colors_and_labels(
@@ -2723,7 +2723,7 @@ class ScatterPlot2D(_NoNewAttrMixin, DisableVtkSnakeCase, _Plot, _vtk.vtkPlotPoi
         if val is None:
             val = ''
         try:
-            self.SetMarkerStyle(self.MARKER_STYLES[val]['id'])  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+            self.SetMarkerStyle(self.MARKER_STYLES[val]['id'])  # type: ignore[arg-type, ty:invalid-argument-type]
             self._marker_style = val
         except KeyError:
             formatted_styles = '", "'.join(self.MARKER_STYLES.keys())
@@ -3440,12 +3440,12 @@ class Chart2D(_NoNewAttrMixin, DisableVtkSnakeCase, _Chart, _vtk.vtkChartXY):  #
     ) -> None:  # numpydoc ignore=PR01,RT01
         """Initialize the chart."""
         super().__init__(size, loc)
-        self._plots = {plot_type: [] for plot_type in self.PLOT_TYPES.keys()}  # type: ignore[mypy:var-annotated]
+        self._plots = {plot_type: [] for plot_type in self.PLOT_TYPES.keys()}  # type: ignore[var-annotated]
         self.SetAutoSize(False)  # We manually set the appropriate size
         # Overwrite custom x-axis and y-axis using a wrapper object, as using the
         # SetAxis method causes a crash at the end of the script's execution (nonzero exit code).
-        self._x_axis = Axis(_wrap=self.GetAxis(_vtk.vtkAxis.BOTTOM))  # type: ignore[mypy:call-arg]
-        self._y_axis = Axis(_wrap=self.GetAxis(_vtk.vtkAxis.LEFT))  # type: ignore[mypy:call-arg]
+        self._x_axis = Axis(_wrap=self.GetAxis(_vtk.vtkAxis.BOTTOM))  # type: ignore[call-arg]
+        self._y_axis = Axis(_wrap=self.GetAxis(_vtk.vtkAxis.LEFT))  # type: ignore[call-arg]
         # Note: registering the axis prevents the nonzero exit code at the end, however
         # this results in memory leaks in the plotting tests.
         # self.SetAxis(_vtk.vtkAxis.BOTTOM, self._x_axis)
@@ -4460,11 +4460,11 @@ class ChartBox(_NoNewAttrMixin, DisableVtkSnakeCase, _Chart, _vtk.vtkChartBox): 
 
     @property
     def _geometry(self) -> tuple[float, ...]:
-        return _Chart._geometry.fget(self)  # type: ignore[mypy:attr-defined]
+        return _Chart._geometry.fget(self)  # type: ignore[attr-defined]
 
     @_geometry.setter
     def _geometry(self, value: VectorLikeFloat) -> None:
-        _Chart._geometry.fset(self, value)  # type: ignore[mypy:attr-defined]
+        _Chart._geometry.fset(self, value)  # type: ignore[attr-defined]
 
     @property
     def plot(self) -> BoxPlot:  # type: ignore[ty:incompatible-property-override]  # numpydoc ignore=RT01
@@ -4517,11 +4517,11 @@ class ChartBox(_NoNewAttrMixin, DisableVtkSnakeCase, _Chart, _vtk.vtkChartBox): 
            >>> chart.show()
 
         """
-        return _Chart.size.fget(self)  # type: ignore[mypy:attr-defined]
+        return _Chart.size.fget(self)  # type: ignore[attr-defined]
 
     @size.setter
     def size(self, val: VectorLikeFloat) -> None:
-        _Chart.size.fset(self, val)  # type: ignore[mypy:attr-defined]
+        _Chart.size.fset(self, val)  # type: ignore[attr-defined]
 
     @property
     def loc(self) -> tuple[float, float]:  # numpydoc ignore=RT01
@@ -4547,11 +4547,11 @@ class ChartBox(_NoNewAttrMixin, DisableVtkSnakeCase, _Chart, _vtk.vtkChartBox): 
            >>> chart.show()
 
         """
-        return _Chart.loc.fget(self)  # type: ignore[mypy:attr-defined]
+        return _Chart.loc.fget(self)  # type: ignore[attr-defined]
 
     @loc.setter
     def loc(self, val: VectorLikeFloat) -> None:
-        _Chart.loc.fset(self, val)  # type: ignore[mypy:attr-defined]
+        _Chart.loc.fset(self, val)  # type: ignore[attr-defined]
 
 
 class PiePlot(_MultiCompPlot, _vtkWrapper, _vtk.vtkPlotPie):  # type: ignore[ty:incompatible-property-override]
@@ -4754,11 +4754,11 @@ class ChartPie(_NoNewAttrMixin, DisableVtkSnakeCase, _Chart, _vtk.vtkChartPie): 
 
     @property
     def _geometry(self) -> tuple[float, ...]:
-        return _Chart._geometry.fget(self)  # type: ignore[mypy:attr-defined]
+        return _Chart._geometry.fget(self)  # type: ignore[attr-defined]
 
     @_geometry.setter
     def _geometry(self, value: VectorLikeFloat) -> None:
-        _Chart._geometry.fset(self, value)  # type: ignore[mypy:attr-defined]
+        _Chart._geometry.fset(self, value)  # type: ignore[attr-defined]
 
     @property
     def plot(self) -> PiePlot:  # type: ignore[ty:incompatible-property-override]  # numpydoc ignore=RT01
@@ -4807,11 +4807,11 @@ class ChartPie(_NoNewAttrMixin, DisableVtkSnakeCase, _Chart, _vtk.vtkChartPie): 
            >>> chart.show()
 
         """
-        return _Chart.size.fget(self)  # type: ignore[mypy:attr-defined]
+        return _Chart.size.fget(self)  # type: ignore[attr-defined]
 
     @size.setter
     def size(self, val: VectorLikeFloat) -> None:
-        _Chart.size.fset(self, val)  # type: ignore[mypy:attr-defined]
+        _Chart.size.fset(self, val)  # type: ignore[attr-defined]
 
     @property
     def loc(self) -> tuple[float, float]:  # numpydoc ignore=RT01
@@ -4837,11 +4837,11 @@ class ChartPie(_NoNewAttrMixin, DisableVtkSnakeCase, _Chart, _vtk.vtkChartPie): 
            >>> chart.show()
 
         """
-        return _Chart.loc.fget(self)  # type: ignore[mypy:attr-defined]
+        return _Chart.loc.fget(self)  # type: ignore[attr-defined]
 
     @loc.setter
     def loc(self, val: VectorLikeFloat) -> None:
-        _Chart.loc.fset(self, val)  # type: ignore[mypy:attr-defined]
+        _Chart.loc.fset(self, val)  # type: ignore[attr-defined]
 
 
 class ChartMPL(_NoNewAttrMixin, DisableVtkSnakeCase, _Chart, _vtk.vtkImageItem):
@@ -5090,7 +5090,7 @@ class ChartMPL(_NoNewAttrMixin, DisableVtkSnakeCase, _Chart, _vtk.vtkImageItem):
            >>> chart.show()
 
         """
-        suptitle = self._fig._suptitle  # type: ignore[mypy:attr-defined, ty:missing-attribute]
+        suptitle = self._fig._suptitle  # type: ignore[attr-defined, ty:missing-attribute]
         return '' if suptitle is None else str(suptitle.get_text())
 
     @title.setter
@@ -5203,8 +5203,8 @@ class Charts(_NoNewAttrMixin):
         for chart in charts:
             self._charts.append(chart)
             if chart._background is not None:
-                self._scene.AddItem(chart._background)  # type: ignore[mypy:union-attr, ty:missing-union-attribute]
-            self._scene.AddItem(chart)  # type: ignore[mypy:union-attr, ty:missing-union-attribute]
+                self._scene.AddItem(chart._background)  # type: ignore[union-attr, ty:missing-union-attribute]
+            self._scene.AddItem(chart)  # type: ignore[union-attr, ty:missing-union-attribute]
             chart._interactive = False  # Charts are not interactive by default
 
     def set_interaction(

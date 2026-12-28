@@ -264,7 +264,7 @@ def _validate_one(
     class_name = mesh.__class__.__name__
     _check_mesh_type(mesh, path)
     try:
-        out = pv.DataObjectFilters.validate_mesh(  # type: ignore[mypy:type-var]
+        out = pv.DataObjectFilters.validate_mesh(  # type: ignore[type-var]
             mesh,  # type: ignore[ty:invalid-argument-type]
             name=path.name,
             validation_fields=fields,

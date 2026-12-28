@@ -132,13 +132,13 @@ def _warn_if_invalid_data(obj: DataObject) -> None:
 # fmt: off
 # ruff: disable[E501]
 @overload
-def wrap(dataset: _vtk.vtkPolyData, *, validate: bool | None = ...) -> PolyData: ...  # type: ignore[mypy:overload-overlap]
+def wrap(dataset: _vtk.vtkPolyData, *, validate: bool | None = ...) -> PolyData: ...  # type: ignore[overload-overlap]
 @overload
-def wrap(dataset: _vtk.vtkStructuredGrid, *, validate: bool | None = ...) -> StructuredGrid: ...  # type: ignore[mypy:overload-overlap]
+def wrap(dataset: _vtk.vtkStructuredGrid, *, validate: bool | None = ...) -> StructuredGrid: ...  # type: ignore[overload-overlap]
 @overload
-def wrap(dataset: _vtk.vtkExplicitStructuredGrid, *, validate: bool | None = ...) -> ExplicitStructuredGrid: ...  # type: ignore[mypy:overload-overlap]
+def wrap(dataset: _vtk.vtkExplicitStructuredGrid, *, validate: bool | None = ...) -> ExplicitStructuredGrid: ...  # type: ignore[overload-overlap]
 @overload
-def wrap(dataset: _vtk.vtkUnstructuredGrid, *, validate: bool | None = ...) -> UnstructuredGrid: ...  # type: ignore[mypy:overload-overlap]
+def wrap(dataset: _vtk.vtkUnstructuredGrid, *, validate: bool | None = ...) -> UnstructuredGrid: ...  # type: ignore[overload-overlap]
 @overload
 def wrap(dataset: _vtk.vtkPointSet, *, validate: bool | None = ...) -> PointSet: ...
 @overload
@@ -160,7 +160,7 @@ def wrap(dataset: _vtk.vtkDataSet, *, validate: bool | None = ...) -> DataSet: .
 def wrap(dataset: _vtk.vtkDataObject, *, validate: bool | None = ...) -> DataObject: ...
 # Misc overloads
 @overload
-def wrap(dataset: _VolumeArray, *, validate: bool | None = ...) -> PolyData | ImageData: ...  # type: ignore[mypy:overload-overlap]
+def wrap(dataset: _VolumeArray, *, validate: bool | None = ...) -> PolyData | ImageData: ...  # type: ignore[overload-overlap]
 @overload
 def wrap(dataset: VectorLikeFloat | MatrixLikeFloat, *, validate: bool | None = ...) -> PolyData: ...
 @overload
@@ -547,7 +547,7 @@ def is_inside_bounds(
     if isinstance(point, (int, float)):
         point = [point]
     if not isinstance(point, (np.ndarray, Sequence)):
-        msg = f'Unknown input data type ({type(point)}).'  # type: ignore[mypy:unreachable]
+        msg = f'Unknown input data type ({type(point)}).'  # type: ignore[unreachable]
         raise TypeError(msg)
     if len(bounds) < 2 * len(point) or len(bounds) % 2 != 0:
         msg = 'Bounds mismatch point dimensionality'

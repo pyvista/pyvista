@@ -145,7 +145,7 @@ def _check_all_triangles(*meshes: PolyData, operation: str) -> None:
 class PolyDataFilters(DataSetFilters):
     """An internal class to manage filters/algorithms for polydata datasets."""
 
-    def edge_mask(  # type: ignore[mypy:misc]
+    def edge_mask(  # type: ignore[misc]
         self: PolyData, angle: float, *, progress_bar: bool = False
     ) -> NDArray[np.bool_]:
         """Return a mask of the points of a surface mesh with a surface angle greater than angle.
@@ -195,7 +195,7 @@ class PolyDataFilters(DataSetFilters):
 
         return np.isin(poly_data.point_data['point_ind'], orig_id, assume_unique=True)
 
-    def _boolean(  # type: ignore[mypy:misc]
+    def _boolean(  # type: ignore[misc]
         self: PolyData,
         btype: _BooleanOperationOptions,
         other_mesh: PolyData,
@@ -231,7 +231,7 @@ class PolyDataFilters(DataSetFilters):
 
         return _get_output(bfilter, output_type=pv.PolyData)
 
-    def boolean_union(  # type: ignore[mypy:misc]
+    def boolean_union(  # type: ignore[misc]
         self: PolyData,
         other_mesh: PolyData,
         *,
@@ -309,7 +309,7 @@ class PolyDataFilters(DataSetFilters):
         """
         return self._boolean('union', other_mesh, tolerance=tolerance, progress_bar=progress_bar)
 
-    def boolean_intersection(  # type: ignore[mypy:misc]
+    def boolean_intersection(  # type: ignore[misc]
         self: PolyData,
         other_mesh: PolyData,
         *,
@@ -399,7 +399,7 @@ class PolyDataFilters(DataSetFilters):
                 )
         return bool_inter
 
-    def boolean_difference(  # type: ignore[mypy:misc]
+    def boolean_difference(  # type: ignore[misc]
         self: PolyData,
         other_mesh: PolyData,
         *,
@@ -470,22 +470,22 @@ class PolyDataFilters(DataSetFilters):
 
     # fmt: off
     # ruff: disable[E501]
-    @overload  # type: ignore[mypy:override]  # a composite, whose blocks decide
-    def __add__(self: PolyData, dataset: MultiBlock[Any]) -> PolyData | UnstructuredGrid: ...  # type: ignore[mypy:misc]
+    @overload  # type: ignore[override]  # a composite, whose blocks decide
+    def __add__(self: PolyData, dataset: MultiBlock[Any]) -> PolyData | UnstructuredGrid: ...  # type: ignore[misc]
     @overload  # polydata
-    def __add__(self: PolyData, dataset: PolyData | Sequence[PolyData]) -> PolyData: ...  # type: ignore[mypy:misc, mypy:overload-overlap]
+    def __add__(self: PolyData, dataset: PolyData | Sequence[PolyData]) -> PolyData: ...  # type: ignore[misc, overload-overlap]
     @overload  # anything else
-    def __add__(self: PolyData, dataset: DataSet | _vtk.vtkDataSet | Sequence[DataSet | _vtk.vtkDataSet]) -> UnstructuredGrid: ...  # type: ignore[mypy:misc]
+    def __add__(self: PolyData, dataset: DataSet | _vtk.vtkDataSet | Sequence[DataSet | _vtk.vtkDataSet]) -> UnstructuredGrid: ...  # type: ignore[misc]
     # ruff: enable[E501]
     # fmt: on
-    def __add__(  # type: ignore[mypy:misc]
+    def __add__(  # type: ignore[misc]
         self: PolyData,
         dataset: DataSet | _vtk.vtkDataSet | MultiBlock[Any] | Sequence[DataSet | _vtk.vtkDataSet],
     ) -> PolyData | UnstructuredGrid:
         """Merge these two meshes."""
         return self.merge(dataset)
 
-    def __iadd__(  # type: ignore[mypy:misc, mypy:override, ty:incompatible-method-override]
+    def __iadd__(  # type: ignore[misc, override, ty:incompatible-method-override]
         self: PolyData,
         dataset: DataSet | _vtk.vtkDataSet | MultiBlock[Any] | Sequence[DataSet | _vtk.vtkDataSet],
     ) -> PolyData:
@@ -499,7 +499,7 @@ class PolyDataFilters(DataSetFilters):
         self.merge(dataset, inplace=True)
         return self
 
-    def append_polydata(  # type: ignore[mypy:misc]
+    def append_polydata(  # type: ignore[misc]
         self: PolyData,
         *meshes: PolyData,
         inplace: bool = False,
@@ -571,15 +571,15 @@ class PolyDataFilters(DataSetFilters):
 
     # fmt: off
     # ruff: disable[E501]
-    @overload  # type: ignore[mypy:override]  # PolyData with a composite, whose blocks decide
-    def merge(self: PolyData, dataset: MultiBlock[Any], *, merge_points: bool = ..., tolerance: float = ..., inplace: bool = ..., main_has_priority: bool | None = ..., progress_bar: bool = ...) -> PolyData | UnstructuredGrid: ...  # type: ignore[mypy:misc]
+    @overload  # type: ignore[override]  # PolyData with a composite, whose blocks decide
+    def merge(self: PolyData, dataset: MultiBlock[Any], *, merge_points: bool = ..., tolerance: float = ..., inplace: bool = ..., main_has_priority: bool | None = ..., progress_bar: bool = ...) -> PolyData | UnstructuredGrid: ...  # type: ignore[misc]
     @overload  # PolyData with polydata
-    def merge(self: PolyData, dataset: PolyData | Sequence[PolyData], *, merge_points: bool = ..., tolerance: float = ..., inplace: bool = ..., main_has_priority: bool | None = ..., progress_bar: bool = ...) -> PolyData: ...  # type: ignore[mypy:misc, mypy:overload-overlap]
+    def merge(self: PolyData, dataset: PolyData | Sequence[PolyData], *, merge_points: bool = ..., tolerance: float = ..., inplace: bool = ..., main_has_priority: bool | None = ..., progress_bar: bool = ...) -> PolyData: ...  # type: ignore[misc, overload-overlap]
     @overload  # PolyData with anything else
-    def merge(self: PolyData, dataset: DataSet | _vtk.vtkDataSet | Sequence[DataSet | _vtk.vtkDataSet], *, merge_points: bool = ..., tolerance: float = ..., inplace: bool = ..., main_has_priority: bool | None = ..., progress_bar: bool = ...) -> UnstructuredGrid: ...  # type: ignore[mypy:misc]
+    def merge(self: PolyData, dataset: DataSet | _vtk.vtkDataSet | Sequence[DataSet | _vtk.vtkDataSet], *, merge_points: bool = ..., tolerance: float = ..., inplace: bool = ..., main_has_priority: bool | None = ..., progress_bar: bool = ...) -> UnstructuredGrid: ...  # type: ignore[misc]
     # ruff: enable[E501]
     # fmt: on
-    def merge(  # type: ignore[mypy:misc]
+    def merge(  # type: ignore[misc]
         self: PolyData,
         dataset: DataSet | _vtk.vtkDataSet | MultiBlock[Any] | Sequence[DataSet | _vtk.vtkDataSet],
         *,
@@ -746,7 +746,7 @@ class PolyDataFilters(DataSetFilters):
 
         return merged
 
-    def intersection(  # type: ignore[mypy:misc]
+    def intersection(  # type: ignore[misc]
         self: PolyData,
         mesh: PolyData,
         *,
@@ -835,7 +835,7 @@ class PolyDataFilters(DataSetFilters):
 
         return intersection, first, second
 
-    def curvature(  # type: ignore[mypy:misc]
+    def curvature(  # type: ignore[misc]
         self: PolyData,
         curv_type: _CurvatureOptions = 'mean',
         *,
@@ -904,7 +904,7 @@ class PolyDataFilters(DataSetFilters):
         curv = _get_output(curvefilter, output_type=pv.PolyData)
         return _vtk.vtk_to_numpy(curv.GetPointData().GetScalars())
 
-    def plot_curvature(  # type: ignore[mypy:misc]
+    def plot_curvature(  # type: ignore[misc]
         self: PolyData,
         curv_type: _CurvatureOptions = 'mean',
         **kwargs,
@@ -946,7 +946,7 @@ class PolyDataFilters(DataSetFilters):
         kwargs.setdefault('scalar_bar_args', {'title': f'{curv_type.capitalize()} Curvature'})
         return self.plot(scalars=self.curvature(curv_type), **kwargs)
 
-    def triangulate(  # type: ignore[mypy:override]
+    def triangulate(  # type: ignore[override]
         self,
         *,
         pass_verts: bool = False,
@@ -1004,11 +1004,11 @@ class PolyDataFilters(DataSetFilters):
 
         mesh = _get_output(trifilter, output_type=pv.PolyData)
         if inplace:
-            self.copy_from(mesh, deep=False)  # type: ignore[mypy:attr-defined, ty:missing-attribute]
+            self.copy_from(mesh, deep=False)  # type: ignore[attr-defined, ty:missing-attribute]
             return cast('PolyData', self)
         return mesh
 
-    def smooth(  # type: ignore[mypy:misc]
+    def smooth(  # type: ignore[misc]
         self: PolyData,
         *,
         n_iter: int = 20,
@@ -1099,7 +1099,7 @@ class PolyDataFilters(DataSetFilters):
             return self
         return mesh
 
-    def smooth_taubin(  # type: ignore[mypy:misc]
+    def smooth_taubin(  # type: ignore[misc]
         self: PolyData,
         *,
         n_iter: int = 20,
@@ -1270,7 +1270,7 @@ class PolyDataFilters(DataSetFilters):
             return self
         return mesh
 
-    def decimate_pro(  # type: ignore[mypy:misc]
+    def decimate_pro(  # type: ignore[misc]
         self: PolyData,
         reduction: float,
         *,
@@ -1397,7 +1397,7 @@ class PolyDataFilters(DataSetFilters):
 
         return mesh
 
-    def decimate_polyline(  # type: ignore[mypy:misc]
+    def decimate_polyline(  # type: ignore[misc]
         self: PolyData,
         reduction: float,
         *,
@@ -1511,7 +1511,7 @@ class PolyDataFilters(DataSetFilters):
 
         return mesh
 
-    def tube(  # type: ignore[mypy:misc]
+    def tube(  # type: ignore[misc]
         self: PolyData,
         *,
         radius: float | None = None,
@@ -1609,7 +1609,7 @@ class PolyDataFilters(DataSetFilters):
             return poly_data
         return mesh
 
-    def dash_lines(  # type: ignore[mypy:misc]
+    def dash_lines(  # type: ignore[misc]
         self: PolyData,
         style: LineStyle | None = None,
         *,
@@ -1729,7 +1729,7 @@ class PolyDataFilters(DataSetFilters):
         self.copy_from(output, deep=False)
         return self
 
-    def subdivide(  # type: ignore[mypy:misc]
+    def subdivide(  # type: ignore[misc]
         self: PolyData,
         nsub: int,
         subfilter: Literal['butterfly', 'loop', 'linear'] = 'linear',
@@ -1814,9 +1814,9 @@ class PolyDataFilters(DataSetFilters):
         if subdivision == 'linear':
             sfilter = _vtk.vtkLinearSubdivisionFilter()
         elif subdivision == 'butterfly':
-            sfilter = _vtk.vtkButterflySubdivisionFilter()  # type: ignore[mypy:assignment]
+            sfilter = _vtk.vtkButterflySubdivisionFilter()  # type: ignore[assignment]
         elif subdivision == 'loop':
-            sfilter = _vtk.vtkLoopSubdivisionFilter()  # type: ignore[mypy:assignment]
+            sfilter = _vtk.vtkLoopSubdivisionFilter()  # type: ignore[assignment]
         else:
             msg = (
                 "Subdivision filter must be one of the following: 'butterfly', 'loop', or 'linear'"
@@ -1836,7 +1836,7 @@ class PolyDataFilters(DataSetFilters):
 
         return submesh
 
-    def subdivide_adaptive(  # type: ignore[mypy:misc]
+    def subdivide_adaptive(  # type: ignore[misc]
         self: PolyData,
         *,
         max_edge_len: float | None = None,
@@ -1940,7 +1940,7 @@ class PolyDataFilters(DataSetFilters):
 
         return submesh
 
-    def decimate(  # type: ignore[mypy:misc]
+    def decimate(  # type: ignore[misc]
         self: PolyData,
         target_reduction: float,
         *,
@@ -2139,7 +2139,7 @@ class PolyDataFilters(DataSetFilters):
 
         return mesh
 
-    def decimate_binned(  # type: ignore[mypy:misc]
+    def decimate_binned(  # type: ignore[misc]
         self: PolyData,
         target_reduction: float | None = None,
         *,
@@ -2374,7 +2374,7 @@ class PolyDataFilters(DataSetFilters):
 
         return mesh
 
-    def compute_normals(  # type: ignore[mypy:misc]
+    def compute_normals(  # type: ignore[misc]
         self: PolyData,
         *,
         cell_normals: bool = True,
@@ -2605,7 +2605,7 @@ class PolyDataFilters(DataSetFilters):
 
         return mesh
 
-    def clip_closed_surface(  # type: ignore[mypy:misc]
+    def clip_closed_surface(  # type: ignore[misc]
         self: PolyData,
         normal: VectorLikeFloat | _NormalsLiteral | None = None,
         *,
@@ -2724,7 +2724,7 @@ class PolyDataFilters(DataSetFilters):
         else:
             return result
 
-    def fill_holes(  # type: ignore[mypy:misc]
+    def fill_holes(  # type: ignore[misc]
         self: PolyData,
         hole_size: float,
         *,
@@ -2785,7 +2785,7 @@ class PolyDataFilters(DataSetFilters):
             return self
         return mesh
 
-    def clean(  # type: ignore[mypy:misc]
+    def clean(  # type: ignore[misc]
         self: PolyData,
         *,
         point_merging: bool = True,
@@ -2896,7 +2896,7 @@ class PolyDataFilters(DataSetFilters):
             return self
         return output
 
-    def geodesic(  # type: ignore[mypy:misc]
+    def geodesic(  # type: ignore[misc]
         self: PolyData,
         start_vertex: int,
         end_vertex: int,
@@ -2994,7 +2994,7 @@ class PolyDataFilters(DataSetFilters):
 
         return output
 
-    def geodesic_distance(  # type: ignore[mypy:misc]
+    def geodesic_distance(  # type: ignore[misc]
         self: PolyData,
         start_vertex: int,
         end_vertex: int,
@@ -3045,7 +3045,7 @@ class PolyDataFilters(DataSetFilters):
         del sizes
         return distance
 
-    def ray_trace(  # type: ignore[mypy:misc]
+    def ray_trace(  # type: ignore[misc]
         self: PolyData,
         origin: VectorLikeFloat,
         end_point: VectorLikeFloat,
@@ -3141,7 +3141,7 @@ class PolyDataFilters(DataSetFilters):
 
         return intersection_points, intersection_cells
 
-    def multi_ray_trace(  # type: ignore[mypy:misc]
+    def multi_ray_trace(  # type:ignore[misc]
         self: PolyData,
         origins: MatrixLikeFloat,
         directions: MatrixLikeFloat,
@@ -3297,7 +3297,7 @@ class PolyDataFilters(DataSetFilters):
 
         return locations, index_ray, index_tri
 
-    def plot_boundaries(  # type: ignore[mypy:misc]
+    def plot_boundaries(  # type: ignore[misc]
         self: PolyData,
         *,
         edge_color: ColorLike = 'red',
@@ -3352,7 +3352,7 @@ class PolyDataFilters(DataSetFilters):
         pl.add_legend()
         return pl.show()
 
-    def plot_normals(  # type: ignore[mypy:misc]
+    def plot_normals(  # type: ignore[misc]
         self: PolyData,
         *,
         show_mesh: bool = True,
@@ -3442,7 +3442,7 @@ class PolyDataFilters(DataSetFilters):
 
         return pl.show()
 
-    def remove_points(  # type: ignore[mypy:misc, mypy:override]
+    def remove_points(  # type: ignore[misc, override]
         self: PolyData,
         remove: VectorLikeBool | VectorLikeInt | None = None,
         mode: Literal['any', 'all'] = 'any',
@@ -3615,7 +3615,7 @@ class PolyDataFilters(DataSetFilters):
             return self, ridx
         return newmesh, ridx
 
-    def _reverse_sense(  # type: ignore[mypy:misc]
+    def _reverse_sense(  # type: ignore[misc]
         self: PolyData,
         *,
         reverse_cells: bool,
@@ -3635,7 +3635,7 @@ class PolyDataFilters(DataSetFilters):
             return self
         return output
 
-    def flip_faces(  # type: ignore[mypy:misc]
+    def flip_faces(  # type: ignore[misc]
         self: PolyData,
         *,
         inplace: bool = False,
@@ -3736,7 +3736,7 @@ class PolyDataFilters(DataSetFilters):
             progress_bar=progress_bar,
         )
 
-    def flip_normal_vectors(  # type: ignore[mypy:misc]
+    def flip_normal_vectors(  # type: ignore[misc]
         self: PolyData,
         *,
         inplace: bool = False,
@@ -3812,7 +3812,7 @@ class PolyDataFilters(DataSetFilters):
             progress_bar=progress_bar,
         )
 
-    def delaunay_2d(  # type: ignore[mypy:misc]
+    def delaunay_2d(  # type: ignore[misc]
         self: PolyData,
         *,
         tol: float = 1e-05,
@@ -3921,7 +3921,7 @@ class PolyDataFilters(DataSetFilters):
             return self
         return mesh
 
-    def compute_arc_length(self: PolyData, *, progress_bar: bool = False) -> PolyData:  # type: ignore[mypy:misc]
+    def compute_arc_length(self: PolyData, *, progress_bar: bool = False) -> PolyData:  # type: ignore[misc]
         """Compute the arc length over the length of the probed line.
 
         It adds a new point-data array named ``"arc_length"`` with the
@@ -3964,7 +3964,7 @@ class PolyDataFilters(DataSetFilters):
         _update_alg(alg, progress_bar=progress_bar, message='Computing the Arc Length')
         return _get_output(alg, output_type=pv.PolyData)
 
-    def project_points_to_plane(  # type: ignore[mypy:misc]
+    def project_points_to_plane(  # type: ignore[misc]
         self: PolyData,
         *,
         origin: VectorLikeFloat | None = None,
@@ -4049,7 +4049,7 @@ class PolyDataFilters(DataSetFilters):
         np.apply_along_axis(f, 1, mesh.points)
         return mesh
 
-    def ribbon(  # type: ignore[mypy:misc]
+    def ribbon(  # type: ignore[misc]
         self: PolyData,
         *,
         width: float | None = None,
@@ -4163,7 +4163,7 @@ class PolyDataFilters(DataSetFilters):
         _update_alg(alg, progress_bar=progress_bar, message='Creating a Ribbon')
         return _get_output(alg, output_type=pv.PolyData)
 
-    def extrude(  # type: ignore[mypy:misc]
+    def extrude(  # type: ignore[misc]
         self: PolyData,
         vector: VectorLikeFloat,
         *,
@@ -4259,7 +4259,7 @@ class PolyDataFilters(DataSetFilters):
             return self
         return output
 
-    def extrude_rotate(  # type: ignore[mypy:misc]
+    def extrude_rotate(  # type: ignore[misc]
         self: PolyData,
         *,
         resolution: int = 30,
@@ -4415,7 +4415,7 @@ class PolyDataFilters(DataSetFilters):
             return self
         return output
 
-    def extrude_trim(  # type: ignore[mypy:misc]
+    def extrude_trim(  # type: ignore[misc]
         self: PolyData,
         direction: VectorLikeFloat,
         trim_surface: PolyData,
@@ -4506,7 +4506,7 @@ class PolyDataFilters(DataSetFilters):
             return self
         return output
 
-    def strip(  # type: ignore[mypy:misc]
+    def strip(  # type: ignore[misc]
         self: PolyData,
         *,
         join: bool = False,
@@ -4610,7 +4610,7 @@ class PolyDataFilters(DataSetFilters):
                 output.field_data['vtkOriginalCellIds'] = ids
         return output
 
-    def collision(  # type: ignore[mypy:misc]
+    def collision(  # type: ignore[misc]
         self: PolyData,
         other_mesh: DataSet,
         *,
@@ -4785,14 +4785,14 @@ class PolyDataFilters(DataSetFilters):
     # fmt: off
     # ruff: disable[E501]
     @overload
-    def contour_banded(self: PolyData, n_contours: int, *, rng: VectorLikeFloat | None = ..., scalars: str | None = ..., component: int = ..., clip_tolerance: float = ..., generate_contour_edges: Literal[True] = ..., scalar_mode: _BandedScalarModeOptions = ..., clipping: bool = ..., progress_bar: bool = ...) -> tuple[PolyData, PolyData]: ...  # type: ignore[mypy:misc]
+    def contour_banded(self: PolyData, n_contours: int, *, rng: VectorLikeFloat | None = ..., scalars: str | None = ..., component: int = ..., clip_tolerance: float = ..., generate_contour_edges: Literal[True] = ..., scalar_mode: _BandedScalarModeOptions = ..., clipping: bool = ..., progress_bar: bool = ...) -> tuple[PolyData, PolyData]: ...  # type: ignore[misc]
     @overload
-    def contour_banded(self: PolyData, n_contours: int, *, rng: VectorLikeFloat | None = ..., scalars: str | None = ..., component: int = ..., clip_tolerance: float = ..., generate_contour_edges: Literal[False], scalar_mode: _BandedScalarModeOptions = ..., clipping: bool = ..., progress_bar: bool = ...) -> PolyData: ...  # type: ignore[mypy:misc]
+    def contour_banded(self: PolyData, n_contours: int, *, rng: VectorLikeFloat | None = ..., scalars: str | None = ..., component: int = ..., clip_tolerance: float = ..., generate_contour_edges: Literal[False], scalar_mode: _BandedScalarModeOptions = ..., clipping: bool = ..., progress_bar: bool = ...) -> PolyData: ...  # type: ignore[misc]
     @overload
-    def contour_banded(self: PolyData, n_contours: int, *, rng: VectorLikeFloat | None = ..., scalars: str | None = ..., component: int = ..., clip_tolerance: float = ..., generate_contour_edges: bool = ..., scalar_mode: _BandedScalarModeOptions = ..., clipping: bool = ..., progress_bar: bool = ...) -> PolyData | tuple[PolyData, PolyData]: ...  # type: ignore[mypy:misc]
+    def contour_banded(self: PolyData, n_contours: int, *, rng: VectorLikeFloat | None = ..., scalars: str | None = ..., component: int = ..., clip_tolerance: float = ..., generate_contour_edges: bool = ..., scalar_mode: _BandedScalarModeOptions = ..., clipping: bool = ..., progress_bar: bool = ...) -> PolyData | tuple[PolyData, PolyData]: ...  # type: ignore[misc]
     # ruff: enable[E501]
     # fmt: on
-    def contour_banded(  # type: ignore[mypy:misc]
+    def contour_banded(  # type: ignore[misc]
         self: PolyData,
         n_contours: int,
         *,
@@ -4954,7 +4954,7 @@ class PolyDataFilters(DataSetFilters):
             return mesh, wrap(alg.GetContourEdgesOutput())
         return mesh
 
-    def reconstruct_surface(  # type: ignore[mypy:misc]
+    def reconstruct_surface(  # type: ignore[misc]
         self: PolyData,
         *,
         nbr_sz: int | None = None,
@@ -5063,7 +5063,7 @@ class PolyDataFilters(DataSetFilters):
         _update_alg(mc, progress_bar=progress_bar, message='Reconstructing surface')
         return _get_output(mc, output_type=pv.PolyData)
 
-    def triangulate_contours(  # type: ignore[mypy:misc]
+    def triangulate_contours(  # type: ignore[misc]
         self: _PolyDataType,
         *,
         display_errors: bool = False,
@@ -5147,7 +5147,7 @@ class PolyDataFilters(DataSetFilters):
         _update_alg(alg, progress_bar=progress_bar, message='Triangulating Contours')
         return _get_output(alg, output_type=type(self))
 
-    def protein_ribbon(self: PolyData, *, progress_bar: bool = False) -> PolyData:  # type: ignore[mypy:misc]
+    def protein_ribbon(self: PolyData, *, progress_bar: bool = False) -> PolyData:  # type: ignore[misc]
         """Generate protein ribbon.
 
         Parameters
@@ -5176,7 +5176,7 @@ class PolyDataFilters(DataSetFilters):
         _update_alg(alg, progress_bar=progress_bar, message='Generating Protein Ribbons')
         return _get_output(alg, output_type=pv.PolyData)
 
-    def ruled_surface(  # type: ignore[mypy:misc]
+    def ruled_surface(  # type: ignore[misc]
         self: PolyData, *, resolution: VectorLikeInt | None = None, progress_bar: bool = False
     ) -> PolyData:
         """Create a ruled surface from a polyline.
@@ -5233,11 +5233,11 @@ class PolyDataFilters(DataSetFilters):
         alg.SetInputData(self)
         if resolution is not None:
             _validation.validate_array(resolution, must_have_shape=2, must_have_dtype=int)
-            alg.SetResolution(resolution)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+            alg.SetResolution(resolution)  # type: ignore[arg-type, ty:invalid-argument-type]
         _update_alg(alg, progress_bar=progress_bar, message='Generating ruled surface')
         return _get_output(alg, output_type=pv.PolyData)
 
-    def remove_unused_points(  # type: ignore[mypy:misc]
+    def remove_unused_points(  # type: ignore[misc]
         self: _PolyDataType,
         *,
         inplace: bool = False,

@@ -50,7 +50,7 @@ def _get_cached_render_window_info(attr_name: str = '') -> str:
         proc = _run(_cmd_render_window_info)
         info = '' if proc.returncode else proc.stdout.decode()
         # Cache the value for the next call
-        _get_cached_render_window_info.info = info  # type: ignore[mypy:attr-defined, ty:missing-attribute]
+        _get_cached_render_window_info.info = info  # type: ignore[attr-defined, ty:missing-attribute]
     if attr_name:
         regex = re.compile(f'{attr_name}:(.+)\n')
         try:
@@ -119,7 +119,7 @@ def check_math_text_support() -> bool:
         math_text_support = False if proc.returncode else proc.stdout.decode().strip() == 'True'
         is_supported = math_text_support and check_matplotlib_vtk_compatibility()
         # Cache the value for the next call
-        check_math_text_support.is_supported = is_supported  # type: ignore[mypy:attr-defined, ty:missing-attribute]
+        check_math_text_support.is_supported = is_supported  # type: ignore[attr-defined, ty:missing-attribute]
     return is_supported
 
 

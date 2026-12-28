@@ -206,7 +206,7 @@ class Table(DataObject, _vtk.vtkTable):  # type: ignore[ty:incompatible-property
         """
         return DataSetAttributes(
             vtkobject=self.GetRowData(),
-            dataset=self,  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+            dataset=self,  # type: ignore[arg-type, ty:invalid-argument-type]
             association=FieldAssociation.ROW,
         )
 
@@ -444,7 +444,7 @@ class Table(DataObject, _vtk.vtkTable):  # type: ignore[ty:incompatible-property
         msg = "Please use the `to_pandas` method and harness Pandas' wonderful file IO methods."
         raise NotImplementedError(msg)
 
-    def get_data_range(  # type: ignore[mypy:override, ty:incompatible-method-override]
+    def get_data_range(  # type: ignore[override, ty:incompatible-method-override]
         self,
         arr: str | None = None,
         preference: FieldLiteral | RowLiteral = 'row',
@@ -472,12 +472,12 @@ class Table(DataObject, _vtk.vtkTable):  # type: ignore[ty:incompatible-property
             # use the first array in the row data
             arr = self.GetRowData().GetArrayName(0)
         if isinstance(arr, str):
-            arr = get_array(self, arr, preference=preference)  # type: ignore[mypy:assignment, ty:invalid-assignment]
+            arr = get_array(self, arr, preference=preference)  # type: ignore[assignment, ty:invalid-assignment]
         # If array has no tuples return a NaN range
-        if arr.size == 0 or not np.issubdtype(arr.dtype, np.number):  # type: ignore[mypy:attr-defined, ty:missing-attribute]
+        if arr.size == 0 or not np.issubdtype(arr.dtype, np.number):  # type: ignore[attr-defined, ty:missing-attribute]
             return (np.nan, np.nan)
         # Use the array range
-        return np.nanmin(arr), np.nanmax(arr)  # type: ignore[mypy:call-overload, ty:no-matching-overload]
+        return np.nanmin(arr), np.nanmax(arr)  # type: ignore[call-overload, ty:no-matching-overload]
 
     @property
     def is_empty(self) -> bool:  # numpydoc ignore=RT01

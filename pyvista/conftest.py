@@ -108,7 +108,7 @@ def skip_show(request: pytest.FixtureRequest) -> Generator[None, None, None]:
 
     def close_instead(self: pv.Plotter, **kwargs: object) -> object:
         if any(kwargs.get(key) for key in needs_render):
-            return show(self, **kwargs)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+            return show(self, **kwargs)  # type: ignore[arg-type, ty:invalid-argument-type]
         self.close()
         return None
 

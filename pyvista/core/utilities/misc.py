@@ -261,11 +261,11 @@ class AnnotatedIntEnum(int, Enum):
         if isinstance(value, cls):
             return value
         elif isinstance(value, int):
-            return cls(value)  # type: ignore[mypy:call-arg]
+            return cls(value)  # type: ignore[call-arg]
         elif isinstance(value, str):
             return cls.from_str(value)
         else:
-            msg = f'Invalid type {type(value)} for class {cls.__name__}.'  # type: ignore[mypy:unreachable]
+            msg = f'Invalid type {type(value)} for class {cls.__name__}.'  # type: ignore[unreachable]
             raise TypeError(msg)
 
 
@@ -387,7 +387,7 @@ def enable_smp_tools(
 
     """
     if not isinstance(backend, str):
-        msg = '`backend` must be a string.'  # type: ignore[mypy:unreachable]
+        msg = '`backend` must be a string.'  # type: ignore[unreachable]
         raise TypeError(msg)
 
     backend_key = backend.lower()
@@ -513,7 +513,7 @@ class _AutoFreezeMeta(type):
     """Metaclass to automatically freeze a class when called."""
 
     def __call__(cls: type[_T], *args, **kwargs) -> _T:
-        obj = super().__call__(*args, **kwargs)  # type: ignore[mypy:misc, ty:invalid-super-argument]
+        obj = super().__call__(*args, **kwargs)  # type: ignore[misc, ty:invalid-super-argument]
         obj._no_new_attributes(cls)
         return obj
 
@@ -534,7 +534,7 @@ class _DataObjectMeta(_AutoFreezeABCMeta):
     def __getattr__(cls, name: str) -> Any:
         # Check sys.meta_path to avoid dynamic imports when Python is shutting down
         if sys.meta_path is None:  # pragma: no cover
-            return None  # type: ignore[mypy:unreachable]
+            return None  # type: ignore[unreachable]
 
         if _resolve_pending_accessor(name):
             return getattr(cls, name)
@@ -733,7 +733,7 @@ class _classproperty(property):  # noqa: N801
     """
 
     def __get__(self: property, owner_self: Any, owner_cls: type | None = None) -> Any:
-        return self.fget(owner_cls)  # type: ignore[mypy:misc, ty:not-callable]
+        return self.fget(owner_cls)  # type: ignore[misc, ty:not-callable]
 
 
 class _NameMixin:
@@ -801,7 +801,7 @@ class _BoundsSizeMixin:
         (1.0, 1.0, 1.0)
 
         """
-        bounds = self.bounds  # type: ignore[mypy:attr-defined, ty:missing-attribute]
+        bounds = self.bounds  # type: ignore[attr-defined, ty:missing-attribute]
         return (
             bounds.x_max - bounds.x_min,
             bounds.y_max - bounds.y_min,

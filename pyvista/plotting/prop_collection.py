@@ -32,7 +32,7 @@ class _PropCollection(MutableSequence[_vtk.vtkProp]):
         super().__init__()
         self._prop_collection = prop_collection
 
-    def __getitem__(self, key: int | np.integer[Any] | str) -> _vtk.vtkProp:  # type: ignore[mypy:override, ty:incompatible-method-override]
+    def __getitem__(self, key: int | np.integer[Any] | str) -> _vtk.vtkProp:  # type: ignore[override, ty:incompatible-method-override]
         if isinstance(key, (int, np.integer)):
             # lookup from index number
             key = self._validate_index(key)
@@ -46,13 +46,13 @@ class _PropCollection(MutableSequence[_vtk.vtkProp]):
             except ValueError:
                 msg = f"No item found with name '{key}'."
                 raise KeyError(msg)
-        msg = f'Key must be an index or a string, got {type(key).__name__}.'  # type: ignore[mypy:unreachable]
+        msg = f'Key must be an index or a string, got {type(key).__name__}.'  # type: ignore[unreachable]
         raise TypeError(msg)
 
     def __len__(self) -> int:
         return self._prop_collection.GetNumberOfItems()  # type: ignore[ty:missing-union-attribute]
 
-    def __delitem__(self, key: int | np.integer[Any] | str) -> None:  # type: ignore[mypy:override, ty:incompatible-method-override]
+    def __delitem__(self, key: int | np.integer[Any] | str) -> None:  # type: ignore[override, ty:incompatible-method-override]
         if isinstance(key, (int, np.integer)):
             # remove by index
             key = self._validate_index(key)
@@ -67,10 +67,10 @@ class _PropCollection(MutableSequence[_vtk.vtkProp]):
                 raise KeyError(msg)
             del self[index]
         else:
-            msg = f'Key must be an index or a string, got {type(key).__name__}.'  # type: ignore[mypy:unreachable]
+            msg = f'Key must be an index or a string, got {type(key).__name__}.'  # type: ignore[unreachable]
             raise TypeError(msg)
 
-    def __setitem__(  # type: ignore[mypy:override, ty:incompatible-method-override]
+    def __setitem__(  # type: ignore[override, ty:incompatible-method-override]
         self, key: int | np.integer[Any] | str, value: _vtk.vtkProp
     ) -> None:
         _validation.check_instance(value, _vtk.vtkProp)
@@ -86,7 +86,7 @@ class _PropCollection(MutableSequence[_vtk.vtkProp]):
             index = self.keys().index(key)
             self[index] = value
         else:
-            msg = f'Key must be an index or a string, got {type(key).__name__}.'  # type: ignore[mypy:unreachable]
+            msg = f'Key must be an index or a string, got {type(key).__name__}.'  # type: ignore[unreachable]
             raise TypeError(msg)
 
     def insert(self, index: int, value: _vtk.vtkProp) -> None:
@@ -138,7 +138,7 @@ class _PropCollection(MutableSequence[_vtk.vtkProp]):
         yield from zip(self.keys(), self, strict=True)
 
     def __del__(self) -> None:
-        self._prop_collection = None  # type: ignore[mypy:assignment]
+        self._prop_collection = None  # type: ignore[assignment]
 
     def _validate_index(self, index: int | np.integer[Any]) -> int:
         if index < 0:

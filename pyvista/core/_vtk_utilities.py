@@ -73,7 +73,7 @@ class VTKVersionInfo(VersionInfo):
     """Version info which rejects comparisons against unsupported VTK versions."""
 
     def _check_min_supported(self, other: tuple[int, ...]) -> None:
-        if isinstance(other, tuple) and other < _MIN_SUPPORTED_VTK_VERSION:  # type: ignore[mypy:redundant-expr]
+        if isinstance(other, tuple) and other < _MIN_SUPPORTED_VTK_VERSION:  # type: ignore[redundant-expr]
             msg = (
                 f'Comparing against unsupported VTK version {VersionInfo._format(other):}. '
                 f'Minimum supported is {VersionInfo._format(_MIN_SUPPORTED_VTK_VERSION):}.'
@@ -224,7 +224,7 @@ class DisableVtkSnakeCase:
         """
         safe_by_class = _SAFE_ATTRS_BY_CLASS
         if safe_by_class is None:  # pragma: no cover  # Python is shutting down
-            return  # type: ignore[mypy:unreachable]
+            return  # type: ignore[unreachable]
         cls = target if _is_class(target) else type(target)
         safe = safe_by_class.get(cls)
         if safe is None:

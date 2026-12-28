@@ -90,7 +90,7 @@ def _prepare_offscreen_macos_render_window(  # pragma: no cover
         """Demote the activation policy so an off-screen process gets no Dock icon."""
         if sys.platform != 'darwin':
             return
-        try:  # type: ignore[mypy:unreachable]
+        try:  # type:ignore[unreachable]
             from AppKit import NSApp  # noqa: PLC0415
             from AppKit import NSApplication  # noqa: PLC0415
             from AppKit import NSApplicationActivationPolicyAccessory  # noqa: PLC0415
@@ -110,7 +110,7 @@ def _prepare_offscreen_macos_render_window(  # pragma: no cover
     def _disable_cocoa_nsview_context() -> None:
         """Stop a Cocoa render window from creating a real window."""
         if hasattr(render_window, 'SetConnectContextToNSView'):
-            render_window.SetConnectContextToNSView(False)  # type: ignore[mypy:union-attr, ty:not-callable]
+            render_window.SetConnectContextToNSView(False)  # type:ignore[union-attr, ty:not-callable]
 
     if render_window is None:
         return
@@ -829,7 +829,7 @@ def opacity_transfer_function(
                 f'This has {values.size} elements'
             )
             raise RuntimeError(msg)
-        return values  # type: ignore[mypy:return-value]
+        return values  # type: ignore[return-value]
     msg = f'Transfer function type ({type(mapping)}) not understood'
     raise TypeError(msg)
 

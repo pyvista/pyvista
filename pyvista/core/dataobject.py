@@ -276,7 +276,7 @@ class DataObject(
 
         """
         if self._WRITERS is None:
-            msg = (  # type: ignore[mypy:unreachable]
+            msg = (  # type: ignore[unreachable]
                 f'{self.__class__.__name__} writers are not specified,'
                 ' this should be a dict of (file extension: vtkWriter type)'
             )
@@ -540,7 +540,7 @@ class DataObject(
 
         return True
 
-    __hash__ = None  # type: ignore[mypy:assignment]  # https://github.com/pyvista/pyvista/pull/7671
+    __hash__ = None  # type: ignore[assignment]  # https://github.com/pyvista/pyvista/pull/7671
 
     def add_field_data(self: Self, array: _AnyArrayLike, name: str, *, deep: bool = True) -> None:
         """Add field data.
@@ -628,7 +628,7 @@ class DataObject(
         """
         return DataSetAttributes(
             self.GetFieldData(),
-            dataset=self,  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+            dataset=self,  # type: ignore[arg-type, ty:invalid-argument-type]
             association=FieldAssociation.NONE,
         )
 
@@ -780,7 +780,7 @@ class DataObject(
         if isinstance(dict_, UserDict):
             dict_ = dict_.data
         if not isinstance(dict_, dict):
-            msg = (  # type: ignore[mypy:unreachable]
+            msg = (  # type: ignore[unreachable]
                 f'User dict can only be set with type {dict} or {UserDict}.\n'
                 f'Got {type(dict_)} instead.'
             )
@@ -890,7 +890,7 @@ class DataObject(
         elif pickle_format in ['xml', 'legacy']:
             return self._serialize_pyvista_pickle_format()
         # Invalid format, use the validator to raise an error
-        _validate_pickle_format(pickle_format)  # type: ignore[mypy:unreachable]
+        _validate_pickle_format(pickle_format)  # type: ignore[unreachable]
 
     def _serialize_vtk_pickle_format(
         self: Self,
@@ -1058,7 +1058,7 @@ class DataObject(
             reader = _vtk.vtkDataSetReader()
             reader.ReadFromInputStringOn()
             if isinstance(vtk_serialized, bytes):
-                reader.SetBinaryInputString(vtk_serialized, len(vtk_serialized))  # type: ignore[mypy:arg-type]
+                reader.SetBinaryInputString(vtk_serialized, len(vtk_serialized))  # type: ignore[arg-type]
             elif isinstance(vtk_serialized, str):
                 reader.SetInputString(vtk_serialized)
             # The metadata pass hands the string on without its length and warns spuriously
@@ -1068,7 +1068,7 @@ class DataObject(
         mesh = wrap(reader.GetOutputDataObject(0))
 
         # copy data
-        self.copy_structure(mesh)  # type: ignore[mypy:arg-type]
+        self.copy_structure(mesh)  # type: ignore[arg-type]
         self.copy_attributes(mesh)
 
     @property
@@ -1092,7 +1092,7 @@ class DataObject(
         alg = _vtk.vtkConvertToMultiBlockDataSet()
         alg.SetInputDataObject(self)
         alg.Update()
-        return wrap(alg.GetOutput())  # type: ignore[mypy:return-value]
+        return wrap(alg.GetOutput())  # type:ignore[return-value]
 
     def __del__(self) -> None:
         """Delete the object."""

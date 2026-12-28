@@ -192,7 +192,7 @@ class RenderWindowInteractor(_NoNewAttrMixin):
 
         """
         if not callable(callback):
-            msg = 'callback must be callable.'  # type: ignore[mypy:unreachable]
+            msg = 'callback must be callable.'  # type: ignore[unreachable]
             raise TypeError(msg)
         for param in inspect.signature(callback).parameters.values():
             if param.default is param.empty:
@@ -296,7 +296,7 @@ class RenderWindowInteractor(_NoNewAttrMixin):
             # See https://github.com/pyvista/pyvista/issues/4976
             observer = self.style.add_observer(event, call)
         else:
-            observer = self.interactor.AddObserver(event, call)  # type: ignore[mypy:arg-type, ty:invalid-argument-type, ty:missing-union-attribute]
+            observer = self.interactor.AddObserver(event, call)  # type: ignore[arg-type, ty:invalid-argument-type, ty:missing-union-attribute]
             self._observers[observer] = event
         return observer
 
@@ -505,7 +505,7 @@ class RenderWindowInteractor(_NoNewAttrMixin):
 
         Called when setting :meth:`style` attribute.
         """
-        self.interactor.SetInteractorStyle(self.style)  # type: ignore[mypy:arg-type, ty:invalid-argument-type, ty:missing-union-attribute]
+        self.interactor.SetInteractorStyle(self.style)  # type: ignore[arg-type, ty:invalid-argument-type, ty:missing-union-attribute]
 
     @property
     def style(
@@ -1172,12 +1172,12 @@ class RenderWindowInteractor(_NoNewAttrMixin):
                 """Trigger left mouse panning if shift is pressed."""
                 if event == 'LeftButtonPressEvent':
                     if self.interactor.GetShiftKey():  # type: ignore[ty:missing-union-attribute]
-                        self.style.StartPan()  # type: ignore[mypy:union-attr, ty:missing-union-attribute]
-                    self.style.OnLeftButtonDown()  # type: ignore[mypy:union-attr, ty:missing-union-attribute]
+                        self.style.StartPan()  # type: ignore[union-attr, ty:missing-union-attribute]
+                    self.style.OnLeftButtonDown()  # type: ignore[union-attr, ty:missing-union-attribute]
                 elif event == 'LeftButtonReleaseEvent':
                     # always stop panning on release
-                    self.style.EndPan()  # type: ignore[mypy:union-attr, ty:missing-union-attribute]
-                    self.style.OnLeftButtonUp()  # type: ignore[mypy:union-attr, ty:missing-union-attribute]
+                    self.style.EndPan()  # type: ignore[union-attr, ty:missing-union-attribute]
+                    self.style.OnLeftButtonUp()  # type: ignore[union-attr, ty:missing-union-attribute]
 
             callback = functools.partial(try_callback, pan_on_shift_callback)
 
@@ -1708,8 +1708,8 @@ class RenderWindowInteractor(_NoNewAttrMixin):
             self.style = None
 
         self.terminate_app()
-        self.interactor = None  # type: ignore[mypy:assignment]
-        self._click_event_callbacks = None  # type: ignore[mypy:assignment, ty:invalid-assignment]
+        self.interactor = None  # type: ignore[assignment]
+        self._click_event_callbacks = None  # type: ignore[assignment, ty:invalid-assignment]
         self._timer_event = None
 
 
@@ -1736,11 +1736,11 @@ class InteractorStyleCaptureMixin(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtk
         # Ignore typing.
         self._observers: list[int] = []
         self._observers.append(
-            self.AddObserver('LeftButtonPressEvent', functools.partial(try_callback, self._press)),  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+            self.AddObserver('LeftButtonPressEvent', functools.partial(try_callback, self._press)),  # type: ignore[arg-type, ty:invalid-argument-type]
         )
         self._observers.append(
             self.AddObserver(
-                'LeftButtonReleaseEvent',  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+                'LeftButtonReleaseEvent',  # type: ignore[arg-type, ty:invalid-argument-type]
                 functools.partial(try_callback, self._release),
             ),
         )
@@ -1750,17 +1750,17 @@ class InteractorStyleCaptureMixin(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtk
         # others
         self.OnLeftButtonDown()
         parent = self._parent()
-        if len(parent._plotter.renderers) > 1:  # type: ignore[mypy:union-attr, ty:missing-union-attribute]
-            click_pos = parent.get_event_position()  # type: ignore[mypy:union-attr, ty:missing-union-attribute]
-            for renderer in parent._plotter.renderers:  # type: ignore[mypy:union-attr, ty:missing-union-attribute]
+        if len(parent._plotter.renderers) > 1:  # type: ignore[union-attr, ty:missing-union-attribute]
+            click_pos = parent.get_event_position()  # type: ignore[union-attr, ty:missing-union-attribute]
+            for renderer in parent._plotter.renderers:  # type: ignore[union-attr, ty:missing-union-attribute]
                 interact = renderer.IsInViewport(*click_pos)
                 renderer.SetInteractive(interact)
 
     def _release(self, *_) -> None:
         self.OnLeftButtonUp()
         parent = self._parent()
-        if len(parent._plotter.renderers) > 1:  # type: ignore[mypy:union-attr, ty:missing-union-attribute]
-            for renderer in parent._plotter.renderers:  # type: ignore[mypy:union-attr, ty:missing-union-attribute]
+        if len(parent._plotter.renderers) > 1:  # type: ignore[union-attr, ty:missing-union-attribute]
+            for renderer in parent._plotter.renderers:  # type: ignore[union-attr, ty:missing-union-attribute]
                 renderer.SetInteractive(True)
 
     def add_observer(self, event: str, callback: Callable[..., None]) -> int:
@@ -1779,7 +1779,7 @@ class InteractorStyleCaptureMixin(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtk
             The identifier of the added observer.
 
         """
-        observer = self.AddObserver(event, callback)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+        observer = self.AddObserver(event, callback)  # type: ignore[arg-type, ty:invalid-argument-type]
         self._observers.append(observer)
         return observer
 

@@ -80,7 +80,7 @@ def _deprecate_positional_args(
         if allowed is not None:
             # Validate input type
             if not isinstance(allowed, list):
-                msg = (  # type: ignore[mypy:unreachable]
+                msg = (  # type: ignore[unreachable]
                     f'In decorator {decorator_name!r} for function {qualified_name()!r}:\n'
                     f'Allowed arguments must be a list, got {type(allowed)}.'
                 )

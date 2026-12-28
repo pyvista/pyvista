@@ -68,7 +68,7 @@ class Camera(_TextReprHTMLMixin, _NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkC
 
         if renderer:
             if not isinstance(renderer, pv.Renderer):
-                msg = 'Camera only accepts a pyvista.Renderer or None as the ``renderer`` argument'  # type: ignore[mypy:unreachable]
+                msg = 'Camera only accepts a pyvista.Renderer or None as the ``renderer`` argument'  # type: ignore[unreachable]
                 raise TypeError(msg)
             self._renderer = weakref.proxy(renderer)
         else:
@@ -99,7 +99,7 @@ class Camera(_TextReprHTMLMixin, _NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkC
 
         return bool(np.array_equal(self.model_transform_matrix, other.model_transform_matrix))
 
-    __hash__ = None  # type: ignore[mypy:assignment]  # https://github.com/pyvista/pyvista/pull/7671
+    __hash__ = None  # type: ignore[assignment]  # https://github.com/pyvista/pyvista/pull/7671
 
     def __repr__(self) -> str:
         """Print a ``repr`` specifying the id of the camera and its camera type."""
@@ -904,9 +904,9 @@ class Camera(_TextReprHTMLMixin, _NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkC
 
         """
         frustum_planes = [0] * 24
-        self.GetFrustumPlanes(aspect, frustum_planes)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+        self.GetFrustumPlanes(aspect, frustum_planes)  # type: ignore[arg-type, ty:invalid-argument-type]
         planes = _vtk.vtkPlanes()
-        planes.SetFrustumPlanes(frustum_planes)  # type: ignore[mypy:arg-type, ty:invalid-argument-type]
+        planes.SetFrustumPlanes(frustum_planes)  # type: ignore[arg-type, ty:invalid-argument-type]
 
         frustum_source = _vtk.vtkFrustumSource()
         frustum_source.ShowLinesOff()

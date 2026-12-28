@@ -96,7 +96,7 @@ def _parse_interaction_event(
 
     """
     if not isinstance(interaction_event, (_vtk.vtkCommand.EventIds, str)):
-        msg = (  # type: ignore[mypy:unreachable]
+        msg = (  # type: ignore[unreachable]
             'Expected type for `interaction_event` is either a str '
             'or an instance of `vtk.vtkCommand.EventIds`.'
             f' ({type(interaction_event)}) was given.'
@@ -909,7 +909,7 @@ class WidgetComponent(_NoNewAttrMixin):
         #     clipper = vtk.vtkClipVolume()
         #     clipper.SetMixed3DCellGeneration(True)
         else:
-            clipper = _vtk.vtkTableBasedClipDataSet()  # type: ignore[mypy:assignment]
+            clipper = _vtk.vtkTableBasedClipDataSet()  # type: ignore[assignment]
         set_algorithm_input(clipper, algo)
         clipper.SetValue(value)
         clipper.SetInsideOut(invert)  # invert the clip if needed
@@ -1066,7 +1066,7 @@ class WidgetComponent(_NoNewAttrMixin):
         if isinstance(volume, (pv.ImageData, pv.RectilinearGrid)):
             volume_actor = self._plotter.add_volume(volume, **kwargs)
         elif not isinstance(volume, pv.plotting.volume.Volume):
-            msg = (  # type: ignore[mypy:unreachable]
+            msg = (  # type: ignore[unreachable]
                 'The `volume` parameter type must be either pyvista.ImageData, '
                 'pyvista.RectilinearGrid, or a pyvista.plotting.volume.Volume '
                 'from `Plotter.add_volume`.'
@@ -1538,7 +1538,7 @@ class WidgetComponent(_NoNewAttrMixin):
 
         """
         if not isinstance(data, list):
-            msg = (  # type: ignore[mypy:unreachable]
+            msg = (  # type: ignore[unreachable]
                 f'The `data` parameter must be a list but {type(data).__name__} was passed instead'
             )
             raise TypeError(msg)
@@ -1732,7 +1732,7 @@ class WidgetComponent(_NoNewAttrMixin):
         slider_rep.SetMinimumValue(rng_[0])
         slider_rep.SetMaximumValue(rng_[1])
         slider_rep.SetValue(slider_value)
-        slider_rep.SetTitleText(title)  # type: ignore[mypy:arg-type, ty:invalid-argument-type] # VTK accepts a null title
+        slider_rep.SetTitleText(title)  # type: ignore[arg-type, ty:invalid-argument-type] # VTK accepts a null title
         slider_rep.GetTitleProperty().SetColor(slider_color.float_rgb)
         slider_rep.GetSliderProperty().SetColor(slider_color.float_rgb)
         slider_rep.GetCapProperty().SetColor(slider_color.float_rgb)
@@ -1748,7 +1748,7 @@ class WidgetComponent(_NoNewAttrMixin):
 
         if style is not None:
             if not isinstance(style, str):
-                msg = f'Expected type for ``style`` is str but {type(style).__name__} was given.'  # type: ignore[mypy:unreachable]
+                msg = f'Expected type for ``style`` is str but {type(style).__name__} was given.'  # type: ignore[unreachable]
                 raise TypeError(msg)
             slider_style = getattr(pv.global_theme.slider_styles, style)
             slider_rep.SetSliderLength(slider_style.slider_length)
@@ -2631,7 +2631,7 @@ class WidgetComponent(_NoNewAttrMixin):
 
         def _the_callback(widget: _vtk.vtkSphereWidget, _event: str | None) -> None:
             point = widget.GetCenter()
-            index = widget.WIDGET_INDEX  # type: ignore[mypy:attr-defined, ty:missing-attribute]
+            index = widget.WIDGET_INDEX  # type: ignore[attr-defined, ty:missing-attribute]
             if callable(callback):
                 args: list[Any] = [point, index] if num > 1 else [point]
                 if pass_widget:
@@ -2646,7 +2646,7 @@ class WidgetComponent(_NoNewAttrMixin):
         for i in range(num):
             loc = centers[i] if centers.ndim > 1 else centers
             sphere_widget = _vtk.vtkSphereWidget()
-            sphere_widget.WIDGET_INDEX = indices[i]  # type: ignore[mypy:attr-defined, ty:missing-attribute] # Monkey patch the index
+            sphere_widget.WIDGET_INDEX = indices[i]  # type: ignore[attr-defined, ty:missing-attribute] # Monkey patch the index
             if style == 'wireframe':
                 sphere_widget.SetRepresentationToWireframe()
             else:
@@ -3247,7 +3247,7 @@ class WidgetComponent(_NoNewAttrMixin):
         elif not isinstance(logo, pv.ImageData):
             # Defensive runtime check: Python does not enforce type hints,
             # so a caller may still pass something unexpected.
-            msg = 'Logo must be a pyvista.ImageData or a file path to an image.'  # type: ignore[mypy:unreachable]
+            msg = 'Logo must be a pyvista.ImageData or a file path to an image.'  # type: ignore[unreachable]
             raise TypeError(msg)
 
         representation = _vtk.vtkLogoRepresentation()

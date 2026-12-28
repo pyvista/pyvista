@@ -287,7 +287,7 @@ def CylinderStructured(
     dz = height / (z_resolution - 1)
     zz = np.full((X.size, z_resolution), dz)
     zz *= np.arange(z_resolution)
-    zz = zz.ravel(order='f')  # type: ignore[mypy:arg-type, mypy:assignment, ty:invalid-argument-type]
+    zz = zz.ravel(order='f')  # type: ignore[arg-type, assignment, ty:invalid-argument-type]
 
     # Create the grid
     grid = pv.StructuredGrid()
@@ -376,7 +376,7 @@ def Arrow(
     if isinstance(scale, (float, int)):
         surf.points *= scale
     elif scale is not None:
-        msg = "Scale must be either float, int or 'auto'."  # type: ignore[mypy:unreachable]
+        msg = "Scale must be either float, int or 'auto'."  # type: ignore[unreachable]
         raise TypeError(msg)
 
     _translate_and_orient(surf, start, direction)

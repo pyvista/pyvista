@@ -232,7 +232,7 @@ def load_tetbeam() -> UnstructuredGrid:
             See this dataset in the Dataset Gallery for more info.
 
     """
-    return _dataset_tetbeam.load()  # type: ignore[mypy:return-value, ty:invalid-explicit-return]
+    return _dataset_tetbeam.load()  # type:ignore[return-value, ty:invalid-explicit-return]
 
 
 def _tetbeam_load_func() -> UnstructuredGrid:
@@ -273,7 +273,7 @@ def load_structured() -> StructuredGrid:
             See this dataset in the Dataset Gallery for more info.
 
     """
-    return _dataset_structured.load()  # type: ignore[mypy:return-value, ty:invalid-explicit-return]
+    return _dataset_structured.load()  # type:ignore[return-value, ty:invalid-explicit-return]
 
 
 def _structured_load_func() -> StructuredGrid:
@@ -407,7 +407,7 @@ def load_spline() -> PolyData:
             See this dataset in the Dataset Gallery for more info.
 
     """
-    return _dataset_spline.load()  # type: ignore[mypy:return-value, ty:invalid-explicit-return]
+    return _dataset_spline.load()  # type:ignore[return-value, ty:invalid-explicit-return]
 
 
 def _spline_load_func() -> PolyData:
@@ -454,7 +454,7 @@ def load_random_hills() -> PolyData:
             See this dataset in the Dataset Gallery for more info.
 
     """
-    return _dataset_random_hills.load()  # type: ignore[mypy:return-value, ty:invalid-explicit-return]
+    return _dataset_random_hills.load()  # type:ignore[return-value, ty:invalid-explicit-return]
 
 
 def _random_hills_load_func() -> PolyData:
@@ -494,7 +494,7 @@ def load_sphere_vectors() -> PolyData:
             See this dataset in the Dataset Gallery for more info.
 
     """
-    return _dataset_sphere_vectors.load()  # type: ignore[mypy:return-value, ty:invalid-explicit-return]
+    return _dataset_sphere_vectors.load()  # type:ignore[return-value, ty:invalid-explicit-return]
 
 
 def _sphere_vectors_load_func() -> PolyData:
@@ -547,7 +547,7 @@ def load_explicit_structured(
             See this dataset in the Dataset Gallery for more info.
 
     """
-    return _dataset_explicit_structured.load(dimensions=dimensions, spacing=spacing)  # type: ignore[mypy:return-value, ty:invalid-explicit-return]
+    return _dataset_explicit_structured.load(dimensions=dimensions, spacing=spacing)  # type:ignore[return-value, ty:invalid-explicit-return]
 
 
 def _explicit_structured_load_func(
@@ -655,7 +655,7 @@ def load_hydrogen_orbital(n: int = 1, l: int = 0, m: int = 0, zoom_fac: float = 
             See this dataset in the Dataset Gallery for more info.
 
     """
-    return _dataset_hydrogen_orbital.load(n=n, l=l, m=m, zoom_fac=zoom_fac)  # type: ignore[mypy:return-value, ty:invalid-explicit-return]
+    return _dataset_hydrogen_orbital.load(n=n, l=l, m=m, zoom_fac=zoom_fac)  # type:ignore[return-value, ty:invalid-explicit-return]
 
 
 def _hydrogen_orbital_load_func(  # noqa: PLR0917
