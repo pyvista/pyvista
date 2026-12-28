@@ -561,6 +561,7 @@ def _read_dispatch(  # noqa: PLR0911
         return multi
 
     # Circular import: reader_registry -> reader -> fileio
+    from pyvista.core.utilities.reader import _CLASS_READERS  # noqa: PLC0415
     from pyvista.core.utilities.reader_registry import LocalFileRequiredError  # noqa: PLC0415
     from pyvista.core.utilities.reader_registry import _download_uri  # noqa: PLC0415
     from pyvista.core.utilities.reader_registry import _get_ext_handler  # noqa: PLC0415
@@ -613,7 +614,13 @@ def _read_dispatch(  # noqa: PLR0911
             ext, progress_bar=progress_bar, validate=validate, kwargs=kwargs
         )
     ):
-        return ext_handler(str(filename), **kwargs)
+        if not (is_dir and ext in _CLASS_READERS):
+            return ext_handler(str(filename), **kwargs)
+        try:
+            return ext_handler(str(filename), **kwargs)
+        except Exception as err:
+            msg = f"Unable to read directory: '{filename}'."
+            raise IsADirectoryError(msg) from err
 
     if by_name and (missing := _missing_reader_message(ext, str(filename))) is not None:
         raise ImportError(missing)

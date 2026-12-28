@@ -312,6 +312,26 @@ def test_read_directory_with_registered_handler(tmp_path, ext, override):
     mock.assert_called_once_with(str(directory.resolve()), level=2)
 
 
+def test_read_directory_override_error_becomes_is_a_directory_error(tmp_path):
+    directory = (tmp_path / 'mesh.vtp').resolve()
+    directory.mkdir()
+    pv.register_reader('.vtp', MagicMock(side_effect=RuntimeError('boom')), override=True)
+
+    match = re.escape(f"Unable to read directory: '{directory}'.")
+    with pytest.raises(IsADirectoryError, match=match) as excinfo:
+        pv.read(directory)
+    assert isinstance(excinfo.value.__cause__, RuntimeError)
+
+
+def test_read_directory_custom_handler_error_propagates(tmp_path):
+    directory = tmp_path / 'store.myformat'
+    directory.mkdir()
+    pv.register_reader('.myformat', MagicMock(side_effect=RuntimeError('boom')))
+
+    with pytest.raises(RuntimeError, match='boom'):
+        pv.read(directory)
+
+
 def test_get_reader_directory_with_registered_handler(tmp_path):
     directory = tmp_path / 'store.myformat'
     directory.mkdir()
