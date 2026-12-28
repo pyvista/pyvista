@@ -444,7 +444,8 @@ def test_empty_directory_raises(tmp_path, func):
 
 
 @pytest.mark.parametrize(
-    ('name', 'slice_name'), [('scan.vtp', 'slice.dcm'), ('scan.dcm', 'IM0000')]
+    ('name', 'slice_name'),
+    [('scan.vtp', 'slice.dcm'), ('scan.vtp', 'slice.DCM'), ('scan.dcm', 'IM0000')],
 )
 def test_get_reader_dicom_directory_named_with_file_extension(tmp_path, name, slice_name):
     directory = tmp_path / name

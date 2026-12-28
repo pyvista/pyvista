@@ -5521,6 +5521,22 @@ def test_export_obj_uppercase_extension(tmp_path, sphere):
 
 
 @pytest.mark.usefixtures('no_images_to_verify')
+def test_export_obj_uppercase_extension_keeps_lowercase_file(tmp_path, sphere):
+    """An existing ``.obj`` is a different file where names are case-sensitive."""
+    existing = tmp_path / 'tmp.obj'
+    existing.write_text('existing')
+    if (tmp_path / 'tmp.OBJ').exists():
+        pytest.skip('The file system ignores case')
+
+    pl = pv.Plotter()
+    pl.add_mesh(sphere)
+    pl.export_obj(tmp_path / 'tmp.OBJ')
+
+    assert existing.read_text() == 'existing'
+    assert (tmp_path / 'tmp.OBJ').is_file()
+
+
+@pytest.mark.usefixtures('no_images_to_verify')
 @pytest.mark.parametrize('ext', ['.svg', '.eps', '.ps', '.pdf', '.tex'])
 def test_save_graphic_uppercase_extension(tmp_path, sphere, ext):
     """The requested name is kept for every format VTK gives a lowercase extension."""

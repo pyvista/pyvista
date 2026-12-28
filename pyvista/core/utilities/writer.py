@@ -589,7 +589,7 @@ class EnSightWriter(BaseWriter):
         # so the final filename must be resolved here, not in the path setter.
         raw_path = Path(self.path)
         process_number = self.writer.GetProcessNumber()  # type: ignore[attr-defined, ty:missing-attribute]
-        self.written_path = raw_path.parent / f'{raw_path.stem}.{process_number}{self._case_ext}'
+        self.written_path = raw_path.parent / f'{raw_path.name}.{process_number}{self._case_ext}'
 
     def write(self) -> None:
         """Write data to path."""
