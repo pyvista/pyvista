@@ -1809,6 +1809,34 @@ def test_generic_filter_inplace(multiblock_all_no_pointset_with_nested_and_none,
     assert (input_[nested_index] is output[nested_index]) == inplace
 
 
+def test_generic_filter_inplace_not_updated():
+    def update_then_copy(block, **_):
+        block.field_data['updated'] = [1]
+        return block.copy() if isinstance(block, pv.ImageData) else block
+
+    nested = pv.MultiBlock([pv.ImageData(dimensions=(2, 2, 2))])
+    multi = pv.MultiBlock([pv.Sphere(), nested])
+    match = (
+        "The filter 'update_then_copy' returned a new ImageData for\n"
+        "the nested block at index [1][0] with name 'Block-00' and type ImageData.\n"
+        'With `inplace=True` the filter must update the block and return it or `None`.'
+    )
+    with pytest.raises(TypeError, match=re.escape(match)):
+        multi.generic_filter(update_then_copy, inplace=True)
+    assert 'updated' in multi[0].field_data
+
+
+@pytest.mark.parametrize('output', [None, 'self', 'tuple'])
+def test_generic_filter_inplace_allowed_outputs(output):
+    def update_block(block, **_):
+        block.field_data['updated'] = [1]
+        return {None: None, 'self': block, 'tuple': (block, 0)}[output]
+
+    multi = pv.MultiBlock([pv.Sphere(), pv.ImageData(dimensions=(2, 2, 2))])
+    assert multi.generic_filter(update_block, inplace=True) is multi
+    assert all('updated' in block.field_data for block in multi)
+
+
 def test_generic_filter_raises(multiblock_all_with_nested_and_none):
     match = (
         "The filter 'resample'\ncould not be applied to the block at index 1 with name "
