@@ -1338,6 +1338,31 @@ def test_open_gif_invalid():
         pl.open_gif('file.abs')
 
 
+@pytest.mark.usefixtures('no_images_to_verify')
+def test_open_gif_uppercase_extension(sphere, tmp_path):
+    """A GIF is written to a name with an uppercase extension."""
+    pl = pv.Plotter()
+    pl.add_mesh(sphere)
+    pl.open_gif(tmp_path / 'tmp.GIF')
+    pl.write_frame()
+    pl.close()
+
+    assert [path.name for path in tmp_path.iterdir()] == ['tmp.GIF']
+
+
+@pytest.mark.usefixtures('no_images_to_verify')
+@pytest.mark.parametrize('ext', SUPPORTED_FORMATS)
+def test_screenshot_uppercase_extension(sphere, tmp_path, ext):
+    """A screenshot is written to a name with an uppercase extension."""
+    filename = tmp_path / f'tmp{ext.upper()}'
+    pl = pv.Plotter()
+    pl.add_mesh(sphere)
+    pl.screenshot(filename)
+
+    assert [path.name for path in tmp_path.iterdir()] == [filename.name]
+    assert pv.read(filename).n_points > 0
+
+
 def test_make_movie(sphere, tmpdir, verify_image_cache):
     verify_image_cache.skip = True
 
@@ -5477,6 +5502,16 @@ def test_export_obj(tmpdir, sphere):
     pl.close()
     with pytest.raises(RuntimeError, match=r'This plotter must still have a render window open.'):
         pl.export_obj(filename)
+
+
+@pytest.mark.usefixtures('no_images_to_verify')
+def test_export_obj_uppercase_extension(tmp_path, sphere):
+    """An uppercase extension is accepted, and VTK writes it in lowercase."""
+    pl = pv.Plotter()
+    pl.add_mesh(sphere)
+    pl.export_obj(tmp_path / 'tmp.OBJ')
+
+    assert sorted(path.name for path in tmp_path.iterdir()) == ['tmp.mtl', 'tmp.obj']
 
 
 def test_multi_plot_scalars(verify_image_cache):

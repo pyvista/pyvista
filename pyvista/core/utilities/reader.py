@@ -4618,9 +4618,9 @@ class _SeriesReader(BaseVTKReader, Generic[_SeriesEachReader]):
             raise ValueError(msg)
 
         self._filename = cast('str', self._filename)
-        parent_ext = Path(self._filename.removesuffix('.series')).suffix
+        parent_ext = Path(self._filename.lower().removesuffix('.series')).suffix
 
-        child_exts = {Path(dataset.name).suffix for dataset in self._datasets}
+        child_exts = {Path(dataset.name).suffix.lower() for dataset in self._datasets}
         if len(child_exts) != 1:
             msg = 'Datasets in series file have multiple extensions, cannot determine reader type.'
             raise ValueError(msg)

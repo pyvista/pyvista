@@ -6456,7 +6456,7 @@ class BasePlotter(_BoundsSizeMixin):
             raise ModuleNotFoundError(msg) from None
 
         filename = Path(filename)
-        if filename.suffix != '.gif':
+        if filename.suffix.lower() != '.gif':
             msg = 'Unsupported filetype.  Must end in .gif'
             raise ValueError(msg)
         if isinstance(pv.FIGURE_PATH, str) and not filename.is_absolute():  # pragma: no cover
@@ -7257,7 +7257,7 @@ class BasePlotter(_BoundsSizeMixin):
                     filename = Path(pv.FIGURE_PATH) / filename
                 if not filename.suffix:
                     filename = filename.with_suffix('.png')
-                elif filename.suffix not in SUPPORTED_FORMATS:
+                elif filename.suffix.lower() not in SUPPORTED_FORMATS:
                     msg = (
                         f'Unsupported extension {filename.suffix}\n'
                         f'Must be one of the following: {SUPPORTED_FORMATS}'
@@ -7812,7 +7812,7 @@ class BasePlotter(_BoundsSizeMixin):
         else:
             filename = Path(filename).expanduser().resolve()
 
-        if filename.suffix != '.obj':
+        if filename.suffix.lower() != '.obj':
             msg = '`filename` must end with ".obj"'
             raise ValueError(msg)
 

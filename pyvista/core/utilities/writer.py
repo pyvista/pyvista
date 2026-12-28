@@ -390,6 +390,15 @@ class PLYWriter(BaseWriter, _DataFormatMixin):
     _vtk_class_name = 'vtkPLYWriter'
     _format = _formats.PLY
 
+    def write(self) -> None:
+        """Write data to path."""
+        super().write()
+        path = Path(self.path)
+        # VTK appends ``.ply`` to any name that does not end with it in lowercase
+        appended = Path(f'{path}.ply')
+        if path.suffix != '.ply' and path.suffix.lower() == '.ply' and appended.is_file():
+            appended.replace(path)
+
     @property
     def texture(self) -> str | None:  # numpydoc ignore=RT01
         """Get or set a texture array to be written."""
