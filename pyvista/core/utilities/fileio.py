@@ -307,6 +307,13 @@ def _get_ext_force(filename: str | Path, force_ext: str | None = None) -> str:
         return get_ext(filename)
 
 
+def _strip_appended_ext(path: Path, ext: str) -> None:
+    """Rename the file VTK wrote as ``path`` plus ``ext`` to ``path``."""
+    appended = Path(f'{path}{ext}')
+    if appended.is_file():
+        appended.replace(path)
+
+
 def get_ext(filename: str | Path) -> str:
     """Extract the extension of the filename.
 

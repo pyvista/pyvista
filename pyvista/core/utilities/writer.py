@@ -19,7 +19,9 @@ from pyvista.core.filters.composite import _format_nested_index
 from pyvista.core.utilities import _file_formats as _formats
 from pyvista.core.utilities.fileio import _CompressionOptions
 from pyvista.core.utilities.fileio import _FileIOBase
+from pyvista.core.utilities.fileio import _strip_appended_ext
 from pyvista.core.utilities.fileio import _warn_multiblock_nested_field_data
+from pyvista.core.utilities.fileio import get_ext
 from pyvista.core.utilities.misc import abstract_class
 
 if TYPE_CHECKING:
@@ -390,6 +392,14 @@ class PLYWriter(BaseWriter, _DataFormatMixin):
     _vtk_class_name = 'vtkPLYWriter'
     _format = _formats.PLY
 
+    def write(self) -> None:
+        """Write data to path."""
+        super().write()
+        path = Path(self.path)
+        # VTK appends ``.ply`` to any name that does not end with it in lowercase
+        if get_ext(path) == '.ply' and not path.name.endswith('.ply'):
+            _strip_appended_ext(path, '.ply')
+
     @property
     def texture(self) -> str | None:  # numpydoc ignore=RT01
         """Get or set a texture array to be written."""
@@ -572,13 +582,22 @@ class EnSightWriter(BaseWriter):
         raw_path = Path(path)
         self.writer.SetPath(str(raw_path.parent))  # type: ignore[attr-defined, ty:missing-attribute]
         self.writer.SetBaseName(raw_path.stem)  # type: ignore[attr-defined, ty:missing-attribute]
+        self._case_ext = raw_path.suffix if get_ext(raw_path) == '.case' else '.case'
 
     def _execute_before_write(self) -> None:
         # ProcessNumber can still change after path is set (e.g. via writer_kwargs),
         # so the final filename must be resolved here, not in the path setter.
         raw_path = Path(self.path)
         process_number = self.writer.GetProcessNumber()  # type: ignore[attr-defined, ty:missing-attribute]
-        self.written_path = raw_path.parent / f'{raw_path.stem}.{process_number}.case'
+        self.written_path = raw_path.parent / f'{raw_path.name}.{process_number}{self._case_ext}'
+
+    def write(self) -> None:
+        """Write data to path."""
+        super().write()
+        # VTK only writes a lowercase ``.case``
+        lowercase = self.written_path.with_suffix('.case')
+        if self._case_ext != '.case' and lowercase.is_file():
+            lowercase.replace(self.written_path)
 
 
 @abstract_class

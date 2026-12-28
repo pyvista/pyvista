@@ -197,6 +197,7 @@ import jinja2  # Sphinx dependency.
 from sphinx.util import logging as sphinx_logging
 
 import pyvista as pv
+from pyvista.core.utilities.fileio import get_ext
 from pyvista.ext._plot_subprocess import get_render_process
 from pyvista.ext._plot_subprocess import in_forked_worker
 from pyvista.ext._plot_subprocess import store_records
@@ -853,7 +854,7 @@ def run(  # noqa: PLR0917
             output_base = f'{base}-{code_hash}{ext}'
 
     base = Path(output_base).stem
-    if Path(output_base).suffix in ('.py', '.rst', '.txt'):  # pragma: no branch
+    if get_ext(output_base) in ('.py', '.rst', '.txt'):  # pragma: no branch
         # Python code is extracted from these inputs
         ext_out = '.py'
         output_base = base
