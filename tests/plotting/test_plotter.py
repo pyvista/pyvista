@@ -74,6 +74,24 @@ def test_has_render_window_fail():
         pl._make_render_window_current()
 
 
+@pytest.mark.parametrize(
+    'use_render_window',
+    [
+        lambda pl: pl.window_size,
+        lambda pl: setattr(pl, 'window_size', (200, 200)),
+        lambda pl: pl.enable_anti_aliasing('fxaa'),
+        lambda pl: pl.disable_anti_aliasing(),
+        lambda pl: pl.add_background_image(pv.examples.mapfile),
+    ],
+    ids=['get_size', 'set_size', 'enable_aa', 'disable_aa', 'background_image'],
+)
+def test_closed_plotter_render_window_unavailable(use_render_window):
+    pl = pv.Plotter()
+    pl.close()
+    with pytest.raises(RenderWindowUnavailable, match='Render window is not available'):
+        use_render_window(pl)
+
+
 def test_ren_win_deprecated():
     pl = pv.Plotter()
     render_window = pl.render_window
