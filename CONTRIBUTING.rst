@@ -1234,12 +1234,12 @@ Run all code examples in the docstrings with:
 
 Type Checking
 ~~~~~~~~~~~~~
-PyVista uses `mypy <https://mypy.readthedocs.io/>`_ and ``ty`` (see its
-`documentation <https://docs.astral.sh/ty/>`_) for static type checking.
-Configuration lives in the ``[tool.mypy]`` and ``[tool.ty]`` sections of
-``pyproject.toml``. Both check the ``pyvista`` package and run in CI, and ``ty``
-also runs as a ``pre-commit`` hook. ``-n 2`` checks with two worker processes,
-as the ``tox`` environment does.
+PyVista uses `mypy <https://mypy.readthedocs.io/>`_ and
+`ty <https://docs.astral.sh/ty/>`_ for static type checking. Configuration lives
+in the ``[tool.mypy]`` and ``[tool.ty]`` sections of ``pyproject.toml``. Both
+check the ``pyvista`` package and run in CI, and ``ty`` also runs as a
+``pre-commit`` hook. ``-n 2`` checks with two worker processes, as the ``tox``
+environment does.
 
 .. tab-set::
     :sync-group: category
