@@ -4484,6 +4484,8 @@ def test_extract_subset_rate_voi_not_multiple_raises(voi, rate):
         ((2, 1), 'rate has shape (2,) which is not allowed.'),
         (2, 'rate has shape () which is not allowed.'),
         ((2.5, 1, 1), 'rate must have integer-like values.'),
+        ((0, 1, 1), 'rate values must all be greater than or equal to 1.0.'),
+        ((1, -2, 1), 'rate values must all be greater than or equal to 1.0.'),
     ],
 )
 @pytest.mark.parametrize('rebase_coordinates', [True, False])

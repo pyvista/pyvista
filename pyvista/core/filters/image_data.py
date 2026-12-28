@@ -534,7 +534,11 @@ class ImageDataFilters(DataSetFilters):
             )
             raise ValueError(msg)
         rate_array = _validation.validate_array3(
-            rate, must_be_integer=True, dtype_out=int, name='rate'
+            rate,
+            must_be_integer=True,
+            must_be_in_range=[1, np.inf],
+            dtype_out=int,
+            name='rate',
         )
         voi_min = voi_array[::2]
         if not rebase_coordinates and np.any(np.mod(voi_min, rate_array)):
