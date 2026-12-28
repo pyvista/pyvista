@@ -174,9 +174,12 @@ def get_reader(filename: str | Path, force_ext: str | None = None) -> Any:
 
     if Path(filename).is_dir():
         has_handler = use_ext and _get_ext_handler(ext) is not None
-        files = [file for file in Path(filename).iterdir() if not file.name.startswith('.')]
-        is_dicom = [file.suffix == '.dcm' for file in files]
-        if not has_handler and files and all(is_dicom):
+        # Skip hidden files such as the ``._slice.dcm`` metadata files macOS writes
+        has_dicom = any(
+            file.suffix == '.dcm' and not file.name.startswith('.')
+            for file in Path(filename).iterdir()
+        )
+        if has_dicom and not has_handler:
             return DICOMReader(filename)
 
         msg = f"Unable to read directory: '{filename}'."
@@ -185,8 +188,6 @@ def get_reader(filename: str | Path, force_ext: str | None = None) -> Any:
                 f' The reader registered for {ext} is a plain callable, so it is only '
                 f'reachable through `pyvista.read`.'
             )
-        elif any(is_dicom):
-            msg += ' It contains DICOM files mixed with other files.'
         else:
             msg += ' Provide a file path instead.'
         raise IsADirectoryError(msg)

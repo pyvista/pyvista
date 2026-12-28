@@ -349,28 +349,18 @@ def test_directory_without_reader_raises(tmp_path, func, name):
         func(directory)
 
 
-@pytest.mark.parametrize('func', [pv.get_reader, pv.read])
-def test_directory_mixing_dicom_with_other_files_raises(tmp_path, func):
-    directory = tmp_path.resolve()
-    (directory / 'slice.dcm').touch()
-    (directory / 'mesh.stl').touch()
-    match = re.escape(
-        f"Unable to read directory: '{directory}'. It contains DICOM files mixed with other files."
-    )
-    with pytest.raises(IsADirectoryError, match=match):
-        func(directory)
-
-
-def test_get_reader_dicom_directory_ignores_hidden_files(tmp_path):
+@pytest.mark.parametrize('other', ['.DS_Store', 'notes.txt', 'mesh.stl'])
+def test_get_reader_dicom_directory_with_other_files(tmp_path, other):
     (tmp_path / 'slice.dcm').touch()
-    (tmp_path / '.DS_Store').touch()
+    (tmp_path / other).touch()
     with pv.VtkErrorCatcher():  # the slice is an empty file
         reader = pv.get_reader(tmp_path)
     assert isinstance(reader, pv.DICOMReader)
 
 
-def test_get_reader_directory_of_hidden_files_raises(tmp_path):
-    (tmp_path / '.DS_Store').touch()
+@pytest.mark.parametrize('name', ['.DS_Store', '._slice.dcm'])
+def test_get_reader_directory_of_hidden_files_raises(tmp_path, name):
+    (tmp_path / name).touch()
     with pytest.raises(IsADirectoryError, match='Unable to read directory'):
         pv.get_reader(tmp_path)
 
