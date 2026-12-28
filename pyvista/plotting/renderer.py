@@ -215,7 +215,7 @@ def make_legend_face(face: str | PolyData | None) -> PolyData:
         raise ValueError(msg)
 
     # Normalize the geometry
-    legendface = normalize(legendface)  # type: ignore[ty:invalid-argument-type]
+    legendface = normalize(legendface)
 
     # Add points to each corner of the normalized geom to define the full extent of the geometry.
     # This is needed for asymmetric shapes (like a line) because otherwise the legend actor

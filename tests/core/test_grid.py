@@ -1289,17 +1289,22 @@ def test_cast_keeps_offset(cast):
     assert np.allclose(cast_grid.points, image.points)
 
 
-@pytest.mark.parametrize('offset', [(0, 0, 0), (10, -3, 2), (-5, 4, -4)])
 @pytest.mark.parametrize(
-    'key',
+    ('offset', 'key', 'image_data_raises'),
     [
-        (slice(1, None, 2), slice(None), 0),
-        (slice(None, None, 3),) * 3,
+        ((0, 0, 0), (slice(1, None, 2), slice(None), 0), True),
+        ((10, -3, 2), (slice(1, None, 2), slice(None), 0), True),
+        ((-5, 4, -4), (slice(1, None, 2), slice(None), 0), False),
+        ((0, 0, 0), (slice(None, None, 3),) * 3, False),
+        ((10, -3, 2), (slice(None, None, 3),) * 3, True),
+        ((-5, 4, -4), (slice(None, None, 3),) * 3, True),
         # A start below the extent clamps to its first point
-        (slice(-2, None, 2), slice(None), 0),
+        ((0, 0, 0), (slice(-2, None, 2), slice(None), 0), False),
+        ((10, -3, 2), (slice(-2, None, 2), slice(None), 0), False),
+        ((-5, 4, -4), (slice(-2, None, 2), slice(None), 0), True),
     ],
 )
-def test_slice_structured_with_step_matches_image_data(offset, key):
+def test_slice_structured_with_step_matches_image_data(offset, key, image_data_raises):
     image = pv.ImageData(dimensions=(9, 7, 5), offset=offset)
     grid = image.cast_to_structured_grid()
     sliced = grid[key]
@@ -1316,14 +1321,19 @@ def test_slice_structured_with_step_matches_image_data(offset, key):
         max(v, e) if i % 2 == 0 else v
         for i, (v, e) in enumerate(zip(voi, image.extent, strict=True))
     ]
-    expected = image.extract_subset(clamped, rate=rate, rebase_coordinates=False)
-    assert sliced.extent == expected.extent
-    assert grid.extract_subset(voi, rate=rate).extent == expected.extent
-    numpy_key = tuple(
-        slice(max(k.start or 0, 0), k.stop, k.step) if isinstance(k, slice) else k for k in key
-    )
-    points = grid.points.reshape((*grid.dimensions, 3), order='F')[numpy_key]
-    assert np.allclose(sliced.points, points.reshape((-1, 3), order='F'))
+    assert grid.extract_subset(voi, rate=rate).extent == sliced.extent
+    assert sliced.offset == tuple(lo // r for lo, r in zip(clamped[::2], rate, strict=True))
+
+    rebased = image.extract_subset(clamped, rate=rate)
+    assert sliced.dimensions == rebased.dimensions
+    assert np.allclose(sliced.points, rebased.points)
+
+    if image_data_raises:
+        with pytest.raises(ValueError, match='must be multiples of the sampling rate'):
+            image.extract_subset(clamped, rate=rate, rebase_coordinates=False)
+    else:
+        unrebased = image.extract_subset(clamped, rate=rate, rebase_coordinates=False)
+        assert sliced.extent == unrebased.extent
 
 
 def test_structured_grid_concatenate_keeps_offset():

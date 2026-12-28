@@ -333,12 +333,20 @@ def test_read_exodus_raises(sideset):
             pv.read_exodus(examples.download_mug(load=False), enabled_sidesets=[sideset])
 
 
-def test_get_reader_fail(tmp_path):
+def test_get_reader_fail():
     with pytest.raises(ValueError):  # noqa: PT011
         pv.get_reader('not_a_supported_file.no_data')
-    match = '`pyvista.get_reader` does not support reading from directory:\n\t'
-    with pytest.raises(ValueError, match=match):
-        pv.get_reader(str(tmp_path))
+
+
+@pytest.mark.parametrize('func', [pv.get_reader, pv.read])
+@pytest.mark.parametrize('name', ['plain', 'unknown.no_data', 'mesh.vtp', 'mesh.pv'])
+def test_directory_without_reader_raises(tmp_path, func, name):
+    directory = (tmp_path / name).resolve()
+    directory.mkdir()
+    (directory / 'mesh.stl').touch()
+    match = re.escape(f"Unable to read directory: '{directory}'. Provide a file path instead.")
+    with pytest.raises(IsADirectoryError, match=match):
+        func(directory)
 
 
 @pytest.mark.expect_vtk_output(
@@ -429,12 +437,39 @@ def test_reader_directory_path_setter_preserves_state(tmp_path: Path):
     assert reader.read().n_points == 8
 
 
+@pytest.mark.parametrize('func', [pv.get_reader, pv.read])
+def test_empty_directory_raises(tmp_path, func):
+    with pytest.raises(IsADirectoryError, match='Unable to read directory'):
+        func(tmp_path)
+
+
+@pytest.mark.parametrize(
+    ('name', 'slice_name'), [('scan.vtp', 'slice.dcm'), ('scan.dcm', 'IM0000')]
+)
+def test_get_reader_dicom_directory_named_with_file_extension(tmp_path, name, slice_name):
+    directory = tmp_path / name
+    directory.mkdir()
+    (directory / slice_name).touch()
+    with pv.VtkErrorCatcher():  # the slice is an empty file
+        reader = pv.get_reader(directory)
+    assert isinstance(reader, pv.DICOMReader)
+
+
+@pytest.mark.parametrize('force_ext', ['', '.no_data'])
+@pytest.mark.parametrize('func', [pv.get_reader, pv.read])
+def test_directory_with_unknown_force_ext(tmp_path, func, force_ext):
+    with pytest.raises(IsADirectoryError, match='Unable to read directory'):
+        func(tmp_path, force_ext=force_ext)
+
+    (tmp_path / 'slice.dcm').touch()
+    with pv.VtkErrorCatcher():  # the slice is an empty file
+        assert isinstance(pv.get_reader(tmp_path, force_ext=force_ext), pv.DICOMReader)
+
+
 def test_get_reader_directory_with_file_extension_raises(tmp_path: Path):
     foam_dir = tmp_path / 'case.foam'
     foam_dir.mkdir()
-    match = re.escape(
-        f"`POpenFOAMReader` does not support reading from a directory: '{foam_dir}'."
-    )
+    match = re.escape(f"Unable to read directory: '{foam_dir}'.")
     with pytest.raises(IsADirectoryError, match=match):
         pv.get_reader(foam_dir)
 
@@ -448,9 +483,7 @@ def test_get_reader_directory_with_file_extension_raises(tmp_path: Path):
 def test_read_directory_with_file_extension_raises(tmp_path: Path):
     foam_dir = tmp_path / 'case.foam'
     foam_dir.mkdir()
-    match = re.escape(
-        f"`POpenFOAMReader` does not support reading from a directory: '{foam_dir.resolve()}'."
-    )
+    match = re.escape(f"Unable to read directory: '{foam_dir.resolve()}'.")
     with pytest.raises(IsADirectoryError, match=match):
         pv.read(foam_dir)
 

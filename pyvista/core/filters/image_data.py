@@ -503,7 +503,8 @@ class ImageDataFilters(DataSetFilters):
             output are unchanged, but the coordinate reference frame is modified.
 
             Set this to ``False`` to leave the origin unmodified and keep the offset specified by
-            the ``voi`` parameter.
+            the ``voi`` parameter. The minimum indices of ``voi`` must then be multiples of
+            ``rate``.
 
             .. versionadded:: 0.46
 
@@ -532,11 +533,26 @@ class ImageDataFilters(DataSetFilters):
                 f"is outside the input's extent {extent}."
             )
             raise ValueError(msg)
+        rate_array = _validation.validate_array3(
+            rate,
+            must_be_integer=True,
+            must_be_in_range=[1, np.inf],
+            dtype_out=int,
+            name='rate',
+        )
+        voi_min = voi_array[::2]
+        if not rebase_coordinates and np.any(np.mod(voi_min, rate_array)):
+            msg = (
+                f'The minimum indices {tuple(voi_min.tolist())} of the volume of interest must be '
+                f'multiples of the sampling rate {tuple(rate_array.tolist())} '
+                f'when `rebase_coordinates` is False.'
+            )
+            raise ValueError(msg)
 
         alg = _vtk.vtkExtractVOI()
         alg.SetVOI(voi_array.tolist())
         alg.SetInputDataObject(self)
-        alg.SetSampleRate(*rate)  # type: ignore[ty:no-matching-overload]
+        alg.SetSampleRate(*rate_array.tolist())
         alg.SetIncludeBoundary(boundary)
         _update_alg(alg, progress_bar=progress_bar, message='Extracting Subset')
         result = _get_output(alg, output_type=pv.ImageData)
@@ -549,7 +565,7 @@ class ImageDataFilters(DataSetFilters):
             #   see https://gitlab.kitware.com/vtk/vtk/-/issues/17938
             result.offset = (0, 0, 0)
             result.origin = (self.index_to_physical_matrix @ (*voi[::2], 1.0))[:3]  # type: ignore[ty:unsupported-operator]
-        elif not np.allclose(rate, 1):
+        elif not np.allclose(rate_array, 1):
             # Sampling affects the expected offset, so we need to re-encode the original offset
             # based on its location in physical space, converted back to output coordinates
             transform = self.index_to_physical_matrix @ result.physical_to_index_matrix

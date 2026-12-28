@@ -296,6 +296,15 @@ def test_zvtk_still_round_trips_and_says_it_is_legacy(tmp_path):
     assert pv.read(path) == mesh
 
 
+@pytest.mark.usefixtures('zstd_not_installed')
+@pytest.mark.parametrize('func', [pv.get_reader, pv.read])
+def test_zstd_directory_without_the_package(tmp_path, func):
+    directory = tmp_path / 'mesh.pv'
+    directory.mkdir()
+    with pytest.raises(IsADirectoryError, match='Unable to read directory'):
+        func(directory)
+
+
 @pytest.mark.parametrize('ext', ZSTD_EXTENSIONS)
 def test_zstd_read_without_the_package(tmp_path, monkeypatch, ext):
     """Save a file with the package installed, then read it without."""

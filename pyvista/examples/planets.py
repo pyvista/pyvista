@@ -85,7 +85,7 @@ def _planet_load_func(
     radius: float = 1.0, lat_resolution: int = 50, lon_resolution: int = 100
 ) -> PolyData:
     """Create the sphere used for every planet."""
-    return pv.Sphere(  # type: ignore[ty:invalid-explicit-return]
+    return pv.Sphere(
         radius=radius,
         theta_resolution=lon_resolution,
         phi_resolution=lat_resolution,

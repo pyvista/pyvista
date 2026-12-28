@@ -19,10 +19,15 @@ class Provider:
         return pv.read(path, cls=pv.PolyData, **kwargs)
 
 
+def a_reader_class() -> type[pv.PLYReader]:  # pragma: no cover
+    """Return a reader class typed as ``type[PLYReader]``."""
+    return pv.PLYReader
+
+
 # The decorator form hands the provider back unchanged
 with skip_runtime(reason='registering a reader mutates the process-wide registry'):
     assert_types(pv.register_reader('.type_assert')(Provider()), Provider)
-    assert_types(pv.register_reader('.type_assert')(pv.PLYReader), type[pv.PLYReader])  # type: ignore[ty:assert-type-unspellable-subtype]
+    assert_types(pv.register_reader('.type_assert')(a_reader_class()), type[pv.PLYReader])
 
     # Passing the provider outright registers it and returns nothing
     assert_types(pv.register_reader('.type_assert', Provider()), None)
