@@ -93,6 +93,7 @@ from pyvista.core.utilities.observers import ProgressMonitor
 from pyvista.core.utilities.state_manager import _StateManager
 from pyvista.core.utilities.transform import Transform
 from pyvista.core.utilities.writer import _DataFormatMixin
+from pyvista.core.utilities.writer import _get_mesh_writers
 from pyvista.plotting.prop3d import _orientation_as_rotation_matrix
 from pyvista.plotting.widgets import _parse_interaction_event
 from tests.conftest import NUMPY_VERSION_INFO
@@ -4003,7 +4004,15 @@ def test_file_formats_unique_and_used():
 def test_writers_snapshot(mesh_type, expected):
     if pv.vtk_version_info < (9, 4):
         expected = {ext: cls for ext, cls in expected.items() if cls is not pv.HDFWriter}
-    assert expected == mesh_type._WRITERS
+    assert expected == _get_mesh_writers(mesh_type)
+
+
+@pytest.mark.parametrize('writer_cls', _writer_params())
+def test_writer_has_mesh_type(writer_cls):
+    """Test that every writer declares the mesh types it is the default writer of."""
+    if writer_cls is pv.HDFWriter and pv.vtk_version_info < (9, 4):
+        pytest.skip('Needs vtk 9.4')
+    assert writer_cls.extensions == tuple(sorted(writer_cls._format.extensions))
 
 
 def test_map_extensions_rejects_shared_extension():

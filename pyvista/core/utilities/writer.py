@@ -4,21 +4,27 @@ from __future__ import annotations
 
 from abc import abstractmethod
 import contextlib
+import functools
 from pathlib import Path
 from typing import TYPE_CHECKING
+from typing import Any
 from typing import ClassVar
+from typing import Generic
 from typing import Literal
 from typing import get_args
 
 import numpy as np
 import pyvista_validation as _validation
+from typing_extensions import TypeVar
 
 import pyvista as pv
 from pyvista.core._vtk_utilities import vtk_version_info
 from pyvista.core.filters.composite import _format_nested_index
 from pyvista.core.utilities import _file_formats as _formats
 from pyvista.core.utilities.fileio import _CompressionOptions
+from pyvista.core.utilities.fileio import _extract_generic_arg
 from pyvista.core.utilities.fileio import _FileIOBase
+from pyvista.core.utilities.fileio import _map_extensions
 from pyvista.core.utilities.fileio import _strip_appended_ext
 from pyvista.core.utilities.fileio import _warn_multiblock_nested_field_data
 from pyvista.core.utilities.fileio import get_ext
@@ -28,9 +34,20 @@ if TYPE_CHECKING:
     from numpy.typing import NDArray
 
     from pyvista import DataObject
+    from pyvista import DataSet  # noqa: F401
+    from pyvista import ExplicitStructuredGrid  # noqa: F401
+    from pyvista import ImageData  # noqa: F401
+    from pyvista import MultiBlock  # noqa: F401
+    from pyvista import PartitionedDataSet  # noqa: F401
+    from pyvista import PolyData  # noqa: F401
+    from pyvista import RectilinearGrid  # noqa: F401
+    from pyvista import StructuredGrid  # noqa: F401
+    from pyvista import UnstructuredGrid  # noqa: F401
     from pyvista import _vtk
 
 _DataFormatOptions = Literal['binary', 'ascii']
+
+_T_Mesh = TypeVar('_T_Mesh', bound='DataObject', default=Any)
 
 
 @abstract_class
@@ -96,11 +113,14 @@ class _DataFormatMixin:
 
 
 @abstract_class
-class BaseWriter(_FileIOBase):
+class BaseWriter(_FileIOBase, Generic[_T_Mesh]):
     """The base writer class.
 
     The base functionality includes writing data to a file,
     and allowing access to the underlying vtk writer.
+
+    Subclasses parameterize ``BaseWriter`` with the mesh types they accept,
+    e.g. ``BaseWriter['PolyData']``.
 
     Parameters
     ----------
@@ -112,6 +132,9 @@ class BaseWriter(_FileIOBase):
 
     """
 
+    # Mesh types saved with this writer by default, where they differ from the types it accepts
+    _default_for: ClassVar[tuple[str, ...] | None] = None
+
     def __init__(self, path: str | Path, data_object: DataObject) -> None:
         """Initialize writer."""
         self._writer = self._vtk_class()
@@ -122,18 +145,7 @@ class BaseWriter(_FileIOBase):
 
     @classmethod
     def _get_extension_mappings(cls) -> list[dict[str, type]]:
-        all_mesh_types = (
-            pv.ImageData,
-            pv.RectilinearGrid,
-            pv.StructuredGrid,
-            pv.PointSet,
-            pv.PolyData,
-            pv.UnstructuredGrid,
-            pv.ExplicitStructuredGrid,
-            pv.MultiBlock,
-            pv.PartitionedDataSet,
-        )
-        return [mesh_type._WRITERS for mesh_type in all_mesh_types]  # type: ignore[ty:invalid-explicit-return]
+        return _get_writer_tables()  # type: ignore[ty:invalid-explicit-return]
 
     @property
     def writer(self) -> _vtk.vtkWriter:
@@ -223,7 +235,7 @@ class BaseWriter(_FileIOBase):
                 setattr(self, name, value)
 
 
-class BMPWriter(BaseWriter):
+class BMPWriter(BaseWriter['ImageData']):
     """Writer for the BMP Image format (``.bmp``).
 
     Wraps :vtk:`vtkBMPWriter`.
@@ -236,7 +248,7 @@ class BMPWriter(BaseWriter):
     _format = _formats.BMP
 
 
-class DataSetWriter(BaseWriter, _DataFormatMixin):
+class DataSetWriter(BaseWriter['DataSet'], _DataFormatMixin):
     """Writer for the Legacy VTK format (``.vtk``), for any dataset.
 
     Wraps :vtk:`vtkDataSetWriter`.
@@ -247,6 +259,7 @@ class DataSetWriter(BaseWriter, _DataFormatMixin):
 
     _vtk_class_name = 'vtkDataSetWriter'
     _format = _formats.LEGACY_VTK
+    _default_for = ('ImageData',)
 
     def _execute_before_write(self) -> None:
         # Warn if data will be lost
@@ -262,7 +275,7 @@ class DataSetWriter(BaseWriter, _DataFormatMixin):
             raise ValueError(msg)
 
 
-class HDFWriter(BaseWriter):
+class HDFWriter(BaseWriter['PolyData | UnstructuredGrid | MultiBlock | PartitionedDataSet']):
     """Writer for the VTKHDF format (``.hdf``, ``.vtkhdf``).
 
     Wraps :vtk:`vtkHDFWriter`.
@@ -311,11 +324,7 @@ class HDFWriter(BaseWriter):
                 raise TypeError(msg)
 
 
-# HDFWriter where the installed VTK can write VTKHDF, for splatting into a _WRITERS table
-_HDF_WRITERS: tuple[type[HDFWriter], ...] = (HDFWriter,) if vtk_version_info >= (9, 4) else ()
-
-
-class HoudiniPolyDataWriter(BaseWriter):
+class HoudiniPolyDataWriter(BaseWriter['PolyData']):
     """Writer for the Houdini Geometry format (``.geo``).
 
     Wraps :vtk:`vtkHoudiniPolyDataWriter`.
@@ -328,7 +337,7 @@ class HoudiniPolyDataWriter(BaseWriter):
     _format = _formats.HOUDINI
 
 
-class IVWriter(BaseWriter):
+class IVWriter(BaseWriter['PolyData']):
     """Writer for the Open Inventor format (``.iv``).
 
     Wraps :vtk:`vtkIVWriter`.
@@ -341,7 +350,7 @@ class IVWriter(BaseWriter):
     _format = _formats.OPEN_INVENTOR
 
 
-class JPEGWriter(BaseWriter):
+class JPEGWriter(BaseWriter['ImageData']):
     """Writer for the JPEG Image format (``.jpeg``, ``.jpg``).
 
     Wraps :vtk:`vtkJPEGWriter`.
@@ -354,7 +363,7 @@ class JPEGWriter(BaseWriter):
     _format = _formats.JPEG
 
 
-class NIFTIImageWriter(BaseWriter):
+class NIFTIImageWriter(BaseWriter['ImageData']):
     """Writer for the NIfTI format (``.nii``, ``.nii.gz``).
 
     Wraps :vtk:`vtkNIFTIImageWriter`.
@@ -367,7 +376,7 @@ class NIFTIImageWriter(BaseWriter):
     _format = _formats.NIFTI
 
 
-class OBJWriter(BaseWriter):
+class OBJWriter(BaseWriter['PolyData']):
     """Writer for the Wavefront OBJ format (``.obj``).
 
     Wraps :vtk:`vtkOBJWriter`.
@@ -380,7 +389,7 @@ class OBJWriter(BaseWriter):
     _format = _formats.OBJ
 
 
-class PLYWriter(BaseWriter, _DataFormatMixin):
+class PLYWriter(BaseWriter['PolyData'], _DataFormatMixin):
     """Writer for the Stanford PLY format (``.ply``).
 
     Wraps :vtk:`vtkPLYWriter`.
@@ -427,7 +436,7 @@ class PLYWriter(BaseWriter, _DataFormatMixin):
         self.writer.SetEnableAlpha(enable_alpha)  # type: ignore[attr-defined, ty:missing-attribute]
 
 
-class PNGWriter(BaseWriter):
+class PNGWriter(BaseWriter['ImageData']):
     """Writer for the PNG Image format (``.png``).
 
     Wraps :vtk:`vtkPNGWriter`.
@@ -440,7 +449,7 @@ class PNGWriter(BaseWriter):
     _format = _formats.PNG
 
 
-class PNMWriter(BaseWriter):
+class PNMWriter(BaseWriter['ImageData']):
     """Writer for the PNM Image format (``.pnm``).
 
     Wraps :vtk:`vtkPNMWriter`.
@@ -453,7 +462,7 @@ class PNMWriter(BaseWriter):
     _format = _formats.PNM
 
 
-class PolyDataWriter(BaseWriter, _DataFormatMixin):
+class PolyDataWriter(BaseWriter['PolyData'], _DataFormatMixin):
     """Writer for the Legacy VTK format (``.vtk``), for :class:`~pyvista.PolyData`.
 
     Wraps :vtk:`vtkPolyDataWriter`.
@@ -466,7 +475,7 @@ class PolyDataWriter(BaseWriter, _DataFormatMixin):
     _format = _formats.LEGACY_VTK
 
 
-class RectilinearGridWriter(BaseWriter, _DataFormatMixin):
+class RectilinearGridWriter(BaseWriter['RectilinearGrid'], _DataFormatMixin):
     """Writer for the Legacy VTK format (``.vtk``), for :class:`~pyvista.RectilinearGrid`.
 
     Wraps :vtk:`vtkRectilinearGridWriter`.
@@ -479,7 +488,7 @@ class RectilinearGridWriter(BaseWriter, _DataFormatMixin):
     _format = _formats.LEGACY_VTK
 
 
-class STLWriter(BaseWriter, _DataFormatMixin):
+class STLWriter(BaseWriter['PolyData'], _DataFormatMixin):
     """Writer for the Stereolithography format (``.stl``).
 
     Wraps :vtk:`vtkSTLWriter`.
@@ -492,7 +501,7 @@ class STLWriter(BaseWriter, _DataFormatMixin):
     _format = _formats.STL
 
 
-class SimplePointsWriter(BaseWriter, _DataFormatMixin):
+class SimplePointsWriter(BaseWriter['DataSet'], _DataFormatMixin):
     """Writer for the XYZ Point Cloud format (``.txt``, ``.xyz``).
 
     Wraps :vtk:`vtkSimplePointsWriter`.
@@ -503,9 +512,10 @@ class SimplePointsWriter(BaseWriter, _DataFormatMixin):
 
     _vtk_class_name = 'vtkSimplePointsWriter'
     _format = _formats.XYZ_POINTS
+    _default_for = ('PointSet',)
 
 
-class StructuredGridWriter(BaseWriter, _DataFormatMixin):
+class StructuredGridWriter(BaseWriter['StructuredGrid'], _DataFormatMixin):
     """Writer for the Legacy VTK format (``.vtk``), for :class:`~pyvista.StructuredGrid`.
 
     Wraps :vtk:`vtkStructuredGridWriter`.
@@ -518,7 +528,7 @@ class StructuredGridWriter(BaseWriter, _DataFormatMixin):
     _format = _formats.LEGACY_VTK
 
 
-class TIFFWriter(BaseWriter):
+class TIFFWriter(BaseWriter['ImageData']):
     """Writer for the TIFF Image format (``.tif``, ``.tiff``).
 
     Wraps :vtk:`vtkTIFFWriter`.
@@ -531,7 +541,9 @@ class TIFFWriter(BaseWriter):
     _format = _formats.TIFF
 
 
-class UnstructuredGridWriter(BaseWriter, _DataFormatMixin):
+class UnstructuredGridWriter(
+    BaseWriter['UnstructuredGrid | ExplicitStructuredGrid'], _DataFormatMixin
+):
     """Writer for the Legacy VTK format (``.vtk``), for :class:`~pyvista.UnstructuredGrid`.
 
     Wraps :vtk:`vtkUnstructuredGridWriter`.
@@ -544,7 +556,7 @@ class UnstructuredGridWriter(BaseWriter, _DataFormatMixin):
     _format = _formats.LEGACY_VTK
 
 
-class EnSightWriter(BaseWriter):
+class EnSightWriter(BaseWriter['UnstructuredGrid']):
     """Writer for the EnSight format (``.case``).
 
     Wraps :vtk:`vtkEnSightWriter`.
@@ -601,7 +613,7 @@ class EnSightWriter(BaseWriter):
 
 
 @abstract_class
-class _XMLWriter(BaseWriter, _DataFormatMixin):
+class _XMLWriter(BaseWriter[_T_Mesh], _DataFormatMixin):
     """Base class for the XML writers, which also support compression.
 
     .. note::
@@ -646,7 +658,7 @@ class _XMLWriter(BaseWriter, _DataFormatMixin):
             self.writer.SetCompressorTypeToLZMA()  # type: ignore[attr-defined, ty:missing-attribute]
 
 
-class XMLImageDataWriter(_XMLWriter):
+class XMLImageDataWriter(_XMLWriter['ImageData']):
     """Writer for the VTK ImageData format (``.vti``).
 
     Wraps :vtk:`vtkXMLImageDataWriter`.
@@ -659,7 +671,7 @@ class XMLImageDataWriter(_XMLWriter):
     _format = _formats.VTK_IMAGE_DATA
 
 
-class XMLMultiBlockDataWriter(_XMLWriter):
+class XMLMultiBlockDataWriter(_XMLWriter['MultiBlock']):
     """Writer for the VTK MultiBlock format (``.vtm``, ``.vtmb``).
 
     Wraps :vtk:`vtkXMLMultiBlockDataWriter`.
@@ -675,7 +687,7 @@ class XMLMultiBlockDataWriter(_XMLWriter):
         _warn_multiblock_nested_field_data(self.data_object)
 
 
-class XMLPartitionedDataSetWriter(_XMLWriter):
+class XMLPartitionedDataSetWriter(_XMLWriter['PartitionedDataSet']):
     """Writer for the VTK PartitionedDataSet format (``.vtpd``).
 
     Wraps :vtk:`vtkXMLPartitionedDataSetWriter`.
@@ -688,7 +700,7 @@ class XMLPartitionedDataSetWriter(_XMLWriter):
     _format = _formats.VTK_PARTITIONED_DATASET
 
 
-class XMLPolyDataWriter(_XMLWriter):
+class XMLPolyDataWriter(_XMLWriter['PolyData']):
     """Writer for the VTK PolyData format (``.vtp``).
 
     Wraps :vtk:`vtkXMLPolyDataWriter`.
@@ -701,7 +713,7 @@ class XMLPolyDataWriter(_XMLWriter):
     _format = _formats.VTK_POLYDATA
 
 
-class XMLRectilinearGridWriter(_XMLWriter):
+class XMLRectilinearGridWriter(_XMLWriter['RectilinearGrid']):
     """Writer for the VTK RectilinearGrid format (``.vtr``).
 
     Wraps :vtk:`vtkXMLRectilinearGridWriter`.
@@ -714,7 +726,7 @@ class XMLRectilinearGridWriter(_XMLWriter):
     _format = _formats.VTK_RECTILINEAR_GRID
 
 
-class XMLStructuredGridWriter(_XMLWriter):
+class XMLStructuredGridWriter(_XMLWriter['StructuredGrid']):
     """Writer for the VTK StructuredGrid format (``.vts``).
 
     Wraps :vtk:`vtkXMLStructuredGridWriter`.
@@ -727,7 +739,7 @@ class XMLStructuredGridWriter(_XMLWriter):
     _format = _formats.VTK_STRUCTURED_GRID
 
 
-class XMLUnstructuredGridWriter(_XMLWriter):
+class XMLUnstructuredGridWriter(_XMLWriter['UnstructuredGrid | ExplicitStructuredGrid']):
     """Writer for the VTK UnstructuredGrid format (``.vtu``).
 
     Wraps :vtk:`vtkXMLUnstructuredGridWriter`.
@@ -738,3 +750,45 @@ class XMLUnstructuredGridWriter(_XMLWriter):
 
     _vtk_class_name = 'vtkXMLUnstructuredGridWriter'
     _format = _formats.VTK_UNSTRUCTURED_GRID
+
+
+def _writer_mesh_types(cls: type[BaseWriter]) -> tuple[str, ...]:
+    """Return the names of the mesh types saved with a writer by default."""
+    if cls._default_for is not None:
+        return cls._default_for
+    return tuple((_extract_generic_arg(cls, BaseWriter) or '').split(' | '))
+
+
+def _registered_writers() -> list[type[BaseWriter]]:
+    """Return this module's writers with a format which the installed VTK supports."""
+    return [
+        obj
+        for obj in globals().values()
+        if isinstance(obj, type)
+        and issubclass(obj, BaseWriter)
+        and hasattr(obj, '_format')
+        and (obj is not HDFWriter or vtk_version_info >= (9, 4))
+    ]
+
+
+@functools.cache
+def _get_writers(mesh_type: str) -> dict[str, type[BaseWriter]]:
+    """Return the writers a mesh type is saved with by default, keyed by file extension."""
+    writers = (cls for cls in _registered_writers() if mesh_type in _writer_mesh_types(cls))
+    return _map_extensions(*writers)
+
+
+@functools.cache
+def _get_mesh_writers(mesh_type: type) -> dict[str, type[BaseWriter]]:
+    """Return the writers a mesh class or its nearest named base is saved with by default."""
+    for base in mesh_type.__mro__:
+        if writers := _get_writers(base.__name__):
+            return writers
+    return {}
+
+
+def _get_writer_tables() -> list[dict[str, type[BaseWriter]]]:
+    """Return the extension to writer table of every mesh type with a writer."""
+    writers = _registered_writers()
+    mesh_types = sorted({name for cls in writers for name in _writer_mesh_types(cls)})
+    return [_get_writers(mesh_type) for mesh_type in mesh_types]

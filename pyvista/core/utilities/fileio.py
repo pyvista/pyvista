@@ -11,11 +11,14 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 from typing import Any
 from typing import ClassVar
+from typing import ForwardRef
 from typing import Literal
 from typing import Never
 from typing import TextIO
 from typing import TypeVar
 from typing import cast
+from typing import get_args
+from typing import get_origin
 from typing import overload
 import urllib.parse
 
@@ -77,6 +80,20 @@ def _raise_pickle_removed() -> Never:
 _PointCellField = Literal['point', 'cell', 'field']
 _PassDataOptions = bool | _PointCellField | Sequence[_PointCellField]
 _ReadReturnT = TypeVar('_ReadReturnT', bound='DataObject')
+
+
+def _extract_generic_arg(cls: type, generic: type) -> str | None:
+    """Return the name of ``X`` from a ``generic[X]`` base of ``cls``, if it has one."""
+    for base in getattr(cls, '__orig_bases__', ()):
+        origin = get_origin(base)
+        if not (isinstance(origin, type) and issubclass(origin, generic)):
+            continue
+        arg = get_args(base)[0]
+        if isinstance(arg, ForwardRef):
+            return arg.__forward_arg__
+        if isinstance(arg, type):
+            return arg.__name__
+    return None
 
 
 class _FileIOBase(ABC, _NoNewAttrMixin):

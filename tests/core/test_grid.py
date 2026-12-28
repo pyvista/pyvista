@@ -25,6 +25,7 @@ from pyvista.core._vtk_utilities import _SUPPORTS_FIXED_SIZE_STORAGE
 from pyvista.core.errors import AmbiguousDataError
 from pyvista.core.errors import CellSizeError
 from pyvista.core.errors import MissingDataError
+from pyvista.core.utilities.writer import _get_mesh_writers
 from pyvista.examples import cells
 
 if TYPE_CHECKING:
@@ -630,7 +631,7 @@ def test_triangulate_inplace(hexbeam):
 
 
 @pytest.mark.parametrize('binary', [True, False])
-@pytest.mark.parametrize('extension', pv.UnstructuredGrid._WRITERS)
+@pytest.mark.parametrize('extension', _get_mesh_writers(pv.UnstructuredGrid))
 def test_save(extension, binary, tmpdir, hexbeam):
     if extension == '.case':
         pytest.skip('Tests for EnSightWriter are prepared in a separate test function.')
@@ -1382,7 +1383,7 @@ def test_invalid_init_structured():
 
 
 @pytest.mark.parametrize('binary', [True, False])
-@pytest.mark.parametrize('extension', pv.StructuredGrid._WRITERS)
+@pytest.mark.parametrize('extension', _get_mesh_writers(pv.StructuredGrid))
 def test_save_structured(extension, binary, tmpdir, struct_grid):
     filename = str(tmpdir.mkdir('tmpdir').join(f'tmp.{extension}'))
     struct_grid.save(filename, binary=binary)

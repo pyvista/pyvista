@@ -843,13 +843,14 @@ def test_pickle_deletes_cached_locators():
 
 
 def test_save_raises_no_writers(monkeypatch: pytest.MonkeyPatch):
-    monkeypatch.setattr(pv.PolyData, '_WRITERS', None)
+    monkeypatch.setattr(pv.core.dataobject, '_get_mesh_writers', lambda _: {})
+    monkeypatch.setattr(pv.core.dataobject, '_list_custom_writer_exts', list)
     match = re.escape(
-        'PolyData writers are not specified, this should be a '
-        'dict of (file extension: vtkWriter type)'
+        'PolyData has no writers. Add a writer with `pyvista.register_writer`, or declare '
+        "'PolyData' in the mesh types of a writer class, e.g. `BaseWriter['PolyData']`."
     )
-    with pytest.raises(NotImplementedError, match=match):
-        pv.Sphere().save('foo.vtp')
+    with pytest.raises(ValueError, match=match):
+        pv.Sphere().save('foo.abc')
 
 
 @pytest.mark.skip_vtk_backend('cvista', reason=INT32_COMPRESSION)
