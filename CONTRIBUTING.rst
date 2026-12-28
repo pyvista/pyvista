@@ -1234,20 +1234,24 @@ Run all code examples in the docstrings with:
 
 Type Checking
 ~~~~~~~~~~~~~
-PyVista uses `mypy <https://mypy.readthedocs.io/>`_ for static type checking. Configuration
-lives in the ``[tool.mypy]`` section of ``pyproject.toml``. ``-n 2`` checks with two
-worker processes, as the ``tox`` environment does.
+PyVista uses `mypy <https://mypy.readthedocs.io/>`_ and ``ty`` (see its
+`documentation <https://docs.astral.sh/ty/>`_) for static type checking.
+Configuration lives in the ``[tool.mypy]`` and ``[tool.ty]`` sections of
+``pyproject.toml``. Both check the ``pyvista`` package and run in CI, and ``ty``
+also runs as a ``pre-commit`` hook. ``-n 2`` checks with two worker processes,
+as the ``tox`` environment does.
 
 .. tab-set::
     :sync-group: category
 
-    .. tab-item:: mypy
+    .. tab-item:: direct
         :sync: pytest
 
         .. code-block:: bash
 
             pip install -e . --group typing
             mypy -n 2
+            ty check pyvista
 
     .. tab-item:: tox
         :sync: tox
@@ -1255,27 +1259,6 @@ worker processes, as the ``tox`` environment does.
         .. code-block:: bash
 
             tox run -e mypy
-
-    .. tab-item:: make
-        :sync: make
-
-        .. code-block:: bash
-
-            make typecheck
-
-The code is also checked with ``ty`` (see its `documentation
-<https://docs.astral.sh/ty/>`_), which is configured in the ``[tool.ty]``
-sections of ``pyproject.toml``. It checks the ``pyvista`` package, and runs in
-CI and as a ``pre-commit`` hook.
-
-.. tab-set::
-    :sync-group: category
-
-    .. tab-item:: tox
-        :sync: tox
-
-        .. code-block:: bash
-
             tox run -e ty
 
     .. tab-item:: make
