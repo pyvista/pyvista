@@ -20,7 +20,9 @@ import shutil
 import signal
 import sys
 from types import SimpleNamespace
+from types import new_class
 from typing import TYPE_CHECKING
+from typing import Generic
 from typing import Literal
 from typing import TypeVar
 from typing import get_args
@@ -3857,6 +3859,33 @@ def _writer_params():
 
 
 READER_CLASSES = get_concrete_classes(pv.core.utilities.reader, pv.BaseReader)
+
+
+class _UnrelatedGeneric(Generic[TypeVar('T')]):
+    """Generic base which is not a writer."""
+
+
+@pytest.mark.parametrize(
+    ('bases', 'namespace', 'expected'),
+    [
+        ((pv.BaseWriter['_vtk.vtkSTLWriter'],), {}, 'vtkSTLWriter'),
+        ((pv.BaseWriter[_vtk.vtkSTLWriter],), {}, 'vtkSTLWriter'),
+        ((pv.BaseWriter,), {'_vtk_class_name': 'vtkSTLWriter'}, 'vtkSTLWriter'),
+        (
+            (pv.BaseWriter['_vtk.vtkPLYWriter'],),
+            {'_vtk_class_name': 'vtkSTLWriter'},
+            'vtkSTLWriter',
+        ),
+        ((pv.STLWriter,), {}, 'vtkSTLWriter'),
+        ((pv.STLWriter, _UnrelatedGeneric['PolyData']), {}, 'vtkSTLWriter'),
+    ],
+)
+def test_writer_subclass_vtk_class(bases, namespace, expected):
+    """Test that a writer subclass and its own subclass wrap the declared VTK class."""
+    cls = new_class('Custom', bases, exec_body=lambda ns: ns.update(namespace))
+    child = type('Child', (cls,), {})
+    assert cls._vtk_class is getattr(_vtk, expected)
+    assert child._vtk_class is getattr(_vtk, expected)
 
 
 @pytest.mark.parametrize('writer_cls', _writer_params())

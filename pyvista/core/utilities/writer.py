@@ -7,7 +7,6 @@ import contextlib
 from pathlib import Path
 from typing import TYPE_CHECKING
 from typing import ClassVar
-from typing import ForwardRef
 from typing import Generic
 from typing import Literal
 from typing import get_args
@@ -21,6 +20,7 @@ from pyvista.core._vtk_utilities import vtk_version_info
 from pyvista.core.filters.composite import _format_nested_index
 from pyvista.core.utilities import _file_formats as _formats
 from pyvista.core.utilities.fileio import _CompressionOptions
+from pyvista.core.utilities.fileio import _extract_generic_arg
 from pyvista.core.utilities.fileio import _FileIOBase
 from pyvista.core.utilities.fileio import _warn_multiblock_nested_field_data
 from pyvista.core.utilities.misc import abstract_class
@@ -139,12 +139,12 @@ class BaseWriter(_FileIOBase, Generic[_T_Writer_co]):
     """
 
     def __init_subclass__(cls, **kwargs) -> None:
-        """Set the VTK class name from the ``BaseWriter[X]`` base."""
+        """Set the VTK class name from a ``BaseWriter[X]`` base unless the class declares one."""
         super().__init_subclass__(**kwargs)
-        for base in cls.__dict__.get('__orig_bases__', ()):
-            for arg in get_args(base):
-                if isinstance(arg, ForwardRef):
-                    cls._vtk_class_name = arg.__forward_arg__.removeprefix('_vtk.')
+        if '_vtk_class_name' in cls.__dict__ or '__orig_bases__' not in cls.__dict__:
+            return
+        if name := _extract_generic_arg(cls, BaseWriter):
+            cls._vtk_class_name = name.rpartition('.')[2]
 
     def __init__(self, path: str | Path, data_object: DataObject) -> None:
         """Initialize writer."""

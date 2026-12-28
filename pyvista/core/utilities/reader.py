@@ -12,14 +12,12 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 from typing import Any
 from typing import ClassVar
-from typing import ForwardRef
 from typing import Generic
 from typing import Literal
 from typing import Never
 from typing import TypeVar
 from typing import cast
 from typing import get_args
-from typing import get_origin
 import warnings
 import weakref
 from xml.etree import ElementTree as ET
@@ -36,6 +34,7 @@ from pyvista.core.errors import PyVistaDeprecationWarning
 from pyvista.core.filters import _update_alg
 
 from . import _file_formats as _formats
+from .fileio import _extract_generic_arg
 from .fileio import _FileIOBase
 from .fileio import _get_ext_force
 from .fileio import _map_extensions
@@ -68,7 +67,7 @@ if TYPE_CHECKING:
     from pyvista import Table
     from pyvista import UnstructuredGrid  # noqa: F401
 
-    # Readers with selectable point and cell arrays
+    # Readers with every method ``PointCellDataSelection`` calls
     _ArraySelectionReader = (
         _vtk.vtkCGNSReader
         | _vtk.vtkGenericEnSightReader
@@ -4853,19 +4852,7 @@ def _extract_base_reader_generic_arg(cls: type[BaseReader[Any]]) -> str | None:
     class's ``__name__``). Returns ``None`` when the class is not a
     parameterized :class:`BaseReader` subclass.
     """
-    for base in getattr(cls, '__orig_bases__', ()):
-        origin = get_origin(base)
-        if origin is None or not (isinstance(origin, type) and issubclass(origin, BaseReader)):
-            continue
-        args = get_args(base)
-        if not args:
-            continue
-        arg = args[0]
-        if isinstance(arg, ForwardRef):
-            return arg.__forward_arg__
-        if isinstance(arg, type):
-            return arg.__name__
-    return None
+    return _extract_generic_arg(cls, BaseReader)
 
 
 def _derive_reader_output_types(
