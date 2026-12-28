@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gc
 import re
 import time
 from typing import TYPE_CHECKING
@@ -19,6 +20,7 @@ from pyvista.plotting.render_window_interactor import InteractorStyleTerrain
 from pyvista.plotting.render_window_interactor import InteractorStyleTrackballActor
 from pyvista.plotting.render_window_interactor import InteractorStyleTrackballCamera
 from pyvista.plotting.render_window_interactor import InteractorStyleZoom
+from pyvista.plotting.render_window_interactor import RenderWindowInteractor
 from tests.plotting.test_plotting import skip_windows_mesa
 
 if TYPE_CHECKING:
@@ -495,3 +497,34 @@ def test_plotter_uses_registered_interactor_style_class():
     pl = pv.Plotter(theme=theme)
 
     assert isinstance(pl.iren.style, CustomInteractorStyle)
+
+
+@pytest.mark.skip_plotting
+@pytest.mark.parametrize(('shift_pans', 'shift_state'), [(True, 2), (False, 1)])
+def test_terrain_style_shift_pans(shift_pans, shift_state):
+    """Test the VTK style state, which is 0 when idle, 1 when rotating and 2 when panning."""
+    pl = pv.Plotter()
+    pl.enable_terrain_style(shift_pans=shift_pans)
+    pl.show(auto_close=False)
+    style = pl.iren.style
+
+    pl.iren._shift_key_press()
+    pl.iren._mouse_left_button_press(100, 100)
+    assert style.GetState() == shift_state
+    pl.iren._mouse_left_button_release()
+    assert style.GetState() == 0
+
+    pl.iren._shift_key_release()
+    pl.iren._mouse_left_button_press(100, 100)
+    assert style.GetState() == 1
+    pl.iren._mouse_left_button_release()
+    pl.close()
+
+
+def test_interactor_style_raises_when_interactor_collected():
+    iren = RenderWindowInteractor(pv.Plotter())
+    style = InteractorStyleTrackballCamera(iren)
+    del iren
+    gc.collect()
+    with pytest.raises(RuntimeError, match='interactor this style is bound to no longer exists'):
+        style._release()
