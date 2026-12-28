@@ -4456,6 +4456,40 @@ def test_extract_subset_voi_outside_extent_raises(uniform, voi):
         uniform.extract_subset(voi)
 
 
+@pytest.mark.parametrize(
+    ('voi', 'rate'),
+    [
+        ((1, 9, 0, 9, 0, 9), (3, 1, 1)),
+        ((0, 9, -5, 9, 0, 9), (1, 2, 1)),
+        ((0, 9, 0, 9, 4, 9), (2, 2, 3)),
+    ],
+)
+def test_extract_subset_rate_voi_not_multiple_raises(voi, rate):
+    image = pv.ImageData(dimensions=(16, 16, 16), offset=(-6, -6, -6))
+    match = (
+        f'The minimum indices {voi[::2]} of the volume of interest must be multiples of the '
+        f'sampling rate {rate} when `rebase_coordinates` is False.'
+    )
+    with pytest.raises(ValueError, match=re.escape(match)):
+        image.extract_subset(voi, rate=rate, rebase_coordinates=False)
+
+    image['id'] = np.arange(image.n_points)
+    subset = image.extract_subset(voi, rate=rate)
+    assert np.allclose(subset.points, image.points[subset['id']])
+
+
+@pytest.mark.parametrize(
+    ('voi', 'rate'),
+    [((-6, 9, -4, 9, 3, 9), (3, 2, 1)), ((1, 9, -5, 9, 4, 9), (1, 1, 1))],
+)
+def test_extract_subset_rate_voi_multiple(voi, rate):
+    image = pv.ImageData(dimensions=(16, 16, 16), offset=(-6, -6, -6))
+    image['id'] = np.arange(image.n_points)
+    subset = image.extract_subset(voi, rate=rate, rebase_coordinates=False)
+    assert subset.origin == image.origin
+    assert np.allclose(subset.points, image.points[subset['id']])
+
+
 def test_gaussian_smooth_output_type():
     volume = examples.load_uniform()
     volume_smooth = volume.gaussian_smooth()

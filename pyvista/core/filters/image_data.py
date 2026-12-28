@@ -503,7 +503,8 @@ class ImageDataFilters(DataSetFilters):
             output are unchanged, but the coordinate reference frame is modified.
 
             Set this to ``False`` to leave the origin unmodified and keep the offset specified by
-            the ``voi`` parameter.
+            the ``voi`` parameter. The minimum indices of ``voi`` must then be multiples of
+            ``rate``.
 
             .. versionadded:: 0.46
 
@@ -530,6 +531,13 @@ class ImageDataFilters(DataSetFilters):
             msg = (
                 f'The requested volume of interest {tuple(voi_array.tolist())} '
                 f"is outside the input's extent {extent}."
+            )
+            raise ValueError(msg)
+        voi_min = voi_array[::2]
+        if not rebase_coordinates and np.any(np.mod(voi_min, rate)):
+            msg = (
+                f'The minimum indices {tuple(voi_min.tolist())} of the volume of interest must be '
+                f'multiples of the sampling rate {tuple(rate)} when `rebase_coordinates` is False.'
             )
             raise ValueError(msg)
 

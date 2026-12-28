@@ -1316,7 +1316,8 @@ def test_slice_structured_with_step_matches_image_data(offset, key):
         max(v, e) if i % 2 == 0 else v
         for i, (v, e) in enumerate(zip(voi, image.extent, strict=True))
     ]
-    expected = image.extract_subset(clamped, rate=rate, rebase_coordinates=False)
+    expected = image.extract_subset(clamped, rate=rate)
+    expected.offset = [lo // r for lo, r in zip(clamped[::2], rate, strict=True)]
     assert sliced.extent == expected.extent
     assert grid.extract_subset(voi, rate=rate).extent == expected.extent
     numpy_key = tuple(
