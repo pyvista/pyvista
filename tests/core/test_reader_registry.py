@@ -344,6 +344,10 @@ def test_get_reader_directory_with_registered_handler(tmp_path):
     with pytest.raises(IsADirectoryError, match=match):
         pv.get_reader(directory)
 
+    (directory / 'slice.dcm').touch()
+    with pytest.raises(IsADirectoryError, match=match):
+        pv.get_reader(directory)
+
 
 @pytest.mark.parametrize('func', [pv.get_reader, pv.read])
 def test_directory_with_registered_class(tmp_path, func):

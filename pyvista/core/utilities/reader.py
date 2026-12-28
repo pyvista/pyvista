@@ -168,16 +168,18 @@ def get_reader(filename: str | Path, force_ext: str | None = None) -> Any:
     if reader_class is not None:
         return reader_class(filename)
 
+    # Circular import: reader_registry -> reader
     from pyvista.core.utilities.reader_registry import _get_ext_handler  # noqa: PLC0415
     from pyvista.core.utilities.reader_registry import _is_plugin_ext  # noqa: PLC0415
 
     if is_dir:
+        has_handler = _is_plugin_ext(ext) and _get_ext_handler(ext) is not None
         files = list(Path(filename).iterdir())
-        if files and all(file.suffix == '.dcm' for file in files):
+        if not has_handler and files and all(file.suffix == '.dcm' for file in files):
             return DICOMReader(filename)
 
         msg = f"Unable to read directory: '{filename}'."
-        if _is_plugin_ext(ext) and _get_ext_handler(ext) is not None:
+        if has_handler:
             msg += (
                 f' The reader registered for {ext} is a plain callable, so it is only '
                 f'reachable through `pyvista.read`.'

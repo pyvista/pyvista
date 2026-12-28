@@ -437,6 +437,23 @@ def test_reader_directory_path_setter_preserves_state(tmp_path: Path):
     assert reader.read().n_points == 8
 
 
+@pytest.mark.parametrize('func', [pv.get_reader, pv.read])
+def test_empty_directory_raises(tmp_path, func):
+    with pytest.raises(IsADirectoryError, match='Unable to read directory'):
+        func(tmp_path)
+
+
+@pytest.mark.expect_vtk_output(
+    "Couldn't get sorted files",
+    reason='the slice is an empty file',
+)
+def test_get_reader_dicom_directory_named_with_file_extension(tmp_path):
+    directory = tmp_path / 'scan.vtp'
+    directory.mkdir()
+    (directory / 'slice.dcm').touch()
+    assert isinstance(pv.get_reader(directory), pv.DICOMReader)
+
+
 def test_get_reader_directory_with_file_extension_raises(tmp_path: Path):
     foam_dir = tmp_path / 'case.foam'
     foam_dir.mkdir()
