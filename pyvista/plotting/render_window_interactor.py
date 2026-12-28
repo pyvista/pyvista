@@ -1168,15 +1168,13 @@ class RenderWindowInteractor(_NoNewAttrMixin):
 
         if shift_pans:
 
-            def pan_on_shift_callback(
-                obj: InteractorStyleTerrain, event: str
-            ) -> None:  # pragma: no cover
+            def pan_on_shift_callback(obj: InteractorStyleTerrain, event: str) -> None:
                 """Trigger left mouse panning if shift is pressed."""
                 if event == 'LeftButtonPressEvent':
                     if self.interactor.GetShiftKey():
                         obj.StartPan()
                     obj.OnLeftButtonDown()
-                elif event == 'LeftButtonReleaseEvent':
+                else:
                     # always stop panning on release
                     obj.EndPan()
                     obj.OnLeftButtonUp()
@@ -1750,7 +1748,7 @@ class InteractorStyleCaptureMixin(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtk
     def _get_parent_not_none(self) -> RenderWindowInteractor:
         """Return the interactor this style is bound to, raising if it no longer exists."""
         parent = self._parent()
-        if parent is None:  # pragma: no cover
+        if parent is None:
             msg = 'The interactor this style is bound to no longer exists.'
             raise RuntimeError(msg)
         return parent
