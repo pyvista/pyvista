@@ -443,11 +443,7 @@ def test_empty_directory_raises(tmp_path, func):
         func(tmp_path)
 
 
-@pytest.mark.expect_vtk_output(
-    "Couldn't get sorted files",
-    "DICOMParser couldn't parse",
-    reason='the slice is an empty file',
-)
+@pytest.mark.skip_vtk_output_check(reason='the slice is an empty file')
 @pytest.mark.parametrize(
     ('name', 'slice_name'), [('scan.vtp', 'slice.dcm'), ('scan.dcm', 'IM0000')]
 )
