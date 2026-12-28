@@ -696,8 +696,7 @@ class BasePlotter(_BoundsSizeMixin):
     def _get_render_window_not_none(self) -> _vtk.vtkRenderWindow:
         """Return the render window, raising if the plotter does not have one."""
         if (render_window := self.render_window) is None:
-            msg = 'Render window is not available.'
-            raise RenderWindowUnavailable(msg)
+            raise RenderWindowUnavailable
         return render_window
 
     def _get_mwriter_not_none(self, msg: str | None = None) -> imageio.plugins.ffmpeg.Writer:
