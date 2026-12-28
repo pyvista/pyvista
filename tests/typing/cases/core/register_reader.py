@@ -19,7 +19,7 @@ class Provider:
         return pv.read(path, cls=pv.PolyData, **kwargs)
 
 
-def a_reader_class() -> type[pv.PLYReader]:
+def a_reader_class() -> type[pv.PLYReader]:  # pragma: no cover
     """Return a reader class typed as ``type[PLYReader]``."""
     return pv.PLYReader
 
