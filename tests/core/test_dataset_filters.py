@@ -4444,6 +4444,55 @@ def test_extract_subset(uniform, rebase_coordinates):
     assert cropped == voi
 
 
+@pytest.mark.parametrize('rebase_coordinates', [True, False])
+def test_extract_subset_rate_nonzero_origin_and_rotation(rebase_coordinates):
+    origin = (10.1, -20.2, 30.3)
+    spacing = (2.0, 3.0, 4.0)
+    direction_matrix = pv.Transform().rotate_x(30.0).rotate_y(21.0).matrix[:3, :3]
+    grid = pv.ImageData(
+        dimensions=(20, 20, 20),
+        spacing=spacing,
+        origin=origin,
+        offset=(-6, -6, -6),
+    )
+    grid.direction_matrix = direction_matrix
+
+    voi = (-6, 6, -4, 8, 2, 10)
+    rate = (3, 2, 2)
+    subset = grid.extract_subset(voi, rate=rate, rebase_coordinates=rebase_coordinates)
+
+    assert np.allclose(subset.spacing, np.multiply(spacing, rate))
+    assert np.allclose(subset.direction_matrix, direction_matrix)
+    expected_first_point = (grid.index_to_physical_matrix @ (*voi[::2], 1.0))[:3]
+    assert np.allclose(subset.points[0], expected_first_point)
+
+    if rebase_coordinates:
+        assert subset.offset == (0, 0, 0)
+        assert np.allclose(subset.origin, expected_first_point)
+    else:
+        assert np.allclose(subset.origin, origin)
+        assert subset.offset == (-2, -2, 1)
+
+
+def test_extract_subset_rate_non_divisible_voi_rebase_false():
+    origin = (10.1, -20.2, 30.3)
+    grid = pv.ImageData(
+        dimensions=(20, 20, 20),
+        spacing=(1.0, 1.0, 1.0),
+        origin=origin,
+        offset=(-6, -6, -6),
+    )
+    grid.direction_matrix = pv.Transform().rotate_z(90.0).matrix[:3, :3]
+
+    subset = grid.extract_subset(
+        (-5, 7, 3, 9, 2, 8),
+        rate=(3, 2, 1),
+        rebase_coordinates=False,
+    )
+    assert np.allclose(subset.origin, origin)
+    assert subset.offset == (-2, 1, 2)
+
+
 @pytest.mark.parametrize(
     'voi',
     [(-5, 5, 0, 5, 0, 5), (0, 100, 0, 5, 0, 5), (0, 5, 0, 5, 0, 100)],

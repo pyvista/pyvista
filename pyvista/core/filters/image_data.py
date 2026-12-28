@@ -550,10 +550,10 @@ class ImageDataFilters(DataSetFilters):
             result.offset = (0, 0, 0)
             result.origin = (self.index_to_physical_matrix @ (*voi[::2], 1.0))[:3]
         elif not np.allclose(rate, 1):
-            # Sampling affects the expected offset, so we need to re-encode the original offset
-            # based on its location in physical space, converted back to output coordinates
-            transform = self.index_to_physical_matrix @ result.physical_to_index_matrix
-            result.offset = np.floor((transform @ (*voi[::2], 1.0))[:3])
+            # Sampling scales the output spacing by the sample rate while keeping
+            # origin and direction_matrix unchanged, so the output offset is
+            # floor(voi[::2] / rate) without matrix-inversion roundoff
+            result.offset = np.floor_divide(voi_array[::2], alg.GetSampleRate())
         return result
 
     @staticmethod
