@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 import re
+import shutil
 from typing import TYPE_CHECKING
 
 from hypothesis import HealthCheck
@@ -349,18 +350,22 @@ def test_directory_without_reader_raises(tmp_path, func, name):
         func(directory)
 
 
-@pytest.mark.parametrize('other', ['.DS_Store', 'notes.txt', 'mesh.stl'])
-def test_get_reader_dicom_directory_with_other_files(tmp_path, other):
-    (tmp_path / 'slice.dcm').touch()
-    (tmp_path / other).touch()
-    with pv.VtkErrorCatcher():  # the slice is an empty file
-        reader = pv.get_reader(tmp_path)
-    assert isinstance(reader, pv.DICOMReader)
+@pytest.mark.parametrize('other', ['.DS_Store', '._1-1.dcm', 'notes.txt', '0.stl'])
+def test_read_dicom_directory_ignores_other_files(tmp_path, other):
+    stack = examples.download_dicom_stack(load=False)
+    directory = shutil.copytree(stack, tmp_path / 'stack')
+    (directory / other).write_bytes(b'not a slice')
+    assert pv.read(directory) == pv.read(stack)
 
 
-@pytest.mark.parametrize('name', ['.DS_Store', '._slice.dcm'])
-def test_get_reader_directory_of_hidden_files_raises(tmp_path, name):
-    (tmp_path / name).touch()
+def test_get_reader_directory_of_hidden_dicom_files_raises(tmp_path):
+    (tmp_path / '._slice.dcm').touch()
+    with pytest.raises(IsADirectoryError, match='Unable to read directory'):
+        pv.get_reader(tmp_path)
+
+
+def test_get_reader_directory_with_dicom_named_subdirectory_raises(tmp_path):
+    (tmp_path / 'scan.dcm').mkdir()
     with pytest.raises(IsADirectoryError, match='Unable to read directory'):
         pv.get_reader(tmp_path)
 
