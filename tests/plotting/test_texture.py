@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+from pathlib import Path
+import re
+
 import numpy as np
 import pytest
 
@@ -333,3 +336,16 @@ def test_inplace_no_overwrite_texture_coordinates():
     mesh.texture_map_to_sphere(inplace=True)
     test = mesh.texture_map_to_plane(inplace=True)
     assert np.allclose(truth.active_texture_coordinates, test.active_texture_coordinates)
+
+
+def test_texture_from_path():
+    assert pv.Texture(Path(examples.mapfile)) == pv.Texture(examples.mapfile)
+
+
+def test_texture_from_directory_raises(tmp_path):
+    match = re.escape(
+        f"Unable to read a texture from directory: '{tmp_path}'. Use `pyvista.cubemap` to read "
+        f'a cubemap from a directory of images.'
+    )
+    with pytest.raises(IsADirectoryError, match=match):
+        pv.Texture(tmp_path)
