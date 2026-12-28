@@ -684,6 +684,9 @@ def read_texture(filename: str | Path, *, progress_bar: bool = False) -> Texture
     Will attempt to read any file type supported by ``vtk``, however
     if it fails, it will attempt to use ``imageio`` to read the file.
 
+    .. versionchanged:: 0.50
+        A directory always raises :class:`IsADirectoryError`.
+
     Parameters
     ----------
     filename : str | Path

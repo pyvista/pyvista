@@ -352,7 +352,7 @@ def test_brush_texture_from_path():
 @pytest.mark.parametrize('path_type', [str, Path])
 def test_texture_from_directory_raises(tmp_path, monkeypatch, func, path_type):
     tmp_path = tmp_path.resolve()
-    (tmp_path / 'slice.dcm').touch()  # DICOM directories are read as volumes
+    (tmp_path / 'slice.dcm').touch()  # pv.read accepts a DICOM directory
     match = re.escape(
         f"Unable to read a texture from directory: '{tmp_path}'. Provide a file path instead, "
         f'or use `pyvista.cubemap` to read a cubemap from a directory of six images.'

@@ -54,8 +54,8 @@ class Texture(DataObject, _vtk.vtkTexture):  # type: ignore[misc, ty:incompatibl
 
     .. versionchanged:: 0.50
 
-        A :class:`~pathlib.Path` is accepted as a filename, and a directory raises
-        :class:`IsADirectoryError` instead of :class:`ValueError`.
+        A :class:`~pathlib.Path` is accepted as a filename, and a directory always
+        raises :class:`IsADirectoryError`.
 
     Parameters
     ----------
