@@ -35,7 +35,7 @@ if TYPE_CHECKING:
     from pyvista.core._typing_core import VectorLikeFloat
     from pyvista.core.utilities.arrays import CellLiteral
     from pyvista.core.utilities.arrays import PointLiteral
-    from pyvista.themes import Theme
+    from pyvista.themes import Theme  # type: ignore[ty:import-not-found]
 
     from ._typing import ColorLike
     from ._typing import ColormapOptions
@@ -530,7 +530,7 @@ class CompositeAttributes(
             yield self[ii]
 
 
-class CompositePolyDataMapper(_BaseMapper, _vtk.vtkCompositePolyDataMapper):
+class CompositePolyDataMapper(_BaseMapper, _vtk.vtkCompositePolyDataMapper):  # type: ignore[ty:incompatible-property-override]
     """Composite PolyData mapper.
 
     Parameters

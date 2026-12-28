@@ -180,7 +180,7 @@ can be installed via package managers like ``scoop`` or ``chocolatey``.
     make sync-deps         # install dev dependencies via uv (includes tox + tox-uv)
     make lint              # run pre-commit on all files
     make docstyle          # run Vale (matches CI)
-    make typecheck         # run mypy via tox (matches CI)
+    make typecheck         # run mypy and ty via tox (matches CI)
     make test              # run the full test suite via tox (matches CI flags)
     make test-core         # run the core test suite via tox (matches CI)
     make test-plotting     # run the plotting test suite via tox (matches CI)
@@ -1234,20 +1234,25 @@ Run all code examples in the docstrings with:
 
 Type Checking
 ~~~~~~~~~~~~~
-PyVista uses `mypy <https://mypy.readthedocs.io/>`_ for static type checking. Configuration
-lives in the ``[tool.mypy]`` section of ``pyproject.toml``. ``-n 2`` checks with two
-worker processes, as the ``tox`` environment does.
+PyVista uses `mypy <https://mypy.readthedocs.io/>`_ and
+`ty <https://docs.astral.sh/ty/>`_ for static type checking. Configuration lives
+in the ``[tool.mypy]`` and ``[tool.ty]`` sections of ``pyproject.toml``. Both
+check the ``pyvista`` package and run in CI. ``ty`` is much faster than ``mypy``,
+so it also runs as a ``pre-commit`` hook. ``mypy`` does not run in
+``pre-commit``. ``-n 2`` makes ``mypy`` check with two worker processes, as the
+``tox`` environment does.
 
 .. tab-set::
     :sync-group: category
 
-    .. tab-item:: mypy
+    .. tab-item:: direct
         :sync: pytest
 
         .. code-block:: bash
 
             pip install -e . --group typing
             mypy -n 2
+            ty check pyvista
 
     .. tab-item:: tox
         :sync: tox
@@ -1255,6 +1260,7 @@ worker processes, as the ``tox`` environment does.
         .. code-block:: bash
 
             tox run -e mypy
+            tox run -e ty
 
     .. tab-item:: make
         :sync: make
@@ -1262,6 +1268,22 @@ worker processes, as the ``tox`` environment does.
         .. code-block:: bash
 
             make typecheck
+
+    .. tab-item:: pre-commit
+
+        .. code-block:: bash
+
+            pre-commit run ty --all-files
+
+Both checkers read the same ``# type: ignore`` comment. A ``mypy`` code is
+written as is, and a ``ty`` code takes the ``ty:`` prefix:
+
+.. code-block:: python
+
+    mesh.SetBlock(index, block)  # type: ignore[arg-type, ty:invalid-argument-type]
+
+List only the codes of the checkers that report an error on the line. Each
+checker reports its own codes that are no longer needed.
 
 Typing Tests
 ^^^^^^^^^^^^

@@ -27,10 +27,10 @@ if TYPE_CHECKING:
     from io import BytesIO
     from pathlib import Path
 
-    from IPython.lib.display import IFrame
+    from IPython.lib.display import IFrame  # type: ignore[ty:import-not-found]
     from PIL.Image import Image
-    from trame_pyvista.jupyter import EmbeddableWidget
-    from trame_pyvista.jupyter import Widget
+    from trame_pyvista.jupyter import EmbeddableWidget  # type: ignore[ty:import-not-found]
+    from trame_pyvista.jupyter import Widget  # type: ignore[ty:import-not-found]
 
     from pyvista.jupyter import JupyterBackendOptions
     from pyvista.plotting.plotter import Plotter

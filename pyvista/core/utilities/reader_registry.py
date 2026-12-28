@@ -248,7 +248,7 @@ def _download_uri(uri: str, ext: str) -> str:
     """
     suffix = ext or ''
     try:
-        import fsspec  # noqa: PLC0415 -- optional dependency
+        import fsspec  # type: ignore[ty:import-not-found]  # noqa: PLC0415 -- optional dependency
     except ImportError:
         if not uri.lower().startswith(('http://', 'https://')):
             scheme = uri.split('://', maxsplit=1)[0]

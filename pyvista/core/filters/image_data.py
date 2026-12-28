@@ -536,7 +536,7 @@ class ImageDataFilters(DataSetFilters):
         alg = _vtk.vtkExtractVOI()
         alg.SetVOI(voi_array.tolist())
         alg.SetInputDataObject(self)
-        alg.SetSampleRate(*rate)
+        alg.SetSampleRate(*rate)  # type: ignore[ty:no-matching-overload]
         alg.SetIncludeBoundary(boundary)
         _update_alg(alg, progress_bar=progress_bar, message='Extracting Subset')
         result = _get_output(alg, output_type=pv.ImageData)
@@ -548,12 +548,12 @@ class ImageDataFilters(DataSetFilters):
             # Adjust for the confusing issue with the extents
             #   see https://gitlab.kitware.com/vtk/vtk/-/issues/17938
             result.offset = (0, 0, 0)
-            result.origin = (self.index_to_physical_matrix @ (*voi[::2], 1.0))[:3]
+            result.origin = (self.index_to_physical_matrix @ (*voi[::2], 1.0))[:3]  # type: ignore[ty:unsupported-operator]
         elif not np.allclose(rate, 1):
             # Sampling affects the expected offset, so we need to re-encode the original offset
             # based on its location in physical space, converted back to output coordinates
             transform = self.index_to_physical_matrix @ result.physical_to_index_matrix
-            result.offset = np.floor((transform @ (*voi[::2], 1.0))[:3])
+            result.offset = np.floor((transform @ (*voi[::2], 1.0))[:3])  # type: ignore[ty:unsupported-operator]
         return result
 
     @staticmethod
@@ -1270,7 +1270,7 @@ class ImageDataFilters(DataSetFilters):
         )
 
         kernal_sz = _validation.validate_array3(kernel_size, broadcast=True, name='kernel_size')
-        alg.SetKernelSize(*kernal_sz)
+        alg.SetKernelSize(*kernal_sz)  # type: ignore[ty:invalid-argument-type]
         return alg
 
     def _get_alg_output_from_input(  # type: ignore[misc]
@@ -3862,7 +3862,7 @@ class ImageDataFilters(DataSetFilters):
                 return _update_and_get_output()
             else:
                 # Constant padding
-                alg.SetConstant(val[0])  # type: ignore[attr-defined]
+                alg.SetConstant(val[0])  # type: ignore[attr-defined, ty:missing-union-attribute]
                 output = _update_and_get_output()
                 if pad_multi_component is False:
                     # Single component padding
@@ -3873,7 +3873,7 @@ class ImageDataFilters(DataSetFilters):
                     output_scalars = np.asarray(output.point_data[scalars_])
                     num_output_components = _get_num_components(output_scalars)
                     for component in range(1, num_output_components):
-                        alg.SetConstant(val[component])  # type: ignore[attr-defined]
+                        alg.SetConstant(val[component])  # type: ignore[attr-defined, ty:missing-union-attribute]
                         output_scalars[:, component] = _update_and_get_output()[scalars_][
                             :,
                             component,
@@ -4201,7 +4201,7 @@ class ImageDataFilters(DataSetFilters):
     def _validate_dimensional_operation(  # type: ignore[misc]
         self: ImageData,
         operation_mask: VectorLikeBool | Literal[0, 1, 2, 3, '0D', '1D', '2D', '3D', 'preserve'],
-        operator: Callable,  # type: ignore[type-arg]
+        operator: Callable,  # type: ignore[type-arg, ty:missing-type-argument]
         operation_size: int | VectorLikeInt,
     ) -> tuple[NDArray[np.bool_], NDArray[np.int64]]:
         """Validate dimensional operations (internal helper).
@@ -4336,7 +4336,7 @@ class ImageDataFilters(DataSetFilters):
                     3: '(>1, >1, >1)',
                 }[target_dimensionality]
                 msg = (
-                    f'The operation requires to {operator.__name__} at least {operation_size} '
+                    f'The operation requires to {operator.__name__} at least {operation_size} '  # type: ignore[ty:missing-attribute]
                     f'dimension(s) to {self.dimensions}. A {operation_mask} ImageData with dims '
                     f'{desired_dimensions} cannot be obtained.'
                 )
@@ -4348,7 +4348,7 @@ class ImageDataFilters(DataSetFilters):
         if not (dimensions_result >= 1).all():
             msg = (
                 f'The mask {operation_mask}, size {operation_size}, and '
-                f'operation {operator.__name__} would result in {dimensions_result} '
+                f'operation {operator.__name__} would result in {dimensions_result} '  # type: ignore[ty:missing-attribute]
                 f'which contains <= 0 dimensions.'
             )
             raise ValueError(msg)
@@ -6282,7 +6282,7 @@ class ImageDataFilters(DataSetFilters):
                             sample_rate, pad_axis = _compute_sample_rate(self, img)
                             kwargs['sample_rate'] = sample_rate
 
-                        img_copy = img_copy.resample(**kwargs)
+                        img_copy = img_copy.resample(**kwargs)  # type: ignore[ty:invalid-argument-type]
                         if pad_axis is not None:
                             # Pad out 3D case where one axis is mismatched
                             xyz_padding = np.abs(

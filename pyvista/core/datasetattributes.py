@@ -32,8 +32,8 @@ if TYPE_CHECKING:
     from typing import Self
 
     from numpy.typing import NDArray
-    import pandas
-    import pyarrow
+    import pandas  # type: ignore[ty:import-not-found]
+    import pyarrow  # type: ignore[ty:import-not-found]
 
     from pyvista import DataSet
 
@@ -570,14 +570,14 @@ class DataSetAttributes(_NoNewAttrMixin, DisableVtkSnakeCase, VTKObjectWrapperCh
         name = vtk_arr.GetName()
         association_name = association.name
         # A filter output inherits the input's names, so the array may no longer hold bytes
-        bitarray_names = dataset._association_bitarray_names[association_name]  # type: ignore[union-attr]
+        bitarray_names = dataset._association_bitarray_names[association_name]  # type: ignore[union-attr, ty:missing-attribute]
         if name in bitarray_names and narray.dtype == np.uint8:
-            return narray.view(np.bool_)  # type: ignore[return-value]
-        if name in dataset._association_complex_names[association_name]:  # type: ignore[union-attr]
+            return narray.view(np.bool_)  # type: ignore[return-value, ty:invalid-explicit-return]
+        if name in dataset._association_complex_names[association_name]:  # type: ignore[union-attr, ty:missing-attribute]
             if narray.dtype == np.float32:
-                narray = narray.view(np.complex64)  # type: ignore[assignment]
+                narray = narray.view(np.complex64)  # type: ignore[assignment, ty:invalid-assignment]
             if narray.dtype == np.float64:
-                narray = narray.view(np.complex128)  # type: ignore[assignment]
+                narray = narray.view(np.complex128)  # type: ignore[assignment, ty:invalid-assignment]
             # remove singleton dimensions to match the behavior of the rest of 1D VTK arrays
             return narray.squeeze()
         return narray
@@ -854,8 +854,8 @@ class DataSetAttributes(_NoNewAttrMixin, DisableVtkSnakeCase, VTKObjectWrapperCh
                     return vtk_arr
 
         # reset data association (look the name sets up once, they are reused below)
-        bitarray_names = dataset._association_bitarray_names[association.name]  # type: ignore[union-attr]
-        complex_names = dataset._association_complex_names[association.name]  # type: ignore[union-attr]
+        bitarray_names = dataset._association_bitarray_names[association.name]  # type: ignore[union-attr, ty:missing-attribute]
+        complex_names = dataset._association_complex_names[association.name]  # type: ignore[union-attr, ty:missing-attribute]
         bitarray_names.discard(name)
         complex_names.discard(name)
 
@@ -955,7 +955,7 @@ class DataSetAttributes(_NoNewAttrMixin, DisableVtkSnakeCase, VTKObjectWrapperCh
             raise KeyError(msg)
 
         with contextlib.suppress(KeyError):
-            self.dataset._association_bitarray_names[self.association.name].remove(key)  # type: ignore[union-attr]
+            self.dataset._association_bitarray_names[self.association.name].remove(key)  # type: ignore[union-attr, ty:missing-attribute]
         self.VTKObject.RemoveArray(key)
         self.VTKObject.Modified()
 
@@ -1164,7 +1164,7 @@ class DataSetAttributes(_NoNewAttrMixin, DisableVtkSnakeCase, VTKObjectWrapperCh
 
         """
         try:
-            import pyarrow as pa  # noqa: PLC0415
+            import pyarrow as pa  # type: ignore[ty:import-not-found]  # noqa: PLC0415
         except ImportError:  # pragma: no cover
             msg = 'Install ``pyarrow`` to use this feature.'
             raise ImportError(msg) from None
@@ -1212,7 +1212,7 @@ class DataSetAttributes(_NoNewAttrMixin, DisableVtkSnakeCase, VTKObjectWrapperCh
 
         """
         try:
-            import pandas as pd  # noqa: PLC0415
+            import pandas as pd  # type: ignore[ty:import-not-found]  # noqa: PLC0415
         except ImportError:  # pragma: no cover
             msg = 'Install ``pandas`` to use this feature.'
             raise ImportError(msg) from None

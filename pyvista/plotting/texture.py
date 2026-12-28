@@ -37,7 +37,7 @@ _ColorModeOptions = Literal['map', 'direct']
 _ProjectionOptions = Literal['auto', 'cube', 'sphere']
 
 
-class Texture(DataObject, _vtk.vtkTexture):  # type: ignore[misc]
+class Texture(DataObject, _vtk.vtkTexture):  # type: ignore[misc, ty:incompatible-method-override]
     """Wrap :vtk:`vtkTexture`.
 
     Textures can be used to apply images to surfaces, as in the case of
@@ -633,7 +633,7 @@ class Texture(DataObject, _vtk.vtkTexture):  # type: ignore[misc]
 
     def __repr__(self) -> str:
         """Return the object representation."""
-        return pv.DataSet.__repr__(self)  # type: ignore[type-var]
+        return pv.DataSet.__repr__(self)  # type: ignore[type-var, ty:invalid-argument-type]
 
     def _repr_html_(self) -> str:
         """Return a pretty representation for Jupyter notebooks."""

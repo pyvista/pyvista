@@ -73,11 +73,12 @@ integration = []
 
 typing = [
   'meshio<5.4.0',
-  'mypy<2.6.0',
+  'mypy>=2.5.0,<2.6.0',
   'numpy>=2.0.0',
   'scipy-stubs<1.18.0',
   'sphinx<9.2.0',
   'trimesh<5.3.0',
+  'ty==1.5.0',
   'types-docutils<0.24.0',
   { include-group = 'pinned' },
 ]
@@ -359,7 +360,7 @@ max_vtksz_file_size = 5 # MB
 
 [tool.mypy]
 check_untyped_defs = true
-disallow_any_generics = true
+disallow_any_generics = true # matches ty: missing-type-argument
 disallow_subclassing_any = true
 enable_error_code = ['ignore-without-code', 'redundant-expr', 'truthy-bool']
 extra_checks = true
@@ -368,14 +369,27 @@ ignore_missing_imports = true
 native_parser = true
 no_implicit_reexport = true
 packages = ['pyvista']
-platform = 'linux'
+platform = 'linux' # matches ty: environment.python-platform
 pretty = true
 show_error_context = true
 strict_equality = true
-warn_redundant_casts = true
+warn_redundant_casts = true # matches ty: redundant-cast
 warn_unreachable = true
 warn_unused_configs = true
-warn_unused_ignores = true
+warn_unused_ignores = true # matches ty: unused-ignore-comment, unused-type-ignore-comment
+
+[tool.ty.environment]
+python-platform = 'linux' # matches mypy: platform
+python-version = '3.15'
+
+[tool.ty.rules]
+blanket-ignore-comment = 'error'
+missing-type-argument = 'error' # matches mypy: disallow_any_generics
+unused-ignore-comment = 'error' # matches mypy: warn_unused_ignores
+unused-type-ignore-comment = 'error' # matches mypy: warn_unused_ignores
+
+[tool.ty.terminal]
+error-on-warning = true
 
 [tool.numpydoc_validation]
 checks = [

@@ -340,8 +340,8 @@ class DataSetFilters(DataObjectFilters):
         icp.Update()
         matrix = pv.array_from_vtkmatrix(icp.GetMatrix())
         if return_matrix:
-            return self.transform(matrix, inplace=False), matrix
-        return self.transform(matrix, inplace=False)
+            return self.transform(matrix, inplace=False), matrix  # type: ignore[ty:invalid-explicit-return]
+        return self.transform(matrix, inplace=False)  # type: ignore[ty:invalid-explicit-return]
 
     # fmt: off
     # ruff: disable[E501]
@@ -613,8 +613,8 @@ class DataSetFilters(DataObjectFilters):
         aligned.transform(translation, inplace=True)
 
         if return_matrix:
-            return aligned, rotation.compose(translation).matrix
-        return aligned
+            return aligned, rotation.compose(translation).matrix  # type: ignore[ty:invalid-explicit-return]
+        return aligned  # type: ignore[ty:invalid-explicit-return]
 
     def compute_implicit_distance(  # type: ignore[misc]
         self: _DataSetType,
@@ -2150,9 +2150,9 @@ class DataSetFilters(DataObjectFilters):
                 msg = 'Bad plane definition'
                 raise ValueError(msg)
 
-            alg.SetOrigin(*origin)  # BOTTOM LEFT CORNER
-            alg.SetPoint1(*point_u)  # BOTTOM RIGHT CORNER
-            alg.SetPoint2(*point_v)  # TOP LEFT CORNER
+            alg.SetOrigin(*origin)  # type: ignore[ty:no-matching-overload]  # BOTTOM LEFT CORNER
+            alg.SetPoint1(*point_u)  # type: ignore[ty:no-matching-overload]  # BOTTOM RIGHT CORNER
+            alg.SetPoint2(*point_v)  # type: ignore[ty:no-matching-overload]  # TOP LEFT CORNER
         alg.SetInputDataObject(self)
         _update_alg(alg, progress_bar=progress_bar, message='Texturing Map to Plane')
         output = _get_output(alg, output_type=pv.DataSet)
@@ -2222,7 +2222,7 @@ class DataSetFilters(DataObjectFilters):
             alg.SetAutomaticSphereGeneration(True)
         else:
             alg.SetAutomaticSphereGeneration(False)
-            alg.SetCenter(*center)
+            alg.SetCenter(*center)  # type: ignore[ty:no-matching-overload]
         alg.SetPreventSeam(prevent_seam)
         alg.SetInputDataObject(self)
         _update_alg(alg, progress_bar=progress_bar, message='Mapping texture to sphere')
@@ -2527,7 +2527,7 @@ class DataSetFilters(DataObjectFilters):
         output = _get_output(alg, output_type=pv.PolyData, keep_pointset=False)
 
         # Storing geom on the algorithm, for later use in legends.
-        output._glyph_geom = geoms
+        output._glyph_geom = geoms  # type: ignore[ty:invalid-assignment]
 
         return output
 
@@ -3241,7 +3241,7 @@ class DataSetFilters(DataObjectFilters):
         )  # args: (idx, port, connection, field, name)
         alg.SetScaleFactor(factor)
         if normal is not None:
-            alg.SetNormal(*normal)
+            alg.SetNormal(*normal)  # type: ignore[ty:no-matching-overload]
             alg.SetUseNormal(True)
         _update_alg(alg, progress_bar=progress_bar, message='Warping by Scalar')
         output = _get_output(alg, output_type=(pv.StructuredGrid, type(self)))
@@ -3976,13 +3976,13 @@ class DataSetFilters(DataObjectFilters):
             raise ValueError(msg)
         elif pointa is not None and pointb is not None:
             line_source = _vtk.vtkLineSource()
-            line_source.SetPoint1(*pointa)
-            line_source.SetPoint2(*pointb)
+            line_source.SetPoint1(*pointa)  # type: ignore[ty:no-matching-overload]
+            line_source.SetPoint2(*pointb)  # type: ignore[ty:no-matching-overload]
             line_source.SetResolution(n_points)
             alg = line_source
         else:
             point_source = _vtk.vtkPointSource()
-            point_source.SetCenter(*source_center)
+            point_source.SetCenter(*source_center)  # type: ignore[ty:no-matching-overload]
             point_source.SetRadius(source_radius)
             point_source.SetNumberOfPoints(n_points)
             alg = point_source
@@ -4381,7 +4381,7 @@ class DataSetFilters(DataObjectFilters):
 
         # Seed for starting position
         if start_position is not None:
-            alg.SetStartPosition(*start_position)
+            alg.SetStartPosition(*start_position)  # type: ignore[ty:no-matching-overload]
 
         # Integrator controls
         if integrator_type == 2:
@@ -5787,7 +5787,7 @@ class DataSetFilters(DataObjectFilters):
 
         """
         if values is None and ranges is None:
-            values = '_unique'  # type: ignore[assignment]
+            values = '_unique'  # type: ignore[assignment, ty:invalid-assignment]
         return self.extract_values(
             values=values,
             ranges=ranges,
@@ -7893,7 +7893,7 @@ class DataSetFilters(DataObjectFilters):
                 point_id = box_poly.find_closest_point(point)
                 point = box_poly.points[point_id]
 
-            return alg_output, point, axes  # type: ignore[return-value]
+            return alg_output, point, axes  # type: ignore[return-value, ty:invalid-explicit-return]
         return alg_output
 
     # fmt: off
@@ -8738,7 +8738,7 @@ class DataSetFilters(DataObjectFilters):
             if not _is_rgb_sequence:
                 color_rgb_sequence = [
                     getattr(c, color_type)
-                    for c in _local_validate_color_sequence(colors)  # type: ignore[arg-type]
+                    for c in _local_validate_color_sequence(colors)  # type: ignore[arg-type, ty:invalid-argument-type]
                 ]
                 if len(color_rgb_sequence) == 1:
                     # Optimization: build the color table from the one row before the list is
@@ -8807,7 +8807,7 @@ class DataSetFilters(DataObjectFilters):
         output_mesh.set_active_scalars(colors_name)
 
         if return_dict:
-            return output_mesh, mapping
+            return output_mesh, mapping  # type: ignore[ty:invalid-explicit-return]
         return output_mesh
 
     # fmt: off
@@ -9215,7 +9215,7 @@ class DataSetFilters(DataObjectFilters):
             scalars_dtype = np.float64
 
         volume['mask'] = _stencil_binary_mask(
-            poly_ijk,
+            poly_ijk,  # type: ignore[ty:invalid-argument-type]
             extent=volume.extent,
             spacing=volume.spacing,
             origin=volume.origin,
@@ -9749,8 +9749,8 @@ def _stencil_binary_mask(
         slab_surface = pv.PolyData.from_regular_faces(surface.points, faces[crossing])
         poly_to_stencil = _vtk.vtkPolyDataToImageStencil()
         poly_to_stencil.SetInputData(slab_surface)
-        poly_to_stencil.SetOutputSpacing(*spacing)
-        poly_to_stencil.SetOutputOrigin(*origin)
+        poly_to_stencil.SetOutputSpacing(*spacing)  # type: ignore[ty:no-matching-overload]
+        poly_to_stencil.SetOutputOrigin(*origin)  # type: ignore[ty:no-matching-overload]
         poly_to_stencil.SetOutputWholeExtent(x_min, x_max, y_min, y_max, k_min, k_max)
         stencil_to_image = _vtk.vtkImageStencilToImage()
         stencil_to_image.SetInputConnection(poly_to_stencil.GetOutputPort())

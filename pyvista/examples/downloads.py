@@ -296,7 +296,7 @@ def download_file(filename: str) -> str | list[str]:
         return _download_file(filename)
 
 
-@contextlib.contextmanager
+@contextlib.contextmanager  # type: ignore[ty:deprecated]
 def _file_lock(path: Path) -> Iterator[None]:
     """Hold an advisory cross-process lock while ``path`` is downloaded."""
     if not _HAS_FILELOCK:
@@ -382,7 +382,7 @@ def _download_archive_file_or_folder(
     except (FileNotFoundError, RuntimeError):
         pass
     # Return folder, or re-raise error by calling function again
-    folder = str(Path(USER_DATA_PATH) / (filename + '.unzip') / target_file)  # type: ignore[operator]
+    folder = str(Path(USER_DATA_PATH) / (filename + '.unzip') / target_file)  # type: ignore[operator, ty:unsupported-operator]
     return (
         folder if Path(folder).is_dir() else _download_archive(filename, target_file=target_file)
     )
@@ -4332,7 +4332,7 @@ def _kitchen_split_load_func(mesh: StructuredGrid) -> MultiBlock:
     for key, extent in extents.items():
         alg = _vtk.vtkStructuredGridGeometryFilter()
         alg.SetInputDataObject(mesh)
-        alg.SetExtent(extent)  # type: ignore[call-overload]
+        alg.SetExtent(extent)  # type: ignore[call-overload, ty:invalid-argument-type]
         alg.Update()
         result = _get_output(alg, output_type=pv.PolyData)
         kitchen[key] = result
@@ -8856,7 +8856,7 @@ class _WholeBodyCTUtilities:
         if spec is not None:
             module = importlib.util.module_from_spec(spec)
             sys.modules[spec.name] = module
-            spec.loader.exec_module(module)  # type:ignore[union-attr]
+            spec.loader.exec_module(module)  # type:ignore[union-attr, ty:missing-union-attribute]
             return dict(sorted(module.colors.items()))
         else:
             msg = 'Unable to load colors.'

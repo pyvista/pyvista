@@ -128,7 +128,7 @@ class AxesActor(
         self.z_axis_shaft_properties.lighting = pv.global_theme.lighting
 
     @property
-    def bounds(self) -> BoundsTuple:
+    def bounds(self) -> BoundsTuple:  # type: ignore[ty:incompatible-property-override]
         """Return the bounding box of this.
 
         Returns
@@ -141,7 +141,7 @@ class AxesActor(
         return BoundsTuple(*self.GetBounds())
 
     @property
-    def center(self) -> tuple[float, float, float]:
+    def center(self) -> tuple[float, float, float]:  # type: ignore[ty:incompatible-property-override]
         """Return the center.
 
         Returns

@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from trame_pyvista.ui.vuetify2 import Viewer
-from trame_pyvista.ui.vuetify2 import button
-from trame_pyvista.ui.vuetify2 import checkbox
-from trame_pyvista.ui.vuetify2 import divider
-from trame_pyvista.ui.vuetify2 import select
-from trame_pyvista.ui.vuetify2 import slider
-from trame_pyvista.ui.vuetify2 import text_field
+from trame_pyvista.ui.vuetify2 import Viewer  # type: ignore[ty:import-not-found]
+from trame_pyvista.ui.vuetify2 import button  # type: ignore[ty:import-not-found]
+from trame_pyvista.ui.vuetify2 import checkbox  # type: ignore[ty:import-not-found]
+from trame_pyvista.ui.vuetify2 import divider  # type: ignore[ty:import-not-found]
+from trame_pyvista.ui.vuetify2 import select  # type: ignore[ty:import-not-found]
+from trame_pyvista.ui.vuetify2 import slider  # type: ignore[ty:import-not-found]
+from trame_pyvista.ui.vuetify2 import text_field  # type: ignore[ty:import-not-found]
 
 from pyvista._warn_external import warn_external
 from pyvista.core.errors import PyVistaDeprecationWarning

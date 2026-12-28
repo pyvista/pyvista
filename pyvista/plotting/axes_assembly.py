@@ -91,11 +91,11 @@ class _XYZTuple(NamedTuple):
 def _validate_single_color(color: ColorLike | Sequence[ColorLike]) -> Color:
     """Return a single color, raising if a sequence of multiple colors is given."""
     # ``Color`` accepts any single color and rejects a sequence of colors
-    return Color(color)  # type: ignore[arg-type]
+    return Color(color)  # type: ignore[arg-type, ty:invalid-argument-type]
 
 
 @abstract_class
-class _XYZAssembly(  # numpydoc ignore=PR01
+class _XYZAssembly(  # type: ignore[ty:incompatible-property-override]  # numpydoc ignore=PR01
     _TextReprHTMLMixin,
     _NoNewAttrMixin,
     DisableVtkSnakeCase,
@@ -187,14 +187,14 @@ class _XYZAssembly(  # numpydoc ignore=PR01
 
         self.position = position
         self.orientation = orientation
-        self.scale = scale  # type: ignore[assignment]
+        self.scale = scale  # type: ignore[assignment, ty:invalid-assignment]
         self.origin = origin
         self.user_matrix = user_matrix
 
         self._name = name
 
     @property
-    def parts(self) -> tuple[_vtk.vtkProp, ...]:  # numpydoc ignore=RT01
+    def parts(self) -> tuple[_vtk.vtkProp, ...]:  # type: ignore[ty:incompatible-property-override]  # numpydoc ignore=RT01
         """Return the actors and assemblies this assembly is composed of."""
         collection = self.GetParts()
         collection.InitTraversal()
@@ -606,7 +606,7 @@ class AxesAssembly(_XYZAssembly):
 
         _XYZAssembly.__init__(
             self,
-            xyz_actors=tuple(zip(self._shaft_actors, self._tip_actors, strict=True)),  # type: ignore[arg-type]
+            xyz_actors=tuple(zip(self._shaft_actors, self._tip_actors, strict=True)),  # type: ignore[arg-type, ty:invalid-argument-type]
             xyz_label_actors=self._label_actors,
             x_label=x_label,
             y_label=y_label,
@@ -754,7 +754,7 @@ class AxesAssembly(_XYZAssembly):
     @scale.setter
     @functools.wraps(Prop3D.scale.fset)  # type: ignore[attr-defined]
     def scale(self, scale: float | VectorLikeFloat) -> None:
-        _Prop3DMixin.scale.fset(self, scale)  # type: ignore[attr-defined]
+        _Prop3DMixin.scale.fset(self, scale)  # type: ignore[attr-defined, ty:invalid-argument-type]
         self._update_scale()
 
     @property
@@ -1114,7 +1114,7 @@ class AxesAssembly(_XYZAssembly):
 
         # Validate input as a sequence of values
         if 'color' in name:
-            values = _validate_color_sequence(value, len(actors))  # type: ignore[arg-type]
+            values = _validate_color_sequence(value, len(actors))  # type: ignore[arg-type, ty:invalid-argument-type]
         elif isinstance(value, Sequence) and not isinstance(value, str):
             # Number sequence
             values = value
@@ -1186,7 +1186,7 @@ class AxesAssembly(_XYZAssembly):
         """Position the labels at the given distance along each axis."""
         vectors = self._get_offset_label_position_vectors(position)
         for label, vector in zip(labels, vectors, strict=True):
-            label.relative_position = vector
+            label.relative_position = vector  # type: ignore[ty:invalid-assignment]
 
     def _update_label_positions(self) -> None:
         self._place_labels(self._label_actors, self.label_position)
@@ -1454,8 +1454,8 @@ class AxesAssemblySymmetric(AxesAssembly):
 
         _XYZAssembly.__init__(
             self,
-            xyz_actors=tuple(zip(self._shaft_actors, self._tip_actors, strict=True)),  # type: ignore[arg-type]
-            xyz_label_actors=tuple(
+            xyz_actors=tuple(zip(self._shaft_actors, self._tip_actors, strict=True)),  # type: ignore[arg-type, ty:invalid-argument-type]
+            xyz_label_actors=tuple(  # type: ignore[ty:invalid-argument-type]
                 zip(self._label_actors, self._label_actors_symmetric, strict=True)
             ),  # type: ignore[arg-type]
             x_label=x_label,
@@ -1516,7 +1516,7 @@ class AxesAssemblySymmetric(AxesAssembly):
         return *self.x_label, *self.y_label, *self.z_label
 
     @labels.setter
-    def labels(self, labels: _LabelSequence) -> None:
+    def labels(self, labels: _LabelSequence) -> None:  # type: ignore[ty:incompatible-property-override]
         valid_labels = _validate_label_sequence(labels, n_labels=[3, 6], name='labels')
         if len(valid_labels) == 3:
             self.x_label = valid_labels[0]
@@ -1569,7 +1569,7 @@ class AxesAssemblySymmetric(AxesAssembly):
         return self._get_axis_label(_AxisEnum.x)
 
     @x_label.setter
-    def x_label(self, label: str | _LabelSequence) -> None:
+    def x_label(self, label: str | _LabelSequence) -> None:  # type: ignore[ty:incompatible-property-override]
         self._set_axis_label(_AxisEnum.x, label)
 
     @property  # type: ignore[override]
@@ -1601,7 +1601,7 @@ class AxesAssemblySymmetric(AxesAssembly):
         return self._get_axis_label(_AxisEnum.y)
 
     @y_label.setter
-    def y_label(self, label: str | _LabelSequence) -> None:
+    def y_label(self, label: str | _LabelSequence) -> None:  # type: ignore[ty:incompatible-property-override]
         self._set_axis_label(_AxisEnum.y, label)
 
     @property  # type: ignore[override]
@@ -1633,7 +1633,7 @@ class AxesAssemblySymmetric(AxesAssembly):
         return self._get_axis_label(_AxisEnum.z)
 
     @z_label.setter
-    def z_label(self, label: str | _LabelSequence) -> None:
+    def z_label(self, label: str | _LabelSequence) -> None:  # type: ignore[ty:incompatible-property-override]
         self._set_axis_label(_AxisEnum.z, label)
 
     def _update_label_positions(self) -> None:
@@ -1900,7 +1900,7 @@ class PlanesAssembly(_XYZAssembly):
             name=name,
         )
 
-        self.opacity = opacity  # type: ignore[assignment]
+        self.opacity = opacity  # type: ignore[assignment, ty:invalid-assignment]
         self.label_mode = label_mode
         self.label_offset = label_offset
         self.label_edge = label_edge
@@ -2307,7 +2307,7 @@ class PlanesAssembly(_XYZAssembly):
             point: VectorLikeFloat,
         ) -> tuple[float, float, float]:
             """Return the point in the assembly's transformed coordinates."""
-            x, y, z = (transformation_matrix @ (*point, 1))[:3]
+            x, y, z = (transformation_matrix @ (*point, 1))[:3]  # type: ignore[ty:unsupported-operator]
             return float(x), float(y), float(z)
 
         def set_axis_location(  # numpydoc ignore=PR01

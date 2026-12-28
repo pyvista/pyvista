@@ -86,7 +86,7 @@ class _vtkWrapperMeta(type):  # noqa: N801
 
     def __call__(cls, *args: Any, _wrap: Any = None, **kwargs: Any) -> Any:
         obj = cls.__new__(cls, *args, **kwargs)  # type: ignore[arg-type, var-annotated]
-        obj._wrapped = _wrap
+        obj._wrapped = _wrap  # type: ignore[ty:missing-attribute]
         obj.__init__(*args, **kwargs)
         return obj
 
@@ -329,7 +329,7 @@ class Pen(_vtkWrapper, _vtk.vtkPen):
         if val is None:
             val = ''
         _check_line_style(val)
-        self.SetLineType(self.LINE_STYLES[val]['id'])  # type: ignore[arg-type]
+        self.SetLineType(self.LINE_STYLES[val]['id'])  # type: ignore[arg-type, ty:invalid-argument-type]
         self._line_style = val
 
 
@@ -533,7 +533,7 @@ class Axis(_vtkWrapper, _vtk.vtkAxis):
         self.grid = grid
 
     @property
-    def pen(self) -> Pen:  # numpydoc ignore=RT01
+    def pen(self) -> Pen:  # type: ignore[ty:incompatible-property-override]  # numpydoc ignore=RT01
         """Pen used to draw the axis.
 
         Examples
@@ -554,7 +554,7 @@ class Axis(_vtkWrapper, _vtk.vtkAxis):
         return self._pen
 
     @property
-    def grid_pen(self) -> Pen:  # numpydoc ignore=RT01
+    def grid_pen(self) -> Pen:  # type: ignore[ty:incompatible-property-override]  # numpydoc ignore=RT01
         """Pen used to draw the grid lines.
 
         Examples
@@ -685,7 +685,7 @@ class Axis(_vtkWrapper, _vtk.vtkAxis):
             self.behavior = 'auto'
         else:
             self.behavior = 'fixed'
-            self.SetRange(*val)
+            self.SetRange(*val)  # type: ignore[ty:no-matching-overload]
 
     @property
     def behavior(self) -> _AxisBehaviorOptions:  # numpydoc ignore=RT01
@@ -1234,7 +1234,7 @@ class _ChartBackground(DisableVtkSnakeCase, _CustomContextItem):
         self.ActiveBorderPen = Pen(color=(0.8, 0.8, 0.2))
         self.ActiveBackgroundBrush = Brush(color=(1.0, 1.0, 1.0, 0.4))
 
-    def paint(self, painter: _vtk.vtkContext2D) -> bool:
+    def paint(self, painter: _vtk.vtkContext2D) -> bool:  # type: ignore[ty:lost-keyword-for-regular-parameter]
         """Paint the chart's background and border.
 
         Parameters
@@ -1297,7 +1297,7 @@ class _Chart(DocSubs):
     @property
     def _scene(self) -> _vtk.vtkContextScene | None:
         """Get a reference to the :vtk:`vtkScene` in which this chart is drawn."""
-        return self.GetScene()  # type: ignore[attr-defined]
+        return self.GetScene()  # type: ignore[attr-defined, ty:missing-attribute]
 
     @property
     def _renderer(self) -> _vtk.vtkRenderer | None:
@@ -1343,12 +1343,12 @@ class _Chart(DocSubs):
     @property
     def _geometry(self) -> tuple[float, ...]:
         """Chart geometry (x, y position of bottom left corner and width and height in pixels)."""
-        return tuple(self.GetSize())  # type: ignore[attr-defined]
+        return tuple(self.GetSize())  # type: ignore[attr-defined, ty:missing-attribute]
 
     @_geometry.setter
     def _geometry(self, val: VectorLikeFloat) -> None:
         """Set the chart geometry."""
-        self.SetSize(_vtk.vtkRectf(*val))  # type: ignore[attr-defined]
+        self.SetSize(_vtk.vtkRectf(*val))  # type: ignore[attr-defined, ty:missing-attribute]
 
     @property
     def _interactive(self) -> bool:
@@ -1360,11 +1360,11 @@ class _Chart(DocSubs):
         :func:`Renderer.set_chart_interaction` method instead.
 
         """
-        return self.GetInteractive()  # type: ignore[attr-defined]
+        return self.GetInteractive()  # type: ignore[attr-defined, ty:missing-attribute]
 
     @_interactive.setter
     def _interactive(self, val: bool) -> None:
-        self.SetInteractive(val)  # type: ignore[attr-defined]
+        self.SetInteractive(val)  # type: ignore[attr-defined, ty:missing-attribute]
 
     def _is_within(self, pos: VectorLikeFloat) -> bool:
         """Check whether the specified position (in pixels) lies within this chart's geometry."""
@@ -1651,11 +1651,11 @@ class _Chart(DocSubs):
            >>> chart.show()
 
         """
-        return self.GetVisible()  # type: ignore[attr-defined]
+        return self.GetVisible()  # type: ignore[attr-defined, ty:missing-attribute]
 
     @visible.setter
     def visible(self, val: bool) -> None:
-        self.SetVisible(val)  # type: ignore[attr-defined]
+        self.SetVisible(val)  # type: ignore[attr-defined, ty:missing-attribute]
 
     @doc_subs
     def toggle(self) -> None:
@@ -1698,11 +1698,11 @@ class _Chart(DocSubs):
            >>> chart.show()
 
         """
-        return self.GetTitle()  # type: ignore[attr-defined]
+        return self.GetTitle()  # type: ignore[attr-defined, ty:missing-attribute]
 
     @title.setter
     def title(self, val: str) -> None:
-        self.SetTitle(val)  # type: ignore[attr-defined]
+        self.SetTitle(val)  # type: ignore[attr-defined, ty:missing-attribute]
 
     @property
     @doc_subs
@@ -1723,7 +1723,7 @@ class _Chart(DocSubs):
            >>> chart.show()
 
         """
-        return self.GetLegend()  # type: ignore[attr-defined]
+        return self.GetLegend()  # type: ignore[attr-defined, ty:missing-attribute]
 
     @property
     @doc_subs
@@ -1748,11 +1748,11 @@ class _Chart(DocSubs):
            >>> chart.show()
 
         """
-        return self.GetShowLegend()  # type: ignore[attr-defined]
+        return self.GetShowLegend()  # type: ignore[attr-defined, ty:missing-attribute]
 
     @legend_visible.setter
     def legend_visible(self, val: bool) -> None:
-        self.SetShowLegend(val)  # type: ignore[attr-defined]
+        self.SetShowLegend(val)  # type: ignore[attr-defined, ty:missing-attribute]
 
     @doc_subs
     def show(
@@ -1871,9 +1871,9 @@ class _Plot(DocSubs):
         self._brush = Brush()
         self._label = ''
         if hasattr(self, 'SetPen'):
-            self.SetPen(self._pen)
+            self.SetPen(self._pen)  # type: ignore[ty:not-callable]
         if hasattr(self, 'SetBrush'):
-            self.SetBrush(self._brush)
+            self.SetBrush(self._brush)  # type: ignore[ty:not-callable]
 
     @property
     @doc_subs
@@ -2036,7 +2036,7 @@ class _Plot(DocSubs):
     @label.setter
     def label(self, val: str | None) -> None:
         self._label = '' if val is None else val
-        self.SetLabel(self._label)  # type: ignore[attr-defined]
+        self.SetLabel(self._label)  # type: ignore[attr-defined, ty:missing-attribute]
 
     @property
     @doc_subs
@@ -2061,11 +2061,11 @@ class _Plot(DocSubs):
            >>> chart.show()
 
         """
-        return self.GetVisible()  # type: ignore[attr-defined]
+        return self.GetVisible()  # type: ignore[attr-defined, ty:missing-attribute]
 
     @visible.setter
     def visible(self, val: bool) -> None:
-        self.SetVisible(val)  # type: ignore[attr-defined]
+        self.SetVisible(val)  # type: ignore[attr-defined, ty:missing-attribute]
 
     @doc_subs
     def toggle(self) -> None:
@@ -2120,7 +2120,7 @@ class _MultiCompPlot(_Plot):
         self._color_series = _vtk.vtkColorSeries()
         self._lookup_table = self._color_series.CreateLookupTable(_vtk.vtkColorSeries.CATEGORICAL)
         self._labels = _vtk.vtkStringArray()
-        self.SetLabels(self._labels)  # type: ignore[attr-defined]
+        self.SetLabels(self._labels)  # type: ignore[attr-defined, ty:missing-attribute]
         self.color_scheme = self.DEFAULT_COLOR_SCHEME
 
     def _set_colors_and_labels(
@@ -2335,7 +2335,7 @@ class _MultiCompPlot(_Plot):
         self.labels = None if val is None else [val]
 
 
-class LinePlot2D(_NoNewAttrMixin, DisableVtkSnakeCase, _Plot, _vtk.vtkPlotLine):
+class LinePlot2D(_NoNewAttrMixin, DisableVtkSnakeCase, _Plot, _vtk.vtkPlotLine):  # type: ignore[ty:incompatible-property-override]
     """Class representing a 2D line plot.
 
     Users should typically not directly create new plot instances, but use the dedicated 2D
@@ -2494,7 +2494,7 @@ class LinePlot2D(_NoNewAttrMixin, DisableVtkSnakeCase, _Plot, _vtk.vtkPlotLine):
             self.visible = False
 
 
-class ScatterPlot2D(_NoNewAttrMixin, DisableVtkSnakeCase, _Plot, _vtk.vtkPlotPoints):
+class ScatterPlot2D(_NoNewAttrMixin, DisableVtkSnakeCase, _Plot, _vtk.vtkPlotPoints):  # type: ignore[ty:incompatible-property-override]
     """Class representing a 2D scatter plot.
 
     Users should typically not directly create new plot instances, but use the dedicated 2D
@@ -2723,7 +2723,7 @@ class ScatterPlot2D(_NoNewAttrMixin, DisableVtkSnakeCase, _Plot, _vtk.vtkPlotPoi
         if val is None:
             val = ''
         try:
-            self.SetMarkerStyle(self.MARKER_STYLES[val]['id'])  # type: ignore[arg-type]
+            self.SetMarkerStyle(self.MARKER_STYLES[val]['id'])  # type: ignore[arg-type, ty:invalid-argument-type]
             self._marker_style = val
         except KeyError:
             formatted_styles = '", "'.join(self.MARKER_STYLES.keys())
@@ -2731,7 +2731,7 @@ class ScatterPlot2D(_NoNewAttrMixin, DisableVtkSnakeCase, _Plot, _vtk.vtkPlotPoi
             raise ValueError(msg)
 
 
-class AreaPlot(_NoNewAttrMixin, DisableVtkSnakeCase, _Plot, _vtk.vtkPlotArea):
+class AreaPlot(_NoNewAttrMixin, DisableVtkSnakeCase, _Plot, _vtk.vtkPlotArea):  # type: ignore[ty:incompatible-property-override]
     """Class representing a 2D area plot.
 
     Users should typically not directly create new plot instances, but use the dedicated 2D
@@ -2943,7 +2943,7 @@ class AreaPlot(_NoNewAttrMixin, DisableVtkSnakeCase, _Plot, _vtk.vtkPlotArea):
             self.visible = False
 
 
-class BarPlot(_NoNewAttrMixin, DisableVtkSnakeCase, _MultiCompPlot, _vtk.vtkPlotBar):
+class BarPlot(_NoNewAttrMixin, DisableVtkSnakeCase, _MultiCompPlot, _vtk.vtkPlotBar):  # type: ignore[ty:incompatible-property-override]
     """Class representing a 2D bar plot.
 
     Users should typically not directly create new plot instances, but use the dedicated 2D
@@ -3159,7 +3159,7 @@ class BarPlot(_NoNewAttrMixin, DisableVtkSnakeCase, _MultiCompPlot, _vtk.vtkPlot
             raise ValueError(msg)
 
 
-class StackPlot(_NoNewAttrMixin, DisableVtkSnakeCase, _MultiCompPlot, _vtk.vtkPlotStacked):
+class StackPlot(_NoNewAttrMixin, DisableVtkSnakeCase, _MultiCompPlot, _vtk.vtkPlotStacked):  # type: ignore[ty:incompatible-property-override]
     """Class representing a 2D stack plot.
 
     Users should typically not directly create new plot instances, but use the dedicated 2D
@@ -3335,7 +3335,7 @@ class StackPlot(_NoNewAttrMixin, DisableVtkSnakeCase, _MultiCompPlot, _vtk.vtkPl
             self.visible = False
 
 
-class Chart2D(_NoNewAttrMixin, DisableVtkSnakeCase, _Chart, _vtk.vtkChartXY):
+class Chart2D(_NoNewAttrMixin, DisableVtkSnakeCase, _Chart, _vtk.vtkChartXY):  # type: ignore[ty:incompatible-property-override]
     """2D chart class similar to a ``matplotlib`` figure.
 
     Parameters
@@ -4226,7 +4226,7 @@ class Chart2D(_NoNewAttrMixin, DisableVtkSnakeCase, _Chart, _vtk.vtkChartXY):
             axis.grid = False
 
 
-class BoxPlot(_NoNewAttrMixin, DisableVtkSnakeCase, _MultiCompPlot, _vtk.vtkPlotBox):
+class BoxPlot(_NoNewAttrMixin, DisableVtkSnakeCase, _MultiCompPlot, _vtk.vtkPlotBox):  # type: ignore[ty:incompatible-property-override]
     """Class representing a box plot.
 
     Users should typically not directly create new plot instances, but
@@ -4304,7 +4304,7 @@ class BoxPlot(_NoNewAttrMixin, DisableVtkSnakeCase, _MultiCompPlot, _vtk.vtkPlot
         self.labels = labels
 
     @property
-    def data(self) -> tuple[pyvista_ndarray, ...]:  # numpydoc ignore=RT01
+    def data(self) -> tuple[pyvista_ndarray, ...]:  # type: ignore[ty:incompatible-property-override]  # numpydoc ignore=RT01
         """Retrieve the datasets of which the boxplots are drawn.
 
         Examples
@@ -4379,7 +4379,7 @@ class BoxPlot(_NoNewAttrMixin, DisableVtkSnakeCase, _MultiCompPlot, _vtk.vtkPlot
         self._quartiles.Update()
 
 
-class ChartBox(_NoNewAttrMixin, DisableVtkSnakeCase, _Chart, _vtk.vtkChartBox):
+class ChartBox(_NoNewAttrMixin, DisableVtkSnakeCase, _Chart, _vtk.vtkChartBox):  # type: ignore[ty:incompatible-property-override]
     """Dedicated chart for drawing box plots.
 
     Parameters
@@ -4467,7 +4467,7 @@ class ChartBox(_NoNewAttrMixin, DisableVtkSnakeCase, _Chart, _vtk.vtkChartBox):
         _Chart._geometry.fset(self, value)  # type: ignore[attr-defined]
 
     @property
-    def plot(self) -> BoxPlot:  # numpydoc ignore=RT01
+    def plot(self) -> BoxPlot:  # type: ignore[ty:incompatible-property-override]  # numpydoc ignore=RT01
         """Return the :class:`~plotting.charts.BoxPlot` instance associated with this chart.
 
         Examples
@@ -4554,7 +4554,7 @@ class ChartBox(_NoNewAttrMixin, DisableVtkSnakeCase, _Chart, _vtk.vtkChartBox):
         _Chart.loc.fset(self, val)  # type: ignore[attr-defined]
 
 
-class PiePlot(_MultiCompPlot, _vtkWrapper, _vtk.vtkPlotPie):
+class PiePlot(_MultiCompPlot, _vtkWrapper, _vtk.vtkPlotPie):  # type: ignore[ty:incompatible-property-override]
     """Class representing a pie plot.
 
     Users should typically not directly create new plot instances, but
@@ -4627,7 +4627,7 @@ class PiePlot(_MultiCompPlot, _vtkWrapper, _vtk.vtkPlotPie):
         self.colors = colors
 
     @property
-    def data(self) -> pyvista_ndarray:  # numpydoc ignore=RT01
+    def data(self) -> pyvista_ndarray:  # type: ignore[ty:incompatible-property-override]  # numpydoc ignore=RT01
         """Retrieve the sizes of the drawn segments.
 
         Examples
@@ -4674,7 +4674,7 @@ class PiePlot(_MultiCompPlot, _vtkWrapper, _vtk.vtkPlotPie):
         self._table.update(data)
 
 
-class ChartPie(_NoNewAttrMixin, DisableVtkSnakeCase, _Chart, _vtk.vtkChartPie):
+class ChartPie(_NoNewAttrMixin, DisableVtkSnakeCase, _Chart, _vtk.vtkChartPie):  # type: ignore[ty:incompatible-property-override]
     """Dedicated chart for drawing pie plots.
 
     Parameters
@@ -4761,7 +4761,7 @@ class ChartPie(_NoNewAttrMixin, DisableVtkSnakeCase, _Chart, _vtk.vtkChartPie):
         _Chart._geometry.fset(self, value)  # type: ignore[attr-defined]
 
     @property
-    def plot(self) -> PiePlot:  # numpydoc ignore=RT01
+    def plot(self) -> PiePlot:  # type: ignore[ty:incompatible-property-override]  # numpydoc ignore=RT01
         """Return the :class:`~plotting.charts.PiePlot` instance associated with this chart.
 
         Examples
@@ -5067,7 +5067,7 @@ class ChartMPL(_NoNewAttrMixin, DisableVtkSnakeCase, _Chart, _vtk.vtkImageItem):
         if len(val) != 2:
             msg = f'Invalid position {val}, must be length 2.'
             raise ValueError(msg)
-        self.SetPosition(*val)
+        self.SetPosition(*val)  # type: ignore[ty:no-matching-overload]
 
     @property
     def title(self) -> str:  # numpydoc ignore=RT01
@@ -5090,7 +5090,7 @@ class ChartMPL(_NoNewAttrMixin, DisableVtkSnakeCase, _Chart, _vtk.vtkImageItem):
            >>> chart.show()
 
         """
-        suptitle = self._fig._suptitle  # type: ignore[attr-defined]
+        suptitle = self._fig._suptitle  # type: ignore[attr-defined, ty:missing-attribute]
         return '' if suptitle is None else str(suptitle.get_text())
 
     @title.setter
@@ -5203,8 +5203,8 @@ class Charts(_NoNewAttrMixin):
         for chart in charts:
             self._charts.append(chart)
             if chart._background is not None:
-                self._scene.AddItem(chart._background)  # type: ignore[union-attr]
-            self._scene.AddItem(chart)  # type: ignore[union-attr]
+                self._scene.AddItem(chart._background)  # type: ignore[union-attr, ty:missing-union-attribute]
+            self._scene.AddItem(chart)  # type: ignore[union-attr, ty:missing-union-attribute]
             chart._interactive = False  # Charts are not interactive by default
 
     def set_interaction(
@@ -5247,7 +5247,7 @@ class Charts(_NoNewAttrMixin):
             selection = self._charts if interactive else []
         elif isinstance(interactive, (int, _Chart)):
             # Convert single chart parameter to list
-            selection = [interactive]
+            selection = [interactive]  # type: ignore[ty:invalid-assignment]
         else:
             selection = interactive
         # Convert to list of Charts

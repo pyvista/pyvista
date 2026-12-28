@@ -110,7 +110,7 @@ def _prepare_offscreen_macos_render_window(  # pragma: no cover
     def _disable_cocoa_nsview_context() -> None:
         """Stop a Cocoa render window from creating a real window."""
         if hasattr(render_window, 'SetConnectContextToNSView'):
-            render_window.SetConnectContextToNSView(False)  # type:ignore[union-attr]
+            render_window.SetConnectContextToNSView(False)  # type:ignore[union-attr, ty:not-callable]
 
     if render_window is None:
         return
@@ -670,7 +670,7 @@ def normalize(
     """
     low = np.nanmin(x) if minimum is None else minimum
     high = np.nanmax(x) if maximum is None else maximum
-    return (x - low) / (high - low)
+    return (x - low) / (high - low)  # type: ignore[ty:unsupported-operator]
 
 
 def _opacity_transfer_functions(n_colors: int) -> dict[str, NDArray[np.uint8]]:

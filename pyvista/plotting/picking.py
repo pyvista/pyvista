@@ -666,7 +666,7 @@ class PickingComponent(_NoNewAttrMixin):
             if (
                 not pickable_window
                 and hasattr(picker, 'GetDataSet')
-                and picker.GetDataSet() is None
+                and picker.GetDataSet() is None  # type: ignore[ty:not-callable]
             ):
                 component._picked_point = None
                 if clear_on_no_selection:
@@ -699,7 +699,7 @@ class PickingComponent(_NoNewAttrMixin):
             iren.picker = picker
         active_picker = iren.picker
         if hasattr(active_picker, 'SetTolerance'):
-            active_picker.SetTolerance(tolerance)
+            active_picker.SetTolerance(tolerance)  # type: ignore[ty:not-callable]
         iren.add_pick_observer(_end_pick_event)
         self._init_click_picking_callback(left_clicking=left_clicking)
         self._picker_in_use = True

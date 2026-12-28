@@ -240,7 +240,7 @@ class CompositeFilters(DataObjectFilters):
             multi: MultiBlock[Any], *, skip_none_: bool, skip_empty_: bool
         ) -> Iterator[tuple[tuple[int, ...], str, _TypeMultiBlockLeaf]]:
             # `nested_ids` makes every id a tuple, which the overloads cannot prove here
-            return multi.recursive_iterator(  # type: ignore[return-value]
+            return multi.recursive_iterator(  # type: ignore[return-value, ty:invalid-explicit-return]
                 'all', skip_none=skip_none_, skip_empty=skip_empty_, nested_ids=True
             )
 

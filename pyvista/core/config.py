@@ -83,9 +83,9 @@ class _ForceSlots(type):
         bases: tuple[type, ...],
         **kwargs: Any,
     ) -> dict[str, Any]:
-        super_prepared = super().__prepare__(cls, name, bases, **kwargs)  # type: ignore[arg-type, call-arg, misc]
+        super_prepared = super().__prepare__(cls, name, bases, **kwargs)  # type: ignore[arg-type, call-arg, misc, ty:invalid-argument-type, ty:too-many-positional-arguments]
         super_prepared['__slots__'] = ()
-        return super_prepared  # type: ignore[return-value]
+        return super_prepared  # type: ignore[return-value, ty:invalid-explicit-return]
 
 
 class _ConfigBase(_TextReprHTMLMixin, metaclass=_ForceSlots):
@@ -107,7 +107,7 @@ class _ConfigBase(_TextReprHTMLMixin, metaclass=_ForceSlots):
 
     """
 
-    __slots__: ClassVar[list[str]] = []
+    __slots__: ClassVar[list[str]] = []  # type: ignore[ty:incompatible-mutable-override]
 
     # Slot names (without the leading underscore) that ``to_dict`` omits and
     # ``from_dict`` ignores even though they live in ``__slots__``. Subclasses may
@@ -214,7 +214,7 @@ class _ConfigBase(_TextReprHTMLMixin, metaclass=_ForceSlots):
     def _all__slots__(cls) -> tuple[str, ...]:
         """Return all slot names including parent classes."""
         mro = cls.mro()
-        return tuple(itertools.chain.from_iterable(c.__slots__ for c in mro if c is not object))  # type: ignore[attr-defined]
+        return tuple(itertools.chain.from_iterable(c.__slots__ for c in mro if c is not object))  # type: ignore[attr-defined, ty:missing-attribute]
 
 
 class Config(_ConfigBase):

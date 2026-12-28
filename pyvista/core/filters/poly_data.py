@@ -128,7 +128,7 @@ def _bin_to_target(
         last = (edge, n_points)
         # Scale the edge so the next pass predicts the target
         edge *= (n_points / target) ** (1 / exponent)
-    return cast('PolyData', best)
+    return cast('PolyData', best)  # type: ignore[ty:redundant-cast]
 
 
 def _check_all_triangles(*meshes: PolyData, operation: str) -> None:
@@ -485,7 +485,7 @@ class PolyDataFilters(DataSetFilters):
         """Merge these two meshes."""
         return self.merge(dataset)
 
-    def __iadd__(  # type: ignore[misc, override]
+    def __iadd__(  # type: ignore[misc, override, ty:incompatible-method-override]
         self: PolyData,
         dataset: DataSet | _vtk.vtkDataSet | MultiBlock[Any] | Sequence[DataSet | _vtk.vtkDataSet],
     ) -> PolyData:
@@ -1004,7 +1004,7 @@ class PolyDataFilters(DataSetFilters):
 
         mesh = _get_output(trifilter, output_type=pv.PolyData)
         if inplace:
-            self.copy_from(mesh, deep=False)  # type: ignore[attr-defined]
+            self.copy_from(mesh, deep=False)  # type: ignore[attr-defined, ty:missing-attribute]
             return cast('PolyData', self)
         return mesh
 
@@ -4135,7 +4135,7 @@ class PolyDataFilters(DataSetFilters):
         alg.SetWidth(width)
         if normal is not None:
             alg.SetUseDefaultNormal(True)
-            alg.SetDefaultNormal(*_validation.validate_array3(normal, name='normal'))
+            alg.SetDefaultNormal(*_validation.validate_array3(normal, name='normal'))  # type: ignore[ty:no-matching-overload]
         alg.SetAngle(angle)
         if scalars is not None:
             alg.SetVaryWidth(True)
@@ -4249,7 +4249,7 @@ class PolyDataFilters(DataSetFilters):
 
         alg = _vtk.vtkLinearExtrusionFilter()
         alg.SetExtrusionTypeToVectorExtrusion()
-        alg.SetVector(*vector)
+        alg.SetVector(*vector)  # type: ignore[ty:no-matching-overload]
         alg.SetInputData(self)
         alg.SetCapping(capping)
         _update_alg(alg, progress_bar=progress_bar, message='Extruding')
@@ -4406,7 +4406,7 @@ class PolyDataFilters(DataSetFilters):
         alg.SetDeltaRadius(dradius)
         alg.SetCapping(capping)
         alg.SetAngle(angle)
-        alg.SetRotationAxis(*axis)
+        alg.SetRotationAxis(*axis)  # type: ignore[ty:no-matching-overload]
 
         _update_alg(alg, progress_bar=progress_bar, message='Extruding')
         output = _get_output(alg, output_type=pv.PolyData)
@@ -4495,7 +4495,7 @@ class PolyDataFilters(DataSetFilters):
 
         alg = _vtk.vtkTrimmedExtrusionFilter()
         alg.SetInputData(self)
-        alg.SetExtrusionDirection(*extrusion_direction)
+        alg.SetExtrusionDirection(*extrusion_direction)  # type: ignore[ty:no-matching-overload]
         alg.SetTrimSurfaceData(trim_surface)
         alg.SetExtrusionStrategy(extrusions.index(extrusion))
         alg.SetCappingStrategy(cappings.index(capping))
@@ -5233,7 +5233,7 @@ class PolyDataFilters(DataSetFilters):
         alg.SetInputData(self)
         if resolution is not None:
             _validation.validate_array(resolution, must_have_shape=2, must_have_dtype=int)
-            alg.SetResolution(resolution)  # type: ignore[arg-type]
+            alg.SetResolution(resolution)  # type: ignore[arg-type, ty:invalid-argument-type]
         _update_alg(alg, progress_bar=progress_bar, message='Generating ruled surface')
         return _get_output(alg, output_type=pv.PolyData)
 

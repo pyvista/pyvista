@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from trame_pyvista.ui.base_viewer import BaseViewer
+from trame_pyvista.ui.base_viewer import BaseViewer  # type: ignore[ty:import-not-found]
 
 from pyvista._warn_external import warn_external
 from pyvista.core.errors import PyVistaDeprecationWarning

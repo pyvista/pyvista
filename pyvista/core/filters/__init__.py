@@ -126,7 +126,7 @@ def _points_dtype(mesh: Any = None) -> np.dtype[Any] | None:
     return dtype if dtype in (np.dtype(np.float32), np.dtype(np.float64)) else None
 
 
-@contextlib.contextmanager
+@contextlib.contextmanager  # type: ignore[ty:deprecated]
 def _requested_points_precision(alg: _vtk.vtkAlgorithm) -> Iterator[None]:
     """Ask an algorithm for the configured points dtype for the duration of an update.
 

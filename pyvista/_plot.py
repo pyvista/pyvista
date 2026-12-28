@@ -361,15 +361,15 @@ def plot(  # noqa: ANN202
 
         for item in var_item:
             if volume or (isinstance(item, np.ndarray) and item.ndim == 3):
-                pl.add_volume(item, **kwargs)  # type: ignore[arg-type]
+                pl.add_volume(item, **kwargs)  # type: ignore[arg-type, ty:no-matching-overload]
             else:
                 pl.add_mesh(item, **kwargs)
 
     if isinstance(var_item, list):
-        _handle_list(var_item=var_item)
+        _handle_list(var_item=var_item)  # type: ignore[ty:invalid-argument-type]
 
     elif volume or (isinstance(var_item, np.ndarray) and var_item.ndim == 3):
-        pl.add_volume(var_item, **kwargs)  # type: ignore[arg-type]
+        pl.add_volume(var_item, **kwargs)  # type: ignore[arg-type, ty:no-matching-overload]
 
     elif isinstance(var_item, pv.MultiBlock):
         pl.add_composite(var_item, **kwargs)

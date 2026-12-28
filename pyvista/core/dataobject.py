@@ -426,8 +426,8 @@ class DataObject(
             fmt += '</table>\n'
             fmt += '\n'
             if display:
-                from IPython.display import HTML  # noqa: PLC0415
-                from IPython.display import display as _display  # noqa: PLC0415
+                from IPython.display import HTML  # type: ignore[ty:import-not-found]  # noqa: PLC0415
+                from IPython.display import display as _display  # type: ignore[ty:import-not-found]  # noqa: PLC0415
 
                 _display(HTML(fmt))
                 return ''
@@ -602,7 +602,7 @@ class DataObject(
         self.field_data.set_array(array, name, deep_copy=deep)
 
     @property
-    def field_data(self: Self) -> DataSetAttributes:
+    def field_data(self: Self) -> DataSetAttributes:  # type: ignore[ty:incompatible-property-override]
         """Return FieldData as DataSetAttributes.
 
         Use field data when size of the data you wish to associate
@@ -628,7 +628,7 @@ class DataObject(
         """
         return DataSetAttributes(
             self.GetFieldData(),
-            dataset=self,  # type: ignore[arg-type]
+            dataset=self,  # type: ignore[arg-type, ty:invalid-argument-type]
             association=FieldAssociation.NONE,
         )
 
@@ -822,7 +822,7 @@ class DataObject(
         return self.GetInformation().GetAddressAsString('')
 
     @property
-    def actual_memory_size(self: Self) -> int:
+    def actual_memory_size(self: Self) -> int:  # type: ignore[ty:incompatible-property-override]
         """Return the actual size of the dataset object.
 
         Returns
@@ -882,7 +882,7 @@ class DataObject(
 
     def __getstate__(  # noqa: RET503
         self: Self,
-    ) -> tuple[FunctionType, tuple[dict[str, Any]]] | dict[str, Any]:
+    ) -> tuple[FunctionType, tuple[dict[str, Any]]] | dict[str, Any]:  # type: ignore[ty:invalid-implicit-return]
         """Support pickle."""
         pickle_format = pv._PICKLE_FORMAT
         if pickle_format == 'vtk':

@@ -140,7 +140,7 @@ if (((1 << int(mod(abs(dashArc), 16.0))) & dashPattern) == 0)
 """
 
 
-class Actor(_TextReprHTMLMixin, Prop3D, _vtk.vtkActor):
+class Actor(_TextReprHTMLMixin, Prop3D, _vtk.vtkActor):  # type: ignore[ty:incompatible-property-override]
     """Wrap :vtk:`vtkActor`.
 
     This class represents the geometry & properties in a rendered
@@ -260,12 +260,12 @@ class Actor(_TextReprHTMLMixin, Prop3D, _vtk.vtkActor):
           N Arrays:   1
 
         """
-        return self.GetMapper()  # type: ignore[return-value]
+        return self.GetMapper()  # type: ignore[return-value, ty:invalid-explicit-return]
 
     @mapper.setter
     def mapper(self, obj: _vtk.vtkMapper | _BaseMapper | None) -> None:
         # VTK's stubs do not allow clearing the mapper with ``None``, but VTK does
-        self.SetMapper(obj)  # type: ignore[arg-type]
+        self.SetMapper(obj)  # type: ignore[arg-type, ty:invalid-argument-type]
 
     @property
     def prop(self) -> Property:  # numpydoc ignore=RT01
@@ -283,7 +283,7 @@ class Actor(_TextReprHTMLMixin, Prop3D, _vtk.vtkActor):
         >>> pl.show()
 
         """
-        return self.GetProperty()  # type: ignore[return-value]
+        return self.GetProperty()  # type: ignore[return-value, ty:invalid-explicit-return]
 
     @prop.setter
     def prop(self, obj: Property) -> None:
@@ -608,11 +608,11 @@ class Actor(_TextReprHTMLMixin, Prop3D, _vtk.vtkActor):
         """
         if self.GetBackfaceProperty() is None:
             self.SetBackfaceProperty(self.prop.copy())
-        return self.GetBackfaceProperty()  # type: ignore[return-value]
+        return self.GetBackfaceProperty()  # type: ignore[return-value, ty:invalid-explicit-return]
 
     @backface_prop.setter
     def backface_prop(self, value: Property | None) -> None:
-        self.SetBackfaceProperty(value)  # type: ignore[arg-type]  # VTK accepts None
+        self.SetBackfaceProperty(value)  # type: ignore[arg-type, ty:invalid-argument-type]  # VTK accepts None
 
     def add_shader_replacement(
         self,
@@ -708,7 +708,7 @@ class Actor(_TextReprHTMLMixin, Prop3D, _vtk.vtkActor):
 
         # If this feature already owns this slot, clear the old one first
         if _feature_name in registry and key in registry[_feature_name]:
-            shader_prop.ClearShaderReplacement(  # type: ignore[attr-defined]
+            shader_prop.ClearShaderReplacement(  # type: ignore[attr-defined, ty:missing-attribute]
                 vtk_enum,
                 original,
                 replace_first,
@@ -716,7 +716,7 @@ class Actor(_TextReprHTMLMixin, Prop3D, _vtk.vtkActor):
             registry[_feature_name].remove(key)
 
         # Add the replacement
-        shader_prop.AddShaderReplacement(  # type: ignore[attr-defined]
+        shader_prop.AddShaderReplacement(  # type: ignore[attr-defined, ty:missing-attribute]
             vtk_enum,
             original,
             replace_first,
@@ -757,7 +757,7 @@ class Actor(_TextReprHTMLMixin, Prop3D, _vtk.vtkActor):
             for shader_type_val, original, replace_first in registry[_feature_name]:
                 vtk_enum = getattr(_vtk.vtkShader, shader_type_val.value.capitalize())
                 # vtkOpenGLShaderProperty at runtime; stubs only know vtkShaderProperty
-                shader_prop.ClearShaderReplacement(  # type: ignore[attr-defined]
+                shader_prop.ClearShaderReplacement(  # type: ignore[attr-defined, ty:missing-attribute]
                     vtk_enum,
                     original,
                     replace_first,
