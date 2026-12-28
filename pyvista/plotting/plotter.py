@@ -7826,15 +7826,15 @@ class BasePlotter(_BoundsSizeMixin):
 
         exporter = _vtk.vtkOBJExporter()
         exporter.SetRenderWindow(self.render_window)
-        # remove the extension as VTK always adds it in
+        # VTK adds the extension, and only strips a folder ending in ``/`` from texture names
         if filename.name.endswith('.obj'):
-            exporter.SetFilePrefix(filename.with_suffix(''))  # type: ignore[arg-type, ty:invalid-argument-type]
+            exporter.SetFilePrefix(filename.with_suffix('').as_posix())
             exporter.Write()
             return
 
         # VTK only writes a lowercase ``.obj``, so rename it without touching an existing one
         with tempfile.TemporaryDirectory(dir=filename.parent) as folder:
-            exporter.SetFilePrefix(Path(folder, filename.stem))  # type: ignore[arg-type, ty:invalid-argument-type]
+            exporter.SetFilePrefix(Path(folder, filename.stem).as_posix())
             exporter.Write()
             for path in Path(folder).iterdir():
                 name = filename.name if get_ext(path) == '.obj' else path.name

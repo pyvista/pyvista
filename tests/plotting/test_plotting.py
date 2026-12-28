@@ -5505,17 +5505,18 @@ def test_export_obj(tmpdir, sphere):
 
 
 @pytest.mark.usefixtures('no_images_to_verify')
-def test_export_obj_uppercase_extension(tmp_path, sphere):
+@pytest.mark.parametrize('name', ['tmp.obj', 'tmp.OBJ'])
+def test_export_obj_keeps_name(tmp_path, sphere, name):
     """The requested name is kept, and the file still refers to its companions."""
     pl = pv.Plotter()
     pl.add_mesh(sphere)
     pl.add_mesh(pv.Plane(), texture=pv.Texture(np.zeros((4, 4, 3), np.uint8)))
-    pl.export_obj(tmp_path / 'tmp.OBJ')
+    pl.export_obj(tmp_path / name)
 
     names = {path.name for path in tmp_path.iterdir()}
     textures = {name for name in names if name.endswith('.png')}
-    assert names - textures == {'tmp.OBJ', 'tmp.mtl'}
-    assert 'mtllib tmp.mtl' in (tmp_path / 'tmp.OBJ').read_text()
+    assert names - textures == {name, 'tmp.mtl'}
+    assert 'mtllib tmp.mtl' in (tmp_path / name).read_text()
     assert len(textures) == 1
     assert f'map_Kd {textures.pop()}' in (tmp_path / 'tmp.mtl').read_text()
 
