@@ -4456,6 +4456,56 @@ def test_extract_subset_voi_outside_extent_raises(uniform, voi):
         uniform.extract_subset(voi)
 
 
+@pytest.mark.parametrize(
+    ('voi', 'rate'),
+    [
+        ((1, 9, 0, 9, 0, 9), (3, 1, 1)),
+        ((0, 9, -5, 9, 0, 9), (1, 2, 1)),
+        ((0, 9, 0, 9, 4, 9), (2, 2, 3)),
+    ],
+)
+def test_extract_subset_rate_voi_not_multiple_raises(voi, rate):
+    image = pv.ImageData(dimensions=(16, 16, 16), offset=(-6, -6, -6))
+    match = (
+        f'The minimum indices {voi[::2]} of the volume of interest must be multiples of the '
+        f'sampling rate {rate} when `rebase_coordinates` is False.'
+    )
+    with pytest.raises(ValueError, match=re.escape(match)):
+        image.extract_subset(voi, rate=np.array(rate), rebase_coordinates=False)
+
+    image['id'] = np.arange(image.n_points)
+    subset = image.extract_subset(voi, rate=rate)
+    assert np.allclose(subset.points, image.points[subset['id']])
+
+
+@pytest.mark.parametrize(
+    ('rate', 'match'),
+    [
+        ((2, 1), 'rate has shape (2,) which is not allowed.'),
+        (2, 'rate has shape () which is not allowed.'),
+        ((2.5, 1, 1), 'rate must have integer-like values.'),
+        ((0, 1, 1), 'rate values must all be greater than or equal to 1.0.'),
+        ((1, -2, 1), 'rate values must all be greater than or equal to 1.0.'),
+    ],
+)
+@pytest.mark.parametrize('rebase_coordinates', [True, False])
+def test_extract_subset_rate_invalid_raises(uniform, rate, match, rebase_coordinates):
+    with pytest.raises(ValueError, match=re.escape(match)):
+        uniform.extract_subset(uniform.extent, rate=rate, rebase_coordinates=rebase_coordinates)
+
+
+@pytest.mark.parametrize(
+    ('voi', 'rate'),
+    [((-6, 9, -4, 9, 3, 9), (3, 2, 1)), ((1, 9, -5, 9, 4, 9), (1, 1, 1))],
+)
+def test_extract_subset_rate_voi_multiple(voi, rate):
+    image = pv.ImageData(dimensions=(16, 16, 16), offset=(-6, -6, -6))
+    image['id'] = np.arange(image.n_points)
+    subset = image.extract_subset(voi, rate=rate, rebase_coordinates=False)
+    assert subset.origin == image.origin
+    assert np.allclose(subset.points, image.points[subset['id']])
+
+
 def test_gaussian_smooth_output_type():
     volume = examples.load_uniform()
     volume_smooth = volume.gaussian_smooth()

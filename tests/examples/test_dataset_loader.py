@@ -242,6 +242,13 @@ def test_single_file_loader_reader_left_out_when_file_missing(tmp_path):
     assert loader._readers == (None,)
 
 
+def test_single_file_loader_reader_left_out_for_directory(tmp_path):
+    """Test a directory with no reader yields no reader instead of raising."""
+    loader = _SingleFileDatasetLoader(str(tmp_path))
+    assert loader._readers == (None,)
+    assert loader.unique_reader_types == ()
+
+
 def test_single_file_loader_from_directory(examples_local_repository_tmp_dir):
     # Make sure directory only contains dataset files
     Path(examples_local_repository_tmp_dir, 'archive.zip').unlink()
