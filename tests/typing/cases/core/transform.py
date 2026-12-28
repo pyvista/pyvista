@@ -22,14 +22,14 @@ def a_transform() -> pv.Transform:
 
 
 # Every dataset gives back its own class
-assert_types(poly().transform(a_transform(), inplace=False), pv.PolyData)  # type: ignore[ty:type-assertion-failure]
-assert_types(image().transform(a_transform(), inplace=False), pv.ImageData)  # type: ignore[ty:type-assertion-failure]
-assert_types(rectilinear().transform(a_transform(), inplace=False), pv.RectilinearGrid)  # type: ignore[ty:type-assertion-failure]
-assert_types(structured().transform(a_transform(), inplace=False), pv.StructuredGrid)  # type: ignore[ty:type-assertion-failure]
-assert_types(unstructured().transform(a_transform(), inplace=False), pv.UnstructuredGrid)  # type: ignore[ty:type-assertion-failure]
-assert_types(explicit_structured().transform(a_transform(), inplace=False), pv.ExplicitStructuredGrid)  # type: ignore[ty:type-assertion-failure]
-assert_types(pointset().transform(a_transform(), inplace=False), pv.PointSet)  # type: ignore[ty:type-assertion-failure]
+assert_types(poly().transform(a_transform(), inplace=False), pv.PolyData)
+assert_types(image().transform(a_transform(), inplace=False), pv.ImageData)
+assert_types(rectilinear().transform(a_transform(), inplace=False), pv.RectilinearGrid)
+assert_types(structured().transform(a_transform(), inplace=False), pv.StructuredGrid)
+assert_types(unstructured().transform(a_transform(), inplace=False), pv.UnstructuredGrid)
+assert_types(explicit_structured().transform(a_transform(), inplace=False), pv.ExplicitStructuredGrid)
+assert_types(pointset().transform(a_transform(), inplace=False), pv.PointSet)
 assert_types(multiblock().transform(a_transform(), inplace=False), pv.MultiBlock)
 
 # A declared block type survives the transform
-assert_types(multiblock_poly().transform(a_transform(), inplace=False), pv.MultiBlock[pv.PolyData])  # type: ignore[ty:invalid-argument-type, ty:type-assertion-failure]
+assert_types(multiblock_poly().transform(a_transform(), inplace=False), pv.MultiBlock[pv.PolyData])

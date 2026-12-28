@@ -3754,7 +3754,7 @@ class AxesGeometrySource(_TextReprHTMLMixin, _NoNewAttrMixin):
             if isinstance(part, pv.PolyData)
             else part.extract_surface(algorithm=None, pass_pointid=False, pass_cellid=False)
         )
-        return surface.resize(bounds_size=1.0, center=(0.0, 0.0, 0.0))  # type: ignore[ty:invalid-explicit-return]
+        return surface.resize(bounds_size=1.0, center=(0.0, 0.0, 0.0))
 
     @staticmethod
     def _make_axes_parts(
@@ -3776,7 +3776,7 @@ class AxesGeometrySource(_TextReprHTMLMixin, _NoNewAttrMixin):
             msg = f'Geometry must be a string or pyvista.DataSet. Got {type(geometry)}.'  # type: ignore[unreachable]
             raise TypeError(msg)
         part_z = AxesGeometrySource._normalize_part(part)
-        return name, (part_z.rotate_y(90), part_z.rotate_x(-90), part_z)  # type: ignore[ty:invalid-explicit-return]
+        return name, (part_z.rotate_y(90), part_z.rotate_x(-90), part_z)
 
 
 class OrthogonalPlanesSource(_NoNewAttrMixin):

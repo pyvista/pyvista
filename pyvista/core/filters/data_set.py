@@ -340,8 +340,8 @@ class DataSetFilters(DataObjectFilters):
         icp.Update()
         matrix = pv.array_from_vtkmatrix(icp.GetMatrix())
         if return_matrix:
-            return self.transform(matrix, inplace=False), matrix  # type: ignore[ty:invalid-explicit-return]
-        return self.transform(matrix, inplace=False)  # type: ignore[ty:invalid-explicit-return]
+            return self.transform(matrix, inplace=False), matrix
+        return self.transform(matrix, inplace=False)
 
     # fmt: off
     # ruff: disable[E501]
@@ -613,8 +613,8 @@ class DataSetFilters(DataObjectFilters):
         aligned.transform(translation, inplace=True)
 
         if return_matrix:
-            return aligned, rotation.compose(translation).matrix  # type: ignore[ty:invalid-explicit-return]
-        return aligned  # type: ignore[ty:invalid-explicit-return]
+            return aligned, rotation.compose(translation).matrix
+        return aligned
 
     def compute_implicit_distance(  # type: ignore[misc]
         self: _DataSetType,
@@ -9215,7 +9215,7 @@ class DataSetFilters(DataObjectFilters):
             scalars_dtype = np.float64
 
         volume['mask'] = _stencil_binary_mask(
-            poly_ijk,  # type: ignore[ty:invalid-argument-type]
+            poly_ijk,
             extent=volume.extent,
             spacing=volume.spacing,
             origin=volume.origin,

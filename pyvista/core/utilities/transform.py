@@ -1836,7 +1836,7 @@ class Transform(
             if mode in ['active_vectors', None]:
                 mode = None
 
-            return obj.transform(  # type: ignore[ty:invalid-argument-type]
+            return obj.transform(
                 self.copy().invert() if inverse else self,
                 inplace=inplace,
                 transform_all_input_vectors=bool(mode),
