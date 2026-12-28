@@ -1289,6 +1289,39 @@ def test_cast_keeps_offset(cast):
     assert np.allclose(cast_grid.points, image.points)
 
 
+def _voi_and_rate_from_key(image, key):
+    """Return the ``extract_subset`` arguments equivalent to slicing with ``key``."""
+    voi, rate = [], []
+    for k, lo, hi in zip(key, image.extent[::2], image.extent[1::2], strict=True):
+        if isinstance(k, int):
+            voi.extend((lo + k, lo + k))
+            rate.append(1)
+        else:
+            voi.extend((lo + (k.start or 0), hi))
+            rate.append(k.step or 1)
+    return voi, rate
+
+
+@pytest.mark.parametrize('offset', [(0, 0, 0), (6, -3, 2), (-6, 4, -4)])
+@pytest.mark.parametrize(
+    'key',
+    [
+        (slice(None, None, 3), slice(None), 0),
+        (slice(None, None, 2), slice(None), slice(None, None, 2)),
+        (slice(2, None, 2), slice(None), 0),
+    ],
+)
+def test_slice_structured_with_step_matches_image_data(offset, key):
+    image = pv.ImageData(dimensions=(9, 7, 5), offset=offset)
+    grid = image.cast_to_structured_grid()
+    voi, rate = _voi_and_rate_from_key(image, key)
+    expected = image.extract_subset(voi, rate=rate, rebase_coordinates=False)
+    sliced = grid[key]
+    assert sliced.extent == expected.extent
+    assert np.allclose(sliced.points, expected.points)
+    assert grid.extract_subset(voi, rate=rate).extent == expected.extent
+
+
 @pytest.mark.parametrize('offset', [(0, 0, 0), (10, -3, 2), (-5, 4, -4)])
 @pytest.mark.parametrize(
     'key',
@@ -1303,14 +1336,7 @@ def test_slice_structured_with_step(offset, key):
     image = pv.ImageData(dimensions=(9, 7, 5), offset=offset)
     grid = image.cast_to_structured_grid()
     sliced = grid[key]
-    voi, rate = [], []
-    for k, lo, hi in zip(key, image.extent[::2], image.extent[1::2], strict=True):
-        if isinstance(k, int):
-            voi.extend((lo + k, lo + k))
-            rate.append(1)
-        else:
-            voi.extend((lo + (k.start or 0), hi))
-            rate.append(k.step or 1)
+    voi, rate = _voi_and_rate_from_key(image, key)
     # ImageData rejects a VOI outside its extent, so clamp it there
     clamped = [
         max(v, e) if i % 2 == 0 else v
