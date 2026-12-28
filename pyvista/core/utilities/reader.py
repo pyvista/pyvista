@@ -16,7 +16,6 @@ from typing import ForwardRef
 from typing import Generic
 from typing import Literal
 from typing import Never
-from typing import Protocol
 from typing import TypeVar
 from typing import cast
 from typing import get_args
@@ -69,18 +68,14 @@ if TYPE_CHECKING:
     from pyvista import Table
     from pyvista import UnstructuredGrid  # noqa: F401
 
-    class _ArraySelectionReader(Protocol):
-        """VTK reader with selectable point and cell arrays."""
-
-        def GetNumberOfPointArrays(self) -> int: ...
-        def GetPointArrayName(self, index: int, /) -> str: ...
-        def GetPointArrayStatus(self, name: str, /) -> int: ...
-        def SetPointArrayStatus(self, name: str, status: int, /) -> None: ...
-        def GetNumberOfCellArrays(self) -> int: ...
-        def GetCellArrayName(self, index: int, /) -> str: ...
-        def GetCellArrayStatus(self, name: str, /) -> int: ...
-        def SetCellArrayStatus(self, name: str, status: int, /) -> None: ...
-
+    # Readers with selectable point and cell arrays
+    _ArraySelectionReader = (
+        _vtk.vtkCGNSReader
+        | _vtk.vtkGenericEnSightReader
+        | _vtk.vtkOpenFOAMReader
+        | _vtk.vtkXMLReader
+        | _vtk.vtkXdmfReader
+    )
 
 HDF_HELP = 'https://docs.vtk.org/en/latest/vtk_file_formats/index.html#vtkhdf'
 _CLASS_READERS: dict[str, type[BaseReader[Any]]] = {}
