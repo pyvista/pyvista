@@ -1355,8 +1355,11 @@ Each file holds the cases of one callable and is named after it: ``clip_scalar.p
 the bare name would not identify it, as for dunders (``multiblock_getitem.py``,
 ``multiblock_setitem.py``) and names that several classes share (``transform_apply.py``).
 A file carries all the setup it needs, even when another file has the same helper.
-The dataset download functions share one overload pattern, so
-``examples/download_loaders.py`` covers them together.
+Functions and methods that share one signature pattern may share a file. A thin
+wrapper's cases go in the file of the callable it wraps, as ``transform.py``
+also covers ``translate`` and ``rotate_x``, and a family with no single base
+gets a file of its own, as ``examples/download_loaders.py`` covers the dataset
+download functions.
 
 The directory carries its own ``ruff.toml`` raising the line length, so a case stays
 on one line however long it gets.
@@ -1410,7 +1413,9 @@ pytest plugin and is configured in the ``[tool.type-assert]`` table of
 ``pyproject.toml``: ``cases`` is the directory of case files, and ``checkers``
 lists the checkers it drives. A case has to hold under each of them. Where one
 checker infers a different type, the case carries that checker's ignore code,
-which is reported as unused once the checker agrees.
+which is reported as unused once the checker agrees. Such a case may be written
+once per checker, each line asserting the type that checker infers and carrying
+the other's ignore code, next to a form of the call both agree on.
 
 Report anything wrong with the framework itself against that repository rather
 than this one.
