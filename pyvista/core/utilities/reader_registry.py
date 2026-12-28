@@ -324,7 +324,8 @@ def register_reader(
       already reads route to the built-in reader instead.
 
     Either kind also receives a directory whose name ends with the
-    extension, so a format stored as a directory can be registered.
+    extension, so a format stored as a directory can be registered. A
+    directory goes to a callable even when reader arguments are passed.
 
     .. versionadded:: 0.48.0
 

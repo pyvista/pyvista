@@ -317,7 +317,7 @@ def test_read_directory_override_error_becomes_is_a_directory_error(tmp_path):
     directory.mkdir()
     pv.register_reader('.vtp', MagicMock(side_effect=RuntimeError('boom')), override=True)
 
-    match = re.escape(f"Unable to read directory: '{directory}'.")
+    match = re.escape(f"Unable to read directory: '{directory}'. Provide a file path instead.")
     with pytest.raises(IsADirectoryError, match=match) as excinfo:
         pv.read(directory)
     assert isinstance(excinfo.value.__cause__, RuntimeError)

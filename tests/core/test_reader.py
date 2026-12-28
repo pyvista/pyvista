@@ -344,7 +344,7 @@ def test_directory_without_reader_raises(tmp_path, func, name):
     directory = (tmp_path / name).resolve()
     directory.mkdir()
     (directory / 'mesh.stl').touch()
-    match = re.escape(f"Unable to read directory: '{directory}'.") + '$'
+    match = re.escape(f"Unable to read directory: '{directory}'. Provide a file path instead.")
     with pytest.raises(IsADirectoryError, match=match):
         func(directory)
 

@@ -106,8 +106,8 @@ def get_reader(filename: str | Path, force_ext: str | None = None) -> Any:
 
     .. versionchanged:: 0.50
         A directory that cannot be read raises :class:`IsADirectoryError` instead of
-        :class:`ValueError`, and the extension in a directory's name only selects a
-        reader registered with :func:`~pyvista.register_reader`.
+        :class:`ValueError`, and the extension in a directory's name no longer selects
+        a built-in reader.
 
     Parameters
     ----------
@@ -182,6 +182,8 @@ def get_reader(filename: str | Path, force_ext: str | None = None) -> Any:
                 f' The reader registered for {ext} is a plain callable, so it is only '
                 f'reachable through `pyvista.read`.'
             )
+        else:
+            msg += ' Provide a file path instead.'
         raise IsADirectoryError(msg)
 
     from pyvista.core.utilities.reader_registry import _missing_reader_message  # noqa: PLC0415

@@ -455,7 +455,8 @@ def read(
         callable as ``handler(path, **kwargs)`` instead. ``progress_bar`` and
         ``validate`` are never forwarded, and a callable that overrides an
         extension PyVista already reads is bypassed entirely so that these
-        arguments keep naming attributes of the built-in reader.
+        arguments keep naming attributes of the built-in reader. A directory
+        always goes to the callable.
 
         .. versionadded:: 0.49
 
@@ -520,7 +521,7 @@ def _needs_reader_object(
     ``progress_bar`` and ``validate`` are reader-object features, and for a
     built-in extension ``kwargs`` name attributes of the built-in reader. An
     override of such an extension therefore steps aside rather than
-    reinterpreting any of the three.
+    reinterpreting any of the three. A directory is the caller's exception.
     """
     from pyvista.core.utilities.reader import _CLASS_READERS  # noqa: PLC0415
 
@@ -619,7 +620,7 @@ def _read_dispatch(  # noqa: PLR0911
         try:
             return ext_handler(str(filename), **kwargs)
         except Exception as err:
-            msg = f"Unable to read directory: '{filename}'."
+            msg = f"Unable to read directory: '{filename}'. Provide a file path instead."
             raise IsADirectoryError(msg) from err
 
     if by_name and (missing := _missing_reader_message(ext, str(filename))) is not None:
