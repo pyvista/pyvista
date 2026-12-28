@@ -946,8 +946,8 @@ class PolyDataFilters(DataSetFilters):
         kwargs.setdefault('scalar_bar_args', {'title': f'{curv_type.capitalize()} Curvature'})
         return self.plot(scalars=self.curvature(curv_type), **kwargs)
 
-    def triangulate(  # type: ignore[override]
-        self,
+    def triangulate(  # type: ignore[misc, override]
+        self: PolyData,
         *,
         pass_verts: bool = False,
         pass_lines: bool = False,
@@ -1004,8 +1004,8 @@ class PolyDataFilters(DataSetFilters):
 
         mesh = _get_output(trifilter, output_type=pv.PolyData)
         if inplace:
-            self.copy_from(mesh, deep=False)  # type: ignore[attr-defined, ty:missing-attribute]
-            return cast('PolyData', self)
+            self.copy_from(mesh, deep=False)
+            return self
         return mesh
 
     def smooth(  # type: ignore[misc]
