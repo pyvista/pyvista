@@ -787,7 +787,7 @@ class ScalarBars(_NoNewAttrMixin):
         unconstrained: bool,
     ) -> None:
         """Refit a scalar bar's box whenever the window it is drawn in changes."""
-        window = self._plotter.render_window
+        window = self._plotter._get_render_window_not_none()
         fit = {
             'request': _layout_settings(scalar_bar),
             'vertical': vertical,

@@ -212,7 +212,7 @@ def test_export_vrml(tmpdir, sphere):
     pl_import.import_vrml(filename)
     pl_import.show()
 
-    with pytest.raises(RuntimeError, match='This plotter has been closed'):
+    with pytest.raises(RuntimeError, match='unable to export the scene'):
         pl_import.export_vrml(filename)
 
 
