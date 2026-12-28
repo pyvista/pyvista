@@ -339,7 +339,7 @@ def test_get_reader_fail():
 
 
 @pytest.mark.parametrize('func', [pv.get_reader, pv.read])
-@pytest.mark.parametrize('name', ['plain', 'unknown.no_data', 'mesh.vtp', 'mesh.pv', 'scan.dcm'])
+@pytest.mark.parametrize('name', ['plain', 'unknown.no_data', 'mesh.vtp', 'mesh.pv'])
 def test_directory_without_reader_raises(tmp_path, func, name):
     directory = (tmp_path / name).resolve()
     directory.mkdir()
@@ -445,12 +445,16 @@ def test_empty_directory_raises(tmp_path, func):
 
 @pytest.mark.expect_vtk_output(
     "Couldn't get sorted files",
+    "DICOMParser couldn't parse",
     reason='the slice is an empty file',
 )
-def test_get_reader_dicom_directory_named_with_file_extension(tmp_path):
-    directory = tmp_path / 'scan.vtp'
+@pytest.mark.parametrize(
+    ('name', 'slice_name'), [('scan.vtp', 'slice.dcm'), ('scan.dcm', 'IM0000')]
+)
+def test_get_reader_dicom_directory_named_with_file_extension(tmp_path, name, slice_name):
+    directory = tmp_path / name
     directory.mkdir()
-    (directory / 'slice.dcm').touch()
+    (directory / slice_name).touch()
     assert isinstance(pv.get_reader(directory), pv.DICOMReader)
 
 

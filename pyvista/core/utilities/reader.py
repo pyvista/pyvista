@@ -107,7 +107,7 @@ def get_reader(filename: str | Path, force_ext: str | None = None) -> Any:
     .. versionchanged:: 0.50
         A directory that cannot be read raises :class:`IsADirectoryError` instead of
         :class:`ValueError`, and the extension in a directory's name no longer selects
-        a built-in reader.
+        a built-in reader that only reads files.
 
     Parameters
     ----------
@@ -146,7 +146,11 @@ def get_reader(filename: str | Path, force_ext: str | None = None) -> Any:
 
     """
     # Circular import: reader_registry -> reader
+    from pyvista.core.utilities.reader_registry import _get_ext_handler  # noqa: PLC0415
     from pyvista.core.utilities.reader_registry import _get_ext_reader_class  # noqa: PLC0415
+    from pyvista.core.utilities.reader_registry import _is_plugin_ext  # noqa: PLC0415
+    from pyvista.core.utilities.reader_registry import _missing_reader_message  # noqa: PLC0415
+    from pyvista.core.utilities.reader_registry import _optional_reader_class_name  # noqa: PLC0415
 
     ext = _get_ext_force(filename, force_ext)
 
@@ -155,8 +159,8 @@ def get_reader(filename: str | Path, force_ext: str | None = None) -> Any:
     by_name = force_ext is not None or not Path(filename).is_dir()
     reader_class = _get_ext_reader_class(ext) if by_name or ext not in _CLASS_READERS else None
 
-    if reader_class is None and by_name:
-        reader_class = _CLASS_READERS.get(ext) or next(
+    if reader_class is None:
+        builtin = _CLASS_READERS.get(ext) or next(
             (
                 candidate
                 for _, pattern, candidate in _CLASS_READER_PATTERNS
@@ -164,16 +168,15 @@ def get_reader(filename: str | Path, force_ext: str | None = None) -> Any:
             ),
             None,
         )
+        # A directory's name only selects a built-in reader that reads directories
+        if by_name or hasattr(getattr(builtin, '_vtk_class', None), 'SetDirectoryName'):
+            reader_class = builtin
 
     if reader_class is not None:
         return reader_class(filename)
 
-    # Circular import: reader_registry -> reader
-    from pyvista.core.utilities.reader_registry import _get_ext_handler  # noqa: PLC0415
-    from pyvista.core.utilities.reader_registry import _is_plugin_ext  # noqa: PLC0415
-
     if not by_name:
-        has_handler = _is_plugin_ext(ext) and _get_ext_handler(ext) is not None
+        has_handler = _is_plugin_ext(ext)
         files = list(Path(filename).iterdir())
         if not has_handler and files and all(file.suffix == '.dcm' for file in files):
             return DICOMReader(filename)
@@ -187,9 +190,6 @@ def get_reader(filename: str | Path, force_ext: str | None = None) -> Any:
         else:
             msg += ' Provide a file path instead.'
         raise IsADirectoryError(msg)
-
-    from pyvista.core.utilities.reader_registry import _missing_reader_message  # noqa: PLC0415
-    from pyvista.core.utilities.reader_registry import _optional_reader_class_name  # noqa: PLC0415
 
     if (missing := _missing_reader_message(ext)) is not None:
         raise ImportError(missing)
