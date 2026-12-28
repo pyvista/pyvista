@@ -111,7 +111,8 @@ def load_theme(filename: str | Path) -> Theme:
     Parameters
     ----------
     filename : str | Path
-        Theme file. Must be ``json``.
+        Theme file. Must be ``json``. A setting that is not listed keeps the
+        default value of :class:`~pyvista.plotting.themes.Theme`.
 
     Returns
     -------

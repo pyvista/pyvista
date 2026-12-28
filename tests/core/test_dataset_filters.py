@@ -4444,6 +4444,36 @@ def test_extract_subset(uniform, rebase_coordinates):
     assert cropped == voi
 
 
+@pytest.mark.parametrize('rebase_coordinates', [True, False])
+def test_extract_subset_rate_nonzero_origin_and_rotation(rebase_coordinates):
+    origin = (10.1, -20.2, 30.3)
+    spacing = (2.0, 3.0, 4.0)
+    direction_matrix = pv.Transform().rotate_x(30.0).rotate_y(21.0).matrix[:3, :3]
+    grid = pv.ImageData(
+        dimensions=(20, 20, 20),
+        spacing=spacing,
+        origin=origin,
+        offset=(-6, -6, -6),
+    )
+    grid.direction_matrix = direction_matrix
+    grid['id'] = np.arange(grid.n_points)
+
+    voi = (-6, 6, -4, 8, 2, 10)
+    rate = (3, 2, 2)
+    subset = grid.extract_subset(voi, rate=rate, rebase_coordinates=rebase_coordinates)
+
+    assert np.allclose(subset.spacing, np.multiply(spacing, rate))
+    assert np.allclose(subset.direction_matrix, direction_matrix)
+    assert np.allclose(subset.points, grid.points[subset['id']])
+
+    if rebase_coordinates:
+        assert subset.offset == (0, 0, 0)
+        assert np.allclose(subset.origin, subset.points[0])
+    else:
+        assert np.allclose(subset.origin, origin)
+        assert subset.offset == (-2, -2, 1)
+
+
 @pytest.mark.parametrize(
     'voi',
     [(-5, 5, 0, 5, 0, 5), (0, 100, 0, 5, 0, 5), (0, 5, 0, 5, 0, 100)],

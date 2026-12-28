@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from collections.abc import Generator
 from collections.abc import Iterable
 from collections.abc import Iterator
 from collections.abc import Mapping
@@ -2418,10 +2419,10 @@ class BasePlotter(_BoundsSizeMixin):
         self._window_size_unset = False
         self.render()
 
-    @contextlib.contextmanager  # type: ignore[ty:deprecated]
+    @contextlib.contextmanager
     def window_size_context(
         self, window_size: Sequence[int] | None = None
-    ) -> Iterator[BasePlotter]:
+    ) -> Generator[BasePlotter]:
         """Set the render window size in an isolated context.
 
         Parameters
@@ -2661,8 +2662,8 @@ class BasePlotter(_BoundsSizeMixin):
             raise ValueError(msg)
         self._image_scale = value
 
-    @contextlib.contextmanager  # type: ignore[ty:deprecated]
-    def image_scale_context(self, scale: int | None = None) -> Iterator[BasePlotter]:
+    @contextlib.contextmanager
+    def image_scale_context(self, scale: int | None = None) -> Generator[BasePlotter]:
         """Set the image scale in an isolated context.
 
         Parameters
@@ -2725,8 +2726,8 @@ class BasePlotter(_BoundsSizeMixin):
         ).GetInteractor()
         return interactor is None or bool(interactor.GetEnableRender())
 
-    @contextlib.contextmanager  # type: ignore[ty:deprecated]
-    def _interactor_render_on(self) -> Iterator[None]:
+    @contextlib.contextmanager
+    def _interactor_render_on(self) -> Generator[None]:
         """Allow rendering even while the render window interactor has rendering disabled."""
         if self.render_window is None or self._interactor_render_enabled():
             yield

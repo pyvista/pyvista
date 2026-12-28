@@ -68,7 +68,7 @@ from pyvista.examples._dataset_loader import _SingleFileDownloadableDatasetLoade
 
 if TYPE_CHECKING:
     from collections.abc import Callable
-    from collections.abc import Iterator
+    from collections.abc import Generator
 
     from numpy import ndarray
 
@@ -296,8 +296,8 @@ def download_file(filename: str) -> str | list[str]:
         return _download_file(filename)
 
 
-@contextlib.contextmanager  # type: ignore[ty:deprecated]
-def _file_lock(path: Path) -> Iterator[None]:
+@contextlib.contextmanager
+def _file_lock(path: Path) -> Generator[None]:
     """Hold an advisory cross-process lock while ``path`` is downloaded."""
     if not _HAS_FILELOCK:
         yield

@@ -52,6 +52,7 @@ Dump the current config to a plain dict (useful for logging or round-tripping):
 
 from __future__ import annotations
 
+import copy
 import itertools
 from typing import TYPE_CHECKING
 from typing import Any
@@ -122,8 +123,8 @@ class _ConfigBase(_TextReprHTMLMixin, metaclass=_ForceSlots):
         ----------
         dict_ : dict
             Mapping of public attribute name to value, as produced by
-            :meth:`to_dict`. Nested config objects are recursively
-            reconstructed via their own ``from_dict``. A key that is not a
+            :meth:`to_dict`. An attribute that is not listed keeps its default
+            value, also within a nested config object. A key that is not a
             valid attribute of ``cls``, or whose value its setter rejects, is
             skipped with a warning instead of raising, so a dict saved by a
             different pyvista version or on a different machine can still be
@@ -141,28 +142,35 @@ class _ConfigBase(_TextReprHTMLMixin, metaclass=_ForceSlots):
     def _from_dict(cls, dict_: dict[str, Any], *, strict: bool) -> Self:
         """Create an instance from ``dict_``, raising a setter's rejection when ``strict``."""
         inst = cls()
+        inst._update_from_dict(dict_, strict=strict)
+        return inst
+
+    def _update_from_dict(self, dict_: dict[str, Any], *, strict: bool) -> None:
+        """Set the attributes listed in ``dict_``, keeping the values it does not list."""
+        cls = type(self)
         skip = cls._TO_DICT_SKIP
         for key, value in dict_.items():
             if key in skip:
                 continue
-            if not hasattr(inst, key):
+            if not hasattr(self, key):
                 msg = f'{cls.__name__!r} has no attribute {key!r}. Ignoring it.'
                 warn_external(msg)
                 continue
-            attr = getattr(inst, key)
+            attr = getattr(self, key)
             try:
                 if isinstance(attr, _ConfigBase):
-                    setattr(inst, key, attr._from_dict(value, strict=strict))
+                    nested = copy.copy(attr)  # it may be shared with another config
+                    nested._update_from_dict(value, strict=strict)
+                    setattr(self, key, nested)
                 elif hasattr(attr, 'from_dict'):
-                    setattr(inst, key, attr.from_dict(value))
+                    setattr(self, key, attr.from_dict(value))
                 else:
-                    setattr(inst, key, value)
+                    setattr(self, key, value)
             except (ImportError, OSError, TypeError, ValueError) as exc:
                 if strict:
                     raise
                 msg = f'{cls.__name__!r} cannot set {key!r} to {value!r}. Ignoring it.\n{exc}'
                 warn_external(msg)
-        return inst
 
     def to_dict(self) -> dict[str, Any]:
         """Return config parameters as a dictionary.

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from pathlib import Path
 from typing import TYPE_CHECKING
 from typing import Literal
 from typing import get_args
@@ -17,11 +18,11 @@ from pyvista.core.dataobject import DataObject
 from pyvista.core.errors import VTKVersionError
 from pyvista.core.formatting_html import _key_value_section
 from pyvista.core.formatting_html import build_repr_html
+from pyvista.core.utilities.fileio import _raise_if_texture_directory
 from pyvista.core.utilities.fileio import _try_imageio_imread
 from pyvista.core.utilities.misc import AnnotatedIntEnum
 
 if TYPE_CHECKING:
-    from pathlib import Path
     from typing import Any
 
     from numpy.typing import NDArray
@@ -51,9 +52,14 @@ class Texture(DataObject, _vtk.vtkTexture):  # type: ignore[misc, ty:incompatibl
 
         All textures now use ``'direct'`` :attr:`color_mode` by default.
 
+    .. versionchanged:: 0.50
+
+        A :class:`~pathlib.Path` is accepted as a filename, and a directory always
+        raises :class:`IsADirectoryError`.
+
     Parameters
     ----------
-    uinput : str | numpy.ndarray | :vtk:`vtkImageData` | :vtk:`vtkTexture` | sequence, optional
+    uinput : str | Path | ndarray | :vtk:`vtkImageData` | :vtk:`vtkTexture` | sequence, optional
         Filename, :vtk:`vtkImageData`, :vtk:`vtkTexture`, :class:`numpy.ndarray` or a
         sequence of images to create a cubemap. If a sequence of images, must
         be of the same size and in the following order:
@@ -143,6 +149,7 @@ class Texture(DataObject, _vtk.vtkTexture):  # type: ignore[misc, ty:incompatibl
     def __init__(
         self,
         uinput: str
+        | Path
         | Texture
         | _vtk.vtkTexture
         | ImageData
@@ -161,7 +168,7 @@ class Texture(DataObject, _vtk.vtkTexture):  # type: ignore[misc, ty:incompatibl
             self._from_array(uinput)
         elif isinstance(uinput, _vtk.vtkImageData):
             self._from_image_data(uinput)
-        elif isinstance(uinput, str):
+        elif isinstance(uinput, (str, Path)):
             self._from_file(filename=uinput, **kwargs)
         elif isinstance(uinput, Sequence) and len(uinput) == 6:
             # Create a cubemap
@@ -189,6 +196,7 @@ class Texture(DataObject, _vtk.vtkTexture):  # type: ignore[misc, ty:incompatibl
 
     def _from_file(self, filename: str | Path, **kwargs: Any) -> None:
         """Read the texture from an image file."""
+        _raise_if_texture_directory(filename)
         try:
             image = pv.read(filename, cls=pv.ImageData, **kwargs)
             if image.n_points < 2:  # pragma: no cover
