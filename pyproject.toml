@@ -126,7 +126,7 @@ test = [
   'tqdm<4.71.0',
   'trame-pyvista[jupyter]<0.4.0',
   'trimesh<5.3.0',
-  'type-assert==0.6.0',
+  'type-assert==0.7.0',
   'typing-extensions<4.17.0',
   { include-group = 'typing' },
 ]
@@ -192,7 +192,6 @@ docs-test = [
   'pytest-xdist<3.9.0',
   'refleak>=0.2.2,<0.3.0', # tests/conftest.py imports it for the leak check
   'trame-pyvista==0.3.7',
-  'type-assert==0.6.0', # registers the type_assert_cases option
   { include-group = 'pinned' },
 ]
 
@@ -341,7 +340,6 @@ markers = [
 ]
 minversion = "7"
 testpaths = 'tests'
-type_assert_cases = 'tests/typing/cases'
 xfail_strict = true
 
 # pytest-pyvista options
@@ -377,6 +375,10 @@ warn_redundant_casts = true # matches ty: redundant-cast
 warn_unreachable = true
 warn_unused_configs = true
 warn_unused_ignores = true # matches ty: unused-ignore-comment, unused-type-ignore-comment
+
+[tool.type-assert]
+cases = 'tests/typing/cases'
+checkers = ['mypy', 'ty']
 
 [tool.ty.environment]
 python-platform = 'linux' # matches mypy: platform
