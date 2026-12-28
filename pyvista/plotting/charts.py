@@ -59,7 +59,7 @@ if TYPE_CHECKING:
     from .texture import Texture
 
 _TextureLike: TypeAlias = Union[
-    str, _vtk.vtkTexture, _vtk.vtkImageData, 'NDArray[Any]', 'Sequence[ImageData]'
+    str, 'Path', _vtk.vtkTexture, _vtk.vtkImageData, 'NDArray[Any]', 'Sequence[ImageData]'
 ]
 _MarkerStyleOptions: TypeAlias = Literal['', 'x', '+', 's', 'o', 'd']
 _AxisBehaviorOptions: TypeAlias = Literal['auto', 'fixed']
