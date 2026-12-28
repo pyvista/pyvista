@@ -41,6 +41,7 @@ from .fileio import _get_ext_force
 from .fileio import _map_extensions
 from .fileio import _process_filename
 from .fileio import _read_grdecl
+from .fileio import get_ext
 from .helpers import wrap
 from .misc import _NoNewAttrMixin
 from .misc import abstract_class
@@ -180,7 +181,7 @@ def get_reader(filename: str | Path, force_ext: str | None = None) -> Any:
         has_handler = use_ext and _get_ext_handler(ext) is not None
         # Skip hidden files such as the ``._slice.dcm`` metadata files macOS writes
         has_dicom = any(
-            file.suffix.lower() == '.dcm' and not file.name.startswith('.') and file.is_file()
+            get_ext(file) == '.dcm' and not file.name.startswith('.') and file.is_file()
             for file in Path(filename).iterdir()
         )
         if has_dicom and not has_handler:
@@ -4626,9 +4627,9 @@ class _SeriesReader(BaseVTKReader, Generic[_SeriesEachReader]):
             raise ValueError(msg)
 
         self._filename = cast('str', self._filename)
-        parent_ext = Path(self._filename.removesuffix('.series')).suffix
+        parent_ext = get_ext(self._filename.lower().removesuffix('.series'))
 
-        child_exts = {Path(dataset.name).suffix for dataset in self._datasets}
+        child_exts = {get_ext(dataset.name) for dataset in self._datasets}
         if len(child_exts) != 1:
             msg = 'Datasets in series file have multiple extensions, cannot determine reader type.'
             raise ValueError(msg)

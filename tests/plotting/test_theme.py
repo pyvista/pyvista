@@ -21,7 +21,10 @@ import pyvista.plotting
 from pyvista.plotting._typing import ThemeOptions
 from pyvista.plotting.themes import DarkTheme
 from pyvista.plotting.themes import Theme
+from pyvista.plotting.themes import _ColorbarConfig
 from pyvista.plotting.themes import _set_plot_theme_from_env
+from pyvista.plotting.themes import _SliderStyleConfig
+from pyvista.plotting.themes import _VerticalColorbarConfig
 
 # Theme attributes which supply the default of a Property attribute.
 THEME_PROPERTY_DEFAULTS = {
@@ -669,6 +672,50 @@ def test_load_theme_skips_jupyter_extension_available(tmp_path, default_theme):
     assert loaded_theme == pv.plotting.themes.DarkTheme()
 
 
+def test_colorbar_and_slider_style_defaults(default_theme):
+    horizontal = {
+        'width': 0.6,
+        'height': 0.08,
+        'position_x': 0.35,
+        'position_y': 0.05,
+        'title_pad': 0.5,
+        'stacking_gap': None,
+    }
+    vertical = {
+        'width': 0.08,
+        'height': 0.45,
+        'position_x': 0.9,
+        'position_y': 0.02,
+        'title_pad': 0.5,
+        'stacking_gap': None,
+        'rotate_title': False,
+    }
+    classic = {
+        'name': 'classic',
+        'slider_length': 0.02,
+        'slider_width': 0.04,
+        'slider_color': pv.Color('gray').to_dict(),
+        'tube_width': 0.005,
+        'tube_color': pv.Color('white').to_dict(),
+        'cap_opacity': 1.0,
+        'cap_length': 0.01,
+        'cap_width': 0.02,
+    }
+    modern = classic | {
+        'name': 'modern',
+        'slider_color': pv.Color((110, 113, 117)).to_dict(),
+        'tube_width': 0.04,
+        'tube_color': pv.Color((178, 179, 181)).to_dict(),
+        'cap_opacity': 0.0,
+    }
+    assert _ColorbarConfig().to_dict() == horizontal
+    assert _VerticalColorbarConfig().to_dict() == vertical
+    assert _SliderStyleConfig().to_dict() == classic
+    assert default_theme.colorbar_horizontal.to_dict() == horizontal
+    assert default_theme.colorbar_vertical.to_dict() == vertical
+    assert default_theme.slider_styles.to_dict() == {'classic': classic, 'modern': modern}
+
+
 def test_load_theme_unknown_key(default_theme):
     dict_ = default_theme.to_dict()
     dict_['a_stale_removed_property'] = True
@@ -699,6 +746,44 @@ def test_load_theme_rejected_value(monkeypatch, default_theme, keys, value, matc
     assert len(record) == 1
     assert f'cannot set {key!r} to {value!r}. Ignoring it.' in str(record[0].message)
     assert loaded_theme == default_theme
+
+
+@pytest.mark.parametrize('name', ['colorbar_horizontal', 'colorbar_vertical'])
+def test_load_theme_partial_colorbar(default_theme, name):
+    loaded_theme = Theme.from_dict({name: {'width': 0.3}})
+    getattr(default_theme, name).width = 0.3
+    assert loaded_theme == default_theme
+
+
+@pytest.mark.parametrize('style', ['classic', 'modern'])
+def test_load_theme_partial_slider_style(default_theme, style):
+    loaded_theme = Theme.from_dict({'slider_styles': {style: {'cap_length': 0.05}}})
+    getattr(default_theme.slider_styles, style).cap_length = 0.05
+    assert loaded_theme == default_theme
+
+
+def test_load_theme_partial_keeps_subclass_values():
+    class CustomTheme(Theme):
+        def __init__(self):
+            super().__init__()
+            self.colorbar_vertical.width = 0.2
+
+    loaded_theme = CustomTheme.from_dict({'colorbar_vertical': {'height': 0.3}})
+    assert loaded_theme.colorbar_vertical.width == 0.2
+    assert loaded_theme.colorbar_vertical.height == 0.3
+
+
+def test_load_theme_partial_does_not_modify_shared_config(default_theme):
+    class CustomTheme(Theme):
+        def __init__(self):
+            super().__init__()
+            self.load_theme(default_theme)
+
+    dict_ = {'font': {'size': 77}, 'slider_styles': {'modern': {'cap_length': 0.05}}}
+    loaded_theme = CustomTheme.from_dict(dict_)
+    assert loaded_theme.font.size == 77
+    assert loaded_theme.slider_styles.modern.cap_length == 0.05
+    assert default_theme == Theme()
 
 
 def test_save_interactor_style(tmpdir, default_theme):

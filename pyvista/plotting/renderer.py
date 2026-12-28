@@ -1483,7 +1483,7 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
         self.axes_widget = axes_widget
         axes_widget.SetOrientationMarker(actor)
         if self._plotter.iren is not None:
-            axes_widget.SetInteractor(self._plotter.iren.interactor)  # type: ignore[ty:invalid-argument-type]
+            axes_widget.SetInteractor(self._plotter.iren.interactor)
             axes_widget.SetEnabled(1)
             axes_widget.SetInteractive(interactive)
         axes_widget.SetCurrentRenderer(self)

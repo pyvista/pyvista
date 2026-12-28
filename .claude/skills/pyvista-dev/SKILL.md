@@ -118,6 +118,7 @@ than a comment:
 | Hook                           | Rejects                                                         | Use instead                                |
 | ------------------------------ | --------------------------------------------------------------- | ------------------------------------------ |
 | `no-bare-import-pyvista`       | a bare `import pyvista`                                         | `import pyvista as pv`                     |
+| `no-suffix-comparison`         | comparing `path.suffix` to an extension inside `pyvista/`       | `get_ext(path)`, which ignores case        |
 | `no-forbidden-plotter-names`   | `plotter`, `p`, `plot`, `plt`, `pltr` as the `Plotter` variable | `pl`                                       |
 | `namespace-stdlib-imports`     | `import pathlib` and friends                                    | `from pathlib import Path`                 |
 | `no-lint-suppression-comments` | `noqa` and `ruff:` directives under `examples/`                 | fix it, or `per-file-ignores` in pyproject |
