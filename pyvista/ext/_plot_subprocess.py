@@ -178,10 +178,10 @@ def store_records(
     env: BuildEnvironment, records: list[dict[str, Any]], state: RSTState | None
 ) -> None:
     """Store the records a render process computed, as ``record_namespace`` would have."""
-    from sphinx_autocodelink import DEFAULT_DOCSTRING_EXAMPLE_CATEGORY  # noqa: PLC0415
-    from sphinx_autocodelink import _from_jsonable  # noqa: PLC0415
-    from sphinx_autocodelink import _store_records  # noqa: PLC0415
-    from sphinx_autocodelink import is_inside_autodoc_desc  # noqa: PLC0415
+    from sphinx_autocodelink import DEFAULT_DOCSTRING_EXAMPLE_CATEGORY  # type: ignore[ty:import-not-found]  # noqa: PLC0415
+    from sphinx_autocodelink import _from_jsonable  # type: ignore[ty:import-not-found]  # noqa: PLC0415
+    from sphinx_autocodelink import _store_records  # type: ignore[ty:import-not-found]  # noqa: PLC0415
+    from sphinx_autocodelink import is_inside_autodoc_desc  # type: ignore[ty:import-not-found]  # noqa: PLC0415
 
     category = ''
     if state is not None and is_inside_autodoc_desc(state):
@@ -210,7 +210,7 @@ def main(reply_fd: int) -> None:  # pragma: no cover
         warnings.filterwarnings(
             action,
             message=message or '',
-            category=_class_from_name(category),
+            category=_class_from_name(category),  # type: ignore[ty:invalid-argument-type]
             module=module or '',
             lineno=lineno,
             append=True,
@@ -229,8 +229,8 @@ def main(reply_fd: int) -> None:  # pragma: no cover
             results, messages, ns, source = _execute_pieces(**message['job'])
             records = None
             if message['want_records'] and source:
-                from sphinx_autocodelink import _records_for  # noqa: PLC0415
-                from sphinx_autocodelink import _to_jsonable  # noqa: PLC0415
+                from sphinx_autocodelink import _records_for  # type: ignore[ty:import-not-found]  # noqa: PLC0415
+                from sphinx_autocodelink import _to_jsonable  # type: ignore[ty:import-not-found]  # noqa: PLC0415
 
                 records = [_to_jsonable(record) for record in _records_for(source, ns)]
             reply({'results': results, 'warnings': messages, 'records': records})

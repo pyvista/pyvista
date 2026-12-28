@@ -32,7 +32,7 @@ if TYPE_CHECKING:
     from .utilities.writer import BaseWriter
 
 
-class PartitionedDataSet(DataObject, MutableSequence, _vtk.vtkPartitionedDataSet):  # type: ignore[type-arg]
+class PartitionedDataSet(DataObject, MutableSequence, _vtk.vtkPartitionedDataSet):  # type: ignore[type-arg, ty:incompatible-property-override, ty:missing-type-argument]
     """Wrapper for the :vtk:`vtkPartitionedDataSet` class.
 
     DataSet which composite dataset to encapsulates a dataset consisting of partitions.
@@ -129,7 +129,7 @@ class PartitionedDataSet(DataObject, MutableSequence, _vtk.vtkPartitionedDataSet
                 msg = 'Setting a slice requires an iterable of datasets.'
                 raise TypeError(msg)
             for i, d in zip(range(self.n_partitions)[index], data, strict=True):
-                self.SetPartition(i, d)  # type: ignore[arg-type]  # VTK accepts None
+                self.SetPartition(i, d)  # type: ignore[arg-type, ty:invalid-argument-type]  # VTK accepts None
         else:
             if index < -self.n_partitions or index >= self.n_partitions:
                 msg = f'index ({index}) out of range for this dataset.'
@@ -139,7 +139,7 @@ class PartitionedDataSet(DataObject, MutableSequence, _vtk.vtkPartitionedDataSet
             if data is not None and not isinstance(data, _vtk.vtkDataSet):
                 msg = 'Setting an index requires a dataset or None.'
                 raise TypeError(msg)
-            self.SetPartition(index, data)  # type: ignore[arg-type]  # VTK accepts None
+            self.SetPartition(index, data)  # type: ignore[arg-type, ty:invalid-argument-type]  # VTK accepts None
 
     def __delitem__(self, index: int | slice) -> None:
         """Remove a partition at the specified index are not supported."""

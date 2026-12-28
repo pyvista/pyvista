@@ -104,6 +104,10 @@ def get_reader(filename: str | Path, force_ext: str | None = None) -> Any:
 
     .. include:: /api/readers/readers_table.rst
 
+    .. versionchanged:: 0.50
+        A directory that cannot be read raises :class:`IsADirectoryError` instead of
+        :class:`ValueError`.
+
     Parameters
     ----------
     filename : str, Path
@@ -141,15 +145,21 @@ def get_reader(filename: str | Path, force_ext: str | None = None) -> Any:
 
     """
     # Circular import: reader_registry -> reader
+    from pyvista.core.utilities.reader_registry import _ext_selects_reader  # noqa: PLC0415
+    from pyvista.core.utilities.reader_registry import _get_ext_handler  # noqa: PLC0415
     from pyvista.core.utilities.reader_registry import _get_ext_reader_class  # noqa: PLC0415
+    from pyvista.core.utilities.reader_registry import _missing_reader_message  # noqa: PLC0415
+    from pyvista.core.utilities.reader_registry import _optional_reader_class_name  # noqa: PLC0415
 
     ext = _get_ext_force(filename, force_ext)
 
+    use_ext = _ext_selects_reader(filename, ext, force_ext)
+
     # Plugins first, so ``override=True`` wins here as it does in ``pv.read``.
     # Without it, registration refuses an extension already in _CLASS_READERS.
-    reader_class = _get_ext_reader_class(ext) or _CLASS_READERS.get(ext)
+    reader_class = (_get_ext_reader_class(ext) or _CLASS_READERS.get(ext)) if use_ext else None
 
-    if reader_class is None:
+    if reader_class is None and use_ext:
         reader_class = next(
             (
                 candidate
@@ -163,16 +173,20 @@ def get_reader(filename: str | Path, force_ext: str | None = None) -> Any:
         return reader_class(filename)
 
     if Path(filename).is_dir():
+        has_handler = use_ext and _get_ext_handler(ext) is not None
         files = list(Path(filename).iterdir())
-        if files and all(file.suffix == '.dcm' for file in files):
+        if not has_handler and files and all(file.suffix == '.dcm' for file in files):
             return DICOMReader(filename)
 
-        msg = f'`pyvista.get_reader` does not support reading from directory:\n\t{filename}'
-        raise ValueError(msg)
-
-    from pyvista.core.utilities.reader_registry import _get_ext_handler  # noqa: PLC0415
-    from pyvista.core.utilities.reader_registry import _missing_reader_message  # noqa: PLC0415
-    from pyvista.core.utilities.reader_registry import _optional_reader_class_name  # noqa: PLC0415
+        msg = f"Unable to read directory: '{filename}'."
+        if has_handler:
+            msg += (
+                f' The reader registered for {ext} is a plain callable, so it is only '
+                f'reachable through `pyvista.read`.'
+            )
+        else:
+            msg += ' Provide a file path instead.'
+        raise IsADirectoryError(msg)
 
     if (missing := _missing_reader_message(ext)) is not None:
         raise ImportError(missing)
@@ -232,7 +246,7 @@ class BaseVTKReader(ABC):
             Function called when the event is triggered.
 
         """
-        self._observers.append([event_type, callback])  # type: ignore[arg-type]
+        self._observers.append([event_type, callback])  # type: ignore[arg-type, ty:invalid-argument-type]
 
     def RemoveObservers(self, *args) -> None:  # noqa: ARG002  # numpydoc ignore=PR01
         """Remove Observer."""
@@ -251,7 +265,7 @@ class BaseVTKReader(ABC):
             Event type whose observers are called.
 
         """
-        for event_type_allowed, observer in self._observers:  # type: ignore[misc]
+        for event_type_allowed, observer in self._observers:  # type: ignore[misc, ty:not-iterable]
             if event_type_allowed == event_type:
                 observer(self, event_type)
 
@@ -325,7 +339,7 @@ class BaseReader(_FileIOBase, Generic[_T_Output_co]):
         # need not force entry-point discovery.
         from pyvista.core.utilities.reader_registry import _custom_class_readers  # noqa: PLC0415
 
-        return [_CLASS_READERS, _custom_class_readers]
+        return [_CLASS_READERS, _custom_class_readers]  # type: ignore[ty:invalid-explicit-return]
 
     @classmethod
     def _get_extension_pattern_mappings(
@@ -404,7 +418,7 @@ class BaseReader(_FileIOBase, Generic[_T_Output_co]):
         """
         if self._filename is not None:
             return self._filename
-        return self.__directory  # type: ignore[return-value]
+        return self.__directory  # type: ignore[return-value, ty:invalid-explicit-return]
 
     @path.setter
     def path(self, path: str | Path) -> None:
@@ -523,7 +537,7 @@ class PointCellDataSelection(_NoNewAttrMixin):
             Number of point arrays.
 
         """
-        return self.reader.GetNumberOfPointArrays()  # type: ignore[attr-defined]
+        return self.reader.GetNumberOfPointArrays()  # type: ignore[attr-defined, ty:missing-attribute]
 
     @property
     def point_array_names(self) -> list[str]:
@@ -535,7 +549,7 @@ class PointCellDataSelection(_NoNewAttrMixin):
             List of all point array names.
 
         """
-        return [self.reader.GetPointArrayName(i) for i in range(self.number_point_arrays)]  # type: ignore[attr-defined]
+        return [self.reader.GetPointArrayName(i) for i in range(self.number_point_arrays)]  # type: ignore[attr-defined, ty:missing-attribute]
 
     def enable_point_array(self, name: str) -> None:
         """Enable point array with name.
@@ -546,7 +560,7 @@ class PointCellDataSelection(_NoNewAttrMixin):
             Point array name.
 
         """
-        self.reader.SetPointArrayStatus(name, 1)  # type: ignore[attr-defined]
+        self.reader.SetPointArrayStatus(name, 1)  # type: ignore[attr-defined, ty:missing-attribute]
 
     def disable_point_array(self, name: str) -> None:
         """Disable point array with name.
@@ -557,7 +571,7 @@ class PointCellDataSelection(_NoNewAttrMixin):
             Point array name.
 
         """
-        self.reader.SetPointArrayStatus(name, 0)  # type: ignore[attr-defined]
+        self.reader.SetPointArrayStatus(name, 0)  # type: ignore[attr-defined, ty:missing-attribute]
 
     def point_array_status(self, name: str) -> bool:
         """Get status of point array with name.
@@ -573,7 +587,7 @@ class PointCellDataSelection(_NoNewAttrMixin):
             Whether reading the cell array is enabled.
 
         """
-        return bool(self.reader.GetPointArrayStatus(name))  # type: ignore[attr-defined]
+        return bool(self.reader.GetPointArrayStatus(name))  # type: ignore[attr-defined, ty:missing-attribute]
 
     def enable_all_point_arrays(self) -> None:
         """Enable all point arrays."""
@@ -607,7 +621,7 @@ class PointCellDataSelection(_NoNewAttrMixin):
             Number of cell arrays.
 
         """
-        return self.reader.GetNumberOfCellArrays()  # type: ignore[attr-defined]
+        return self.reader.GetNumberOfCellArrays()  # type: ignore[attr-defined, ty:missing-attribute]
 
     @property
     def cell_array_names(self) -> list[str]:
@@ -619,7 +633,7 @@ class PointCellDataSelection(_NoNewAttrMixin):
             List of all cell array names.
 
         """
-        return [self.reader.GetCellArrayName(i) for i in range(self.number_cell_arrays)]  # type: ignore[attr-defined]
+        return [self.reader.GetCellArrayName(i) for i in range(self.number_cell_arrays)]  # type: ignore[attr-defined, ty:missing-attribute]
 
     def enable_cell_array(self, name: str) -> None:
         """Enable cell array with name.
@@ -630,7 +644,7 @@ class PointCellDataSelection(_NoNewAttrMixin):
             Cell array name.
 
         """
-        self.reader.SetCellArrayStatus(name, 1)  # type: ignore[attr-defined]
+        self.reader.SetCellArrayStatus(name, 1)  # type: ignore[attr-defined, ty:missing-attribute]
 
     def disable_cell_array(self, name: str) -> None:
         """Disable cell array with name.
@@ -641,7 +655,7 @@ class PointCellDataSelection(_NoNewAttrMixin):
             Cell array name.
 
         """
-        self.reader.SetCellArrayStatus(name, 0)  # type: ignore[attr-defined]
+        self.reader.SetCellArrayStatus(name, 0)  # type: ignore[attr-defined, ty:missing-attribute]
 
     def cell_array_status(self, name: str) -> bool:
         """Get status of cell array with name.
@@ -657,7 +671,7 @@ class PointCellDataSelection(_NoNewAttrMixin):
             Whether reading the cell array is enabled.
 
         """
-        return bool(self.reader.GetCellArrayStatus(name))  # type: ignore[attr-defined]
+        return bool(self.reader.GetCellArrayStatus(name))  # type: ignore[attr-defined, ty:missing-attribute]
 
     def enable_all_cell_arrays(self) -> None:
         """Enable all cell arrays."""
@@ -2154,7 +2168,7 @@ class _PVDReader(BaseVTKReader):
                     float(element_attrib.get('timestep', 0)),
                     int(element_attrib.get('part', 0)),
                     element_attrib['file'],
-                    element_attrib.get('group'),  # type: ignore[arg-type]
+                    element_attrib.get('group'),  # type: ignore[arg-type, ty:invalid-argument-type]
                 ),
             )
 
@@ -2182,7 +2196,7 @@ class _PVDReader(BaseVTKReader):
         """
         self._active_datasets = self._time_mapping[time_value]
         self._active_readers = [
-            get_reader(Path(self._directory) / dataset.path)  # type: ignore[arg-type]
+            get_reader(Path(self._directory) / dataset.path)  # type: ignore[arg-type, ty:invalid-argument-type]
             for dataset in self._active_datasets
         ]
 
@@ -3266,7 +3280,7 @@ class _GIFReader(BaseVTKReader):
         self._data_object = pv.ImageData(dimensions=(img.size[0], img.size[1], 1))
 
         # load each frame to the grid (RGB since gifs do not support transparency
-        self._n_frames = img.n_frames  # type: ignore[attr-defined]
+        self._n_frames = img.n_frames  # type: ignore[attr-defined, ty:missing-attribute]
         pillow_get_data = (
             Image.Image.get_flattened_data
             if PILLOW_VERSION_INFO >= (12, 1)
@@ -3319,7 +3333,7 @@ def _read_from_plotter(filename: str | Path, kind: Literal['vrml', '3ds']) -> Mu
     importer(filename)
     meshes = pv.MultiBlock(pl.meshes)
     pl.close()
-    return meshes
+    return meshes  # type: ignore[ty:invalid-explicit-return]
 
 
 class _VRMLReader(BaseVTKReader):
@@ -4577,7 +4591,7 @@ class _SeriesReader(BaseVTKReader, Generic[_SeriesEachReader]):
 
     def __init__(self) -> None:
         super().__init__()
-        self._filename: str | None = None
+        self._filename: str | None = None  # type: ignore[ty:incompatible-mutable-override]
         self._directory: str | None = None
         self._datasets: list[SeriesDataSet] | None = None
         self._active_dataset: SeriesDataSet | None = None
@@ -4663,7 +4677,7 @@ class _SeriesReader(BaseVTKReader, Generic[_SeriesEachReader]):
         self._active_dataset = self._time_mapping[time_value]
         self._reader_type = cast('type[_SeriesEachReader]', self._reader_type)
         self._active_reader = (
-            self._reader_type(Path(self._directory) / self._active_dataset.name)  # type: ignore[arg-type]
+            self._reader_type(Path(self._directory) / self._active_dataset.name)  # type: ignore[arg-type, ty:invalid-argument-type]
         )
 
 

@@ -21,6 +21,7 @@ from typing import overload
 import pooch
 
 from pyvista._warn_external import warn_external
+from pyvista.core.utilities._optional_formats import _OPTIONAL_FORMATS
 from pyvista.core.utilities._optional_formats import _READ
 from pyvista.core.utilities._optional_formats import _declared_reader_class
 from pyvista.core.utilities._optional_formats import _import_handler
@@ -248,7 +249,7 @@ def _download_uri(uri: str, ext: str) -> str:
     """
     suffix = ext or ''
     try:
-        import fsspec  # noqa: PLC0415 -- optional dependency
+        import fsspec  # type: ignore[ty:import-not-found]  # noqa: PLC0415 -- optional dependency
     except ImportError:
         if not uri.lower().startswith(('http://', 'https://')):
             scheme = uri.split('://', maxsplit=1)[0]
@@ -321,6 +322,10 @@ def register_reader(
       object to hand back. A callable registered with ``override=True``
       is the exception: reader arguments for an extension PyVista
       already reads route to the built-in reader instead.
+
+    A directory whose name ends with the extension is passed to the reader
+    too, unless the reader overrides a built-in reader that only reads files.
+    A reader class must wrap a reader that defines ``SetDirectoryName``.
 
     .. versionadded:: 0.48.0
 
@@ -480,6 +485,19 @@ def _get_ext_reader_class(ext: str) -> type[BaseReader[Any]] | None:
     ext = _normalize_ext(ext)
     _resolve_ext(ext)
     return _custom_class_readers.get(ext)
+
+
+def _ext_selects_reader(filename: str | Path, ext: str, force_ext: str | None) -> bool:
+    """Return ``False`` for a directory only named like a format that is read from files."""
+    if force_ext or not Path(filename).is_dir():
+        return True
+    if (builtin := _CLASS_READERS.get(ext)) is not None:
+        return hasattr(builtin._vtk_class, 'SetDirectoryName')
+    _resolve_ext(ext)
+    source = _custom_ext_reader_sources.get(ext)
+    if source is None:
+        return False
+    return ext not in _OPTIONAL_FORMATS or source != _source(ext, _READ)
 
 
 def _missing_reader_message(ext: str, filename: str | None = None) -> str | None:

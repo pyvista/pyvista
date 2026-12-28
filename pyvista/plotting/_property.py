@@ -439,7 +439,7 @@ class Property(_TextReprHTMLMixin, _NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vt
         value = RepresentationType.from_any(value)
         self.SetRepresentation(value.value)
         if value == RepresentationType.WIREFRAME and not self._color_set:
-            self.color = self._theme.outline_color  # type: ignore[union-attr]
+            self.color = self._theme.outline_color  # type: ignore[union-attr, ty:missing-union-attribute]
 
     @property
     def color(self) -> Color:  # numpydoc ignore=RT01
@@ -477,8 +477,8 @@ class Property(_TextReprHTMLMixin, _NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vt
     @color.setter
     def color(self, value: ColorLike | None) -> None:
         self._color_set = value is not None
-        rgb_color = Color(value, default_color=self._theme.color)  # type: ignore[union-attr]
-        self.SetColor(rgb_color.float_rgb)  # type: ignore[call-overload]
+        rgb_color = Color(value, default_color=self._theme.color)  # type: ignore[union-attr, ty:missing-union-attribute]
+        self.SetColor(rgb_color.float_rgb)  # type: ignore[call-overload, ty:invalid-argument-type]
 
     @property
     def edge_color(self) -> Color:  # numpydoc ignore=RT01
@@ -510,7 +510,7 @@ class Property(_TextReprHTMLMixin, _NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vt
 
     @edge_color.setter
     def edge_color(self, value: ColorLike | None) -> None:
-        rgb_color = Color(value, default_color=self._theme.edge_color)  # type: ignore[union-attr]
+        rgb_color = Color(value, default_color=self._theme.edge_color)  # type: ignore[union-attr, ty:missing-union-attribute]
         self.SetEdgeColor(rgb_color.float_rgb)
 
     @property
@@ -653,7 +653,7 @@ class Property(_TextReprHTMLMixin, _NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vt
     @lighting.setter
     def lighting(self, value: bool | None) -> None:
         if value is None:
-            value = self._theme.lighting  # type: ignore[union-attr]
+            value = self._theme.lighting  # type: ignore[union-attr, ty:missing-union-attribute]
         self.SetLighting(value)
 
     @property
@@ -1166,7 +1166,7 @@ class Property(_TextReprHTMLMixin, _NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vt
     @culling.setter
     def culling(self, value: PropertyCullingOptions) -> None:
         if isinstance(value, str):
-            value = value.lower()  # type: ignore[assignment]
+            value = value.lower()  # type: ignore[assignment, ty:invalid-assignment]
 
         if value in (True, 'b', 'back', 'backface'):
             try:

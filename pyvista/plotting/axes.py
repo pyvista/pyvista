@@ -84,7 +84,7 @@ class Axes(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkAxes):
 
     @origin.setter
     def origin(self, value: VectorLikeFloat) -> None:
-        self.SetOrigin(value)  # type: ignore[arg-type]
+        self.SetOrigin(value)  # type: ignore[arg-type, ty:invalid-argument-type]
 
     def show_actor(self) -> None:
         """Show an actor of axes.
@@ -96,7 +96,7 @@ class Axes(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkAxes):
         >>> axes.show_actor()
 
         """
-        self.actor.visibility = True
+        self.actor.visibility = True  # type: ignore[ty:invalid-assignment]
 
     def hide_actor(self) -> None:
         """Hide an actor of axes.
@@ -108,7 +108,7 @@ class Axes(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkAxes):
         >>> axes.hide_actor()
 
         """
-        self.actor.visibility = False
+        self.actor.visibility = False  # type: ignore[ty:invalid-assignment]
 
     def show_symmetric(self) -> None:
         """Show symmetric of axes.

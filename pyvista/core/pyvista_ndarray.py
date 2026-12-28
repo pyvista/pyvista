@@ -124,7 +124,7 @@ class pyvista_ndarray(_NoNewAttrMixin, np.ndarray):  # noqa: N801  # numpydoc ig
                 VTKObject=getattr(obj, 'VTKObject', None),
             )
 
-    def __setitem__(  # type: ignore[override]
+    def __setitem__(  # type: ignore[override, ty:incompatible-method-override]
         self: pyvista_ndarray, key: _Index | tuple[_Index, ...], value: Any
     ) -> None:
         """Implement [] set operator.

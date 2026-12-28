@@ -71,8 +71,8 @@ def html_rst(
     srcsetpaths: Sequence[dict[int, str]] | None = None,
 ) -> str:  # pragma: no cover  # numpydoc ignore=PR01,RT01
     """Generate reST for viewer with exported scene."""
-    from sphinx_gallery.scrapers import _get_srcset_st  # noqa: PLC0415
-    from sphinx_gallery.scrapers import figure_rst  # noqa: PLC0415
+    from sphinx_gallery.scrapers import _get_srcset_st  # type: ignore[ty:import-not-found]  # noqa: PLC0415
+    from sphinx_gallery.scrapers import figure_rst  # type: ignore[ty:import-not-found]  # noqa: PLC0415
 
     if srcsetpaths is None:
         # this should never happen, but figure_rst is public, so
@@ -184,7 +184,7 @@ class Scraper:
 
     def __init__(self) -> None:
         """Tell ``show()`` to skip the interactive scene export."""
-        pv._GALLERY_STATIC_SCRAPER = True
+        pv._GALLERY_STATIC_SCRAPER = True  # type: ignore[ty:invalid-assignment]
 
     def __repr__(self) -> str:
         """Return a stable representation of the class instance."""
@@ -201,7 +201,7 @@ class Scraper:
         Called by sphinx-gallery.
 
         """
-        from sphinx_gallery.scrapers import figure_rst  # noqa: PLC0415
+        from sphinx_gallery.scrapers import figure_rst  # type: ignore[ty:import-not-found]  # noqa: PLC0415
 
         if not pv.BUILDING_GALLERY:
             raise RuntimeError(BUILDING_GALLERY_ERROR_MSG)

@@ -38,7 +38,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
     import re
 
-    import imageio
+    import imageio  # type: ignore[ty:import-not-found]
     import meshio
     from numpy.typing import NDArray
     import trimesh
@@ -563,6 +563,7 @@ def _read_dispatch(  # noqa: PLR0911
     # Circular import: reader_registry -> reader -> fileio
     from pyvista.core.utilities.reader_registry import LocalFileRequiredError  # noqa: PLC0415
     from pyvista.core.utilities.reader_registry import _download_uri  # noqa: PLC0415
+    from pyvista.core.utilities.reader_registry import _ext_selects_reader  # noqa: PLC0415
     from pyvista.core.utilities.reader_registry import _get_ext_handler  # noqa: PLC0415
     from pyvista.core.utilities.reader_registry import _missing_reader_message  # noqa: PLC0415
     from pyvista.core.utilities.reader_registry import has_scheme  # noqa: PLC0415
@@ -601,13 +602,14 @@ def _read_dispatch(  # noqa: PLR0911
         _raise_pickle_removed()
 
     # Check for registered custom extension readers
-    ext_handler = _get_ext_handler(ext)
+    use_ext = _ext_selects_reader(filename, ext, force_ext)
+    ext_handler = _get_ext_handler(ext) if use_ext else None
     if ext_handler is not None and not _needs_reader_object(
         ext, progress_bar=progress_bar, validate=validate, kwargs=kwargs
     ):
         return ext_handler(str(filename), **kwargs)
 
-    if (missing := _missing_reader_message(ext, str(filename))) is not None:
+    if use_ext and (missing := _missing_reader_message(ext, str(filename))) is not None:
         raise ImportError(missing)
 
     try:
@@ -1014,10 +1016,10 @@ def _read_grdecl(
                     for x in data:
                         if '*' in x:
                             size, new_x = x.split('*')
-                            keywords[key] += int(size) * [float(new_x)]  # type: ignore[operator]
+                            keywords[key] += int(size) * [float(new_x)]  # type: ignore[operator, ty:unsupported-operator]
 
                         else:
-                            keywords[key].append(float(x))  # type: ignore[union-attr]
+                            keywords[key].append(float(x))  # type: ignore[union-attr, ty:missing-union-attribute]
 
                 else:
                     keywords[key] = data
@@ -1254,8 +1256,8 @@ def from_meshio(mesh: meshio.Mesh) -> UnstructuredGrid:
 
     """
     try:  # meshio<5.0 compatibility
-        from meshio.vtk._vtk import meshio_to_vtk_type  # noqa: PLC0415
-        from meshio.vtk._vtk import vtk_type_to_numnodes  # noqa: PLC0415
+        from meshio.vtk._vtk import meshio_to_vtk_type  # type: ignore[ty:import-not-found]  # noqa: PLC0415
+        from meshio.vtk._vtk import vtk_type_to_numnodes  # type: ignore[ty:import-not-found]  # noqa: PLC0415
     except ImportError:  # pragma: no cover
         from meshio._vtk_common import meshio_to_vtk_type  # noqa: PLC0415
         from meshio.vtk._vtk_42 import vtk_type_to_numnodes  # noqa: PLC0415
@@ -1287,9 +1289,9 @@ def from_meshio(mesh: meshio.Mesh) -> UnstructuredGrid:
             numnodes = vtk_type_to_numnodes[vtk_type]
             if numnodes == -1:
                 # Count nodes in each cell
-                fill_values = np.array([[len(data)] for data in c.data], dtype=c.data.dtype)  # type: ignore[union-attr]
+                fill_values = np.array([[len(data)] for data in c.data], dtype=c.data.dtype)  # type: ignore[union-attr, ty:missing-union-attribute]
             else:
-                fill_values = np.full((len(c.data), 1), numnodes, dtype=c.data.dtype)  # type: ignore[union-attr]
+                fill_values = np.full((len(c.data), 1), numnodes, dtype=c.data.dtype)  # type: ignore[union-attr, ty:missing-union-attribute]
             cells.append(np.hstack((fill_values, c.data)).ravel())  # type: ignore[arg-type]
 
         cell_type += [vtk_type] * len(c.data)
@@ -1369,7 +1371,7 @@ def to_meshio(mesh: DataSet) -> meshio.Mesh:
         raise ImportError(msg)
 
     try:  # for meshio<5.0 compatibility
-        from meshio.vtk._vtk import vtk_to_meshio_type  # noqa: PLC0415
+        from meshio.vtk._vtk import vtk_to_meshio_type  # type: ignore[ty:import-not-found]  # noqa: PLC0415
 
     except (ImportError, AttributeError):  # pragma: no cover
         from meshio._vtk_common import vtk_to_meshio_type  # noqa: PLC0415
@@ -1458,7 +1460,7 @@ def to_meshio(mesh: DataSet) -> meshio.Mesh:
                 celltype = (
                     f'polygon{len(cell)}'
                     if vtk_celltype == pv.CellType.POLYGON
-                    else vtk_to_meshio_type[vtk_celltype]
+                    else vtk_to_meshio_type[vtk_celltype]  # type: ignore[ty:invalid-argument-type]
                 )
 
             if len(cells) > 0 and cells[-1][0] == celltype:
@@ -1483,7 +1485,7 @@ def to_meshio(mesh: DataSet) -> meshio.Mesh:
         for k, v in vtk_cell_data.items()
     }
 
-    return meshio.Mesh(mesh.points, cells, point_data=point_data, cell_data=cell_data)  # type: ignore[arg-type]
+    return meshio.Mesh(mesh.points, cells, point_data=point_data, cell_data=cell_data)  # type: ignore[arg-type, ty:invalid-argument-type]
 
 
 def read_meshio(filename: str | Path, file_format: str | None = None) -> UnstructuredGrid:
@@ -1585,7 +1587,7 @@ def _try_imageio_imread(filename: str | Path) -> imageio.core.util.Array:
 
     """
     try:
-        from imageio.v2 import imread  # noqa: PLC0415
+        from imageio.v2 import imread  # type: ignore[ty:import-not-found]  # noqa: PLC0415
     except ModuleNotFoundError:  # pragma: no cover
         msg = (
             'Problem reading the image with VTK. Install imageio to try to read the '
@@ -1685,7 +1687,7 @@ def from_trimesh(
             and visual is not None
             and (uv := visual.uv) is not None
         ):
-            polydata.active_texture_coordinates = uv
+            polydata.active_texture_coordinates = uv  # type: ignore[ty:invalid-assignment]
         polydata.point_data.update(_as_arrays(mesh.vertex_attributes), copy=False)
 
     if pass_cell_data:
@@ -1820,8 +1822,8 @@ def to_trimesh(  # numpydoc ignore=RT01
         faces=surf.regular_faces,
         vertex_normals=vertex_normals,
         face_normals=face_normals,
-        face_attributes=face_attributes,  # type: ignore[arg-type]
-        vertex_attributes=vertex_attributes,  # type: ignore[arg-type]
+        face_attributes=face_attributes,  # type: ignore[arg-type, ty:invalid-argument-type]
+        vertex_attributes=vertex_attributes,  # type: ignore[arg-type, ty:invalid-argument-type]
         metadata=metadata,
         visual=visual,
         process=False,

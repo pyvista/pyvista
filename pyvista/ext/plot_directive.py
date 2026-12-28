@@ -203,7 +203,7 @@ from pyvista.ext._plot_subprocess import store_records
 
 try:
     # Optional: only required when `pyvista_plot_autocodelink` is enabled.
-    from sphinx_autocodelink import record_namespace
+    from sphinx_autocodelink import record_namespace  # type: ignore[ty:import-not-found]
 except ImportError:
     record_namespace = None
 
@@ -269,7 +269,7 @@ class PlotDirective(Directive):
     required_arguments = 0
     optional_arguments = 2
     final_argument_whitespace = False
-    option_spec: ClassVar[dict[str, Callable[..., Any]]] = {
+    option_spec: ClassVar[dict[str, Callable[..., Any]]] = {  # type: ignore[ty:incompatible-mutable-override]
         'alt': directives.unchanged,
         'height': directives.length_or_unitless,
         'width': directives.length_or_percentage_or_unitless,
@@ -735,7 +735,7 @@ def render_figures(
     else:
         results, messages, ns, source = _execute_pieces(**job)
         if env is not None and want_records and source:
-            record_namespace(
+            record_namespace(  # type: ignore[ty:not-callable]
                 env=env,
                 docname=env.docname,
                 source=source,

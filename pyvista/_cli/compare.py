@@ -330,7 +330,7 @@ def _compare(
         # `catch_warnings` saves and restores `showwarning` along with the filter
         # above, so capture whichever one is active now to fall back to, print
         # warnings this command has nothing to add to as it would have anyway.
-        warnings.showwarning = _showwarning_with_advice(warnings.showwarning)
+        warnings.showwarning = _showwarning_with_advice(warnings.showwarning)  # type: ignore[ty:invalid-assignment]
         return call_or_exit(
             pv.plot_compare,
             command='compare',

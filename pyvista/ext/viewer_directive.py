@@ -10,7 +10,7 @@ from docutils import nodes
 from docutils.parsers.rst import Directive
 from sphinx.util import logging
 from sphinx.util.osutil import relative_uri
-from trame_vtk.tools.vtksz2html import HTML_VIEWER_PATH
+from trame_vtk.tools.vtksz2html import HTML_VIEWER_PATH  # type: ignore[ty:import-not-found]
 
 if TYPE_CHECKING:
     from typing import Any

@@ -48,8 +48,8 @@ lint:
 
 # Extra tox args can be passed via ARGS, e.g. `make typecheck ARGS="--notest"`
 typecheck:
-	@echo "Running mypy"
-	@uv run tox -e mypy $(ARGS)
+	@echo "Running mypy and ty"
+	@uv run tox -e mypy,ty $(ARGS)
 
 # Forward ARGS as pytest arguments only when set. A bare `--` with nothing after
 # it replaces a tox environment's default arguments instead of adding to them

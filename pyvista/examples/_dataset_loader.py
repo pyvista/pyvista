@@ -406,8 +406,8 @@ class _SingleFileDatasetLoader(_SingleFile, _DatasetLoader):
         #       (this will require an update to the 'read_func' API)
         try:
             return (pv.get_reader(self._path),)
-        except (FileNotFoundError, ImportError, ValueError):
-            # Missing, read by a custom reader, or served by a package PyVista cannot import
+        except (FileNotFoundError, ImportError, IsADirectoryError, ValueError):
+            # Missing, a directory, read by a custom reader, or served by an unimportable package
             return (None,)
 
     @property

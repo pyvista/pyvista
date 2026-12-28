@@ -696,7 +696,7 @@ class _ColorbarConfig(_ConfigBase):
         >>> pv.global_theme.colorbar_horizontal.width = 0.2
 
         """
-        return self._width  # type: ignore[return-value]
+        return self._width  # type: ignore[return-value, ty:invalid-explicit-return]
 
     @width.setter
     def width(self, width: float) -> None:
@@ -712,7 +712,7 @@ class _ColorbarConfig(_ConfigBase):
         >>> pv.global_theme.colorbar_horizontal.height = 0.2
 
         """
-        return self._height  # type: ignore[return-value]
+        return self._height  # type: ignore[return-value, ty:invalid-explicit-return]
 
     @height.setter
     def height(self, height: float) -> None:
@@ -728,7 +728,7 @@ class _ColorbarConfig(_ConfigBase):
         >>> pv.global_theme.colorbar_horizontal.position_x = 0.2
 
         """
-        return self._position_x  # type: ignore[return-value]
+        return self._position_x  # type: ignore[return-value, ty:invalid-explicit-return]
 
     @position_x.setter
     def position_x(self, position_x: float) -> None:
@@ -744,7 +744,7 @@ class _ColorbarConfig(_ConfigBase):
         >>> pv.global_theme.colorbar_horizontal.position_y = 0.2
 
         """
-        return self._position_y  # type: ignore[return-value]
+        return self._position_y  # type: ignore[return-value, ty:invalid-explicit-return]
 
     @position_y.setter
     def position_y(self, position_y: float) -> None:
@@ -765,7 +765,7 @@ class _ColorbarConfig(_ConfigBase):
         >>> pv.global_theme.colorbar_horizontal.title_pad = 0.8
 
         """
-        return self._title_pad  # type: ignore[return-value]
+        return self._title_pad  # type: ignore[return-value, ty:invalid-explicit-return]
 
     @title_pad.setter
     def title_pad(self, title_pad: float) -> None:
@@ -1234,7 +1234,7 @@ class _SliderStyleConfig(_ConfigBase):
     @property
     def name(self) -> str:  # numpydoc ignore=RT01
         """Return the name of the slider style configuration."""
-        return self._name  # type: ignore[return-value]
+        return self._name  # type: ignore[return-value, ty:invalid-explicit-return]
 
     @name.setter
     def name(self, name: str) -> None:
@@ -1250,7 +1250,7 @@ class _SliderStyleConfig(_ConfigBase):
         >>> pv.global_theme.slider_styles.modern.cap_width = 0.02
 
         """
-        return self._cap_width  # type: ignore[return-value]
+        return self._cap_width  # type: ignore[return-value, ty:invalid-explicit-return]
 
     @cap_width.setter
     def cap_width(self, cap_width: float) -> None:
@@ -1266,7 +1266,7 @@ class _SliderStyleConfig(_ConfigBase):
         >>> pv.global_theme.slider_styles.modern.cap_length = 0.01
 
         """
-        return self._cap_length  # type: ignore[return-value]
+        return self._cap_length  # type: ignore[return-value, ty:invalid-explicit-return]
 
     @cap_length.setter
     def cap_length(self, cap_length: float) -> None:
@@ -1285,7 +1285,7 @@ class _SliderStyleConfig(_ConfigBase):
         >>> pv.global_theme.slider_styles.modern.cap_opacity = 1.0
 
         """
-        return self._cap_opacity  # type: ignore[return-value]
+        return self._cap_opacity  # type: ignore[return-value, ty:invalid-explicit-return]
 
     @cap_opacity.setter
     def cap_opacity(self, cap_opacity: float) -> None:
@@ -1302,7 +1302,7 @@ class _SliderStyleConfig(_ConfigBase):
         >>> pv.global_theme.slider_styles.modern.tube_color = 'black'
 
         """
-        return self._tube_color  # type: ignore[return-value]
+        return self._tube_color  # type: ignore[return-value, ty:invalid-explicit-return]
 
     @tube_color.setter
     def tube_color(self, tube_color: ColorLike) -> None:
@@ -1318,7 +1318,7 @@ class _SliderStyleConfig(_ConfigBase):
         >>> pv.global_theme.slider_styles.modern.tube_width = 0.005
 
         """
-        return self._tube_width  # type: ignore[return-value]
+        return self._tube_width  # type: ignore[return-value, ty:invalid-explicit-return]
 
     @tube_width.setter
     def tube_width(self, tube_width: float) -> None:
@@ -1334,7 +1334,7 @@ class _SliderStyleConfig(_ConfigBase):
         >>> pv.global_theme.slider_styles.modern.slider_color = 'grey'
 
         """
-        return self._slider_color  # type: ignore[return-value]
+        return self._slider_color  # type: ignore[return-value, ty:invalid-explicit-return]
 
     @slider_color.setter
     def slider_color(self, slider_color: ColorLike) -> None:
@@ -1350,7 +1350,7 @@ class _SliderStyleConfig(_ConfigBase):
         >>> pv.global_theme.slider_styles.modern.slider_width = 0.04
 
         """
-        return self._slider_width  # type: ignore[return-value]
+        return self._slider_width  # type: ignore[return-value, ty:invalid-explicit-return]
 
     @slider_width.setter
     def slider_width(self, slider_width: float) -> None:
@@ -1366,7 +1366,7 @@ class _SliderStyleConfig(_ConfigBase):
         >>> pv.global_theme.slider_styles.modern.slider_length = 0.02
 
         """
-        return self._slider_length  # type: ignore[return-value]
+        return self._slider_length  # type: ignore[return-value, ty:invalid-explicit-return]
 
     @slider_length.setter
     def slider_length(self, slider_length: float) -> None:
@@ -3677,7 +3677,7 @@ class DarkTheme(Theme):
 
     """
 
-    _default_name: ClassVar[str] = 'dark'
+    _default_name: ClassVar[str] = 'dark'  # type: ignore[ty:incompatible-mutable-override]
 
     def __init__(self) -> None:
         """Initialize the theme."""
@@ -3714,7 +3714,7 @@ class ParaViewTheme(Theme):
 
     """
 
-    _default_name: ClassVar[str] = 'paraview'
+    _default_name: ClassVar[str] = 'paraview'  # type: ignore[ty:incompatible-mutable-override]
 
     def __init__(self) -> None:
         """Initialize theme."""
@@ -3762,7 +3762,7 @@ class DocumentTheme(Theme):
 
     """
 
-    _default_name: ClassVar[str] = 'document'
+    _default_name: ClassVar[str] = 'document'  # type: ignore[ty:incompatible-mutable-override]
 
     def __init__(self) -> None:
         """Initialize the theme."""
@@ -3848,7 +3848,7 @@ class _TestingTheme(Theme):
 
     """
 
-    _default_name: ClassVar[str] = 'testing'
+    _default_name: ClassVar[str] = 'testing'  # type: ignore[ty:incompatible-mutable-override]
 
     def __init__(self) -> None:
         super().__init__()

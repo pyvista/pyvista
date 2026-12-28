@@ -505,7 +505,7 @@ def call_or_exit(func: Callable[..., Any], /, command: str, **kwargs) -> Any:
         # Prevent traceback and output error along with help message
         CLI_APP.help_print(tokens=command, console=CLI_APP.error_console)
 
-        called = f'pv.{func.__name__}'
+        called = f'pv.{func.__name__}'  # type: ignore[ty:missing-attribute]
         msg = Group(
             f':warning: The following exception has been raised when calling [u]{called}[/u]:',
             NewLine(),

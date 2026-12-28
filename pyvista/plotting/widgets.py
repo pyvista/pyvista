@@ -333,7 +333,7 @@ class WidgetComponent(_NoNewAttrMixin):
         box_widget.GetOutlineProperty().SetColor(
             Color(color, default_color=pv.global_theme.font.color).float_rgb,
         )
-        box_widget.SetInteractor(self._plotter._get_iren_not_none(_CLOSED_PLOTTER_MSG).interactor)
+        box_widget.SetInteractor(self._plotter._get_iren_not_none(_CLOSED_PLOTTER_MSG).interactor)  # type: ignore[ty:invalid-argument-type]
         box_widget.SetCurrentRenderer(self._plotter.renderer)
         box_widget.SetPlaceFactor(factor)
         box_widget.SetRotationEnabled(rotation_enabled)
@@ -727,7 +727,7 @@ class WidgetComponent(_NoNewAttrMixin):
 
         plane_widget.GetPlaneProperty().SetOpacity(0.5)
         plane_widget.SetInteractor(
-            self._plotter._get_iren_not_none(_CLOSED_PLOTTER_MSG).interactor
+            self._plotter._get_iren_not_none(_CLOSED_PLOTTER_MSG).interactor  # type: ignore[ty:invalid-argument-type]
         )
         plane_widget.SetCurrentRenderer(self._plotter.renderer)
 
@@ -1082,8 +1082,8 @@ class WidgetComponent(_NoNewAttrMixin):
             plane_normal: VectorLikeFloat, plane_origin: VectorLikeFloat
         ) -> None:  # numpydoc ignore=PR01
             """Update the plane used to clip the volume."""
-            plane.SetNormal(*plane_normal)
-            plane.SetOrigin(*plane_origin)
+            plane.SetNormal(*plane_normal)  # type: ignore[ty:no-matching-overload]
+            plane.SetOrigin(*plane_origin)  # type: ignore[ty:no-matching-overload]
 
         widget = self.add_plane_widget(
             callback=callback,
@@ -1451,7 +1451,7 @@ class WidgetComponent(_NoNewAttrMixin):
 
         line_widget = _vtk.vtkLineWidget()
         line_widget.GetLineProperty().SetColor(line_color.float_rgb)
-        line_widget.SetInteractor(self._plotter._get_iren_not_none(_CLOSED_PLOTTER_MSG).interactor)
+        line_widget.SetInteractor(self._plotter._get_iren_not_none(_CLOSED_PLOTTER_MSG).interactor)  # type: ignore[ty:invalid-argument-type]
         line_widget.SetCurrentRenderer(self._plotter.renderer)
         line_widget.SetPlaceFactor(factor)
         line_widget.PlaceWidget(widget_bounds)
@@ -1732,7 +1732,7 @@ class WidgetComponent(_NoNewAttrMixin):
         slider_rep.SetMinimumValue(rng_[0])
         slider_rep.SetMaximumValue(rng_[1])
         slider_rep.SetValue(slider_value)
-        slider_rep.SetTitleText(title)  # type: ignore[arg-type] # VTK accepts a null title
+        slider_rep.SetTitleText(title)  # type: ignore[arg-type, ty:invalid-argument-type] # VTK accepts a null title
         slider_rep.GetTitleProperty().SetColor(slider_color.float_rgb)
         slider_rep.GetSliderProperty().SetColor(slider_color.float_rgb)
         slider_rep.GetCapProperty().SetColor(slider_color.float_rgb)
@@ -1774,7 +1774,7 @@ class WidgetComponent(_NoNewAttrMixin):
                     try_callback(callback, current)
 
         slider_widget = _vtk.vtkSliderWidget()
-        slider_widget.SetInteractor(iren.interactor)
+        slider_widget.SetInteractor(iren.interactor)  # type: ignore[ty:invalid-argument-type]
         slider_widget.SetCurrentRenderer(self._plotter.renderer)
         slider_widget.SetRepresentation(slider_rep)
         slider_rep.SetTitleHeight(title_height)
@@ -2275,7 +2275,7 @@ class WidgetComponent(_NoNewAttrMixin):
         spline_widget.GetLineProperty().SetColor(spline_color.float_rgb)
         spline_widget.SetNumberOfHandles(n_handles)
         spline_widget.SetInteractor(
-            self._plotter._get_iren_not_none(_CLOSED_PLOTTER_MSG).interactor
+            self._plotter._get_iren_not_none(_CLOSED_PLOTTER_MSG).interactor  # type: ignore[ty:invalid-argument-type]
         )
         spline_widget.SetCurrentRenderer(self._plotter.renderer)
         spline_widget.SetPlaceFactor(factor)
@@ -2484,7 +2484,7 @@ class WidgetComponent(_NoNewAttrMixin):
         representation = _vtk.vtkDistanceRepresentation3D()
         representation.SetHandleRepresentation(handle)
         widget = _vtk.vtkDistanceWidget()
-        widget.SetInteractor(iren.interactor)
+        widget.SetInteractor(iren.interactor)  # type: ignore[ty:invalid-argument-type]
         widget.SetRepresentation(representation)
 
         handle.GetProperty().SetColor(*measure_color.float_rgb)
@@ -2631,7 +2631,7 @@ class WidgetComponent(_NoNewAttrMixin):
 
         def _the_callback(widget: _vtk.vtkSphereWidget, _event: str | None) -> None:
             point = widget.GetCenter()
-            index = widget.WIDGET_INDEX  # type: ignore[attr-defined]
+            index = widget.WIDGET_INDEX  # type: ignore[attr-defined, ty:missing-attribute]
             if callable(callback):
                 args: list[Any] = [point, index] if num > 1 else [point]
                 if pass_widget:
@@ -2646,14 +2646,14 @@ class WidgetComponent(_NoNewAttrMixin):
         for i in range(num):
             loc = centers[i] if centers.ndim > 1 else centers
             sphere_widget = _vtk.vtkSphereWidget()
-            sphere_widget.WIDGET_INDEX = indices[i]  # type: ignore[attr-defined] # Monkey patch the index
+            sphere_widget.WIDGET_INDEX = indices[i]  # type: ignore[attr-defined, ty:missing-attribute] # Monkey patch the index
             if style == 'wireframe':
                 sphere_widget.SetRepresentationToWireframe()
             else:
                 sphere_widget.SetRepresentationToSurface()
             sphere_widget.GetSphereProperty().SetColor(colors[i].float_rgb)
             sphere_widget.GetSelectedSphereProperty().SetColor(selected.float_rgb)
-            sphere_widget.SetInteractor(iren.interactor)
+            sphere_widget.SetInteractor(iren.interactor)  # type: ignore[ty:invalid-argument-type]
             sphere_widget.SetCurrentRenderer(self._plotter.renderer)
             sphere_widget.SetRadius(radius)
             sphere_widget.SetCenter(*_float_list(loc))
@@ -2878,7 +2878,7 @@ class WidgetComponent(_NoNewAttrMixin):
         button_rep.PlaceWidget(bounds)
 
         button_widget = _vtk.vtkButtonWidget()
-        button_widget.SetInteractor(iren.interactor)
+        button_widget.SetInteractor(iren.interactor)  # type: ignore[ty:invalid-argument-type]
         button_widget.SetRepresentation(button_rep)
         button_widget.SetCurrentRenderer(self._plotter.renderer)
         button_widget.On()
@@ -3054,7 +3054,7 @@ class WidgetComponent(_NoNewAttrMixin):
         button_rep.GetProperty().SetColor((1, 1, 1))
 
         button_widget = _vtk.vtkButtonWidget()
-        button_widget.SetInteractor(iren.interactor)
+        button_widget.SetInteractor(iren.interactor)  # type: ignore[ty:invalid-argument-type]
         button_widget.SetRepresentation(button_rep)
         button_widget.SetCurrentRenderer(self._plotter.renderer)
         button_widget.On()
@@ -3252,11 +3252,11 @@ class WidgetComponent(_NoNewAttrMixin):
 
         representation = _vtk.vtkLogoRepresentation()
         representation.SetImage(logo)
-        representation.SetPosition(*position)
-        representation.SetPosition2(*size)
+        representation.SetPosition(*position)  # type: ignore[ty:no-matching-overload]
+        representation.SetPosition2(*size)  # type: ignore[ty:no-matching-overload]
         representation.GetImageProperty().SetOpacity(opacity)
         widget = _vtk.vtkLogoWidget()
-        widget.SetInteractor(self._plotter._get_iren_not_none(_CLOSED_PLOTTER_MSG).interactor)
+        widget.SetInteractor(self._plotter._get_iren_not_none(_CLOSED_PLOTTER_MSG).interactor)  # type: ignore[ty:invalid-argument-type]
         widget.SetRepresentation(representation)
         widget.On()
         self.logo_widgets.append(widget)
@@ -3296,7 +3296,7 @@ class WidgetComponent(_NoNewAttrMixin):
         representation = _vtk.vtkCamera3DRepresentation()
         representation.SetCamera(self._plotter.renderer.GetActiveCamera())
         widget = _vtk.vtkCamera3DWidget()
-        widget.SetInteractor(self._plotter._get_iren_not_none(_CLOSED_PLOTTER_MSG).interactor)
+        widget.SetInteractor(self._plotter._get_iren_not_none(_CLOSED_PLOTTER_MSG).interactor)  # type: ignore[ty:invalid-argument-type]
         widget.SetRepresentation(representation)
         widget.On()
         self.camera3d_widgets.append(widget)
