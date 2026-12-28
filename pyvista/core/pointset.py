@@ -2819,7 +2819,7 @@ class UnstructuredGrid(PointGrid, UnstructuredGridFilters, _vtk.vtkUnstructuredG
                 f'the number of cells ({n_cells})'
             )
             raise ValueError(msg)
-        if n_cells == 0 or cell_types.max() < CellType.POLYHEDRON:  # type: ignore[ty:invalid-argument-type]
+        if n_cells == 0 or cell_types.max() < CellType.POLYHEDRON:
             return
         invalid = _invalid_polyhedron_face_streams(
             _get_offset_array(cells), _get_connectivity_array(cells), cell_types

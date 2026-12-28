@@ -1410,7 +1410,7 @@ def to_meshio(mesh: DataSet) -> meshio.Mesh:
 
     # Single cell type (except POLYGON and POLYHEDRON)
     cells: list[tuple[str, Any]]
-    if vtk_celltypes.min() == vtk_celltypes.max() and vtk_celltypes[0] not in {  # type: ignore[ty:invalid-argument-type]
+    if vtk_celltypes.min() == vtk_celltypes.max() and vtk_celltypes[0] not in {
         pv.CellType.POLYGON,
         pv.CellType.POLYHEDRON,
     }:

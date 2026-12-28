@@ -1285,8 +1285,8 @@ class MultiBlock(  # type: ignore[ty:incompatible-property-override]
             minima = (0.0, 0.0, 0.0)
             maxima = (0.0, 0.0, 0.0)
         else:
-            minima = np.minimum.reduce(all_bounds)[::2].tolist()  # type: ignore[ty:no-matching-overload]
-            maxima = np.maximum.reduce(all_bounds)[1::2].tolist()  # type: ignore[ty:no-matching-overload]
+            minima = np.minimum.reduce(all_bounds)[::2].tolist()
+            maxima = np.maximum.reduce(all_bounds)[1::2].tolist()
 
         # interleave minima and maxima for bounds
         return BoundsTuple(minima[0], maxima[0], minima[1], maxima[1], minima[2], maxima[2])

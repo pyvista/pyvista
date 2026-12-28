@@ -7337,7 +7337,7 @@ def _spacing_for_n_points(
     polynomial = np.prod(extents[live]) * np.poly(-1 / extents[live])
     polynomial[-1] -= budget
     roots = np.roots(polynomial)
-    inverse_spacing = roots[np.isreal(roots) & (roots.real > 0)].real.max()  # type: ignore[ty:invalid-argument-type]
+    inverse_spacing = roots[np.isreal(roots) & (roots.real > 0)].real.max()
     return float(1 / inverse_spacing)
 
 
@@ -7357,7 +7357,7 @@ def _dimensions_within(
     dimensions = np.ones(3, dtype=int)
     dimensions[live] = np.maximum(np.round(size[live] / spacing), 1).astype(int)
     while _count_points(dimensions, point_offset) > max_n_points and (dimensions > 1).any():
-        dimensions[dimensions.argmax()] -= 1  # type: ignore[ty:no-matching-overload]
+        dimensions[dimensions.argmax()] -= 1
     if (n_points := _count_points(dimensions, point_offset)) > max_n_points:
         msg = (
             f'`max_n_points={max_n_points}` is below the {n_points} points of a grid with '

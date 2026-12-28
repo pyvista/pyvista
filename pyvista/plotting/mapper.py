@@ -75,19 +75,19 @@ def _category_step(values: NDArray[np.floating]) -> float | None:
     if len(values) == 1:
         return 1.0
     gaps = np.diff(values)
-    step = gaps.min()  # type: ignore[ty:invalid-argument-type]
+    step = gaps.min()
     ratios = gaps / step
     evenly_spaced = np.allclose(ratios, np.round(ratios), rtol=0, atol=1e-6)
     if not evenly_spaced or (values[-1] - values[0]) / step + 1 > _MAX_CATEGORY_TABLE_SIZE:
         return None
-    return step
+    return step  # type: ignore[ty:invalid-explicit-return]
 
 
 def _category_range(values: NDArray[np.floating]) -> tuple[float, float]:
     """Return a scalar range that centers every category value on a table entry."""
     step = _category_step(values)
     if step is None:
-        step = np.diff(values).min()  # type: ignore[ty:invalid-argument-type]
+        step = np.diff(values).min()
     return float(values[0] - step / 2), float(values[-1] + step / 2)
 
 

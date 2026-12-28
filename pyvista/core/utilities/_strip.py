@@ -93,7 +93,7 @@ def _occurrences(keys: NDArray[np.intp]) -> NDArray[np.intp]:
 
 def _row_codes(rows: NDArray[np.int64]) -> NDArray[np.int64]:
     """Return one integer per row, equal only for equal rows."""
-    top = int(rows.max(initial=0)) + 1  # type: ignore[ty:invalid-argument-type]
+    top = int(rows.max(initial=0)) + 1
     if top ** rows.shape[1] < 2**63:
         codes = np.zeros(rows.shape[0], dtype=np.int64)
         for column in rows.T:

@@ -380,6 +380,7 @@ warn_unused_ignores = true # ty: unused-ignore-comment, unused-type-ignore-comme
 
 [tool.ty.environment]
 python-platform = 'linux' # mypy: platform
+python-version = '3.15'
 
 [tool.ty.rules]
 blanket-ignore-comment = 'error'

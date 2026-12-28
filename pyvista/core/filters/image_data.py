@@ -6290,7 +6290,7 @@ class ImageDataFilters(DataSetFilters):
                             )
                             pad_size = np.zeros((6,), dtype=int)
                             pad_ind = pad_axis * 2 + 1
-                            pad_size[pad_ind] = xyz_padding[pad_axis]  # type: ignore[ty:invalid-assignment]
+                            pad_size[pad_ind] = xyz_padding[pad_axis]
                             img_copy = img_copy.pad_image(
                                 pad_size=pad_size, pad_value=background_value
                             )
