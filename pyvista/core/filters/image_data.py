@@ -566,10 +566,8 @@ class ImageDataFilters(DataSetFilters):
             result.offset = (0, 0, 0)
             result.origin = (self.index_to_physical_matrix @ (*voi[::2], 1.0))[:3]  # type: ignore[ty:unsupported-operator]
         elif not np.allclose(rate_array, 1):
-            # Sampling affects the expected offset, so we need to re-encode the original offset
-            # based on its location in physical space, converted back to output coordinates
-            transform = self.index_to_physical_matrix @ result.physical_to_index_matrix
-            result.offset = np.floor((transform @ (*voi[::2], 1.0))[:3])  # type: ignore[ty:unsupported-operator]
+            # Sampling scales the spacing by the rate, so the offset scales by its inverse
+            result.offset = voi_min // rate_array
         return result
 
     @staticmethod
