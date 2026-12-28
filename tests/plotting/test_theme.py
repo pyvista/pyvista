@@ -21,7 +21,10 @@ import pyvista.plotting
 from pyvista.plotting._typing import ThemeOptions
 from pyvista.plotting.themes import DarkTheme
 from pyvista.plotting.themes import Theme
+from pyvista.plotting.themes import _ColorbarConfig
 from pyvista.plotting.themes import _set_plot_theme_from_env
+from pyvista.plotting.themes import _SliderStyleConfig
+from pyvista.plotting.themes import _VerticalColorbarConfig
 
 # Theme attributes which supply the default of a Property attribute.
 THEME_PROPERTY_DEFAULTS = {
@@ -667,6 +670,50 @@ def test_load_theme_skips_jupyter_extension_available(tmp_path, default_theme):
 
     loaded_theme = pv.load_theme(filename)
     assert loaded_theme == pv.plotting.themes.DarkTheme()
+
+
+def test_colorbar_and_slider_style_defaults(default_theme):
+    horizontal = {
+        'width': 0.6,
+        'height': 0.08,
+        'position_x': 0.35,
+        'position_y': 0.05,
+        'title_pad': 0.5,
+        'stacking_gap': None,
+    }
+    vertical = {
+        'width': 0.08,
+        'height': 0.45,
+        'position_x': 0.9,
+        'position_y': 0.02,
+        'title_pad': 0.5,
+        'stacking_gap': None,
+        'rotate_title': False,
+    }
+    classic = {
+        'name': 'classic',
+        'slider_length': 0.02,
+        'slider_width': 0.04,
+        'slider_color': pv.Color('gray').to_dict(),
+        'tube_width': 0.005,
+        'tube_color': pv.Color('white').to_dict(),
+        'cap_opacity': 1.0,
+        'cap_length': 0.01,
+        'cap_width': 0.02,
+    }
+    modern = classic | {
+        'name': 'modern',
+        'slider_color': pv.Color((110, 113, 117)).to_dict(),
+        'tube_width': 0.04,
+        'tube_color': pv.Color((178, 179, 181)).to_dict(),
+        'cap_opacity': 0.0,
+    }
+    assert _ColorbarConfig().to_dict() == horizontal
+    assert _VerticalColorbarConfig().to_dict() == vertical
+    assert _SliderStyleConfig().to_dict() == classic
+    assert default_theme.colorbar_horizontal.to_dict() == horizontal
+    assert default_theme.colorbar_vertical.to_dict() == vertical
+    assert default_theme.slider_styles.to_dict() == {'classic': classic, 'modern': modern}
 
 
 def test_load_theme_unknown_key(default_theme):
