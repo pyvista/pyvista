@@ -43,7 +43,7 @@ from pyvista.core.utilities.helpers import wrap
 from pyvista.core.utilities.observers import ProgressMonitor
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Generator
 
     from pyvista.core.dataobject import DataObject
     from pyvista.core.utilities.arrays import CellLiteral
@@ -126,8 +126,8 @@ def _points_dtype(mesh: Any = None) -> np.dtype[Any] | None:
     return dtype if dtype in (np.dtype(np.float32), np.dtype(np.float64)) else None
 
 
-@contextlib.contextmanager  # type: ignore[ty:deprecated]
-def _requested_points_precision(alg: _vtk.vtkAlgorithm) -> Iterator[None]:
+@contextlib.contextmanager
+def _requested_points_precision(alg: _vtk.vtkAlgorithm) -> Generator[None]:
     """Ask an algorithm for the configured points dtype for the duration of an update.
 
     Only an explicit ``'float32'`` or ``'float64'`` is requested, and the algorithm's
