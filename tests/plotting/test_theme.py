@@ -701,6 +701,44 @@ def test_load_theme_rejected_value(monkeypatch, default_theme, keys, value, matc
     assert loaded_theme == default_theme
 
 
+@pytest.mark.parametrize('name', ['colorbar_horizontal', 'colorbar_vertical'])
+def test_load_theme_partial_colorbar(default_theme, name):
+    loaded_theme = Theme.from_dict({name: {'width': 0.3}})
+    getattr(default_theme, name).width = 0.3
+    assert loaded_theme == default_theme
+
+
+@pytest.mark.parametrize('style', ['classic', 'modern'])
+def test_load_theme_partial_slider_style(default_theme, style):
+    loaded_theme = Theme.from_dict({'slider_styles': {style: {'cap_length': 0.05}}})
+    getattr(default_theme.slider_styles, style).cap_length = 0.05
+    assert loaded_theme == default_theme
+
+
+def test_load_theme_partial_keeps_subclass_values():
+    class CustomTheme(Theme):
+        def __init__(self):
+            super().__init__()
+            self.colorbar_vertical.width = 0.2
+
+    loaded_theme = CustomTheme.from_dict({'colorbar_vertical': {'height': 0.3}})
+    assert loaded_theme.colorbar_vertical.width == 0.2
+    assert loaded_theme.colorbar_vertical.height == 0.3
+
+
+def test_load_theme_partial_does_not_modify_shared_config(default_theme):
+    class CustomTheme(Theme):
+        def __init__(self):
+            super().__init__()
+            self.load_theme(default_theme)
+
+    dict_ = {'font': {'size': 77}, 'slider_styles': {'modern': {'cap_length': 0.05}}}
+    loaded_theme = CustomTheme.from_dict(dict_)
+    assert loaded_theme.font.size == 77
+    assert loaded_theme.slider_styles.modern.cap_length == 0.05
+    assert default_theme == Theme()
+
+
 def test_save_interactor_style(tmpdir, default_theme):
     filename = str(tmpdir.mkdir('tmpdir').join('tmp.json'))
     default_theme.interactor_style = 'terrain_style'
