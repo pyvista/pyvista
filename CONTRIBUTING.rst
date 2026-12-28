@@ -180,7 +180,7 @@ can be installed via package managers like ``scoop`` or ``chocolatey``.
     make sync-deps         # install dev dependencies via uv (includes tox + tox-uv)
     make lint              # run pre-commit on all files
     make docstyle          # run Vale (matches CI)
-    make typecheck         # run mypy via tox (matches CI)
+    make typecheck         # run mypy and ty via tox (matches CI)
     make test              # run the full test suite via tox (matches CI flags)
     make test-core         # run the core test suite via tox (matches CI)
     make test-plotting     # run the plotting test suite via tox (matches CI)
@@ -1277,6 +1277,13 @@ CI and as a ``pre-commit`` hook.
         .. code-block:: bash
 
             tox run -e ty
+
+    .. tab-item:: make
+        :sync: make
+
+        .. code-block:: bash
+
+            make typecheck
 
     .. tab-item:: pre-commit
 
