@@ -297,29 +297,44 @@ def test_read_kwargs_fall_back_to_the_builtin_reader(tmp_path):
     mock.assert_called_once_with(str(test_file.resolve()))
 
 
-def test_read_directory_falls_back_to_the_builtin_reader(tmp_path):
-    directory = (tmp_path / 'mesh.vtp').resolve()
-    directory.mkdir()
-    mock = MagicMock()
-    pv.register_reader('.vtp', mock, override=True)
-
-    match = re.escape(
-        f"`XMLPolyDataReader` does not support reading from a directory: '{directory}'."
-    )
-    with pytest.raises(IsADirectoryError, match=match):
-        pv.read(directory)
-    mock.assert_not_called()
-
-
-def test_read_directory_with_custom_extension(tmp_path):
-    directory = tmp_path / 'store.myformat'
+@pytest.mark.parametrize(
+    ('ext', 'override'), [('.myformat', False), ('.vtp', True), ('.pv', False)]
+)
+def test_read_directory_with_registered_handler(tmp_path, ext, override):
+    """A handler receives a directory named with its extension, with any reader arguments."""
+    directory = tmp_path / f'store{ext}'
     directory.mkdir()
     sphere = pv.Sphere()
     mock = MagicMock(return_value=sphere)
-    pv.register_reader('.myformat', mock)
+    pv.register_reader(ext, mock, override=override)
 
-    assert pv.read(directory) is sphere
-    mock.assert_called_once_with(str(directory.resolve()))
+    assert pv.read(directory, level=2) is sphere
+    mock.assert_called_once_with(str(directory.resolve()), level=2)
+
+
+def test_get_reader_directory_with_registered_handler(tmp_path):
+    directory = tmp_path / 'store.myformat'
+    directory.mkdir()
+    pv.register_reader('.myformat', MagicMock())
+
+    match = re.escape(
+        f"Unable to read directory: '{directory}'. The reader registered for .myformat is "
+        f'a plain callable, so it is only reachable through `pyvista.read`.'
+    )
+    with pytest.raises(IsADirectoryError, match=match):
+        pv.get_reader(directory)
+
+
+@pytest.mark.parametrize('func', [pv.get_reader, pv.read])
+def test_directory_with_registered_class(tmp_path, func):
+    """A registered reader class is selected by the extension in a directory's name."""
+    directory = (tmp_path / 'store.myclassfmt').resolve()
+    directory.mkdir()
+    pv.register_reader('.myclassfmt', _MockReader)
+
+    match = re.escape(f"`_MockReader` does not support reading from a directory: '{directory}'.")
+    with pytest.raises(IsADirectoryError, match=match):
+        func(directory)
 
 
 def test_uri_kwargs_fall_back_to_the_builtin_reader(tmp_path):

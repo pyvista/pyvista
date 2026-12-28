@@ -106,7 +106,8 @@ def get_reader(filename: str | Path, force_ext: str | None = None) -> Any:
 
     .. versionchanged:: 0.50
         A directory that cannot be read raises :class:`IsADirectoryError` instead of
-        :class:`ValueError`.
+        :class:`ValueError`, and the extension in a directory's name only selects a
+        reader registered with :func:`~pyvista.register_reader`.
 
     Parameters
     ----------
@@ -151,10 +152,11 @@ def get_reader(filename: str | Path, force_ext: str | None = None) -> Any:
 
     # Plugins first, so ``override=True`` wins here as it does in ``pv.read``.
     # Without it, registration refuses an extension already in _CLASS_READERS.
-    reader_class = _get_ext_reader_class(ext) or _CLASS_READERS.get(ext)
+    reader_class = _get_ext_reader_class(ext)
+    is_dir = Path(filename).is_dir()
 
-    if reader_class is None:
-        reader_class = next(
+    if reader_class is None and (force_ext is not None or not is_dir):
+        reader_class = _CLASS_READERS.get(ext) or next(
             (
                 candidate
                 for _, pattern, candidate in _CLASS_READER_PATTERNS
@@ -166,18 +168,22 @@ def get_reader(filename: str | Path, force_ext: str | None = None) -> Any:
     if reader_class is not None:
         return reader_class(filename)
 
-    if Path(filename).is_dir():
+    from pyvista.core.utilities.reader_registry import _get_ext_handler  # noqa: PLC0415
+    from pyvista.core.utilities.reader_registry import _is_plugin_ext  # noqa: PLC0415
+
+    if is_dir:
         files = list(Path(filename).iterdir())
         if files and all(file.suffix == '.dcm' for file in files):
             return DICOMReader(filename)
 
-        msg = (
-            f"Reading from a directory is only supported for a directory of DICOM ('.dcm') "
-            f"files: '{filename}'."
-        )
+        msg = f"Unable to read directory: '{filename}'."
+        if _is_plugin_ext(ext) and _get_ext_handler(ext) is not None:
+            msg += (
+                f' The reader registered for {ext} is a plain callable, so it is only '
+                f'reachable through `pyvista.read`.'
+            )
         raise IsADirectoryError(msg)
 
-    from pyvista.core.utilities.reader_registry import _get_ext_handler  # noqa: PLC0415
     from pyvista.core.utilities.reader_registry import _missing_reader_message  # noqa: PLC0415
     from pyvista.core.utilities.reader_registry import _optional_reader_class_name  # noqa: PLC0415
 

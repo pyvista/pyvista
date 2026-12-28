@@ -513,24 +513,18 @@ def read(
 
 
 def _needs_reader_object(
-    ext: str,
-    *,
-    progress_bar: bool,
-    validate: bool | None,
-    kwargs: dict[str, Any],
-    is_dir: bool = False,
+    ext: str, *, progress_bar: bool, validate: bool | None, kwargs: dict[str, Any]
 ) -> bool:
     """Return ``True`` when the caller asked for something a handler cannot serve.
 
     ``progress_bar`` and ``validate`` are reader-object features, and for a
     built-in extension ``kwargs`` name attributes of the built-in reader. An
     override of such an extension therefore steps aside rather than
-    reinterpreting any of the three. It also steps aside for a directory, which
-    the built-in reader accepts or rejects itself.
+    reinterpreting any of the three.
     """
     from pyvista.core.utilities.reader import _CLASS_READERS  # noqa: PLC0415
 
-    asked = is_dir or progress_bar or validate is not None or bool(kwargs)
+    asked = progress_bar or validate is not None or bool(kwargs)
     return asked and ext in _CLASS_READERS
 
 
@@ -570,6 +564,7 @@ def _read_dispatch(  # noqa: PLR0911
     from pyvista.core.utilities.reader_registry import LocalFileRequiredError  # noqa: PLC0415
     from pyvista.core.utilities.reader_registry import _download_uri  # noqa: PLC0415
     from pyvista.core.utilities.reader_registry import _get_ext_handler  # noqa: PLC0415
+    from pyvista.core.utilities.reader_registry import _is_plugin_ext  # noqa: PLC0415
     from pyvista.core.utilities.reader_registry import _missing_reader_message  # noqa: PLC0415
     from pyvista.core.utilities.reader_registry import has_scheme  # noqa: PLC0415
 
@@ -606,18 +601,21 @@ def _read_dispatch(  # noqa: PLR0911
     if ext in _PICKLE_FILE_EXT:
         _raise_pickle_removed()
 
+    # The extension in a directory's name only selects a plugin, which always receives it
+    is_dir = filename.is_dir()
+    by_name = not is_dir or force_ext is not None or _is_plugin_ext(ext)
+
     # Check for registered custom extension readers
-    ext_handler = _get_ext_handler(ext)
-    if ext_handler is not None and not _needs_reader_object(
-        ext,
-        progress_bar=progress_bar,
-        validate=validate,
-        kwargs=kwargs,
-        is_dir=filename.is_dir(),
+    ext_handler = _get_ext_handler(ext) if by_name else None
+    if ext_handler is not None and (
+        is_dir
+        or not _needs_reader_object(
+            ext, progress_bar=progress_bar, validate=validate, kwargs=kwargs
+        )
     ):
         return ext_handler(str(filename), **kwargs)
 
-    if (missing := _missing_reader_message(ext, str(filename))) is not None:
+    if by_name and (missing := _missing_reader_message(ext, str(filename))) is not None:
         raise ImportError(missing)
 
     try:

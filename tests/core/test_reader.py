@@ -339,14 +339,12 @@ def test_get_reader_fail():
 
 
 @pytest.mark.parametrize('func', [pv.get_reader, pv.read])
-@pytest.mark.parametrize('name', ['plain', 'unknown.no_data'])
+@pytest.mark.parametrize('name', ['plain', 'unknown.no_data', 'mesh.vtp', 'mesh.pv', 'scan.dcm'])
 def test_directory_without_reader_raises(tmp_path, func, name):
     directory = (tmp_path / name).resolve()
     directory.mkdir()
-    match = re.escape(
-        "Reading from a directory is only supported for a directory of DICOM ('.dcm') "
-        f"files: '{directory}'."
-    )
+    (directory / 'mesh.stl').touch()
+    match = re.escape(f"Unable to read directory: '{directory}'.") + '$'
     with pytest.raises(IsADirectoryError, match=match):
         func(directory)
 
@@ -442,9 +440,7 @@ def test_reader_directory_path_setter_preserves_state(tmp_path: Path):
 def test_get_reader_directory_with_file_extension_raises(tmp_path: Path):
     foam_dir = tmp_path / 'case.foam'
     foam_dir.mkdir()
-    match = re.escape(
-        f"`POpenFOAMReader` does not support reading from a directory: '{foam_dir}'."
-    )
+    match = re.escape(f"Unable to read directory: '{foam_dir}'.")
     with pytest.raises(IsADirectoryError, match=match):
         pv.get_reader(foam_dir)
 
@@ -458,9 +454,7 @@ def test_get_reader_directory_with_file_extension_raises(tmp_path: Path):
 def test_read_directory_with_file_extension_raises(tmp_path: Path):
     foam_dir = tmp_path / 'case.foam'
     foam_dir.mkdir()
-    match = re.escape(
-        f"`POpenFOAMReader` does not support reading from a directory: '{foam_dir.resolve()}'."
-    )
+    match = re.escape(f"Unable to read directory: '{foam_dir.resolve()}'.")
     with pytest.raises(IsADirectoryError, match=match):
         pv.read(foam_dir)
 

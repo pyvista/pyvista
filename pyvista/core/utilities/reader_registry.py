@@ -21,6 +21,7 @@ from typing import overload
 import pooch
 
 from pyvista._warn_external import warn_external
+from pyvista.core.utilities._optional_formats import _OPTIONAL_FORMATS
 from pyvista.core.utilities._optional_formats import _READ
 from pyvista.core.utilities._optional_formats import _declared_reader_class
 from pyvista.core.utilities._optional_formats import _import_handler
@@ -322,6 +323,9 @@ def register_reader(
       is the exception: reader arguments for an extension PyVista
       already reads route to the built-in reader instead.
 
+    Either kind also receives a directory whose name ends with the
+    extension, so a format stored as a directory can be registered.
+
     .. versionadded:: 0.48.0
 
     .. versionchanged:: 0.49.0
@@ -480,6 +484,15 @@ def _get_ext_reader_class(ext: str) -> type[BaseReader[Any]] | None:
     ext = _normalize_ext(ext)
     _resolve_ext(ext)
     return _custom_class_readers.get(ext)
+
+
+def _is_plugin_ext(ext: str) -> bool:
+    """Return ``True`` when a registered plugin, not a companion package, reads ``ext``."""
+    _resolve_ext(ext)
+    source = _custom_ext_reader_sources.get(ext)
+    if source is None:
+        return False
+    return ext not in _OPTIONAL_FORMATS or source != _source(ext, _READ)
 
 
 def _missing_reader_message(ext: str, filename: str | None = None) -> str | None:
