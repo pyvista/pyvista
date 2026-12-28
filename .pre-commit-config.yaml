@@ -86,7 +86,7 @@ repos:
       - id: ty
         name: "Type check with ty"
         language: python
-        entry: uv run --isolated --no-default-groups --group typing ty check pyvista
+        entry: uv run --python 3.15 --isolated --no-default-groups --group typing ty check pyvista
         additional_dependencies: [uv]
         files: ^(pyvista/.*\.py|pyproject\.toml)$
         pass_filenames: false
