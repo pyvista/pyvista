@@ -146,7 +146,7 @@ class _ConfigBase(_TextReprHTMLMixin, metaclass=_ForceSlots):
         return inst
 
     def _update_from_dict(self, dict_: dict[str, Any], *, strict: bool) -> None:
-        """Set the attributes listed in ``dict_``, keeping the other values of a nested config."""
+        """Set the attributes listed in ``dict_``, keeping the values it does not list."""
         cls = type(self)
         skip = cls._TO_DICT_SKIP
         for key, value in dict_.items():
