@@ -444,7 +444,8 @@ def test_empty_directory_raises(tmp_path, func):
 
 
 @pytest.mark.parametrize(
-    ('name', 'slice_name'), [('scan.vtp', 'slice.dcm'), ('scan.dcm', 'IM0000')]
+    ('name', 'slice_name'),
+    [('scan.vtp', 'slice.dcm'), ('scan.vtp', 'slice.DCM'), ('scan.dcm', 'IM0000')],
 )
 def test_get_reader_dicom_directory_named_with_file_extension(tmp_path, name, slice_name):
     directory = tmp_path / name
@@ -2325,6 +2326,17 @@ def test_forbid_invalid_series_file(tmp_path: Path, files, match):
 
     with pytest.raises(ValueError, match=match):
         pv.get_reader(tmp_path / 'mesh.vtu.series')
+
+
+@pytest.mark.parametrize('series_name', ['mesh.VTP.SERIES', 'mesh.vtp.series'])
+def test_series_reader_uppercase_extension(tmp_path: Path, series_name):
+    """A series reads when its extensions are uppercase."""
+    sphere = pv.Sphere()
+    sphere.save(tmp_path / 'mesh_0.VTP')
+    series = '{"file-series-version": "1.0", "files": [{"name": "mesh_0.VTP", "time": 0.0}]}'
+    (tmp_path / series_name).write_text(series)
+
+    assert pv.read(tmp_path / series_name) == sphere
 
 
 def test_series_reader_non_ascii_dataset_name(tmp_path: Path):

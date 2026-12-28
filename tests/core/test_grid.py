@@ -656,6 +656,17 @@ def test_save(extension, binary, tmpdir, hexbeam):
     assert isinstance(grid, pv.UnstructuredGrid)
 
 
+@pytest.mark.parametrize('ext', ['.case', '.CASE'])
+@pytest.mark.parametrize('stem', ['tmp', 'tmp.v1'])
+def test_ensight_save_keeps_name(tmp_path, hexbeam, stem, ext):
+    """The main file keeps its name and extension around the process number."""
+    hexbeam.save(tmp_path / f'{stem}{ext}')
+
+    cases = [path for path in tmp_path.iterdir() if path.suffix.lower() == '.case']
+    assert [path.name for path in cases] == [f'{stem}.0{ext}']
+    assert pv.read(cases[0])[0].n_cells == hexbeam.n_cells
+
+
 @pytest.mark.parametrize('binary', [True, False])
 @pytest.mark.parametrize('extension', ['.case'])
 def test_ensight_save(extension, binary, tmpdir, hexbeam):

@@ -19,6 +19,7 @@ import logging
 import os
 from pathlib import Path
 import sys
+import tempfile
 import textwrap
 import threading
 import time
@@ -46,6 +47,8 @@ from pyvista.core.utilities.arrays import _coerce_pointslike_arg
 from pyvista.core.utilities.arrays import get_array
 from pyvista.core.utilities.arrays import get_array_association
 from pyvista.core.utilities.arrays import raise_not_matching
+from pyvista.core.utilities.fileio import _strip_appended_ext
+from pyvista.core.utilities.fileio import get_ext
 from pyvista.core.utilities.helpers import is_pyvista_dataset
 from pyvista.core.utilities.helpers import wrap
 from pyvista.core.utilities.misc import _BoundsSizeMixin
@@ -6452,7 +6455,7 @@ class BasePlotter(_BoundsSizeMixin):
             raise ModuleNotFoundError(msg) from None
 
         filename = Path(filename)
-        if filename.suffix != '.gif':
+        if get_ext(filename) != '.gif':
             msg = 'Unsupported filetype.  Must end in .gif'
             raise ValueError(msg)
         if isinstance(pv.FIGURE_PATH, str) and not filename.is_absolute():  # pragma: no cover
@@ -7253,7 +7256,7 @@ class BasePlotter(_BoundsSizeMixin):
                     filename = Path(pv.FIGURE_PATH) / filename
                 if not filename.suffix:
                     filename = filename.with_suffix('.png')
-                elif filename.suffix not in SUPPORTED_FORMATS:
+                elif get_ext(filename) not in SUPPORTED_FORMATS:
                     msg = (
                         f'Unsupported extension {filename.suffix}\n'
                         f'Must be one of the following: {SUPPORTED_FORMATS}'
@@ -7322,7 +7325,7 @@ class BasePlotter(_BoundsSizeMixin):
         if isinstance(pv.FIGURE_PATH, str) and not filepath.is_absolute():  # pragma: no cover
             filepath = Path(pv.FIGURE_PATH) / filepath
         filepath = filepath.expanduser().resolve()
-        extension = pv.core.utilities.fileio.get_ext(filepath)
+        extension = get_ext(filepath)
 
         writer = _vtk.vtkGL2PSExporter()
         modes = {
@@ -7339,7 +7342,10 @@ class BasePlotter(_BoundsSizeMixin):
             )
             raise ValueError(msg)
         writer.CompressOff()
-        writer.SetFilePrefix(filepath.with_suffix(''))  # type: ignore[arg-type, ty:invalid-argument-type]
+        # VTK always appends the lowercase extension
+        is_lowercase = filepath.name.endswith(extension)
+        prefix = filepath.with_suffix('') if is_lowercase else filepath
+        writer.SetFilePrefix(prefix)  # type: ignore[arg-type, ty:invalid-argument-type]
         writer.SetRenderWindow(render_window)
         modes[extension]()
         writer.SetTitle(title)
@@ -7347,6 +7353,8 @@ class BasePlotter(_BoundsSizeMixin):
         if painter:
             writer.UsePainterSettings()
         writer.Update()
+        if not is_lowercase:
+            _strip_appended_ext(filepath, extension)
 
     # fmt: off
     # ruff: disable[E501, FBT001]
@@ -7808,15 +7816,25 @@ class BasePlotter(_BoundsSizeMixin):
         else:
             filename = Path(filename).expanduser().resolve()
 
-        if filename.suffix != '.obj':
+        if get_ext(filename) != '.obj':
             msg = '`filename` must end with ".obj"'
             raise ValueError(msg)
 
         exporter = _vtk.vtkOBJExporter()
-        # remove the extension as VTK always adds it in
-        exporter.SetFilePrefix(filename.with_suffix(''))  # type: ignore[arg-type, ty:invalid-argument-type]
         exporter.SetRenderWindow(render_window)
-        exporter.Write()
+        # VTK adds the extension, and only strips a folder ending in ``/`` from texture names
+        if filename.name.endswith('.obj'):
+            exporter.SetFilePrefix(filename.with_suffix('').as_posix())
+            exporter.Write()
+            return
+
+        # VTK only writes a lowercase ``.obj``, so rename it without touching an existing one
+        with tempfile.TemporaryDirectory(dir=filename.parent) as folder:
+            exporter.SetFilePrefix(Path(folder, filename.stem).as_posix())
+            exporter.Write()
+            for path in Path(folder).iterdir():
+                name = filename.name if get_ext(path) == '.obj' else path.name
+                path.replace(filename.with_name(name))
 
     @property
     def _datasets(self) -> list[DataSet]:
