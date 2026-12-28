@@ -4902,7 +4902,7 @@ def test_enable_stereo_rendering_raises_when_window_closed():
     pl = pv.Plotter()
     pl.add_mesh(pv.Cube())
     pl.close()
-    with pytest.raises(AttributeError, match='render window has been closed'):
+    with pytest.raises(RenderWindowUnavailable, match='Render window is not available'):
         pl._enable_stereo_rendering()
 
 

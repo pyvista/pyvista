@@ -80,16 +80,36 @@ def test_has_render_window_fail():
         lambda pl: pl.window_size,
         lambda pl: setattr(pl, 'window_size', (200, 200)),
         lambda pl: pl.enable_anti_aliasing('fxaa'),
+        lambda pl: pl.enable_anti_aliasing('msaa'),
         lambda pl: pl.disable_anti_aliasing(),
         lambda pl: pl.add_background_image(pv.examples.mapfile),
+        lambda pl: pl.add_scalar_bar(mapper=pv.DataSetMapper(pv.Sphere())),
     ],
-    ids=['get_size', 'set_size', 'enable_aa', 'disable_aa', 'background_image'],
+    ids=[
+        'get_size',
+        'set_size',
+        'enable_fxaa',
+        'enable_msaa',
+        'disable_aa',
+        'background_image',
+        'scalar_bar',
+    ],
 )
 def test_closed_plotter_render_window_unavailable(use_render_window):
     pl = pv.Plotter()
     pl.close()
     with pytest.raises(RenderWindowUnavailable, match='Render window is not available'):
         use_render_window(pl)
+
+
+@pytest.mark.parametrize('scene_format', ['gltf', 'vrml', '3ds', 'obj'])
+def test_closed_plotter_import_raises(scene_format, tmp_path):
+    filename = tmp_path / 'scene'
+    filename.touch()
+    pl = pv.Plotter()
+    pl.close()
+    with pytest.raises(RenderWindowUnavailable, match='Render window is not available'):
+        getattr(pl, f'import_{scene_format}')(filename)
 
 
 def test_ren_win_deprecated():
@@ -260,12 +280,6 @@ def test_plotter_theme_by_dotted_path():
 def test_plotter_anti_aliasing_raises():
     pl = pv.Plotter()
     pl.close()
-    with pytest.raises(
-        AttributeError,
-        match=r'The render window has been closed.',
-    ):
-        pl.enable_anti_aliasing(aa_type='msaa')
-
     with pytest.raises(
         ValueError,
         match=re.escape('Invalid `aa_type` "foo". Should be either "fxaa", "ssaa", or "msaa"'),
@@ -536,7 +550,7 @@ def test_save_graphic_raises():
     pl.close()
 
     with pytest.raises(
-        AttributeError, match=r'This plotter is closed and unable to save a screenshot.'
+        RenderWindowUnavailable, match=r'This plotter is closed and unable to save a screenshot.'
     ):
         pl.save_graphic(filename='foo.svg')
 

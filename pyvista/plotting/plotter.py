@@ -693,10 +693,10 @@ class BasePlotter(_BoundsSizeMixin):
         else:
             return iren
 
-    def _get_render_window_not_none(self) -> _vtk.vtkRenderWindow:
+    def _get_render_window_not_none(self, msg: str | None = None) -> _vtk.vtkRenderWindow:
         """Return the render window, raising if the plotter does not have one."""
         if (render_window := self.render_window) is None:
-            raise RenderWindowUnavailable
+            raise RenderWindowUnavailable if msg is None else RenderWindowUnavailable(msg)
         return render_window
 
     def _get_mwriter_not_none(self, msg: str | None = None) -> imageio.plugins.ffmpeg.Writer:
@@ -833,7 +833,7 @@ class BasePlotter(_BoundsSizeMixin):
 
         importer = _vtk.vtkGLTFImporter()
         importer.SetFileName(filename)  # type: ignore[arg-type, ty:invalid-argument-type]
-        importer.SetRenderWindow(self.render_window)
+        importer.SetRenderWindow(self._get_render_window_not_none())
         importer.Update()
 
         # set camera position to a three.js viewing perspective
@@ -870,7 +870,7 @@ class BasePlotter(_BoundsSizeMixin):
 
         importer = _vtk.vtkVRMLImporter()
         importer.SetFileName(filename)  # type: ignore[arg-type, ty:invalid-argument-type]
-        importer.SetRenderWindow(self.render_window)
+        importer.SetRenderWindow(self._get_render_window_not_none())
         importer.Update()
 
     def import_3ds(self, filename: str | Path) -> None:
@@ -905,7 +905,7 @@ class BasePlotter(_BoundsSizeMixin):
 
         importer = _vtk.vtk3DSImporter()
         importer.SetFileName(filename)  # type: ignore[arg-type, ty:invalid-argument-type]
-        importer.SetRenderWindow(self.render_window)
+        importer.SetRenderWindow(self._get_render_window_not_none())
         importer.Update()
 
     def import_obj(self, filename: str | Path, filename_mtl: str | Path | None = None) -> None:
@@ -958,7 +958,7 @@ class BasePlotter(_BoundsSizeMixin):
         if filename_mtl_path.is_file():
             importer.SetFileNameMTL(str(filename_mtl_path))
             importer.SetTexturePath(str(filename_mtl_path.parents[0]))
-        importer.SetRenderWindow(self.render_window)
+        importer.SetRenderWindow(self._get_render_window_not_none())
         importer.Update()
 
     def export_html(self, filename: str | Path | None) -> StringIO | None:
@@ -1137,9 +1137,9 @@ class BasePlotter(_BoundsSizeMixin):
         >>> pl.show()
 
         """
-        if self.render_window is None:
-            msg = 'This plotter has been closed and is unable to export the scene.'
-            raise RuntimeError(msg)
+        render_window = self._get_render_window_not_none(
+            'This plotter has been closed and is unable to export the scene.'
+        )
 
         # rotate scene to gltf compatible view
         renamed_arrays = []  # any renamed normal arrays
@@ -1188,7 +1188,7 @@ class BasePlotter(_BoundsSizeMixin):
                             log.debug('Failed to rename array during gLTF export: %s', e)
 
         exporter = _vtk.vtkGLTFExporter()
-        exporter.SetRenderWindow(self.render_window)
+        exporter.SetRenderWindow(render_window)
         exporter.SetFileName(filename)
         exporter.SetInlineData(inline_data)
         exporter.SetSaveNormal(save_normals)
@@ -1225,13 +1225,13 @@ class BasePlotter(_BoundsSizeMixin):
         >>> pl.export_vrml('sample')  # doctest:+SKIP
 
         """
-        if self.render_window is None:
-            msg = 'This plotter has been closed and cannot be shown.'
-            raise RuntimeError(msg)
+        render_window = self._get_render_window_not_none(
+            'This plotter has been closed and is unable to export the scene.'
+        )
 
         exporter = _vtk.vtkVRMLExporter()
         exporter.SetFileName(filename)  # type: ignore[arg-type, ty:invalid-argument-type]
-        exporter.SetRenderWindow(self.render_window)
+        exporter.SetRenderWindow(render_window)
         exporter.Write()
 
     def enable_hidden_line_removal(self, *, all_renderers: bool = True) -> None:
@@ -1615,12 +1615,10 @@ class BasePlotter(_BoundsSizeMixin):
         """
         # apply MSAA to entire render window
         if aa_type == 'msaa':
-            if self.render_window is None:
-                msg = 'The render window has been closed.'
-                raise AttributeError(msg)
+            render_window = self._get_render_window_not_none()
             if multi_samples is None:
                 multi_samples = self._theme.multi_samples
-            self.render_window.SetMultiSamples(multi_samples)
+            render_window.SetMultiSamples(multi_samples)
             return
         elif aa_type not in ['ssaa', 'fxaa']:
             msg = f'Invalid `aa_type` "{aa_type}". Should be either "fxaa", "ssaa", or "msaa"'  # type: ignore[unreachable]
@@ -2496,23 +2494,21 @@ class BasePlotter(_BoundsSizeMixin):
             raise RenderWindowUnavailable(msg)
 
     def _make_render_window_current(self) -> None:
-        self._get_render_window_not_none().MakeCurrent()  # pragma: no cover
+        self._get_render_window_not_none().MakeCurrent()
 
     def _enable_stereo_rendering(self, stereo_type: StereoType = StereoType.ANAGLYPH) -> None:
         """Enable stereo rendering.
 
         This method must be called before the window is realized.
         """
-        if self.render_window is None:
-            msg = 'The render window has been closed.'
-            raise AttributeError(msg)
-        if not self.render_window.GetNeverRendered():
+        render_window = self._get_render_window_not_none()
+        if not render_window.GetNeverRendered():
             msg = 'Stereo rendering must be enabled before the window is realized.'
             raise RuntimeError(msg)
-        self.render_window.SetStereoCapableWindow(1)
-        self.render_window.SetStereoType(stereo_type.value)
-        self.render_window.SetStereoRender(1)
-        self.render_window.StereoUpdate()
+        render_window.SetStereoCapableWindow(1)
+        render_window.SetStereoType(stereo_type.value)
+        render_window.SetStereoRender(1)
+        render_window.StereoUpdate()
 
     @property
     def image(self) -> NDArray[np.uint8]:  # numpydoc ignore=RT01
@@ -2721,9 +2717,9 @@ class BasePlotter(_BoundsSizeMixin):
     def _interactor_render_enabled(self) -> bool:
         """Return whether the render window interactor allows rendering."""
         # The stubs say non-None, but a window without an interactor returns None
-        interactor: _vtk.vtkRenderWindowInteractor | None = cast(
-            '_vtk.vtkRenderWindow', self.render_window
-        ).GetInteractor()
+        interactor: _vtk.vtkRenderWindowInteractor | None = (
+            self._get_render_window_not_none().GetInteractor()
+        )
         return interactor is None or bool(interactor.GetEnableRender())
 
     @contextlib.contextmanager
@@ -7316,9 +7312,9 @@ class BasePlotter(_BoundsSizeMixin):
         >>> pl.save_graphic('img.svg')  # doctest:+SKIP
 
         """
-        if self.render_window is None:
-            msg = 'This plotter is closed and unable to save a screenshot.'
-            raise AttributeError(msg)
+        render_window = self._get_render_window_not_none(
+            'This plotter is closed and unable to save a screenshot.'
+        )
         if self._first_time:
             self._on_first_render_request()
             self.render()
@@ -7344,7 +7340,7 @@ class BasePlotter(_BoundsSizeMixin):
             raise ValueError(msg)
         writer.CompressOff()
         writer.SetFilePrefix(filepath.with_suffix(''))  # type: ignore[arg-type, ty:invalid-argument-type]
-        writer.SetRenderWindow(self.render_window)
+        writer.SetRenderWindow(render_window)
         modes[extension]()
         writer.SetTitle(title)
         writer.SetWrite3DPropsAsRasterImage(raster)
@@ -7802,9 +7798,9 @@ class BasePlotter(_BoundsSizeMixin):
         >>> pl.export_obj('scene.obj')  # doctest:+SKIP
 
         """
-        if self.render_window is None:
-            msg = 'This plotter must still have a render window open.'
-            raise RuntimeError(msg)
+        render_window = self._get_render_window_not_none(
+            'This plotter must still have a render window open.'
+        )
         if (
             isinstance(pv.FIGURE_PATH, str) and not Path(filename).is_absolute()
         ):  # pragma: no cover
@@ -7819,7 +7815,7 @@ class BasePlotter(_BoundsSizeMixin):
         exporter = _vtk.vtkOBJExporter()
         # remove the extension as VTK always adds it in
         exporter.SetFilePrefix(filename.with_suffix(''))  # type: ignore[arg-type, ty:invalid-argument-type]
-        exporter.SetRenderWindow(self.render_window)
+        exporter.SetRenderWindow(render_window)
         exporter.Write()
 
     @property

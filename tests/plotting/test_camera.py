@@ -8,6 +8,7 @@ import pytest
 
 import pyvista as pv
 from pyvista import transformations
+from pyvista.plotting.errors import RenderWindowUnavailable
 
 # pyvista attr -- value -- vtk name triples:
 configuration = [
@@ -363,16 +364,13 @@ def test_tight_sets_window_size(adjust_render_window):
     pl.close()
 
 
-def test_tight_resizes_window_without_plotter():
-    pl = pv.Plotter(theme=pv.themes.Theme())
-    pl.add_mesh(pv.Plane(i_size=3, j_size=1))
+def test_tight_closed_plotter_raises():
+    pl = pv.Plotter()
+    pl.add_mesh(pv.Sphere())
     camera = pl.camera
-    pl.renderer.parent = None
-    camera.tight(adjust_render_window=True)
-    width, height = pl.window_size
-    assert width / height == pytest.approx(3, rel=0.01)
-    assert pl._window_size_unset
     pl.close()
+    with pytest.raises(RenderWindowUnavailable, match='Render window is not available'):
+        camera.tight()
 
 
 def test_copy():
