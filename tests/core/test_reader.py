@@ -362,6 +362,13 @@ def test_read_dicom_directory_ignores_other_files(tmp_path, other):
     assert pv.read(directory) == pv.read(stack)
 
 
+def test_read_dicom_directory_with_uppercase_extension(tmp_path):
+    stack = examples.download_dicom_stack(load=False)
+    for file in Path(stack).glob('*.dcm'):
+        shutil.copy(file, tmp_path / f'{file.stem}.DCM')
+    assert pv.read(tmp_path) == pv.read(stack)
+
+
 def test_get_reader_directory_of_hidden_dicom_files_raises(tmp_path):
     (tmp_path / '._slice.dcm').touch()
     with pytest.raises(IsADirectoryError, match='Unable to read directory'):

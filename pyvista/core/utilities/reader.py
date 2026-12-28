@@ -180,7 +180,7 @@ def get_reader(filename: str | Path, force_ext: str | None = None) -> Any:
         has_handler = use_ext and _get_ext_handler(ext) is not None
         # Skip hidden files such as the ``._slice.dcm`` metadata files macOS writes
         has_dicom = any(
-            file.suffix == '.dcm' and not file.name.startswith('.') and file.is_file()
+            file.suffix.lower() == '.dcm' and not file.name.startswith('.') and file.is_file()
             for file in Path(filename).iterdir()
         )
         if has_dicom and not has_handler:
