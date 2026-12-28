@@ -60,21 +60,11 @@ if TYPE_CHECKING:
 
 # Only the concrete subclasses inherit from VTK, so the VTK base is declared to type checkers only.
 if TYPE_CHECKING:
-
-    class _VTKChartBase(_vtk.vtkContextItem):
-        """VTK base shared by all charts, with the methods that ``ChartMPL`` does not have."""
-
-        GetSize: Any
-        SetSize: Any
-        GetTitle: Any
-        SetTitle: Any
-        GetLegend: Any
-        GetShowLegend: Any
-        SetShowLegend: Any
-
+    _VTKContextItemBase = _vtk.vtkContextItem
+    _VTKChartBase = _vtk.vtkChart
     _VTKPlotBase = _vtk.vtkPlot
 else:
-    _VTKChartBase = _VTKPlotBase = object
+    _VTKContextItemBase = _VTKChartBase = _VTKPlotBase = object
 
 _TextureLike: TypeAlias = Union[
     str, 'Path', _vtk.vtkTexture, _vtk.vtkImageData, 'NDArray[Any]', 'Sequence[ImageData]'
@@ -1278,7 +1268,7 @@ class _ChartBackground(DisableVtkSnakeCase, _CustomContextItem):
 
 
 @abstract_class
-class _Chart(DocSubs, _VTKChartBase):
+class _Chart(DocSubs, _VTKContextItemBase):
     """Common interface for ``vtkChart``/``vtkChartBox``/``vtkChartPie``/``ChartMPL``.
 
     .. note::
@@ -1330,43 +1320,13 @@ class _Chart(DocSubs, _VTKChartBase):
             self._resize()
 
     def _resize(self) -> bool:
-        """Resize this chart.
-
-        Resize this chart such that it always occupies the specified
-        geometry (matching the specified location and size).
-
-        Returns
-        -------
-        bool
-            ``True`` if the chart was resized, ``False`` otherwise.
-
-        """
-        # edge race case
-        if self._renderer is None:  # pragma: no cover
-            return False
-
-        r_w, r_h = self._renderer.GetSize()
-        # Alternatively: self.scene.GetViewWidth(), self.scene.GetViewHeight()
-        _, _, c_w, c_h = (int(g) for g in self._geometry)
-        # Target size is calculated from specified normalized width and height and the renderer's
-        # current size
-        t_w = int(self._size[0] * r_w)
-        t_h = int(self._size[1] * r_h)
-        resize = c_w != t_w or c_h != t_h
-        if resize:
-            # Mismatch between current size and target size, so resize chart:
-            self._geometry = (int(self._loc[0] * r_w), int(self._loc[1] * r_h), t_w, t_h)
-        return resize
+        """Resize this chart to its specified size and location, returning whether it changed."""
+        raise NotImplementedError  # pragma: no cover
 
     @property
     def _geometry(self) -> tuple[float, ...]:
         """Chart geometry (x, y position of bottom left corner and width and height in pixels)."""
-        return tuple(self.GetSize())
-
-    @_geometry.setter
-    def _geometry(self, val: VectorLikeFloat) -> None:
-        """Set the chart geometry."""
-        self.SetSize(_vtk.vtkRectf(*val))
+        raise NotImplementedError  # pragma: no cover
 
     @property
     def _interactive(self) -> bool:
@@ -1698,80 +1658,6 @@ class _Chart(DocSubs, _VTKChartBase):
         """
         self.visible = not self.visible
 
-    @property
-    @doc_subs
-    def title(self) -> str:  # numpydoc ignore=RT01
-        """Return or set the chart's title.
-
-        Examples
-        --------
-        Create a {chart_name} with title 'Example Chart'.
-
-        .. pyvista-plot::
-           :force_static:
-
-           >>> import pyvista as pv
-           >>> chart = pv.{cls}({chart_args}){chart_init}
-           >>> chart.title = 'My Chart'
-           >>> chart.show()
-
-        """
-        return self.GetTitle()
-
-    @title.setter
-    def title(self, val: str) -> None:
-        self.SetTitle(val)
-
-    @property
-    @doc_subs
-    def legend(self) -> _vtk.vtkChartLegend:  # numpydoc ignore=RT01
-        """Return the chart's legend.
-
-        Examples
-        --------
-        Create a {chart_name} with custom labels and access its legend.
-
-        .. pyvista-plot::
-           :force_static:
-
-           >>> import pyvista as pv
-           >>> chart = pv.{cls}({chart_args}){chart_init}
-           >>> {chart_set_labels}
-           >>> legend = chart.legend
-           >>> chart.show()
-
-        """
-        return self.GetLegend()
-
-    @property
-    @doc_subs
-    def legend_visible(self) -> bool:  # numpydoc ignore=RT01
-        """Return or set the visibility of the chart's legend.
-
-        Examples
-        --------
-        Create a {chart_name} with custom labels.
-
-        .. pyvista-plot::
-           :force_static:
-
-           >>> import pyvista as pv
-           >>> chart = pv.{cls}({chart_args}){chart_init}
-           >>> {chart_set_labels}
-           >>> chart.show()
-
-           Hide the legend.
-
-           >>> chart.legend_visible = False
-           >>> chart.show()
-
-        """
-        return self.GetShowLegend()
-
-    @legend_visible.setter
-    def legend_visible(self, val: bool) -> None:
-        self.SetShowLegend(val)
-
     @doc_subs
     def show(
         self: Chart,
@@ -1860,6 +1746,131 @@ class _Chart(DocSubs, _VTKChartBase):
             full_screen=full_screen,
             **dev_kwargs,
         )
+
+
+@abstract_class
+class _VTKChart(_Chart, _VTKChartBase):
+    """Common interface for the charts deriving from :vtk:`vtkChart`.
+
+    .. note::
+        This class is a private internal implementation detail. It is documented
+        solely so that its public members, which are inherited by public classes,
+        are visible in the documentation.
+
+    """
+
+    def _resize(self) -> bool:
+        """Resize this chart.
+
+        Resize this chart such that it always occupies the specified
+        geometry (matching the specified location and size).
+
+        Returns
+        -------
+        bool
+            ``True`` if the chart was resized, ``False`` otherwise.
+
+        """
+        # edge race case
+        if self._renderer is None:  # pragma: no cover
+            return False
+
+        r_w, r_h = self._renderer.GetSize()
+        # Alternatively: self.scene.GetViewWidth(), self.scene.GetViewHeight()
+        _, _, c_w, c_h = (int(g) for g in self._geometry)
+        # Target size is calculated from specified normalized width and height and the renderer's
+        # current size
+        t_w = int(self._size[0] * r_w)
+        t_h = int(self._size[1] * r_h)
+        resize = c_w != t_w or c_h != t_h
+        if resize:
+            # Mismatch between current size and target size, so resize chart:
+            self._geometry = (int(self._loc[0] * r_w), int(self._loc[1] * r_h), t_w, t_h)
+        return resize
+
+    @property
+    def _geometry(self) -> tuple[float, ...]:
+        """Chart geometry (x, y position of bottom left corner and width and height in pixels)."""
+        return tuple(self.GetSize())
+
+    @_geometry.setter
+    def _geometry(self, val: VectorLikeFloat) -> None:
+        """Set the chart geometry."""
+        self.SetSize(_vtk.vtkRectf(*val))
+
+    @property
+    @doc_subs
+    def title(self) -> str:  # numpydoc ignore=RT01
+        """Return or set the chart's title.
+
+        Examples
+        --------
+        Create a {chart_name} with title 'Example Chart'.
+
+        .. pyvista-plot::
+           :force_static:
+
+           >>> import pyvista as pv
+           >>> chart = pv.{cls}({chart_args}){chart_init}
+           >>> chart.title = 'My Chart'
+           >>> chart.show()
+
+        """
+        return self.GetTitle()
+
+    @title.setter
+    def title(self, val: str) -> None:
+        self.SetTitle(val)
+
+    @property
+    @doc_subs
+    def legend(self) -> _vtk.vtkChartLegend:  # type: ignore[ty:incompatible-property-override]  # numpydoc ignore=RT01
+        """Return the chart's legend.
+
+        Examples
+        --------
+        Create a {chart_name} with custom labels and access its legend.
+
+        .. pyvista-plot::
+           :force_static:
+
+           >>> import pyvista as pv
+           >>> chart = pv.{cls}({chart_args}){chart_init}
+           >>> {chart_set_labels}
+           >>> legend = chart.legend
+           >>> chart.show()
+
+        """
+        return self.GetLegend()
+
+    @property
+    @doc_subs
+    def legend_visible(self) -> bool:  # numpydoc ignore=RT01
+        """Return or set the visibility of the chart's legend.
+
+        Examples
+        --------
+        Create a {chart_name} with custom labels.
+
+        .. pyvista-plot::
+           :force_static:
+
+           >>> import pyvista as pv
+           >>> chart = pv.{cls}({chart_args}){chart_init}
+           >>> {chart_set_labels}
+           >>> chart.show()
+
+           Hide the legend.
+
+           >>> chart.legend_visible = False
+           >>> chart.show()
+
+        """
+        return self.GetShowLegend()
+
+    @legend_visible.setter
+    def legend_visible(self, val: bool) -> None:
+        self.SetShowLegend(val)
 
 
 # Subclasses of `_Plot` also inherit from vtk classes, so we disable the vtk snake_case API here
@@ -3353,7 +3364,7 @@ class StackPlot(_NoNewAttrMixin, DisableVtkSnakeCase, _MultiCompPlot, _vtk.vtkPl
             self.visible = False
 
 
-class Chart2D(_NoNewAttrMixin, DisableVtkSnakeCase, _Chart, _vtk.vtkChartXY):  # type: ignore[ty:incompatible-property-override]
+class Chart2D(_NoNewAttrMixin, DisableVtkSnakeCase, _VTKChart, _vtk.vtkChartXY):  # type: ignore[ty:incompatible-property-override]
     """2D chart class similar to a ``matplotlib`` figure.
 
     Parameters
@@ -4397,7 +4408,7 @@ class BoxPlot(_NoNewAttrMixin, DisableVtkSnakeCase, _MultiCompPlot, _vtk.vtkPlot
         self._quartiles.Update()
 
 
-class ChartBox(_NoNewAttrMixin, DisableVtkSnakeCase, _Chart, _vtk.vtkChartBox):  # type: ignore[ty:incompatible-property-override]
+class ChartBox(_NoNewAttrMixin, DisableVtkSnakeCase, _VTKChart, _vtk.vtkChartBox):
     """Dedicated chart for drawing box plots.
 
     Parameters
@@ -4478,11 +4489,11 @@ class ChartBox(_NoNewAttrMixin, DisableVtkSnakeCase, _Chart, _vtk.vtkChartBox): 
 
     @property
     def _geometry(self) -> tuple[float, ...]:
-        return _Chart._geometry.fget(self)  # type: ignore[attr-defined]
+        return _VTKChart._geometry.fget(self)  # type: ignore[attr-defined]
 
     @_geometry.setter
     def _geometry(self, value: VectorLikeFloat) -> None:
-        _Chart._geometry.fset(self, value)  # type: ignore[attr-defined]
+        _VTKChart._geometry.fset(self, value)  # type: ignore[attr-defined]
 
     @property
     def plot(self) -> BoxPlot:  # type: ignore[ty:incompatible-property-override]  # numpydoc ignore=RT01
@@ -4692,7 +4703,7 @@ class PiePlot(_MultiCompPlot, _vtkWrapper, _vtk.vtkPlotPie):
         self._table.update(data)
 
 
-class ChartPie(_NoNewAttrMixin, DisableVtkSnakeCase, _Chart, _vtk.vtkChartPie):  # type: ignore[ty:incompatible-property-override]
+class ChartPie(_NoNewAttrMixin, DisableVtkSnakeCase, _VTKChart, _vtk.vtkChartPie):  # type: ignore[ty:incompatible-property-override]
     """Dedicated chart for drawing pie plots.
 
     Parameters
@@ -4772,11 +4783,11 @@ class ChartPie(_NoNewAttrMixin, DisableVtkSnakeCase, _Chart, _vtk.vtkChartPie): 
 
     @property
     def _geometry(self) -> tuple[float, ...]:
-        return _Chart._geometry.fget(self)  # type: ignore[attr-defined]
+        return _VTKChart._geometry.fget(self)  # type: ignore[attr-defined]
 
     @_geometry.setter
     def _geometry(self, value: VectorLikeFloat) -> None:
-        _Chart._geometry.fset(self, value)  # type: ignore[attr-defined]
+        _VTKChart._geometry.fset(self, value)  # type: ignore[attr-defined]
 
     @property
     def plot(self) -> PiePlot:  # type: ignore[ty:incompatible-property-override]  # numpydoc ignore=RT01

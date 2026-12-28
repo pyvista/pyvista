@@ -14,11 +14,17 @@ from pyvista import _vtk
 if TYPE_CHECKING:
     from pyvista.plotting.charts import _Chart
     from pyvista.plotting.charts import _Plot
+    from pyvista.plotting.charts import _VTKChart
 
 
 def chart() -> _Chart:
     """Return a chart typed as the abstract chart."""
     return pv.ChartMPL()
+
+
+def vtk_chart() -> _VTKChart:
+    """Return a chart typed as the abstract VTK chart."""
+    return pv.Chart2D()
 
 
 def plot() -> _Plot:
@@ -43,4 +49,5 @@ def is_vtk_plot(item: _vtk.vtkPlot) -> bool:
 assert_types(is_vtk_chart(pv.Chart2D()), Literal[True])
 assert_types(is_vtk_chart(pv.ChartMPL()), bool)
 assert_types(is_vtk_chart(chart()), bool)
+assert_types(is_vtk_chart(vtk_chart()), Literal[True])
 assert_types(is_vtk_plot(plot()), bool)
