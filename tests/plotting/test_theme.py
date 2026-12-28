@@ -672,24 +672,48 @@ def test_load_theme_skips_jupyter_extension_available(tmp_path, default_theme):
     assert loaded_theme == pv.plotting.themes.DarkTheme()
 
 
-@pytest.mark.parametrize(
-    ('config', 'optional'),
-    [
-        (_ColorbarConfig, {'stacking_gap'}),
-        (_VerticalColorbarConfig, {'stacking_gap'}),
-        (_SliderStyleConfig, set()),
-    ],
-)
-def test_config_defaults_are_set(config, optional):
-    unset = {key for key, value in config().to_dict().items() if value is None}
-    assert unset == optional
-
-
-@pytest.mark.parametrize('name', ['colorbar_horizontal', 'colorbar_vertical'])
-def test_load_theme_partial_colorbar(default_theme, name):
-    loaded_theme = Theme.from_dict({name: {'width': 0.3}})
-    getattr(default_theme, name).width = 0.3
-    assert getattr(loaded_theme, name) == getattr(default_theme, name)
+def test_colorbar_and_slider_style_defaults(default_theme):
+    horizontal = {
+        'width': 0.6,
+        'height': 0.08,
+        'position_x': 0.35,
+        'position_y': 0.05,
+        'title_pad': 0.5,
+        'stacking_gap': None,
+    }
+    vertical = {
+        'width': 0.08,
+        'height': 0.45,
+        'position_x': 0.9,
+        'position_y': 0.02,
+        'title_pad': 0.5,
+        'stacking_gap': None,
+        'rotate_title': False,
+    }
+    classic = {
+        'name': 'classic',
+        'slider_length': 0.02,
+        'slider_width': 0.04,
+        'slider_color': pv.Color('gray').to_dict(),
+        'tube_width': 0.005,
+        'tube_color': pv.Color('white').to_dict(),
+        'cap_opacity': 1.0,
+        'cap_length': 0.01,
+        'cap_width': 0.02,
+    }
+    modern = classic | {
+        'name': 'modern',
+        'slider_color': pv.Color((110, 113, 117)).to_dict(),
+        'tube_width': 0.04,
+        'tube_color': pv.Color((178, 179, 181)).to_dict(),
+        'cap_opacity': 0.0,
+    }
+    assert _ColorbarConfig().to_dict() == horizontal
+    assert _VerticalColorbarConfig().to_dict() == vertical
+    assert _SliderStyleConfig().to_dict() == classic
+    assert default_theme.colorbar_horizontal.to_dict() == horizontal
+    assert default_theme.colorbar_vertical.to_dict() == vertical
+    assert default_theme.slider_styles.to_dict() == {'classic': classic, 'modern': modern}
 
 
 def test_load_theme_unknown_key(default_theme):
