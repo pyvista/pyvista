@@ -806,6 +806,17 @@ def test_save_uppercase_extension(sphere, extension, tmp_path):
     assert pv.read(filename).bounds == pytest.approx(sphere.bounds, abs=1e-5)
 
 
+@pytest.mark.parametrize('name', ['tmp.ply', 'tmp.PLY'])
+def test_ply_writer_failed_write(sphere, tmp_path, name):
+    """VTK reports a failed write the same way in either case."""
+    writer = pv.PLYWriter(tmp_path / 'missing' / name, sphere)
+    with pv.VtkErrorCatcher() as catcher:
+        writer.write()
+
+    assert catcher.error_events
+    assert not writer.written_path.exists()
+
+
 @pytest.mark.parametrize('binary', [True, False])
 @pytest.mark.parametrize('extension', pv.core.pointset.PolyData._WRITERS)
 def test_save(sphere, extension, binary, tmpdir):

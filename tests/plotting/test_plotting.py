@@ -5522,12 +5522,12 @@ def test_export_obj_keeps_name(tmp_path, sphere, name):
 
 
 @pytest.mark.usefixtures('no_images_to_verify')
+@pytest.mark.skip_mac('The file system ignores case')
+@pytest.mark.skip_windows('The file system ignores case')
 def test_export_obj_uppercase_extension_keeps_lowercase_file(tmp_path, sphere):
     """An existing ``.obj`` is a different file where names are case-sensitive."""
     existing = tmp_path / 'tmp.obj'
     existing.write_text('existing')
-    if (tmp_path / 'tmp.OBJ').exists():
-        pytest.skip('The file system ignores case')
 
     pl = pv.Plotter()
     pl.add_mesh(sphere)
