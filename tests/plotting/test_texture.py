@@ -339,13 +339,21 @@ def test_inplace_no_overwrite_texture_coordinates():
 
 
 def test_texture_from_path():
-    assert pv.Texture(Path(examples.mapfile)) == pv.Texture(examples.mapfile)
+    texture = pv.Texture(Path(examples.mapfile))
+    assert np.array_equal(texture.to_array(), pv.Texture(examples.mapfile).to_array())
 
 
-def test_texture_from_directory_raises(tmp_path):
+@pytest.mark.parametrize('path_type', [str, Path])
+def test_texture_from_directory_raises(tmp_path, path_type):
     match = re.escape(
         f"Unable to read a texture from directory: '{tmp_path}'. Use `pyvista.cubemap` to read "
         f'a cubemap from a directory of images.'
     )
     with pytest.raises(IsADirectoryError, match=match):
-        pv.Texture(tmp_path)
+        pv.Texture(path_type(tmp_path))
+
+
+@pytest.mark.needs_download
+def test_texture_from_dicom_directory():
+    directory = examples.download_dicom_stack(load=False)
+    assert pv.Texture(directory).dimensions == (512, 512)

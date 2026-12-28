@@ -51,6 +51,11 @@ class Texture(DataObject, _vtk.vtkTexture):  # type: ignore[misc, ty:incompatibl
 
         All textures now use ``'direct'`` :attr:`color_mode` by default.
 
+    .. versionchanged:: 0.50
+
+        A :class:`~pathlib.Path` is accepted as a filename, and a directory that cannot
+        be read raises :class:`IsADirectoryError`.
+
     Parameters
     ----------
     uinput : str | Path | ndarray | :vtk:`vtkImageData` | :vtk:`vtkTexture` | sequence, optional
@@ -190,19 +195,19 @@ class Texture(DataObject, _vtk.vtkTexture):  # type: ignore[misc, ty:incompatibl
 
     def _from_file(self, filename: str | Path, **kwargs: Any) -> None:
         """Read the texture from an image file."""
-        if Path(filename).is_dir():
-            msg = (
-                f"Unable to read a texture from directory: '{filename}'. Use "
-                f'`pyvista.cubemap` to read a cubemap from a directory of images.'
-            )
-            raise IsADirectoryError(msg)
         try:
             image = pv.read(filename, cls=pv.ImageData, **kwargs)
             if image.n_points < 2:  # pragma: no cover
                 msg = 'Problem reading the image with VTK.'
                 raise RuntimeError(msg)
             self._from_image_data(image)
-        except (KeyError, ValueError, OSError):
+        except (KeyError, ValueError, OSError) as err:
+            if Path(filename).expanduser().is_dir():
+                msg = (
+                    f"Unable to read a texture from directory: '{filename}'. Use "
+                    f'`pyvista.cubemap` to read a cubemap from a directory of images.'
+                )
+                raise IsADirectoryError(msg) from err
             self._from_array(_try_imageio_imread(filename))  # pragma: no cover
 
     def _from_texture(self, texture: _vtk.vtkTexture) -> None:
