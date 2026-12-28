@@ -364,25 +364,25 @@ def test_tight_sets_window_size(adjust_render_window):
     pl.close()
 
 
-def test_tight_window_size_tuple():
-    class TuplePlotter(pv.Plotter):
-        """Plotter that reports its window size as a tuple, like a Qt plotter."""
+def test_tight_scaled_window_size():
+    class ScaledPlotter(pv.Plotter):
+        """Plotter with a tuple window size at half the render window's, like a Qt plotter."""
 
         @property
         def window_size(self):
             """Return the window size as a tuple."""
-            return tuple(self.render_window.GetSize())
+            width, height = self.render_window.GetSize()
+            return width // 2, height // 2
 
         @window_size.setter
         def window_size(self, window_size):
             """Set the window size."""
-            self.render_window.SetSize(*window_size)
+            self.render_window.SetSize(*(2 * size for size in window_size))
 
-    pl = TuplePlotter()
+    pl = ScaledPlotter(window_size=(300, 300))
     pl.add_mesh(pv.Plane(i_size=3, j_size=1))
     pl.camera.tight()
-    width, height = pl.window_size
-    assert width / height == pytest.approx(3, rel=0.01)
+    assert pl.window_size == (300, 100)
     pl.close()
 
 
