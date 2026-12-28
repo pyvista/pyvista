@@ -36,6 +36,6 @@ assert_types(rectilinear().convert_axis_aligned_cells(inplace=True), Never)
 # Never called; an ignore is reported as unused if its call ever type checks
 def wrong_arguments() -> None:  # pragma: no cover
     """Call the filter with arguments a type checker rejects."""
-    unstructured().convert_axis_aligned_cells(True)  # type: ignore[call-arg]
-    unstructured().convert_axis_aligned_cells(inplace='yes')  # type: ignore[arg-type]
-    image().convert_axis_aligned_cells(bogus=1)  # type: ignore[call-overload]
+    unstructured().convert_axis_aligned_cells(True)  # type: ignore[call-arg, ty:no-matching-overload]
+    unstructured().convert_axis_aligned_cells(inplace='yes')  # type: ignore[arg-type, ty:no-matching-overload]
+    image().convert_axis_aligned_cells(bogus=1)  # type: ignore[call-overload, ty:no-matching-overload]
