@@ -297,6 +297,105 @@ def test_read_kwargs_fall_back_to_the_builtin_reader(tmp_path):
     mock.assert_called_once_with(str(test_file.resolve()))
 
 
+@pytest.mark.parametrize(('ext', 'override'), [('.zarr', False), ('.pv', False), ('.pv', True)])
+def test_read_directory_with_registered_handler(tmp_path, ext, override):
+    """A handler receives a directory named with its extension, with any reader arguments."""
+    directory = tmp_path / f'store{ext}'
+    directory.mkdir()
+    sphere = pv.Sphere()
+    mock = MagicMock(return_value=sphere)
+    pv.register_reader(ext, mock, override=override)
+
+    assert pv.read(directory, level=2) is sphere
+    mock.assert_called_once_with(str(directory.resolve()), level=2)
+
+
+@pytest.mark.parametrize('func', [pv.get_reader, pv.read])
+@pytest.mark.parametrize('as_class', [True, False])
+def test_directory_is_not_passed_to_an_override(tmp_path, func, as_class):
+    directory = (tmp_path / 'mesh.vtp').resolve()
+    directory.mkdir()
+    handler = _MockReader if as_class else MagicMock()
+    pv.register_reader('.vtp', handler, override=True)
+
+    match = re.escape(f"Unable to read directory: '{directory}'. Provide a file path instead.")
+    with pytest.raises(IsADirectoryError, match=match):
+        func(directory)
+    if not as_class:
+        handler.assert_not_called()
+
+
+def test_directory_is_passed_to_an_override_of_a_directory_reader(tmp_path):
+    directory = tmp_path / 'scan.dcm'
+    directory.mkdir()
+    sphere = pv.Sphere()
+    pv.register_reader('.dcm', MagicMock(return_value=sphere), override=True)
+    assert pv.read(directory) is sphere
+
+    pv.register_reader('.dcm', _MockDirectoryReader, override=True)
+    assert isinstance(pv.get_reader(directory), _MockDirectoryReader)
+    assert pv.read(directory).n_points
+
+
+def test_read_directory_with_force_ext_uses_the_handler(tmp_path):
+    sphere = pv.Sphere()
+    mock = MagicMock(return_value=sphere)
+    pv.register_reader('.vtp', mock, override=True)
+
+    assert pv.read(tmp_path, force_ext='.vtp') is sphere
+    mock.assert_called_once_with(str(tmp_path.resolve()))
+
+
+def test_read_directory_custom_handler_error_propagates(tmp_path):
+    directory = tmp_path / 'store.myformat'
+    directory.mkdir()
+    pv.register_reader('.myformat', MagicMock(side_effect=RuntimeError('boom')))
+
+    with pytest.raises(RuntimeError, match='boom'):
+        pv.read(directory)
+
+
+def test_get_reader_directory_with_registered_handler(tmp_path):
+    directory = tmp_path / 'store.myformat'
+    directory.mkdir()
+    pv.register_reader('.myformat', MagicMock())
+
+    match = re.escape(
+        f"Unable to read directory: '{directory}'. The reader registered for .myformat is "
+        f'a plain callable, so it is only reachable through `pyvista.read`.'
+    )
+    with pytest.raises(IsADirectoryError, match=match):
+        pv.get_reader(directory)
+
+    (directory / 'slice.dcm').touch()
+    with pytest.raises(IsADirectoryError, match=match):
+        pv.get_reader(directory)
+
+
+def test_directory_with_registered_class(tmp_path):
+    """A registered class that reads directories receives the directory."""
+    directory = (tmp_path / 'store.zarr').resolve()
+    directory.mkdir()
+    pv.register_reader('.zarr', _MockDirectoryReader)
+
+    reader = pv.get_reader(directory)
+    assert isinstance(reader, _MockDirectoryReader)
+    assert reader.reader.directory == str(directory)
+    assert pv.read(directory) == reader.read()
+
+
+@pytest.mark.parametrize('func', [pv.get_reader, pv.read])
+def test_directory_with_registered_file_only_class(tmp_path, func):
+    """A registered class that only reads files rejects the directory."""
+    directory = (tmp_path / 'store.zarr').resolve()
+    directory.mkdir()
+    pv.register_reader('.zarr', _MockReader)
+
+    match = re.escape(f"`_MockReader` does not support reading from a directory: '{directory}'.")
+    with pytest.raises(IsADirectoryError, match=match):
+        func(directory)
+
+
 def test_uri_kwargs_fall_back_to_the_builtin_reader(tmp_path):
     """The remote path gates the handler on kwargs exactly as the local one does."""
     vtp_file = tmp_path / 'mesh.vtp'
@@ -704,6 +803,19 @@ class _MockReader(pv.BaseReader['PolyData']):
     @theta_resolution.setter
     def theta_resolution(self, value):
         self.reader.theta_resolution = value
+
+
+class _MockVTKDirectoryReader(_MockVTKReader):
+    """Pure-Python stand-in for a VTK reader that reads directories."""
+
+    def SetDirectoryName(self, directory):  # noqa: N802
+        self.directory = directory
+
+
+class _MockDirectoryReader(pv.BaseReader['PolyData']):
+    """Reader class a plugin would register for a format stored as a directory."""
+
+    _class_reader = _MockVTKDirectoryReader
 
 
 class _MockTimeReader(pv.BaseReader['PolyData'], pv.TimeReader):

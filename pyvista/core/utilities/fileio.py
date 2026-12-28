@@ -563,6 +563,7 @@ def _read_dispatch(  # noqa: PLR0911
     # Circular import: reader_registry -> reader -> fileio
     from pyvista.core.utilities.reader_registry import LocalFileRequiredError  # noqa: PLC0415
     from pyvista.core.utilities.reader_registry import _download_uri  # noqa: PLC0415
+    from pyvista.core.utilities.reader_registry import _ext_selects_reader  # noqa: PLC0415
     from pyvista.core.utilities.reader_registry import _get_ext_handler  # noqa: PLC0415
     from pyvista.core.utilities.reader_registry import _missing_reader_message  # noqa: PLC0415
     from pyvista.core.utilities.reader_registry import has_scheme  # noqa: PLC0415
@@ -601,13 +602,14 @@ def _read_dispatch(  # noqa: PLR0911
         _raise_pickle_removed()
 
     # Check for registered custom extension readers
-    ext_handler = _get_ext_handler(ext)
+    use_ext = _ext_selects_reader(filename, ext, force_ext)
+    ext_handler = _get_ext_handler(ext) if use_ext else None
     if ext_handler is not None and not _needs_reader_object(
         ext, progress_bar=progress_bar, validate=validate, kwargs=kwargs
     ):
         return ext_handler(str(filename), **kwargs)
 
-    if (missing := _missing_reader_message(ext, str(filename))) is not None:
+    if use_ext and (missing := _missing_reader_message(ext, str(filename))) is not None:
         raise ImportError(missing)
 
     try:
