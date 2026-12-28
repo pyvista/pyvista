@@ -1268,6 +1268,22 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
         actor_properties : :vtk:`vtkProperty` | :vtk:`vtkVolumeProperty`
             The property of the actor, or ``None`` if it has none.
 
+        Examples
+        --------
+        Pass a mapper to create a named actor for a cube. Use the returned
+        property to change the actor's color.
+
+        >>> import pyvista as pv
+        >>> pl = pv.Plotter()
+        >>> mapper = pv.DataSetMapper(dataset=pv.Cube())
+        >>> actor, prop = pl.add_actor(mapper, name='cube')
+        >>> pl.actors['cube'] is actor
+        True
+        >>> prop.color = 'tomato'
+        >>> actor.prop.color == 'tomato'
+        True
+        >>> pl.close()
+
         """
         # Remove actor by that name if present
         rv = None
