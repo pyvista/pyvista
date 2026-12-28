@@ -656,6 +656,16 @@ def test_save(extension, binary, tmpdir, hexbeam):
     assert isinstance(grid, pv.UnstructuredGrid)
 
 
+def test_ensight_save_uppercase_extension(tmp_path, hexbeam):
+    """EnSight always names its main file ``<name>.0.case``, and it reads back."""
+    writer = pv.EnSightWriter(tmp_path / 'tmp.CASE', hexbeam)
+    writer.write()
+
+    assert writer.written_path.name == 'tmp.0.case'
+    assert writer.written_path.name in {path.name for path in tmp_path.iterdir()}
+    assert pv.read(writer.written_path)[0].n_cells == hexbeam.n_cells
+
+
 @pytest.mark.parametrize('binary', [True, False])
 @pytest.mark.parametrize('extension', ['.case'])
 def test_ensight_save(extension, binary, tmpdir, hexbeam):

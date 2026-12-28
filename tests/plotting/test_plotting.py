@@ -5506,12 +5506,32 @@ def test_export_obj(tmpdir, sphere):
 
 @pytest.mark.usefixtures('no_images_to_verify')
 def test_export_obj_uppercase_extension(tmp_path, sphere):
-    """An uppercase extension is accepted, and VTK writes it in lowercase."""
+    """The requested name is kept, and the file still refers to its companions."""
     pl = pv.Plotter()
     pl.add_mesh(sphere)
+    pl.add_mesh(pv.Plane(), texture=pv.Texture(np.zeros((4, 4, 3), np.uint8)))
     pl.export_obj(tmp_path / 'tmp.OBJ')
 
-    assert sorted(path.name for path in tmp_path.iterdir()) == ['tmp.mtl', 'tmp.obj']
+    names = {path.name for path in tmp_path.iterdir()}
+    textures = {name for name in names if name.endswith('.png')}
+    assert names - textures == {'tmp.OBJ', 'tmp.mtl'}
+    assert 'mtllib tmp.mtl' in (tmp_path / 'tmp.OBJ').read_text()
+    assert len(textures) == 1
+    assert f'map_Kd {textures.pop()}' in (tmp_path / 'tmp.mtl').read_text()
+
+
+@pytest.mark.usefixtures('no_images_to_verify')
+@pytest.mark.parametrize('ext', ['.svg', '.eps', '.ps', '.pdf', '.tex'])
+def test_save_graphic_uppercase_extension(tmp_path, sphere, ext):
+    """The requested name is kept for every format VTK gives a lowercase extension."""
+    lower, upper = tmp_path / f'lower{ext}', tmp_path / f'upper{ext.upper()}'
+    pl = pv.Plotter()
+    pl.add_mesh(sphere)
+    pl.save_graphic(lower)
+    pl.save_graphic(upper)
+
+    assert {path.name for path in tmp_path.iterdir()} == {lower.name, upper.name}
+    assert upper.read_bytes()[:4] == lower.read_bytes()[:4]
 
 
 def test_multi_plot_scalars(verify_image_cache):
