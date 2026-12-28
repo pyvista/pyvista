@@ -119,7 +119,7 @@ class RenderWindowInteractor(_NoNewAttrMixin):
         """Initialize."""
         if interactor is None:
             interactor = _vtk.vtkRenderWindowInteractor()
-        self.interactor = interactor
+        self.interactor: _vtk.vtkRenderWindowInteractor = interactor
         self.interactor.SetDesiredUpdateRate(desired_update_rate)
         if not light_follow_camera:
             self.interactor.LightFollowCameraOff()
@@ -296,7 +296,7 @@ class RenderWindowInteractor(_NoNewAttrMixin):
             # See https://github.com/pyvista/pyvista/issues/4976
             observer = self.style.add_observer(event, call)
         else:
-            observer = self.interactor.AddObserver(event, call)  # type: ignore[arg-type, ty:invalid-argument-type, ty:missing-union-attribute]
+            observer = self.interactor.AddObserver(event, call)  # type: ignore[arg-type, ty:invalid-argument-type]
             self._observers[observer] = event
         return observer
 
@@ -319,7 +319,7 @@ class RenderWindowInteractor(_NoNewAttrMixin):
 
         """
         if observer in self._observers:
-            self.interactor.RemoveObserver(observer)  # type: ignore[ty:missing-union-attribute]
+            self.interactor.RemoveObserver(observer)
             del self._observers[observer]
         elif isinstance(self.style, InteractorStyleCaptureMixin):
             self.style.remove_observer(observer)
@@ -491,7 +491,7 @@ class RenderWindowInteractor(_NoNewAttrMixin):
 
     def key_press_event(self, *args) -> None:  # noqa: ARG002  # numpydoc ignore=PR01
         """Listen for key press event."""
-        key = self.interactor.GetKeySym()  # type: ignore[ty:missing-union-attribute]
+        key = self.interactor.GetKeySym()
         log.debug(f'Key {key} pressed')
         self._last_key = key
         if key in self._key_press_event_callbacks.keys():
@@ -505,7 +505,7 @@ class RenderWindowInteractor(_NoNewAttrMixin):
 
         Called when setting :meth:`style` attribute.
         """
-        self.interactor.SetInteractorStyle(self.style)  # type: ignore[arg-type, ty:invalid-argument-type, ty:missing-union-attribute]
+        self.interactor.SetInteractorStyle(self.style)  # type: ignore[arg-type, ty:invalid-argument-type]
 
     @property
     def style(
@@ -744,22 +744,23 @@ class RenderWindowInteractor(_NoNewAttrMixin):
         >>> pl.show()  # doctest:+SKIP
 
         """
-        self.style = InteractorStyleTrackballCamera(self)
+        style = InteractorStyleTrackballCamera(self)
+        self.style = style
 
         start_action_map = {
-            'environment_rotate': self.style.StartEnvRotate,  # type: ignore[ty:missing-union-attribute]
-            'rotate': self.style.StartRotate,  # type: ignore[ty:missing-union-attribute]
-            'pan': self.style.StartPan,  # type: ignore[ty:missing-union-attribute]
-            'spin': self.style.StartSpin,  # type: ignore[ty:missing-union-attribute]
-            'dolly': self.style.StartDolly,  # type: ignore[ty:missing-union-attribute]
+            'environment_rotate': style.StartEnvRotate,
+            'rotate': style.StartRotate,
+            'pan': style.StartPan,
+            'spin': style.StartSpin,
+            'dolly': style.StartDolly,
         }
 
         end_action_map = {
-            'environment_rotate': self.style.EndEnvRotate,  # type: ignore[ty:missing-union-attribute]
-            'rotate': self.style.EndRotate,  # type: ignore[ty:missing-union-attribute]
-            'pan': self.style.EndPan,  # type: ignore[ty:missing-union-attribute]
-            'spin': self.style.EndSpin,  # type: ignore[ty:missing-union-attribute]
-            'dolly': self.style.EndDolly,  # type: ignore[ty:missing-union-attribute]
+            'environment_rotate': style.EndEnvRotate,
+            'rotate': style.EndRotate,
+            'pan': style.EndPan,
+            'spin': style.EndSpin,
+            'dolly': style.EndDolly,
         }
 
         for p in [
@@ -778,14 +779,14 @@ class RenderWindowInteractor(_NoNewAttrMixin):
                 raise ValueError(msg)
 
         button_press_map = {
-            'left': self.style.OnLeftButtonDown,  # type: ignore[ty:missing-union-attribute]
-            'middle': self.style.OnMiddleButtonDown,  # type: ignore[ty:missing-union-attribute]
-            'right': self.style.OnRightButtonDown,  # type: ignore[ty:missing-union-attribute]
+            'left': style.OnLeftButtonDown,
+            'middle': style.OnMiddleButtonDown,
+            'right': style.OnRightButtonDown,
         }
         button_release_map = {
-            'left': self.style.OnLeftButtonUp,  # type: ignore[ty:missing-union-attribute]
-            'middle': self.style.OnMiddleButtonUp,  # type: ignore[ty:missing-union-attribute]
-            'right': self.style.OnRightButtonUp,  # type: ignore[ty:missing-union-attribute]
+            'left': style.OnLeftButtonUp,
+            'middle': style.OnMiddleButtonUp,
+            'right': style.OnRightButtonUp,
         }
 
         def _setup_callbacks(
@@ -813,9 +814,9 @@ class RenderWindowInteractor(_NoNewAttrMixin):
             shift_release_action = end_action_map[shift]
 
             def _press_callback(_obj: _vtk.vtkObject, _: str) -> None:
-                if self.interactor.GetControlKey():  # type: ignore[ty:missing-union-attribute]
+                if self.interactor.GetControlKey():
                     control_action()
-                elif self.interactor.GetShiftKey():  # type: ignore[ty:missing-union-attribute]
+                elif self.interactor.GetShiftKey():
                     shift_action()
                 else:
                     click_action()
@@ -837,8 +838,8 @@ class RenderWindowInteractor(_NoNewAttrMixin):
             control=control_left,
             shift=shift_left,
         )
-        self.style.add_observer('LeftButtonPressEvent', _left_button_press_callback)  # type: ignore[ty:missing-attribute]
-        self.style.add_observer('LeftButtonReleaseEvent', _left_button_release_callback)  # type: ignore[ty:missing-attribute]
+        style.add_observer('LeftButtonPressEvent', _left_button_press_callback)
+        style.add_observer('LeftButtonReleaseEvent', _left_button_release_callback)
 
         _middle_button_press_callback, _middle_button_release_callback = _setup_callbacks(
             button='middle',
@@ -846,8 +847,8 @@ class RenderWindowInteractor(_NoNewAttrMixin):
             control=control_middle,
             shift=shift_middle,
         )
-        self.style.add_observer('MiddleButtonPressEvent', _middle_button_press_callback)  # type: ignore[ty:missing-attribute]
-        self.style.add_observer('MiddleButtonReleaseEvent', _middle_button_release_callback)  # type: ignore[ty:missing-attribute]
+        style.add_observer('MiddleButtonPressEvent', _middle_button_press_callback)
+        style.add_observer('MiddleButtonReleaseEvent', _middle_button_release_callback)
 
         _right_button_press_callback, _right_button_release_callback = _setup_callbacks(
             button='right',
@@ -855,8 +856,8 @@ class RenderWindowInteractor(_NoNewAttrMixin):
             control=control_right,
             shift=shift_right,
         )
-        self.style.add_observer('RightButtonPressEvent', _right_button_press_callback)  # type: ignore[ty:missing-attribute]
-        self.style.add_observer('RightButtonReleaseEvent', _right_button_release_callback)  # type: ignore[ty:missing-attribute]
+        style.add_observer('RightButtonPressEvent', _right_button_press_callback)
+        style.add_observer('RightButtonReleaseEvent', _right_button_release_callback)
 
     def enable_2d_style(self) -> None:
         """Set the interactive style to 2D.
@@ -1132,7 +1133,8 @@ class RenderWindowInteractor(_NoNewAttrMixin):
         >>> pl.show()  # doctest:+SKIP
 
         """
-        self.style = InteractorStyleTerrain(self)
+        style = InteractorStyleTerrain(self)
+        self.style = style
 
         if mouse_wheel_zooms:
             factor = 1.05 if isinstance(mouse_wheel_zooms, bool) else mouse_wheel_zooms
@@ -1162,27 +1164,27 @@ class RenderWindowInteractor(_NoNewAttrMixin):
             callback = functools.partial(try_callback, wheel_zoom_callback)
 
             for event in 'MouseWheelForwardEvent', 'MouseWheelBackwardEvent':
-                self.style.add_observer(event, callback)  # type: ignore[ty:missing-attribute]
+                style.add_observer(event, callback)
 
         if shift_pans:
 
             def pan_on_shift_callback(
-                _obj: _vtk.vtkObject, event: str
+                obj: InteractorStyleTerrain, event: str
             ) -> None:  # pragma: no cover
                 """Trigger left mouse panning if shift is pressed."""
                 if event == 'LeftButtonPressEvent':
-                    if self.interactor.GetShiftKey():  # type: ignore[ty:missing-union-attribute]
-                        self.style.StartPan()  # type: ignore[union-attr, ty:missing-union-attribute]
-                    self.style.OnLeftButtonDown()  # type: ignore[union-attr, ty:missing-union-attribute]
+                    if self.interactor.GetShiftKey():
+                        obj.StartPan()
+                    obj.OnLeftButtonDown()
                 elif event == 'LeftButtonReleaseEvent':
                     # always stop panning on release
-                    self.style.EndPan()  # type: ignore[union-attr, ty:missing-union-attribute]
-                    self.style.OnLeftButtonUp()  # type: ignore[union-attr, ty:missing-union-attribute]
+                    obj.EndPan()
+                    obj.OnLeftButtonUp()
 
             callback = functools.partial(try_callback, pan_on_shift_callback)
 
             for event in 'LeftButtonPressEvent', 'LeftButtonReleaseEvent':
-                self.style.add_observer(event, callback)  # type: ignore[ty:missing-attribute]
+                style.add_observer(event, callback)
 
     def enable_rubber_band_style(self) -> None:
         """Set the interactive style to Rubber Band Picking.
@@ -1319,25 +1321,25 @@ class RenderWindowInteractor(_NoNewAttrMixin):
         if len(key) > 1:
             msg = 'Only accepts a single key'
             raise ValueError(msg)
-        self.interactor.SetKeyCode(key)  # type: ignore[ty:missing-union-attribute]
-        self.interactor.SetKeySym(key)  # type: ignore[ty:missing-union-attribute]
-        self.interactor.CharEvent()  # type: ignore[ty:missing-union-attribute]
+        self.interactor.SetKeyCode(key)
+        self.interactor.SetKeySym(key)
+        self.interactor.CharEvent()
 
     def _control_key_press(self) -> None:
         """Simulate a control keypress."""
-        self.interactor.SetControlKey(1)  # type: ignore[ty:missing-union-attribute]
+        self.interactor.SetControlKey(1)
 
     def _control_key_release(self) -> None:
         """Simulate a control keypress."""
-        self.interactor.SetControlKey(0)  # type: ignore[ty:missing-union-attribute]
+        self.interactor.SetControlKey(0)
 
     def _shift_key_press(self) -> None:
         """Simulate a shift keypress."""
-        self.interactor.SetShiftKey(1)  # type: ignore[ty:missing-union-attribute]
+        self.interactor.SetShiftKey(1)
 
     def _shift_key_release(self) -> None:
         """Simulate a shift keypress."""
-        self.interactor.SetShiftKey(0)  # type: ignore[ty:missing-union-attribute]
+        self.interactor.SetShiftKey(0)
 
     def _mouse_left_button_press(
         self,
@@ -1352,7 +1354,7 @@ class RenderWindowInteractor(_NoNewAttrMixin):
         """
         if x is not None and y is not None:
             self._mouse_move(x, y)
-        self.interactor.LeftButtonPressEvent()  # type: ignore[ty:missing-union-attribute]
+        self.interactor.LeftButtonPressEvent()
 
     def _mouse_left_button_release(
         self,
@@ -1362,7 +1364,7 @@ class RenderWindowInteractor(_NoNewAttrMixin):
         """Simulate a left mouse button release."""
         if x is not None and y is not None:
             self._mouse_move(x, y)
-        self.interactor.LeftButtonReleaseEvent()  # type: ignore[ty:missing-union-attribute]
+        self.interactor.LeftButtonReleaseEvent()
 
     def _mouse_left_button_click(
         self, x: int | None = None, y: int | None = None, count: int = 1
@@ -1384,7 +1386,7 @@ class RenderWindowInteractor(_NoNewAttrMixin):
         """
         if x is not None and y is not None:
             self._mouse_move(x, y)
-        self.interactor.MiddleButtonPressEvent()  # type: ignore[ty:missing-union-attribute]
+        self.interactor.MiddleButtonPressEvent()
 
     def _mouse_middle_button_release(
         self,
@@ -1394,7 +1396,7 @@ class RenderWindowInteractor(_NoNewAttrMixin):
         """Simulate a middle mouse button release."""
         if x is not None and y is not None:
             self._mouse_move(x, y)
-        self.interactor.MiddleButtonReleaseEvent()  # type: ignore[ty:missing-union-attribute]
+        self.interactor.MiddleButtonReleaseEvent()
 
     def _mouse_middle_button_click(
         self, x: int | None = None, y: int | None = None, count: int = 1
@@ -1416,7 +1418,7 @@ class RenderWindowInteractor(_NoNewAttrMixin):
         """
         if x is not None and y is not None:
             self._mouse_move(x, y)
-        self.interactor.RightButtonPressEvent()  # type: ignore[ty:missing-union-attribute]
+        self.interactor.RightButtonPressEvent()
 
     def _mouse_right_button_release(
         self,
@@ -1426,7 +1428,7 @@ class RenderWindowInteractor(_NoNewAttrMixin):
         """Simulate a right mouse button release."""
         if x is not None and y is not None:
             self._mouse_move(x, y)
-        self.interactor.RightButtonReleaseEvent()  # type: ignore[ty:missing-union-attribute]
+        self.interactor.RightButtonReleaseEvent()
 
     def _mouse_right_button_click(
         self, x: int | None = None, y: int | None = None, count: int = 1
@@ -1437,8 +1439,8 @@ class RenderWindowInteractor(_NoNewAttrMixin):
 
     def _mouse_move(self, x: int, y: int) -> None:  # pragma:
         """Simulate moving the mouse to ``(x, y)`` screen coordinates."""
-        self.interactor.SetEventPosition(x, y)  # type: ignore[ty:missing-union-attribute]
-        self.interactor.MouseMoveEvent()  # type: ignore[ty:missing-union-attribute]
+        self.interactor.SetEventPosition(x, y)
+        self.interactor.MouseMoveEvent()
 
     def get_event_position(self) -> tuple[int, int]:
         """Get the event position.
@@ -1449,7 +1451,7 @@ class RenderWindowInteractor(_NoNewAttrMixin):
             The ``(x, y)`` coordinate position.
 
         """
-        return self.interactor.GetEventPosition()  # type: ignore[ty:missing-union-attribute]
+        return self.interactor.GetEventPosition()
 
     def get_poked_renderer(self, x: int | None = None, y: int | None = None) -> Renderer:
         """Get poked renderer for last or specific event position.
@@ -1472,7 +1474,7 @@ class RenderWindowInteractor(_NoNewAttrMixin):
             x, y = self.get_event_position()
         # VTK hands back the renderer that was added to the window, which is a
         # PyVista one, but types the getter as the base class.
-        return cast('Renderer', self.interactor.FindPokedRenderer(x, y))  # type: ignore[ty:missing-union-attribute]
+        return cast('Renderer', self.interactor.FindPokedRenderer(x, y))
 
     def get_event_subplot_loc(self) -> NDArray[np.intp] | np.intp:
         """Get the subplot location of the last event.
@@ -1523,7 +1525,7 @@ class RenderWindowInteractor(_NoNewAttrMixin):
         """
         # Only a `vtkInteractorStyle` is ever installed, but VTK types the
         # getter as the base observer class.
-        return cast('_vtk.vtkInteractorStyle', self.interactor.GetInteractorStyle())  # type: ignore[ty:missing-union-attribute]
+        return cast('_vtk.vtkInteractorStyle', self.interactor.GetInteractorStyle())
 
     def get_desired_update_rate(self) -> float:
         """Get the desired update rate.
@@ -1534,7 +1536,7 @@ class RenderWindowInteractor(_NoNewAttrMixin):
             Desired update rate.
 
         """
-        return self.interactor.GetDesiredUpdateRate()  # type: ignore[ty:missing-union-attribute]
+        return self.interactor.GetDesiredUpdateRate()
 
     def create_timer(self, duration: int, *, repeating: bool = True) -> int:
         """Create a timer.
@@ -1557,9 +1559,9 @@ class RenderWindowInteractor(_NoNewAttrMixin):
 
         """
         if repeating:
-            timer_id = self.interactor.CreateRepeatingTimer(duration)  # type: ignore[ty:missing-union-attribute]
+            timer_id = self.interactor.CreateRepeatingTimer(duration)
         else:
-            timer_id = self.interactor.CreateOneShotTimer(duration)  # type: ignore[ty:missing-union-attribute]
+            timer_id = self.interactor.CreateOneShotTimer(duration)
         return timer_id
 
     def destroy_timer(self, timer_id: int) -> None:
@@ -1571,15 +1573,15 @@ class RenderWindowInteractor(_NoNewAttrMixin):
             The ID of the timer to destroy.
 
         """
-        self.interactor.DestroyTimer(timer_id)  # type: ignore[ty:missing-union-attribute]
+        self.interactor.DestroyTimer(timer_id)
 
     def start(self) -> None:
         """Start interactions."""
-        self.interactor.Start()  # type: ignore[ty:missing-union-attribute]
+        self.interactor.Start()
 
     def initialize(self) -> None:
         """Initialize the interactor."""
-        self.interactor.Initialize()  # type: ignore[ty:missing-union-attribute]
+        self.interactor.Initialize()
 
     def set_render_window(self, render_window: _vtk.vtkRenderWindow) -> None:
         """Set the render window for the interactor.
@@ -1590,14 +1592,14 @@ class RenderWindowInteractor(_NoNewAttrMixin):
             Render window to set for the interactor.
 
         """
-        self.interactor.SetRenderWindow(render_window)  # type: ignore[ty:missing-union-attribute]
+        self.interactor.SetRenderWindow(render_window)
 
     def process_events(self) -> None:
         """Process events."""
         if not self.initialized:
             msg = 'Render window interactor must be initialized before processing events.'
             raise RuntimeError(msg)
-        rw = self.interactor.GetRenderWindow()  # type: ignore[ty:missing-union-attribute]
+        rw = self.interactor.GetRenderWindow()
         if rw is not None:  # pragma: no cover
             iren_cls = type(self.interactor).__name__
             rw_cls = type(rw).__name__
@@ -1610,12 +1612,12 @@ class RenderWindowInteractor(_NoNewAttrMixin):
                     f'Use vtkGenericRenderWindowInteractor for headless/EGL contexts.'
                 )
                 raise MismatchedInteractorError(msg)
-        self.interactor.ProcessEvents()  # type: ignore[ty:missing-union-attribute]
+        self.interactor.ProcessEvents()
 
     @property
     def initialized(self) -> bool:  # numpydoc ignore=RT01
         """Return if the interactor has been initialized."""
-        return bool(self.interactor.GetInitialized())  # type: ignore[ty:missing-union-attribute]
+        return bool(self.interactor.GetInitialized())
 
     @property
     def picker(self) -> _vtk.vtkAbstractPicker:  # numpydoc ignore=RT01
@@ -1627,7 +1629,7 @@ class RenderWindowInteractor(_NoNewAttrMixin):
             VTK picker.
 
         """
-        return self.interactor.GetPicker()  # type: ignore[ty:missing-union-attribute]
+        return self.interactor.GetPicker()
 
     @picker.setter
     def picker(self, picker: PickerType | _vtk.vtkAbstractPicker | str | int) -> None:
@@ -1654,7 +1656,7 @@ class RenderWindowInteractor(_NoNewAttrMixin):
             # Set default tolerance for internal configurations
             if hasattr(picker, 'SetTolerance'):
                 picker.SetTolerance(0.025)  # type: ignore[ty:not-callable]
-        self.interactor.SetPicker(picker)  # type: ignore[ty:missing-union-attribute]
+        self.interactor.SetPicker(picker)
 
     def add_pick_observer(self, observer: Callable[..., None]) -> None:
         """Add an observer to call back when pick events end.
@@ -1686,13 +1688,13 @@ class RenderWindowInteractor(_NoNewAttrMixin):
             The point to fly to.
 
         """
-        self.interactor.FlyTo(renderer, *point)  # type: ignore[ty:missing-union-attribute, ty:no-matching-overload]
+        self.interactor.FlyTo(renderer, *point)  # type: ignore[ty:no-matching-overload]
 
     def terminate_app(self) -> None:
         """Terminate the app."""
         if self.initialized:
-            self.interactor.SetDone(True)  # type: ignore[ty:missing-union-attribute]  # See: https://gitlab.kitware.com/vtk/vtk/-/issues/18242
-            self.interactor.TerminateApp()  # type: ignore[ty:missing-union-attribute]
+            self.interactor.SetDone(True)  # See: https://gitlab.kitware.com/vtk/vtk/-/issues/18242
+            self.interactor.TerminateApp()
 
     def close(self) -> None:
         """Close out the render window interactor.
@@ -1708,7 +1710,7 @@ class RenderWindowInteractor(_NoNewAttrMixin):
             self.style = None
 
         self.terminate_app()
-        self.interactor = None  # type: ignore[assignment]
+        self.interactor = None  # type: ignore[assignment, ty:invalid-assignment]
         self._click_event_callbacks = None  # type: ignore[assignment, ty:invalid-assignment]
         self._timer_event = None
 
@@ -1745,22 +1747,31 @@ class InteractorStyleCaptureMixin(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtk
             ),
         )
 
+    def _get_parent_not_none(self) -> RenderWindowInteractor:
+        """Return the interactor this style is bound to, raising if it no longer exists."""
+        parent = self._parent()
+        if parent is None:  # pragma: no cover
+            msg = 'The interactor this style is bound to no longer exists.'
+            raise RuntimeError(msg)
+        return parent
+
     def _press(self, *_) -> None:
         # Figure out which renderer has the event and disable the
         # others
         self.OnLeftButtonDown()
-        parent = self._parent()
-        if len(parent._plotter.renderers) > 1:  # type: ignore[union-attr, ty:missing-union-attribute]
-            click_pos = parent.get_event_position()  # type: ignore[union-attr, ty:missing-union-attribute]
-            for renderer in parent._plotter.renderers:  # type: ignore[union-attr, ty:missing-union-attribute]
+        parent = self._get_parent_not_none()
+        renderers = parent._get_plotter_not_none().renderers
+        if len(renderers) > 1:
+            click_pos = parent.get_event_position()
+            for renderer in renderers:
                 interact = renderer.IsInViewport(*click_pos)
                 renderer.SetInteractive(interact)
 
     def _release(self, *_) -> None:
         self.OnLeftButtonUp()
-        parent = self._parent()
-        if len(parent._plotter.renderers) > 1:  # type: ignore[union-attr, ty:missing-union-attribute]
-            for renderer in parent._plotter.renderers:  # type: ignore[union-attr, ty:missing-union-attribute]
+        renderers = self._get_parent_not_none()._get_plotter_not_none().renderers
+        if len(renderers) > 1:
+            for renderer in renderers:
                 renderer.SetInteractive(True)
 
     def add_observer(self, event: str, callback: Callable[..., None]) -> int:
