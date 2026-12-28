@@ -297,9 +297,7 @@ def test_read_kwargs_fall_back_to_the_builtin_reader(tmp_path):
     mock.assert_called_once_with(str(test_file.resolve()))
 
 
-@pytest.mark.parametrize(
-    ('ext', 'override'), [('.myformat', False), ('.pv', False), ('.pv', True)]
-)
+@pytest.mark.parametrize(('ext', 'override'), [('.zarr', False), ('.pv', False), ('.pv', True)])
 def test_read_directory_with_registered_handler(tmp_path, ext, override):
     """A handler receives a directory named with its extension, with any reader arguments."""
     directory = tmp_path / f'store{ext}'
@@ -374,16 +372,24 @@ def test_get_reader_directory_with_registered_handler(tmp_path):
         pv.get_reader(directory)
 
 
-@pytest.mark.parametrize('func', [pv.get_reader, pv.read])
-def test_directory_with_registered_class(tmp_path, func):
-    """A registered class receives the directory, and raises unless it reads directories."""
-    directory = (tmp_path / 'store.myclassfmt').resolve()
+def test_directory_with_registered_class(tmp_path):
+    """A registered class that reads directories receives the directory."""
+    directory = (tmp_path / 'store.zarr').resolve()
     directory.mkdir()
-    pv.register_reader('.mydirfmt', _MockDirectoryReader)
-    assert func(directory.rename(tmp_path / 'store.mydirfmt')) is not None
+    pv.register_reader('.zarr', _MockDirectoryReader)
 
+    reader = pv.get_reader(directory)
+    assert isinstance(reader, _MockDirectoryReader)
+    assert reader.reader.directory == str(directory)
+    assert pv.read(directory) == reader.read()
+
+
+@pytest.mark.parametrize('func', [pv.get_reader, pv.read])
+def test_directory_with_registered_file_only_class(tmp_path, func):
+    """A registered class that only reads files rejects the directory."""
+    directory = (tmp_path / 'store.zarr').resolve()
     directory.mkdir()
-    pv.register_reader('.myclassfmt', _MockReader)
+    pv.register_reader('.zarr', _MockReader)
 
     match = re.escape(f"`_MockReader` does not support reading from a directory: '{directory}'.")
     with pytest.raises(IsADirectoryError, match=match):
