@@ -7896,12 +7896,14 @@ class BasePlotter(_BoundsSizeMixin):
             )
             raise RuntimeError(msg)
 
+        render_window = self._get_render_window_not_none()
+
         # Need to change the number of layers to support an additional
         # background layer
         if not self._has_background_layer:
-            self._get_render_window_not_none().SetNumberOfLayers(3)
+            render_window.SetNumberOfLayers(3)
         renderer = self.renderers.add_background_renderer(image_path, scale, as_global=as_global)
-        self._get_render_window_not_none().AddRenderer(renderer)
+        render_window.AddRenderer(renderer)
 
         # set up autoscaling of the image
         if auto_resize:  # pragma: no cover
