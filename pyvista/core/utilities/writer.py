@@ -20,6 +20,7 @@ from pyvista.core.utilities import _file_formats as _formats
 from pyvista.core.utilities.fileio import _CompressionOptions
 from pyvista.core.utilities.fileio import _FileIOBase
 from pyvista.core.utilities.fileio import _warn_multiblock_nested_field_data
+from pyvista.core.utilities.fileio import get_ext
 from pyvista.core.utilities.misc import abstract_class
 
 if TYPE_CHECKING:
@@ -396,7 +397,7 @@ class PLYWriter(BaseWriter, _DataFormatMixin):
         path = Path(self.path)
         # VTK appends ``.ply`` to any name that does not end with it in lowercase
         appended = Path(f'{path}.ply')
-        if path.suffix != '.ply' and path.suffix.lower() == '.ply' and appended.is_file():
+        if get_ext(path) == '.ply' and not path.name.endswith('.ply') and appended.is_file():
             appended.replace(path)
 
     @property

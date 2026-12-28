@@ -46,6 +46,7 @@ from pyvista.core.utilities.arrays import _coerce_pointslike_arg
 from pyvista.core.utilities.arrays import get_array
 from pyvista.core.utilities.arrays import get_array_association
 from pyvista.core.utilities.arrays import raise_not_matching
+from pyvista.core.utilities.fileio import get_ext
 from pyvista.core.utilities.helpers import is_pyvista_dataset
 from pyvista.core.utilities.helpers import wrap
 from pyvista.core.utilities.misc import _BoundsSizeMixin
@@ -6456,7 +6457,7 @@ class BasePlotter(_BoundsSizeMixin):
             raise ModuleNotFoundError(msg) from None
 
         filename = Path(filename)
-        if filename.suffix.lower() != '.gif':
+        if get_ext(filename) != '.gif':
             msg = 'Unsupported filetype.  Must end in .gif'
             raise ValueError(msg)
         if isinstance(pv.FIGURE_PATH, str) and not filename.is_absolute():  # pragma: no cover
@@ -7257,7 +7258,7 @@ class BasePlotter(_BoundsSizeMixin):
                     filename = Path(pv.FIGURE_PATH) / filename
                 if not filename.suffix:
                     filename = filename.with_suffix('.png')
-                elif filename.suffix.lower() not in SUPPORTED_FORMATS:
+                elif get_ext(filename) not in SUPPORTED_FORMATS:
                     msg = (
                         f'Unsupported extension {filename.suffix}\n'
                         f'Must be one of the following: {SUPPORTED_FORMATS}'
@@ -7326,7 +7327,7 @@ class BasePlotter(_BoundsSizeMixin):
         if isinstance(pv.FIGURE_PATH, str) and not filepath.is_absolute():  # pragma: no cover
             filepath = Path(pv.FIGURE_PATH) / filepath
         filepath = filepath.expanduser().resolve()
-        extension = pv.core.utilities.fileio.get_ext(filepath)
+        extension = get_ext(filepath)
 
         writer = _vtk.vtkGL2PSExporter()
         modes = {
@@ -7812,7 +7813,7 @@ class BasePlotter(_BoundsSizeMixin):
         else:
             filename = Path(filename).expanduser().resolve()
 
-        if filename.suffix.lower() != '.obj':
+        if get_ext(filename) != '.obj':
             msg = '`filename` must end with ".obj"'
             raise ValueError(msg)
 
