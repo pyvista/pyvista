@@ -726,6 +726,19 @@ def test_load_theme_partial_keeps_subclass_values():
     assert loaded_theme.colorbar_vertical.height == 0.3
 
 
+def test_load_theme_partial_does_not_modify_shared_config(default_theme):
+    class CustomTheme(Theme):
+        def __init__(self):
+            super().__init__()
+            self.load_theme(default_theme)
+
+    dict_ = {'font': {'size': 77}, 'slider_styles': {'modern': {'cap_length': 0.05}}}
+    loaded_theme = CustomTheme.from_dict(dict_)
+    assert loaded_theme.font.size == 77
+    assert loaded_theme.slider_styles.modern.cap_length == 0.05
+    assert default_theme == Theme()
+
+
 def test_save_interactor_style(tmpdir, default_theme):
     filename = str(tmpdir.mkdir('tmpdir').join('tmp.json'))
     default_theme.interactor_style = 'terrain_style'

@@ -52,6 +52,7 @@ Dump the current config to a plain dict (useful for logging or round-tripping):
 
 from __future__ import annotations
 
+import copy
 import itertools
 from typing import TYPE_CHECKING
 from typing import Any
@@ -145,7 +146,7 @@ class _ConfigBase(_TextReprHTMLMixin, metaclass=_ForceSlots):
         return inst
 
     def _update_from_dict(self, dict_: dict[str, Any], *, strict: bool) -> None:
-        """Set the attributes listed in ``dict_``, updating nested configs in place."""
+        """Set the attributes listed in ``dict_``, keeping the other values of a nested config."""
         cls = type(self)
         skip = cls._TO_DICT_SKIP
         for key, value in dict_.items():
@@ -158,7 +159,9 @@ class _ConfigBase(_TextReprHTMLMixin, metaclass=_ForceSlots):
             attr = getattr(self, key)
             try:
                 if isinstance(attr, _ConfigBase):
-                    attr._update_from_dict(value, strict=strict)
+                    nested = copy.copy(attr)  # it may be shared with another config
+                    nested._update_from_dict(value, strict=strict)
+                    setattr(self, key, nested)
                 elif hasattr(attr, 'from_dict'):
                     setattr(self, key, attr.from_dict(value))
                 else:
