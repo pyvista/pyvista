@@ -37,11 +37,11 @@ if TYPE_CHECKING:
     from numpy.typing import NDArray
 
     from pyvista import DataObject
-    from pyvista import DataSet  # noqa: F401
     from pyvista import ExplicitStructuredGrid  # noqa: F401
     from pyvista import ImageData  # noqa: F401
     from pyvista import MultiBlock  # noqa: F401
     from pyvista import PartitionedDataSet  # noqa: F401
+    from pyvista import PointSet  # noqa: F401
     from pyvista import PolyData  # noqa: F401
     from pyvista import RectilinearGrid  # noqa: F401
     from pyvista import StructuredGrid  # noqa: F401
@@ -120,8 +120,8 @@ class BaseWriter(_FileIOBase, Generic[_DataObjectType]):
     The base functionality includes writing data to a file,
     and allowing access to the underlying vtk writer.
 
-    Subclasses parameterize ``BaseWriter`` with the mesh types they accept,
-    for example ``BaseWriter['PolyData']``.
+    Subclasses parameterize ``BaseWriter`` with the mesh types saved with
+    them by default, for example ``BaseWriter['PolyData']``.
 
     Parameters
     ----------
@@ -133,8 +133,6 @@ class BaseWriter(_FileIOBase, Generic[_DataObjectType]):
 
     """
 
-    # Mesh types saved with this writer by default, where they differ from the types it accepts
-    _default_save_mesh_types: ClassVar[tuple[str, ...] | None] = None
     # Whether the installed VTK can write this format
     _supported: ClassVar[bool] = True
 
@@ -251,7 +249,7 @@ class BMPWriter(BaseWriter['ImageData']):
     _format = _formats.BMP
 
 
-class DataSetWriter(BaseWriter['DataSet'], _DataFormatMixin):
+class DataSetWriter(BaseWriter['ImageData'], _DataFormatMixin):
     """Writer for the Legacy VTK format (``.vtk``), for any dataset.
 
     Wraps :vtk:`vtkDataSetWriter`.
@@ -262,7 +260,6 @@ class DataSetWriter(BaseWriter['DataSet'], _DataFormatMixin):
 
     _vtk_class_name = 'vtkDataSetWriter'
     _format = _formats.LEGACY_VTK
-    _default_save_mesh_types = ('ImageData',)
 
     def _execute_before_write(self) -> None:
         # Warn if data will be lost
@@ -505,7 +502,7 @@ class STLWriter(BaseWriter['PolyData'], _DataFormatMixin):
     _format = _formats.STL
 
 
-class SimplePointsWriter(BaseWriter['DataSet'], _DataFormatMixin):
+class SimplePointsWriter(BaseWriter['PointSet'], _DataFormatMixin):
     """Writer for the XYZ Point Cloud format (``.txt``, ``.xyz``).
 
     Wraps :vtk:`vtkSimplePointsWriter`.
@@ -516,7 +513,6 @@ class SimplePointsWriter(BaseWriter['DataSet'], _DataFormatMixin):
 
     _vtk_class_name = 'vtkSimplePointsWriter'
     _format = _formats.XYZ_POINTS
-    _default_save_mesh_types = ('PointSet',)
 
 
 class StructuredGridWriter(BaseWriter['StructuredGrid'], _DataFormatMixin):
@@ -758,8 +754,6 @@ class XMLUnstructuredGridWriter(_XMLWriter['UnstructuredGrid | ExplicitStructure
 
 def _default_mesh_type_names(cls: type[BaseWriter[Any]]) -> tuple[str, ...]:
     """Return the names of the mesh types saved with a writer by default."""
-    if cls._default_save_mesh_types is not None:
-        return cls._default_save_mesh_types
     return tuple((_extract_generic_arg(cls, BaseWriter) or '').split(' | '))
 
 

@@ -4011,15 +4011,12 @@ def test_writers_snapshot(mesh_type, expected):
 
 
 @pytest.mark.parametrize('writer_cls', _writer_params())
-def test_writer_default_save_mesh_types(writer_cls):
-    """A writer is the default only for mesh types which it accepts and which can be created."""
-    accepted_names = _extract_generic_arg(writer_cls, pv.BaseWriter).split(' | ')
-    accepted = tuple(getattr(pv, name) for name in accepted_names)
-    for name in _default_mesh_type_names(writer_cls):
-        mesh_class = getattr(pv, name)
-        assert issubclass(mesh_class, accepted)
-        # An abstract type such as ``DataSet`` is never saved: set ``_default_save_mesh_types``
-        mesh_class()
+def test_writer_default_mesh_types(writer_cls):
+    """A writer is the default only for mesh types which can be created."""
+    names = _default_mesh_type_names(writer_cls)
+    assert names
+    for name in names:
+        getattr(pv, name)()
 
 
 def test_default_writers_for_mesh_class_without_writers():
