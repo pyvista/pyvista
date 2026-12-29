@@ -120,9 +120,6 @@ class BaseWriter(_FileIOBase, Generic[_DataObjectType]):
     The base functionality includes writing data to a file,
     and allowing access to the underlying vtk writer.
 
-    Subclasses parameterize ``BaseWriter`` with the mesh types saved with
-    them by default, for example ``BaseWriter['PolyData']``.
-
     Parameters
     ----------
     path : str, Path
@@ -753,8 +750,9 @@ class XMLUnstructuredGridWriter(_XMLWriter['UnstructuredGrid | ExplicitStructure
 
 
 def _default_mesh_type_names(cls: type[BaseWriter[Any]]) -> tuple[str, ...]:
-    """Return the names of the mesh types saved with a writer by default."""
-    return tuple((_extract_generic_arg(cls, BaseWriter) or '').split(' | '))
+    """Return the mesh type names a writer declares as ``BaseWriter['A | B']``."""
+    names = _extract_generic_arg(cls, BaseWriter)
+    return tuple(names.split(' | ')) if names else ()
 
 
 def _registered_writers() -> list[type[BaseWriter[Any]]]:
@@ -781,7 +779,7 @@ def _default_writers_by_extension(mesh_type_name: str) -> dict[str, type[BaseWri
 def _default_writers_for_mesh_class(mesh_class: type) -> dict[str, type[BaseWriter[Any]]]:
     """Return the writers a mesh class or its nearest PyVista base is saved with by default."""
     for base in mesh_class.__mro__:
-        if getattr(pv, base.__name__, None) is base and (
+        if vars(pv).get(base.__name__) is base and (
             writers := _default_writers_by_extension(base.__name__)
         ):
             return writers

@@ -7,6 +7,7 @@ import json
 import multiprocessing
 import pickle
 import re
+import subprocess
 import sys
 from unittest.mock import patch
 
@@ -840,6 +841,18 @@ def test_pickle_deletes_cached_locators():
         _ = getattr(poly, attr)
 
     pickle.loads(pickle.dumps(poly))
+
+
+def test_save_subclass_does_not_import_plotting(tmp_path):
+    command = (
+        'import sys; import pyvista as pv; '
+        "Custom = type('Custom', (pv.PolyData,), {}); "
+        f'Custom(pv.Sphere()).save({str(tmp_path / "mesh.vtp")!r}); '
+        "assert 'pyvista.plotting' not in sys.modules"
+    )
+    subprocess.run(
+        [sys.executable, '-c', command], check=True, capture_output=True, text=True, timeout=60
+    )
 
 
 def test_save_raises_no_writers(monkeypatch: pytest.MonkeyPatch):
