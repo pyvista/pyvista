@@ -696,10 +696,11 @@ class BasePlotter(_BoundsSizeMixin):
         else:
             return iren
 
-    def _get_render_window_not_none(self, msg: str | None = None) -> _vtk.vtkRenderWindow:
-        """Return the render window, raising if the plotter does not have one."""
+    def _get_render_window_not_none(self, detail: str | None = None) -> _vtk.vtkRenderWindow:
+        """Return the render window, or raise with any detail added to the default message."""
         if (render_window := self.render_window) is None:
-            raise RenderWindowUnavailable if msg is None else RenderWindowUnavailable(msg)
+            error = RenderWindowUnavailable()
+            raise error if detail is None else RenderWindowUnavailable(f'{error} {detail}')
         return render_window
 
     def _get_mwriter_not_none(self, msg: str | None = None) -> imageio.plugins.ffmpeg.Writer:
@@ -1140,9 +1141,7 @@ class BasePlotter(_BoundsSizeMixin):
         >>> pl.show()
 
         """
-        render_window = self._get_render_window_not_none(
-            'This plotter has been closed and is unable to export the scene.'
-        )
+        render_window = self._get_render_window_not_none('Unable to export the scene.')
 
         # rotate scene to gltf compatible view
         renamed_arrays = []  # any renamed normal arrays
@@ -1228,9 +1227,7 @@ class BasePlotter(_BoundsSizeMixin):
         >>> pl.export_vrml('sample')  # doctest:+SKIP
 
         """
-        render_window = self._get_render_window_not_none(
-            'This plotter has been closed and is unable to export the scene.'
-        )
+        render_window = self._get_render_window_not_none('Unable to export the scene.')
 
         exporter = _vtk.vtkVRMLExporter()
         exporter.SetFileName(filename)  # type: ignore[arg-type, ty:invalid-argument-type]
@@ -7315,9 +7312,7 @@ class BasePlotter(_BoundsSizeMixin):
         >>> pl.save_graphic('img.svg')  # doctest:+SKIP
 
         """
-        render_window = self._get_render_window_not_none(
-            'This plotter is closed and unable to save a screenshot.'
-        )
+        render_window = self._get_render_window_not_none('Unable to save the graphic.')
         if self._first_time:
             self._on_first_render_request()
             self.render()
@@ -7806,9 +7801,7 @@ class BasePlotter(_BoundsSizeMixin):
         >>> pl.export_obj('scene.obj')  # doctest:+SKIP
 
         """
-        render_window = self._get_render_window_not_none(
-            'This plotter must still have a render window open.'
-        )
+        render_window = self._get_render_window_not_none('Unable to export the scene.')
         if (
             isinstance(pv.FIGURE_PATH, str) and not Path(filename).is_absolute()
         ):  # pragma: no cover

@@ -185,7 +185,10 @@ def test_export_gltf(tmpdir, sphere, airplane, hexbeam, verify_image_cache):
     pl_import.import_gltf(filename)
     pl_import.show()
 
-    with pytest.raises(RuntimeError, match='This plotter has been closed'):
+    with pytest.raises(
+        RenderWindowUnavailable,
+        match=r'Render window is not available\. Unable to export the scene\.',
+    ):
         pl_import.export_gltf(filename)
 
 
@@ -212,7 +215,10 @@ def test_export_vrml(tmpdir, sphere):
     pl_import.import_vrml(filename)
     pl_import.show()
 
-    with pytest.raises(RuntimeError, match='unable to export the scene'):
+    with pytest.raises(
+        RenderWindowUnavailable,
+        match=r'Render window is not available\. Unable to export the scene\.',
+    ):
         pl_import.export_vrml(filename)
 
 
@@ -5500,7 +5506,10 @@ def test_export_obj(tmpdir, sphere):
 
     # Check that when we close the plotter, the adequate error is raised
     pl.close()
-    with pytest.raises(RuntimeError, match=r'This plotter must still have a render window open.'):
+    with pytest.raises(
+        RenderWindowUnavailable,
+        match=r'Render window is not available\. Unable to export the scene\.',
+    ):
         pl.export_obj(filename)
 
 

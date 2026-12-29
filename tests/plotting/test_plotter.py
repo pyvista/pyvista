@@ -550,7 +550,8 @@ def test_save_graphic_raises():
     pl.close()
 
     with pytest.raises(
-        RenderWindowUnavailable, match=r'This plotter is closed and unable to save a screenshot.'
+        RenderWindowUnavailable,
+        match=r'Render window is not available\. Unable to save the graphic\.',
     ):
         pl.save_graphic(filename='foo.svg')
 
