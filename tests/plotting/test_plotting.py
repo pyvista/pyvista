@@ -28,6 +28,7 @@ from pyvista import _vtk
 from pyvista import demos
 from pyvista import examples
 from pyvista.core.errors import DeprecationError
+from pyvista.core.errors import MissingDataError
 from pyvista.core.errors import PyVistaDeprecationWarning
 from pyvista.plotting import BackgroundPlotter
 from pyvista.plotting import QtDeprecationError
@@ -2715,6 +2716,33 @@ def test_remove_point_labels_by_name(sphere):
     assert set(pl.actors) == {'sample-other', 'sample-points', 'sample-labels'}
     pl.remove_actor('sample')
     assert pl.actors == {'sample-other': other}
+
+
+@pytest.mark.usefixtures('no_images_to_verify')
+@pytest.mark.parametrize('valid_first', [False, True])
+def test_invalid_multiblock_volume_replacement(uniform, valid_first):
+    """A failed replacement leaves the original volume intact and removable."""
+    pl = pv.Plotter()
+    pl.add_volume(pv.MultiBlock([uniform, uniform]), name='data', show_scalar_bar=True)
+    original = pl.actors
+    mapper = pl.mapper
+    blocks = pv.MultiBlock([uniform] if valid_first else [])
+    blocks.append(pv.ImageData(dimensions=(4, 4, 4)))
+    with pytest.raises(MissingDataError, match='No scalars'):
+        pl.add_volume(blocks, name='data', show_scalar_bar=True)
+    assert pl.actors == original
+    assert pl.mapper is mapper
+    pl.remove_actor('data')
+    assert not pl.actors
+
+
+@pytest.mark.usefixtures('no_images_to_verify')
+def test_empty_multiblock_volume_replacement(uniform):
+    """An empty input adds nothing and leaves the previous group intact."""
+    pl = pv.Plotter()
+    original = pl.add_volume(pv.MultiBlock([uniform]), name='data', show_scalar_bar=False)
+    assert pl.add_volume(pv.MultiBlock(), name='data', show_scalar_bar=False) == []
+    assert pl.actors == {'data-0': original[0]}
 
 
 @pytest.mark.usefixtures('no_images_to_verify')

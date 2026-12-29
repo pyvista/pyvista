@@ -5409,7 +5409,34 @@ class BasePlotter(_BoundsSizeMixin):
                 'Purples',
             ]
             cycler = itertools.cycle(cmaps)
-            # Replace the entire group, even when the new volume has fewer blocks.
+            # Prepare all blocks before replacing anything in the renderer. A later
+            # block can fail validation even when the first one is valid.
+            prepared = []
+            for block in volume.recursive_iterator(skip_none=True):
+                color = next(cycler) if multi_colors else cmap
+
+                prepared.append(
+                    self._prepare_volume(
+                        block.cell_data_to_point_data(),
+                        opacity=opacity,
+                        n_colors=n_colors,
+                        cmap=color,
+                        flip_scalars=flip_scalars,
+                        ambient=ambient,
+                        categories=categories,
+                        clim=clim,
+                        mapper=mapper,
+                        opacity_unit_distance=opacity_unit_distance,
+                        shade=shade,
+                        diffuse=diffuse,
+                        specular=specular,
+                        specular_power=specular_power,
+                        show_scalar_bar=show_scalar_bar,
+                    )
+                )
+            if not prepared:
+                return []
+
             renderer = self.renderer
             if (
                 renderer.remove_actor(name, reset_camera=False, render=False)
@@ -5423,48 +5450,102 @@ class BasePlotter(_BoundsSizeMixin):
                 parent for parent in renderer._actor_parents.values() if isinstance(parent, str)
             )
             actors: list[Volume] = []
-            for idx, block in enumerate(volume.recursive_iterator(skip_none=True)):
+            for idx, (a, block_mapper, bar_args) in enumerate(prepared):
                 next_name = f'{name}-{idx}'
                 if next_name in reserved:
                     suffix = 1
                     while f'{name}-{idx}-{suffix}' in reserved:
                         suffix += 1
                     next_name = f'{name}-{idx}-{suffix}'
-                if resolution is None and isinstance(block, pv.ImageData):
-                    block_resolution: VectorLikeFloat | None = block.spacing
-                else:
-                    block_resolution = resolution
-                color = next(cycler) if multi_colors else cmap
-
-                a = self.add_volume(
-                    block,
-                    resolution=block_resolution,
-                    opacity=opacity,
-                    n_colors=n_colors,
-                    cmap=color,
-                    flip_scalars=flip_scalars,
+                self.volume = a
+                self.mapper = block_mapper
+                self.add_actor(
+                    a,
                     reset_camera=reset_camera,
                     name=next_name,
-                    ambient=ambient,
-                    categories=categories,
                     culling=culling,
-                    clim=clim,
-                    mapper=mapper,
                     pickable=pickable,
-                    opacity_unit_distance=opacity_unit_distance,
-                    shade=shade,
-                    diffuse=diffuse,
-                    specular=specular,
-                    specular_power=specular_power,
                     render=False,
-                    show_scalar_bar=show_scalar_bar,
                 )
-                self.renderer._link_actor(a, name)
+                renderer._link_actor(a, name)
                 actors.append(a)
-            if render and actors:
+                if bar_args is not None:
+                    self.add_scalar_bar(**bar_args)
+            if render:
                 self.render()
             return actors
 
+        self.volume, self.mapper, bar_args = self._prepare_volume(
+            volume,
+            scalars=scalars,
+            clim=clim,
+            opacity=opacity,
+            n_colors=n_colors,
+            cmap=cmap,
+            flip_scalars=flip_scalars,
+            ambient=ambient,
+            categories=categories,
+            blending=blending,
+            mapper=mapper,
+            scalar_bar_args=scalar_bar_args,
+            show_scalar_bar=show_scalar_bar,
+            annotations=annotations,
+            preference=preference,
+            opacity_unit_distance=opacity_unit_distance,
+            shade=shade,
+            diffuse=diffuse,
+            specular=specular,
+            specular_power=specular_power,
+            user_matrix=user_matrix,
+            log_scale=log_scale,
+        )
+        actor, _ = self.add_actor(
+            self.volume,
+            reset_camera=reset_camera,
+            name=name,
+            culling=culling,
+            pickable=pickable,
+            render=render,
+        )
+
+        # Add scalar bar if scalars are available
+        if bar_args is not None:
+            self.add_scalar_bar(**bar_args)
+
+        self.renderer.Modified()
+        return actor
+
+    def _prepare_volume(
+        self,
+        volume: DataSet,
+        *,
+        scalars: str | NDArray[np.floating] | None = None,
+        clim: float | tuple[float, float] | None = None,
+        opacity: float | OpacityOptions | VectorLikeFloat = 'linear',
+        n_colors: int = 256,
+        cmap: ColormapOptions | LookupTable | None = None,
+        flip_scalars: bool = False,
+        ambient: float | None = None,
+        categories: bool | int = False,
+        blending: Literal['additive', 'maximum', 'minimum', 'composite', 'average'] = 'composite',
+        mapper: Literal['fixed_point', 'gpu', 'open_gl', 'smart', 'ugrid'] | None = None,
+        scalar_bar_args: ScalarBarArgs | None = None,
+        show_scalar_bar: bool | None = None,
+        annotations: dict[float, str] | None = None,
+        preference: PointLiteral | CellLiteral = 'point',
+        opacity_unit_distance: float | None = None,
+        shade: bool = False,
+        diffuse: float = 0.7,
+        specular: float = 0.2,
+        specular_power: float = 10.0,
+        user_matrix: TransformLike | None = None,
+        log_scale: bool = False,
+    ) -> tuple[Volume, _BaseMapper, ScalarBarArgs | None]:
+        """Build one volume without changing the current scene."""
+        if scalar_bar_args is None:
+            scalar_bar_args = {}
+        if user_matrix is None:
+            user_matrix = np.eye(4)
         # Make sure structured grids are not less than 3D
         # ImageData and RectilinearGrid should be olay as <3D
         if isinstance(volume, pv.StructuredGrid) and any(d < 2 for d in volume.dimensions):
@@ -5556,7 +5637,7 @@ class BasePlotter(_BoundsSizeMixin):
                 f'{", ".join(mappers_lookup.keys())}'
             )
             raise TypeError(msg)
-        self.mapper = mappers_lookup[mapper](theme=self._theme)
+        volume_mapper = mappers_lookup[mapper](theme=self._theme)
 
         category_values = None
         if categories is True and scalars.ndim == 1 and not isinstance(cmap, pv.LookupTable):
@@ -5582,16 +5663,16 @@ class BasePlotter(_BoundsSizeMixin):
 
         # Scalars interpolation approach
         if scalars.shape[0] == volume.n_points:
-            self.mapper.scalar_map_mode = 'point'
+            volume_mapper.scalar_map_mode = 'point'
         elif scalars.shape[0] == volume.n_cells:
-            self.mapper.scalar_map_mode = 'cell'
+            volume_mapper.scalar_map_mode = 'cell'
         else:
             raise_not_matching(scalars, volume)
 
-        self.mapper.scalar_range = clim
+        volume_mapper.scalar_range = clim
 
         if isinstance(cmap, pv.LookupTable):
-            self.mapper.lookup_table = cmap
+            volume_mapper.lookup_table = cmap
         else:
             if cmap is None:
                 cmap = self._theme.cmap
@@ -5604,28 +5685,30 @@ class BasePlotter(_BoundsSizeMixin):
                 cmap_obj = cmap_obj.reversed()
 
             # Set colormap and build lookup table
-            self.mapper.lookup_table.apply_cmap(cmap_obj, n_colors)
-            self.mapper.lookup_table.apply_opacity(opacity)
-            self.mapper.lookup_table.scalar_range = clim
-            self.mapper.lookup_table.log_scale = log_scale
+            volume_mapper.lookup_table.apply_cmap(cmap_obj, n_colors)
+            volume_mapper.lookup_table.apply_opacity(opacity)
+            volume_mapper.lookup_table.scalar_range = clim
+            volume_mapper.lookup_table.log_scale = log_scale
             if category_values is not None:
-                labels = _apply_categories(self.mapper.lookup_table, category_values, annotations)
+                labels = _apply_categories(
+                    volume_mapper.lookup_table, category_values, annotations
+                )
                 scalar_bar_args.setdefault('tick_locations', labels)
                 integral = np.array_equal(category_values, np.round(category_values))
                 scalar_bar_args.setdefault('fmt', '%.0f' if integral else '%g')
             elif isinstance(annotations, dict):
-                self.mapper.lookup_table.annotations = annotations
+                volume_mapper.lookup_table.annotations = annotations
 
-        self.mapper.dataset = volume
-        self.mapper.blend_mode = blending
-        self.mapper.update()
+        volume_mapper.dataset = volume
+        volume_mapper.blend_mode = blending
+        volume_mapper.update()
 
-        self.volume = Volume()
-        self.volume.mapper = self.mapper
-        self.volume.user_matrix = user_matrix
+        actor = Volume()
+        actor.mapper = volume_mapper
+        actor.user_matrix = user_matrix
 
-        self.volume.prop = VolumeProperty(
-            lookup_table=self.mapper.lookup_table,
+        actor.prop = VolumeProperty(
+            lookup_table=volume_mapper.lookup_table,
             ambient=ambient,
             shade=shade,
             specular=specular,
@@ -5635,24 +5718,10 @@ class BasePlotter(_BoundsSizeMixin):
         )
 
         if scalars.ndim == 2:
-            self.volume.prop.independent_components = False
+            actor.prop.independent_components = False
             show_scalar_bar = False
 
-        actor, _ = self.add_actor(
-            self.volume,
-            reset_camera=reset_camera,
-            name=name,
-            culling=culling,
-            pickable=pickable,
-            render=render,
-        )
-
-        # Add scalar bar if scalars are available
-        if show_scalar_bar and scalars is not None:
-            self.add_scalar_bar(**scalar_bar_args)
-
-        self.renderer.Modified()
-        return actor
+        return actor, volume_mapper, scalar_bar_args if show_scalar_bar else None
 
     def add_silhouette(
         self,
