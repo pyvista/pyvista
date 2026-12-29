@@ -299,6 +299,10 @@ class ImageDataFilters(DataSetFilters):
 
         .. versionadded::0.46
 
+        .. versionchanged:: 0.50
+           Empty or non-intersecting slice ranges now raise ``IndexError`` even when
+           ``strict_index=False``.
+
         Parameters
         ----------
         i, j, k : int | VectorLikeInt | slice, optional
@@ -312,12 +316,12 @@ class ImageDataFilters(DataSetFilters):
 
                 - Half-open intervals are used, that is, the ``start`` index is included
                   in the range but the ``stop`` index is not.
-                - Negative indexing is supported.
+                - Negative indexing is supported in ``'dimensions'`` mode.
                 - An ``IndexError`` is raised when a single integer is specified as the index and
-                  the index is out-of-bounds.
-                - An ``IndexError`` is `not` raised when a range is specified as the index and
-                  the index is out-of-bounds. This default can be overridden by setting
-                  ``strict_index=True``.
+                  the index is out-of-bounds, or when a slice range is empty or does not intersect
+                  the input's extent.
+                - An ``IndexError`` is `not` raised when a range partially extends out-of-bounds;
+                  the range is clipped to the input's extent unless ``strict_index=True``.
                 - A copy of the data is returned (modifying the sliced output does `not` affect
                   the input data).
 
@@ -333,12 +337,26 @@ class ImageDataFilters(DataSetFilters):
             :attr:`~pyvista.core._structured_data._StructuredDataMixin.offset`. ``dimensions`` is
             more pythonic and is how the object's data arrays themselves would be indexed, whereas
             ``'extent'`` respects VTK's definition of ``extent`` and considers the object's
-            geometry.
+            geometry. In ``'extent'`` mode, negative integers inside ``[offset, 0)`` denote
+            literal extent coordinates (except for deprecated negative slice stops paired with a
+            non-negative or wrapped start, or with an omitted start on axes that include
+            non-negative coordinates).
+
+            .. deprecated:: 0.50.0
+               Negative wrapping with ``index_mode='extent'`` (for negative indices strictly less
+               than ``min(0, offset)``, or negative slice stops paired with a non-negative or
+               wrapped start, or with an omitted start when ``offset + dimensions > 0``, on axes
+               where ``offset < dimensions``) is deprecated and will be treated as literal extent
+               coordinates in a future version. Pass explicit extent coordinates (specifying both
+               endpoints when migrating open-ended ranges on shifted axes, e.g. ``[4, 5]`` for
+               ``[-1, None]`` when ``offset=2`` and ``dimensions=5``) or use
+               ``index_mode='dimensions'`` to index from the end of an axis.
 
         strict_index : bool, default: False
-            Raise an ``IndexError`` if `any` of the indices are out of range. By default, an
-            ``IndexError`` is only raised if a single integer index is out of range, but not when
-            a range of indices are specified; set this to ``True`` to raise in error in both cases.
+            Raise an ``IndexError`` if `any` of the indices are out of range. By default,
+            partially overlapping ranges are clipped to the input's extent and an ``IndexError``
+            is only raised for out-of-bounds single integers or empty/non-intersecting ranges;
+            set this to ``True`` to raise an error whenever any endpoint is out of range.
 
         rebase_coordinates : bool, default: False
             Rebase the coordinate reference of the extracted subset:
@@ -419,30 +437,27 @@ class ImageDataFilters(DataSetFilters):
 
         """
 
-        def _set_default_start_and_stop(
-            rng: int | VectorLikeInt | slice | None, default_start: int, default_stop: int
+        def _normalize_axis_index(
+            rng: int | VectorLikeInt | slice | None,
         ) -> int | slice | tuple[int, int] | list[int]:
-            """Fill in the open ends of a single-axis index range."""
+            """Convert ``None`` and open-ended sequences into ``slice`` objects."""
+            if rng is None:
+                return slice(None)
             if isinstance(rng, slice):
                 return rng
-            out = (default_start, default_stop) if rng is None else np.asanyarray(rng).tolist()
-            if isinstance(out, list) and len(out) >= 2:
-                if out[0] is None:
-                    out[0] = default_start
-                if out[1] is None:
-                    out[1] = default_stop
+            out = np.asanyarray(rng).tolist()
+            if isinstance(out, list) and len(out) == 2 and None in out:
+                return slice(out[0], out[1])
             return out
 
         if i is None and j is None and k is None:
             msg = 'No indices were provided for slicing.'
             raise TypeError(msg)
 
-        lower = (0, 0, 0) if index_mode == 'dimensions' else self.offset
-        dims = self.dimensions
         indices = (
-            _set_default_start_and_stop(i, lower[0], dims[0]),
-            _set_default_start_and_stop(j, lower[1], dims[1]),
-            _set_default_start_and_stop(k, lower[2], dims[2]),
+            _normalize_axis_index(i),
+            _normalize_axis_index(j),
+            _normalize_axis_index(k),
         )
         voi = self._compute_voi_from_index(
             indices, index_mode=index_mode, strict_index=strict_index

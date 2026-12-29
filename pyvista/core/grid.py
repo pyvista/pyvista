@@ -822,12 +822,18 @@ class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):  # type: ignore[ty:i
         dims = self.dimensions
         extent = self.extent
         voi = list(extent)
+        warned_negative_extent = False
 
         for axis, slicer in enumerate(indices):
             _validation.check_instance(slicer, (int, tuple, list, slice), name='index')
 
             offset = extent[axis * 2]
             index_offset = 0 if index_mode == 'extent' else offset
+            default_start = offset if index_mode == 'extent' else 0
+            default_stop = default_start + dims[axis]
+            # deprecated 0.50.0, convert to error in 0.53.0, remove 0.54.0
+            neg_wrap_limit = 0 if index_mode == 'dimensions' else min(0, offset)
+            can_wrap_neg = index_mode == 'dimensions' or offset < dims[axis]
 
             if isinstance(slicer, (list, tuple)):
                 rng = _validation.validate_array(
@@ -840,30 +846,95 @@ class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):  # type: ignore[ty:i
                 slicer = slice(*rng)  # noqa: PLW2901
 
             if isinstance(slicer, slice):
-                start = slicer.start if slicer.start is not None else 0
-                stop = slicer.stop if slicer.stop is not None else dims[axis]
+                raw_start = slicer.start
+                raw_stop = slicer.stop
+                if raw_start is not None:
+                    raw_start = int(
+                        _validation.validate_number(raw_start, must_be_integer=True, name='index')
+                    )
+                if raw_stop is not None:
+                    raw_stop = int(
+                        _validation.validate_number(raw_stop, must_be_integer=True, name='index')
+                    )
+                start = raw_start if raw_start is not None else default_start
+                stop = raw_stop if raw_stop is not None else default_stop
                 step = slicer.step
                 if step not in (None, 1):
                     msg = 'Only contiguous slices with step=1 are supported.'
                     raise ValueError(msg)
 
-                # Handle negative indices
-                if start < 0:
-                    start += dims[axis]
-                if stop < 0:
-                    stop += dims[axis]
+                wrap_start = can_wrap_neg and raw_start is not None and raw_start < neg_wrap_limit
+                can_wrap_stop = (
+                    index_mode == 'dimensions' or wrap_start or raw_start is None or raw_start >= 0
+                )
+                wrap_stop = (
+                    can_wrap_neg
+                    and can_wrap_stop
+                    and raw_stop is not None
+                    and (
+                        raw_stop < neg_wrap_limit
+                        or (
+                            index_mode == 'extent'
+                            and raw_stop < 0
+                            and (
+                                wrap_start
+                                or (raw_start is not None and raw_start >= 0)
+                                or (
+                                    raw_start is None
+                                    and offset + dims[axis] > 0
+                                    and raw_stop + dims[axis] > max(0, offset)
+                                )
+                            )
+                        )
+                    )
+                )
+                if wrap_start or wrap_stop:
+                    if index_mode == 'extent' and not warned_negative_extent:
+                        warned_negative_extent = True
+                        msg = (
+                            "Negative indexing with `index_mode='extent'` is deprecated and "
+                            'will be treated as literal extent coordinates in a future version. '
+                            "Use explicit extent coordinates or `index_mode='dimensions'`."
+                        )
+                        warn_external(msg, PyVistaDeprecationWarning)
+                    if wrap_start:
+                        start += dims[axis]
+                        if index_mode == 'extent' and raw_stop is None and offset > 0:
+                            stop = dims[axis]
+                    elif (
+                        index_mode == 'extent'
+                        and raw_start is None
+                        and offset < 0
+                        and (stop + dims[axis] if wrap_stop else stop) > 0
+                    ):
+                        start = 0
+                    if wrap_stop:
+                        stop += dims[axis]
 
             else:  # isinstance(slicer, int)
-                min_allowed = offset - dims[axis] - index_offset
-                max_allowed = min_allowed + dims[axis] * 2 - 1
-                if slicer < min_allowed or slicer > max_allowed:
+                min_allowed = -dims[axis] if index_mode == 'dimensions' else offset
+                max_allowed = (offset if index_mode == 'extent' else 0) + dims[axis] - 1
+                is_deprecated_neg = (
+                    index_mode == 'extent'
+                    and can_wrap_neg
+                    and offset - dims[axis] <= slicer < neg_wrap_limit
+                )
+                if not is_deprecated_neg and (slicer < min_allowed or slicer > max_allowed):
                     msg = (
                         f'index {slicer} is out of bounds for axis {axis} with size {dims[axis]}.'
                         f'\nValid range of valid index values (inclusive) is '
                         f'[{min_allowed}, {max_allowed}].'
                     )
                     raise IndexError(msg)
-                if slicer < 0:
+                if (index_mode == 'dimensions' and slicer < 0) or is_deprecated_neg:
+                    if is_deprecated_neg and not warned_negative_extent:
+                        warned_negative_extent = True
+                        msg = (
+                            "Negative indexing with `index_mode='extent'` is deprecated and "
+                            'will be treated as literal extent coordinates in a future version. '
+                            "Use explicit extent coordinates or `index_mode='dimensions'`."
+                        )
+                        warn_external(msg, PyVistaDeprecationWarning)
                     slicer += dims[axis]  # noqa: PLW2901
                 start = slicer
                 stop = start + 1
@@ -872,13 +943,21 @@ class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):  # type: ignore[ty:i
             voi[axis * 2 + 1] = index_offset + stop - 1
 
         clipped = pv.ImageDataFilters._clip_extent(voi, clip_to=self.extent)
-        if strict_index and (
-            any(min_ < clp for min_, clp in zip(voi[::2], clipped[::2], strict=True))
-            or any(max_ > clp for max_, clp in zip(voi[1::2], clipped[1::2], strict=True))
+        if strict_index and any(
+            v_min < e_min or v_min > e_max or v_max < e_min or v_max > e_max
+            for v_min, v_max, e_min, e_max in zip(
+                voi[::2], voi[1::2], extent[::2], extent[1::2], strict=True
+            )
         ):
             msg = (
                 f'The requested volume of interest {tuple(voi)} '
                 f"is outside the input's extent {extent}."
+            )
+            raise IndexError(msg)
+        if any(c_min > c_max for c_min, c_max in zip(clipped[::2], clipped[1::2], strict=True)):
+            msg = (
+                f'The requested volume of interest {tuple(voi)} '
+                f"does not intersect the input's extent {extent}."
             )
             raise IndexError(msg)
         return clipped

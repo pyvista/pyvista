@@ -3639,6 +3639,174 @@ def test_slice_index_indexing_range():
     assert sliced_dimensions == sliced_extent
 
 
+@pytest.mark.parametrize('offset', [(2, 2, 2), (10, 10, 10), (-2, -3, -4)])
+def test_slice_index_extent_mode_with_offset(offset):
+    mesh = pv.ImageData(dimensions=(5, 5, 5), offset=offset)
+    mesh['data'] = np.arange(mesh.n_points)
+    k_idx = offset[2] + 2
+
+    # Omitted axes and open slices must preserve the full offset extent
+    sliced = mesh.slice_index(k=k_idx, index_mode='extent')
+    expected = mesh.slice_index(k=2, index_mode='dimensions')
+    assert sliced == expected
+    assert sliced.dimensions == (5, 5, 1)
+    assert sliced.extent == (
+        offset[0],
+        offset[0] + 4,
+        offset[1],
+        offset[1] + 4,
+        k_idx,
+        k_idx,
+    )
+
+    sliced_open = mesh.slice_index(
+        i=slice(None), j=[None, None], k=[offset[2] + 1, offset[2] + 4], index_mode='extent'
+    )
+    assert sliced_open == mesh.slice_index(k=[1, 4], index_mode='dimensions')
+
+
+def test_slice_index_extent_mode_negative_extent_and_bounds():
+    mesh = pv.ImageData(dimensions=(4, 4, 4))
+    mesh['data'] = np.arange(mesh.n_points)
+    padded = mesh.pad_image(pad_size=2)  # extent (-2, 5, -2, 5, -2, 5)
+
+    # Negative literal integer and ranges in extent mode
+    assert padded.slice_index(k=-1, index_mode='extent') == padded.slice_index(
+        k=1, index_mode='dimensions'
+    )
+    assert padded.slice_index(k=[-2, 1], index_mode='extent') == padded.slice_index(
+        k=[0, 3], index_mode='dimensions'
+    )
+    assert padded.slice_index(k=slice(None, 0), index_mode='extent') == padded.slice_index(
+        k=slice(None, 2), index_mode='dimensions'
+    )
+
+    # Out-of-bounds single integer raises IndexError (values in [offset - dims, offset) warn)
+    with pytest.warns(pv.PyVistaDeprecationWarning, match="index_mode='extent'"):
+        assert padded.slice_index(k=-3, index_mode='extent') == padded.slice_index(
+            k=5, index_mode='extent'
+        )
+    with pytest.warns(pv.PyVistaDeprecationWarning, match="index_mode='extent'"):
+        assert padded.slice_index(k=[-3, 6], index_mode='extent') == padded.slice_index(
+            k=[5, 6], index_mode='extent'
+        )
+    with pytest.warns(pv.PyVistaDeprecationWarning, match="index_mode='extent'"):
+        assert padded.slice_index(k=[0, -1], index_mode='extent') == padded.slice_index(
+            k=[0, 6], index_mode='extent'
+        )
+    with pytest.warns(pv.PyVistaDeprecationWarning, match="index_mode='extent'"):
+        assert padded.slice_index(
+            k=[-8, -2], index_mode='extent', strict_index=True
+        ) == padded.slice_index(k=[0, 6], index_mode='extent')
+    with pytest.warns(pv.PyVistaDeprecationWarning, match="index_mode='extent'"):
+        assert padded.slice_index(k=[-10, -1], index_mode='extent') == padded
+    with pytest.warns(pv.PyVistaDeprecationWarning, match="index_mode='extent'"):
+        assert padded.slice_index(k=slice(None, -1), index_mode='extent') == padded.slice_index(
+            k=[0, 6], index_mode='extent'
+        )
+    with pytest.warns(pv.PyVistaDeprecationWarning, match="index_mode='extent'"):
+        assert padded.slice_index(k=[None, -1], index_mode='extent') == padded.slice_index(
+            k=[0, 6], index_mode='extent'
+        )
+    with pytest.warns(pv.PyVistaDeprecationWarning, match="index_mode='extent'"):
+        assert padded.slice_index(k=slice(None, -2), index_mode='extent') == padded.slice_index(
+            k=[0, 6], index_mode='extent'
+        )
+    neg_only = pv.ImageData(dimensions=(5, 5, 5), offset=(0, 0, -10))
+    neg_only['data'] = np.arange(neg_only.n_points)
+    assert neg_only.slice_index(k=slice(None, -7), index_mode='extent') == neg_only.slice_index(
+        k=[0, 3], index_mode='dimensions'
+    )
+    assert neg_only.slice_index(k=[None, -7], index_mode='extent') == neg_only.slice_index(
+        k=[0, 3], index_mode='dimensions'
+    )
+    with pytest.warns(pv.PyVistaDeprecationWarning, match="index_mode='extent'"):
+        assert neg_only.slice_index(
+            k=slice(-12, None), index_mode='extent', strict_index=True
+        ) == neg_only.slice_index(k=[-7, -5], index_mode='extent')
+    with pytest.warns(pv.PyVistaDeprecationWarning, match="index_mode='extent'"):
+        assert neg_only.slice_index(k=[None, -12], index_mode='extent') == neg_only.slice_index(
+            k=[-10, -7], index_mode='extent'
+        )
+    pos_small = pv.ImageData(dimensions=(5, 5, 5), offset=(0, 0, 2))
+    pos_small['data'] = np.arange(pos_small.n_points)
+    with pytest.warns(pv.PyVistaDeprecationWarning, match="index_mode='extent'"):
+        assert pos_small.slice_index(k=slice(-1, None), index_mode='extent') == (
+            pos_small.slice_index(k=4, index_mode='extent')
+        )
+    with pytest.warns(pv.PyVistaDeprecationWarning, match="index_mode='extent'"):
+        assert pos_small.slice_index(
+            k=[None, -1], index_mode='extent', strict_index=True
+        ) == pos_small.slice_index(k=[2, 4], index_mode='extent')
+    assert pos_small.slice_index(k=np.array([None, 3])) == pos_small.slice_index(k=[None, 3])
+    wide = pv.ImageData(dimensions=(256, 2, 2), offset=(50, 0, 0))
+    assert wide.slice_index(i=[np.int8(100), None]).dimensions == (156, 2, 2)
+    assert wide.slice_index(i=[None, np.int8(-1)]).dimensions == (255, 2, 2)
+    with pytest.raises(IndexError, match=r'does not intersect the input\'s extent'):
+        padded.slice_index(k=[-2, -2], index_mode='extent')
+    with pytest.raises(IndexError, match=r'does not intersect the input\'s extent'):
+        padded.slice_index(k=[-1, -2], index_mode='extent')
+    with pytest.raises(IndexError, match=r'does not intersect the input\'s extent'):
+        padded.slice_index(k=[-1, -3], index_mode='extent')
+    with pytest.raises(IndexError, match=r'outside the input\'s extent'):
+        padded.slice_index(k=[-1, -3], index_mode='extent', strict_index=True)
+
+    if _is_deprecation_due((0, 53)):  # pragma: no cover
+        msg = "Convert negative `index_mode='extent'` wrapping deprecation warning into an error."
+        raise RuntimeError(msg)
+    if _is_deprecation_due((0, 54)):  # pragma: no cover
+        msg = "Remove deprecated negative `index_mode='extent'` wrapping."
+        raise RuntimeError(msg)
+    with pytest.raises(IndexError, match=r'\[-2, 5\]'):
+        padded.slice_index(k=-11, index_mode='extent')
+    with pytest.raises(IndexError, match=r'\[-2, 5\]'):
+        padded.slice_index(k=6, index_mode='extent')
+
+    # Positive-offset out-of-bounds integer and disjoint range raise IndexError
+    shifted = pv.ImageData(dimensions=(5, 5, 5), offset=(10, 10, 10))
+    with pytest.raises(IndexError, match=r'\[10, 14\]'):
+        shifted.slice_index(k=0, index_mode='extent')
+    with pytest.raises(IndexError, match=r'outside the input\'s extent'):
+        shifted.slice_index(i=[9, 15], index_mode='extent', strict_index=True)
+    with pytest.raises(IndexError, match=r'does not intersect the input\'s extent'):
+        shifted.slice_index(k=[-3, -1], index_mode='extent')
+    with pytest.raises(IndexError, match=r'outside the input\'s extent'):
+        shifted.slice_index(k=[10, -1], index_mode='extent', strict_index=True)
+    assert shifted.slice_index(i=[10, 15], index_mode='extent', strict_index=True) == shifted
+
+    # Previously valid negative indexing on 0 <= offset < dims axes is deprecated, not broken
+    zero = pv.ImageData(dimensions=(5, 5, 5))
+    zero['data'] = np.arange(zero.n_points)
+    with pytest.warns(pv.PyVistaDeprecationWarning, match="index_mode='extent'"):
+        assert zero.slice_index(k=-1, index_mode='extent') == zero.slice_index(k=-1)
+    with pytest.warns(pv.PyVistaDeprecationWarning, match="index_mode='extent'"):
+        assert zero.slice_index(k=[-1, None], index_mode='extent') == zero.slice_index(
+            k=[-1, None]
+        )
+    small_offset = pv.ImageData(dimensions=(5, 5, 5), offset=(2, 0, 1))
+    small_offset['data'] = np.arange(small_offset.n_points)
+    with pytest.warns(pv.PyVistaDeprecationWarning, match="index_mode='extent'"):
+        assert small_offset.slice_index(k=-1, index_mode='extent') == small_offset.slice_index(
+            k=4, index_mode='extent'
+        )
+    with pytest.warns(pv.PyVistaDeprecationWarning, match="index_mode='extent'"):
+        assert small_offset.slice_index(
+            k=[-3, 5], index_mode='extent'
+        ) == small_offset.slice_index(k=[2, 5], index_mode='extent')
+    with pytest.raises(IndexError, match=r'\[2, 6\]'):
+        small_offset.slice_index(i=0, index_mode='extent')
+
+    # Empty in-bounds and out-of-bounds ranges raise IndexError instead of crashing VTK
+    with pytest.raises(IndexError, match=r'does not intersect the input\'s extent'):
+        zero.slice_index(k=[6, 8], index_mode='extent')
+    with pytest.raises(IndexError, match=r'does not intersect the input\'s extent'):
+        _ = zero[2:2, :, :]
+    with pytest.raises(IndexError, match=r'does not intersect the input\'s extent'):
+        _ = zero[3:1, :, :]
+    with pytest.raises(IndexError, match=r'does not intersect the input\'s extent'):
+        zero.slice_index(k=[2, 2])
+
+
 def test_imagedata_getitem_raises(uniform):
     match = 'Exactly 3 slices must be specified, one for each IJK-coordinate axis.'
     with pytest.raises(IndexError, match=re.escape(match)):
@@ -3666,10 +3834,11 @@ def test_imagedata_getitem_raises(uniform):
         uniform[uniform.dimensions[0], 0, 0]
 
     uniform.offset = [1, 1, 1]
-    _ = uniform.slice_index(uniform.dimensions[0], index_mode='extent')
+    sliced = uniform.slice_index(uniform.dimensions[0], index_mode='extent')
+    assert sliced.dimensions == (1, *uniform.dimensions[1:])
     match = (
         'index 11 is out of bounds for axis 0 with size 10.\n'
-        'Valid range of valid index values (inclusive) is [-9, 10].'
+        'Valid range of valid index values (inclusive) is [1, 10].'
     )
     with pytest.raises(IndexError, match=re.escape(match)):
         uniform.slice_index(uniform.dimensions[0] + uniform.offset[0], 0, 0, index_mode='extent')
