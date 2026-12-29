@@ -4109,10 +4109,9 @@ def test_writer_accepts_subclass(tmp_path):
 
 
 def test_writer_raises_vtk_object(tmp_path):
-    class UntypedWriter(pv.BaseWriter):
-        _vtk_class_name = 'vtkXMLPolyDataWriter'
+    class AnyWriter(pv.BaseWriter[Any, _vtk.vtkXMLPolyDataWriter]): ...
 
-    for writer_cls in (pv.XMLPolyDataWriter, UntypedWriter):
+    for writer_cls in (pv.XMLPolyDataWriter, AnyWriter):
         match = (
             f'{writer_cls.__name__} cannot write vtkPolyData, which is not a PyVista mesh. '
             'Wrap a VTK object with pyvista.wrap() first.'
@@ -4124,14 +4123,9 @@ def test_writer_raises_vtk_object(tmp_path):
 def test_writer_without_declared_mesh_types(tmp_path):
     """A writer which declares no mesh types accepts any."""
 
-    class UntypedWriter(pv.BaseWriter):
-        _vtk_class_name = 'vtkXMLPolyDataWriter'
+    class AnyWriter(pv.BaseWriter[Any, _vtk.vtkXMLPolyDataWriter]): ...
 
-    class AnyWriter(pv.BaseWriter[Any]):
-        _vtk_class_name = 'vtkXMLPolyDataWriter'
-
-    for writer_cls in (UntypedWriter, AnyWriter):
-        writer_cls(tmp_path / 'mesh.vtp', pv.ImageData())
+    AnyWriter(tmp_path / 'mesh.vtp', pv.ImageData())
 
 
 def test_writer_declared_with_classes(tmp_path):
@@ -4139,14 +4133,13 @@ def test_writer_declared_with_classes(tmp_path):
 
     class CustomMesh(pv.PolyData): ...
 
-    class ClassWriter(pv.BaseWriter[pv.PolyData]):
-        _vtk_class_name = 'vtkXMLPolyDataWriter'
+    class ClassWriter(pv.BaseWriter[pv.PolyData, _vtk.vtkXMLPolyDataWriter]): ...
 
-    class UnionWriter(pv.BaseWriter[CustomMesh | pv.ImageData]):
-        _vtk_class_name = 'vtkXMLPolyDataWriter'
+    class UnionWriter(pv.BaseWriter[CustomMesh | pv.ImageData, _vtk.vtkXMLPolyDataWriter]): ...
 
-    class TypingUnionWriter(pv.BaseWriter[Union['PolyData', pv.ImageData]]):  # noqa: F821
-        _vtk_class_name = 'vtkXMLPolyDataWriter'
+    class TypingUnionWriter(
+        pv.BaseWriter[Union['PolyData', pv.ImageData], _vtk.vtkXMLPolyDataWriter]  # noqa: F821
+    ): ...
 
     assert _writable_mesh_types(ClassWriter) == (pv.PolyData,)
     assert _writable_mesh_types(UnionWriter) == (CustomMesh, pv.ImageData)
@@ -4183,8 +4176,7 @@ def test_writer_subclass_inherits_mesh_types(tmp_path):
     ],
 )
 def test_writer_raises_invalid_mesh_type_declaration(declared, invalid, tmp_path):
-    class InvalidWriter(pv.BaseWriter[declared]):
-        _vtk_class_name = 'vtkXMLPolyDataWriter'
+    class InvalidWriter(pv.BaseWriter[declared, _vtk.vtkXMLPolyDataWriter]): ...
 
     match = f'InvalidWriter declares {invalid}, which is not a mesh type.'
     with pytest.raises(TypeError, match=re.escape(match)):
@@ -4192,28 +4184,22 @@ def test_writer_raises_invalid_mesh_type_declaration(declared, invalid, tmp_path
 
 
 @pytest.mark.parametrize(
-    ('bases', 'namespace', 'expected'),
+    ('base', 'expected'),
     [
-        ((pv.BaseWriter['PolyData', '_vtk.vtkSTLWriter'],), {}, 'vtkSTLWriter'),
-        ((pv.BaseWriter[pv.PolyData, _vtk.vtkSTLWriter],), {}, 'vtkSTLWriter'),
-        ((pv.BaseWriter,), {'_vtk_class_name': 'vtkSTLWriter'}, 'vtkSTLWriter'),
-        ((pv.BaseWriter['PolyData'],), {'_vtk_class_name': 'vtkSTLWriter'}, 'vtkSTLWriter'),
-        ((pv.BaseWriter['PolyData', Any],), {'_vtk_class_name': 'vtkSTLWriter'}, 'vtkSTLWriter'),
-        (
-            (pv.BaseWriter['PolyData', '_vtk.vtkPLYWriter'],),
-            {'_vtk_class_name': 'vtkSTLWriter'},
-            'vtkSTLWriter',
-        ),
-        ((pv.STLWriter,), {}, 'vtkSTLWriter'),
-        ((pv.STLWriter,), {'_vtk_class_name': 'vtkPLYWriter'}, 'vtkPLYWriter'),
+        (pv.BaseWriter['PolyData', '_vtk.vtkSTLWriter'], _vtk.vtkSTLWriter),
+        (pv.BaseWriter[pv.PolyData, _vtk.vtkSTLWriter], _vtk.vtkSTLWriter),
+        (pv.STLWriter, _vtk.vtkSTLWriter),
+        (pv.BaseWriter, None),
+        (pv.BaseWriter['PolyData'], None),
+        (pv.BaseWriter['PolyData', Any], None),
     ],
 )
-def test_writer_subclass_vtk_class(bases, namespace, expected):
+def test_writer_subclass_vtk_class(base, expected):
     """A writer subclass and its own subclass wrap the declared VTK class."""
-    cls = new_class('Custom', bases, exec_body=lambda ns: ns.update(namespace))
+    cls = new_class('Custom', (base,))
     child = type('Child', (cls,), {})
-    assert cls._vtk_class is getattr(_vtk, expected)
-    assert child._vtk_class is getattr(_vtk, expected)
+    assert cls._vtk_class is expected
+    assert child._vtk_class is expected
 
 
 class _ThirdPartyVTKWriter(_vtk.vtkXMLPolyDataWriter):
@@ -4260,18 +4246,10 @@ def _set_test_module(namespace):
 def test_writer_subclass_overrides_declared_vtk_class():
     class Parent(pv.BaseWriter[pv.PolyData, _ThirdPartyVTKWriter]): ...
 
-    class Child(Parent):
-        _vtk_class_name = 'vtkSTLWriter'
-
-    class OneArgument(pv.BaseWriter['PolyData']): ...
-
-    class OneArgumentChild(OneArgument):
-        _vtk_class_name = 'vtkSTLWriter'
+    class Child(Parent, pv.BaseWriter[pv.PolyData, _vtk.vtkSTLWriter]): ...
 
     assert Parent._vtk_class is _ThirdPartyVTKWriter
     assert Child._vtk_class is _vtk.vtkSTLWriter
-    assert OneArgument._vtk_class is None
-    assert OneArgumentChild._vtk_class is _vtk.vtkSTLWriter
 
 
 @pytest.mark.parametrize(

@@ -94,35 +94,37 @@ def _generic_arg(cls: type, generic: type, *, index: int = 0, inherit: bool = Tr
     return None
 
 
-def _set_vtk_class_from_generic_arg(cls: type[_FileIOBase], generic: type) -> None:
-    """Set the VTK class of ``cls`` from the second argument of its ``generic[X, Y]`` base."""
-    if '_vtk_class_name' in vars(cls):
-        return
-    declared = _generic_arg(cls, generic, index=1, inherit=False)
-    if declared is None or declared is Any or isinstance(declared, (str, TypeVar)):
-        return
-    vtk_class: Any = declared
-    name = declared.__name__ if isinstance(declared, type) else repr(declared)
-    if isinstance(declared, ForwardRef):
-        name = declared.__forward_arg__
-        *namespace, class_name = name.split('.')
-        if class_name in _vtk._VTK_CLASS_TO_MODULE:
-            cls._vtk_class_name = class_name
-            return
-        vtk_class = sys.modules.get(cls.__module__)
-        for attr in (*namespace, class_name):
-            vtk_class = getattr(vtk_class, attr, None)
-        if vtk_class is None:
-            msg = (
-                f'{cls.__name__} declares {name!r}, which cannot be found in '
-                f'{cls.__module__}. Declare the class itself instead of its name.'
-            )
+def _declared_vtk_class(cls: Any, *, load: bool = True) -> Any:
+    """Return the VTK class declared as the second argument of a ``generic[X, Y]`` base.
+
+    With ``load=False`` the declaration is only validated, and a class which PyVista loads
+    by name is not imported.
+    """
+    for klass in cls.__mro__:
+        declared = _generic_arg(klass, _FileIOBase, index=1, inherit=False)
+        if declared is None or declared is Any or isinstance(declared, (str, TypeVar)):
+            continue
+        vtk_class: Any = declared
+        name = declared.__name__ if isinstance(declared, type) else repr(declared)
+        if isinstance(declared, ForwardRef):
+            name = declared.__forward_arg__
+            *namespace, class_name = name.split('.')
+            if class_name in _vtk._VTK_CLASS_TO_MODULE:
+                return getattr(_vtk, class_name) if load else None
+            vtk_class = sys.modules.get(klass.__module__)
+            for attr in (*namespace, class_name):
+                vtk_class = getattr(vtk_class, attr, None)
+            if vtk_class is None:
+                msg = (
+                    f'{klass.__name__} declares {name!r}, which cannot be found in '
+                    f'{klass.__module__}. Declare the class itself instead of its name.'
+                )
+                raise TypeError(msg)
+        if not (isinstance(vtk_class, type) and issubclass(vtk_class, _vtk.vtkAlgorithm)):
+            msg = f'{klass.__name__} declares {name!r}, which is not a VTK algorithm class.'
             raise TypeError(msg)
-    if not (isinstance(vtk_class, type) and issubclass(vtk_class, _vtk.vtkAlgorithm)):
-        msg = f'{cls.__name__} declares {name!r}, which is not a VTK algorithm class.'
-        raise TypeError(msg)
-    cls._vtk_class_name = vtk_class.__name__
-    cls._declared_vtk_class = vtk_class
+        return vtk_class
+    return None
 
 
 def _extract_generic_arg(cls: type, generic: type) -> str | None:
@@ -147,7 +149,6 @@ class _FileIOBase(ABC, _NoNewAttrMixin):
     """
 
     _vtk_class_name: str = ''
-    _declared_vtk_class: ClassVar[Any] = None
     _format: ClassVar[_FileFormat]
 
     def __repr__(self) -> str:
@@ -165,8 +166,7 @@ class _FileIOBase(ABC, _NoNewAttrMixin):
 
     @_classproperty
     def _vtk_class(cls) -> _vtk.vtkWriter | None:  # noqa: N805
-        declared = cls._declared_vtk_class
-        if declared is not None and declared.__name__ == cls._vtk_class_name:
+        if (declared := _declared_vtk_class(cls)) is not None:
             return declared
         if cls._vtk_class_name:
             return getattr(_vtk, cls._vtk_class_name)
