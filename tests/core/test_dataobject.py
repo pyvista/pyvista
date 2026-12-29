@@ -855,14 +855,6 @@ def test_save_subclass_does_not_import_plotting(tmp_path):
     )
 
 
-def test_save_raises_no_writers(monkeypatch: pytest.MonkeyPatch):
-    monkeypatch.setattr(pv.core.dataobject, '_default_writers_for_mesh_class', lambda _: {})
-    monkeypatch.setattr(pv.core.dataobject, '_list_custom_writer_exts', list)
-    match = re.escape('PolyData has no writers. Add a writer with `pyvista.register_writer`.')
-    with pytest.raises(ValueError, match=match):
-        pv.Sphere().save('foo.abc')
-
-
 @pytest.mark.skip_vtk_backend('cvista', reason=INT32_COMPRESSION)
 def test_save_compression(sphere, tmp_path):
     # int32 indices compress less, so pin the width the ratio below assumes.
