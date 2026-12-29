@@ -54,7 +54,6 @@ from pyvista.core.utilities.reader import _CLASS_READER_PATTERNS
 from pyvista.core.utilities.reader import _CLASS_READER_RETURN_TYPE
 from pyvista.core.utilities.reader import _CLASS_READERS
 from pyvista.core.utilities.reader import _mesh_types
-from pyvista.core.utilities.writer import _default_writers_for_mesh_class
 from pyvista.examples import cells
 from pyvista.examples._dataset_loader import _DOWNLOADABLE_TYPES
 from pyvista.examples._dataset_loader import _DatasetLoader
@@ -285,7 +284,7 @@ def _meshio_info_dict():
                 formats[reader._format] = FileFormatInfo(
                     name=reader.format_description, extensions=extensions, readable=True
                 )
-        for writer in set(_default_writers_for_mesh_class(getattr(pv, class_name)).values()):
+        for writer in set(getattr(pv, class_name)._WRITERS.values()):
             info = formats.setdefault(
                 writer._format,
                 FileFormatInfo(

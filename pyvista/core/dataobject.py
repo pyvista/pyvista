@@ -39,7 +39,6 @@ from .utilities.misc import _DataObjectMeta
 from .utilities.misc import _NoNewAttrMixin
 from .utilities.misc import abstract_class
 from .utilities.state_manager import vtk_verbosity
-from .utilities.writer import _default_writers_for_mesh_class
 from .utilities.writer_registry import _get_ext_handler as _get_writer_ext_handler
 from .utilities.writer_registry import _list_custom_exts as _list_custom_writer_exts
 from .utilities.writer_registry import _missing_writer_message
@@ -47,6 +46,7 @@ from .utilities.writer_registry import _missing_writer_message
 if TYPE_CHECKING:
     from types import FunctionType
     from typing import Any
+    from typing import ClassVar
     from typing import Self
 
     from numpy.typing import NDArray
@@ -58,6 +58,7 @@ if TYPE_CHECKING:
     from .utilities.arrays import CellLiteral
     from .utilities.arrays import FieldLiteral
     from .utilities.arrays import PointLiteral
+    from .utilities.writer import BaseWriter
 
 # vector array names
 DEFAULT_VECTOR_KEY = '_vectors'
@@ -100,6 +101,8 @@ class DataObject(
         Any extra keyword ``args`` are passed as option to all wrapped data objects.
 
     """
+
+    _WRITERS: ClassVar[dict[str, type[BaseWriter[Any]]]] = {}
 
     def __init__(self: Self, *args, **kwargs) -> None:
         """Initialize the data object."""
@@ -272,6 +275,13 @@ class DataObject(
         file size.
 
         """
+        if self._WRITERS is None:
+            msg = (  # type: ignore[unreachable]
+                f'{self.__class__.__name__} writers are not specified,'
+                ' this should be a dict of (file extension: vtkWriter type)'
+            )
+            raise NotImplementedError(msg)
+
         file_path = Path(filename)
         file_path = file_path.expanduser()
         file_path = file_path.resolve()
@@ -284,8 +294,7 @@ class DataObject(
         # registered via :func:`pyvista.register_writer` win over
         # built-in writers, so ``override=True`` actually replaces a
         # built-in writer at save time.
-        writers = _default_writers_for_mesh_class(type(self))
-        writer_exts = writers.keys()
+        writer_exts = self._WRITERS.keys()
         if (custom_writer := _get_writer_ext_handler(file_ext)) is not None:
             if not file_path.parent.exists():
                 msg = f'Parent directory does not exist: {file_path.parent}'
@@ -304,12 +313,12 @@ class DataObject(
                     file_ext,
                     target='built-in VTK writer',
                 )
-            if writers[file_ext] in (pv.HDFWriter, pv.EnSightWriter) and not binary:
+            if self._WRITERS[file_ext] in (pv.HDFWriter, pv.EnSightWriter) and not binary:
                 msg = f'{file_ext} files can only be written in binary format.'
                 raise ValueError(msg)
 
             # Save using the writer
-            writer = writers[file_ext](file_path, self)
+            writer = self._WRITERS[file_ext](file_path, self)
             data_format = 'binary' if binary else 'ascii'
             writer._apply_kwargs_safely(
                 texture=texture, data_format=data_format, compression=compression

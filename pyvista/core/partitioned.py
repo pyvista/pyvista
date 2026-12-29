@@ -14,17 +14,22 @@ from .dataobject import DataObject
 from .errors import PartitionedDataSetsNotSupported
 from .formatting_html import _children_section
 from .formatting_html import build_repr_html
+from .utilities.fileio import _map_extensions
 from .utilities.helpers import is_pyvista_dataset
 from .utilities.helpers import wrap
+from .utilities.writer import _HDF_WRITERS
+from .utilities.writer import XMLPartitionedDataSetWriter
 
 if TYPE_CHECKING:
     from typing import Any
+    from typing import ClassVar
     from typing import Self
 
     from .dataset import DataSet
     from .utilities.arrays import CellLiteral
     from .utilities.arrays import FieldLiteral
     from .utilities.arrays import PointLiteral
+    from .utilities.writer import BaseWriter
 
 
 class PartitionedDataSet(DataObject, MutableSequence, _vtk.vtkPartitionedDataSet):  # type: ignore[type-arg, ty:incompatible-property-override, ty:missing-type-argument]
@@ -55,6 +60,10 @@ class PartitionedDataSet(DataObject, MutableSequence, _vtk.vtkPartitionedDataSet
     """
 
     plot = pv._plot.plot
+
+    _WRITERS: ClassVar[dict[str, type[BaseWriter[Any]]]] = _map_extensions(
+        XMLPartitionedDataSetWriter, *_HDF_WRITERS
+    )
 
     def __init__(self, *args, **kwargs) -> None:
         """Initialize the PartitionedDataSet."""

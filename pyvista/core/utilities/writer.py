@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from abc import abstractmethod
 import contextlib
-import functools
 from pathlib import Path
 from typing import TYPE_CHECKING
 from typing import Any
@@ -24,7 +23,6 @@ from pyvista.core.utilities import _file_formats as _formats
 from pyvista.core.utilities.fileio import _CompressionOptions
 from pyvista.core.utilities.fileio import _extract_generic_arg
 from pyvista.core.utilities.fileio import _FileIOBase
-from pyvista.core.utilities.fileio import _map_extensions
 from pyvista.core.utilities.fileio import _strip_appended_ext
 from pyvista.core.utilities.fileio import _warn_multiblock_nested_field_data
 from pyvista.core.utilities.fileio import get_ext
@@ -120,6 +118,8 @@ class BaseWriter(_FileIOBase, Generic[_DataObjectType]):
     The base functionality includes writing data to a file,
     and allowing access to the underlying vtk writer.
 
+    Subclasses declare the mesh types they can write as ``BaseWriter['PolyData']``.
+
     Parameters
     ----------
     path : str, Path
@@ -129,9 +129,6 @@ class BaseWriter(_FileIOBase, Generic[_DataObjectType]):
         Data object to write.
 
     """
-
-    # Whether the installed VTK can write this format
-    _supported: ClassVar[bool] = True
 
     def __init__(self, path: str | Path, data_object: DataObject) -> None:
         """Initialize writer."""
@@ -143,7 +140,18 @@ class BaseWriter(_FileIOBase, Generic[_DataObjectType]):
 
     @classmethod
     def _get_extension_mappings(cls) -> Sequence[Mapping[str, type]]:
-        return _all_default_writer_tables()
+        all_mesh_types = (
+            pv.ImageData,
+            pv.RectilinearGrid,
+            pv.StructuredGrid,
+            pv.PointSet,
+            pv.PolyData,
+            pv.UnstructuredGrid,
+            pv.ExplicitStructuredGrid,
+            pv.MultiBlock,
+            pv.PartitionedDataSet,
+        )
+        return [mesh_type._WRITERS for mesh_type in all_mesh_types]
 
     @property
     def writer(self) -> _vtk.vtkWriter:
@@ -246,7 +254,10 @@ class BMPWriter(BaseWriter['ImageData']):
     _format = _formats.BMP
 
 
-class DataSetWriter(BaseWriter['ImageData'], _DataFormatMixin):
+class DataSetWriter(
+    BaseWriter['ImageData | RectilinearGrid | StructuredGrid | PolyData | UnstructuredGrid'],
+    _DataFormatMixin,
+):
     """Writer for the Legacy VTK format (``.vtk``), for any dataset.
 
     Wraps :vtk:`vtkDataSetWriter`.
@@ -283,7 +294,6 @@ class HDFWriter(BaseWriter['PolyData | UnstructuredGrid | MultiBlock | Partition
 
     _vtk_class_name = 'vtkHDFWriter'
     _format = _formats.VTKHDF
-    _supported = vtk_version_info >= (9, 4)
 
     def _execute_before_write(self) -> None:
         if not isinstance(mesh := self.data_object, pv.MultiBlock):
@@ -320,6 +330,10 @@ class HDFWriter(BaseWriter['PolyData | UnstructuredGrid | MultiBlock | Partition
                     f'Supported types are: {[typ.__name__ for typ in supported_block_types]}.'
                 )
                 raise TypeError(msg)
+
+
+# HDFWriter where the installed VTK can write VTKHDF, for splatting into a _WRITERS table
+_HDF_WRITERS: tuple[type[HDFWriter], ...] = (HDFWriter,) if vtk_version_info >= (9, 4) else ()
 
 
 class HoudiniPolyDataWriter(BaseWriter['PolyData']):
@@ -499,7 +513,10 @@ class STLWriter(BaseWriter['PolyData'], _DataFormatMixin):
     _format = _formats.STL
 
 
-class SimplePointsWriter(BaseWriter['PointSet'], _DataFormatMixin):
+class SimplePointsWriter(
+    BaseWriter['PointSet | PolyData | StructuredGrid | UnstructuredGrid | ExplicitStructuredGrid'],
+    _DataFormatMixin,
+):
     """Writer for the XYZ Point Cloud format (``.txt``, ``.xyz``).
 
     Wraps :vtk:`vtkSimplePointsWriter`.
@@ -538,9 +555,7 @@ class TIFFWriter(BaseWriter['ImageData']):
     _format = _formats.TIFF
 
 
-class UnstructuredGridWriter(
-    BaseWriter['UnstructuredGrid | ExplicitStructuredGrid'], _DataFormatMixin
-):
+class UnstructuredGridWriter(BaseWriter['UnstructuredGrid'], _DataFormatMixin):
     """Writer for the Legacy VTK format (``.vtk``), for :class:`~pyvista.UnstructuredGrid`.
 
     Wraps :vtk:`vtkUnstructuredGridWriter`.
@@ -736,7 +751,7 @@ class XMLStructuredGridWriter(_XMLWriter['StructuredGrid']):
     _format = _formats.VTK_STRUCTURED_GRID
 
 
-class XMLUnstructuredGridWriter(_XMLWriter['UnstructuredGrid | ExplicitStructuredGrid']):
+class XMLUnstructuredGridWriter(_XMLWriter['UnstructuredGrid']):
     """Writer for the VTK UnstructuredGrid format (``.vtu``).
 
     Wraps :vtk:`vtkXMLUnstructuredGridWriter`.
@@ -749,45 +764,7 @@ class XMLUnstructuredGridWriter(_XMLWriter['UnstructuredGrid | ExplicitStructure
     _format = _formats.VTK_UNSTRUCTURED_GRID
 
 
-def _default_mesh_type_names(cls: type[BaseWriter[Any]]) -> tuple[str, ...]:
+def _writable_mesh_type_names(cls: type[BaseWriter[Any]]) -> tuple[str, ...]:
     """Return the mesh type names a writer declares as ``BaseWriter['A | B']``."""
     names = _extract_generic_arg(cls, BaseWriter)
     return tuple(names.split(' | ')) if names else ()
-
-
-def _registered_writers() -> list[type[BaseWriter[Any]]]:
-    """Return this module's writers with a format which the installed VTK supports."""
-    return [
-        obj
-        for obj in globals().values()
-        if isinstance(obj, type)
-        and issubclass(obj, BaseWriter)
-        and hasattr(obj, '_format')
-        and obj._supported
-    ]
-
-
-@functools.cache
-def _default_writers_by_extension(mesh_type_name: str) -> dict[str, type[BaseWriter[Any]]]:
-    """Return the writers a mesh type is saved with by default, keyed by file extension."""
-    writers = (
-        cls for cls in _registered_writers() if mesh_type_name in _default_mesh_type_names(cls)
-    )
-    return _map_extensions(*writers)
-
-
-def _default_writers_for_mesh_class(mesh_class: type) -> dict[str, type[BaseWriter[Any]]]:
-    """Return the writers a mesh class or its nearest PyVista base is saved with by default."""
-    for base in mesh_class.__mro__:
-        if vars(pv).get(base.__name__) is base and (
-            writers := _default_writers_by_extension(base.__name__)
-        ):
-            return writers
-    return {}
-
-
-def _all_default_writer_tables() -> list[dict[str, type[BaseWriter[Any]]]]:
-    """Return the extension to writer table of every mesh type with a writer."""
-    writers = _registered_writers()
-    mesh_types = sorted({name for cls in writers for name in _default_mesh_type_names(cls)})
-    return [_default_writers_by_extension(name) for name in mesh_types]

@@ -13,6 +13,7 @@ import itertools
 from pathlib import Path
 from typing import TYPE_CHECKING
 from typing import Any
+from typing import ClassVar
 from typing import Literal
 from typing import Never
 from typing import Self
@@ -44,10 +45,13 @@ from .utilities.arrays import FieldAssociation
 from .utilities.arrays import FieldLiteral
 from .utilities.arrays import PointLiteral
 from .utilities.arrays import parse_field_choice
+from .utilities.fileio import _map_extensions
 from .utilities.geometric_objects import Box
 from .utilities.helpers import is_pyvista_dataset
 from .utilities.helpers import wrap
 from .utilities.misc import _BoundsSizeMixin
+from .utilities.writer import _HDF_WRITERS
+from .utilities.writer import XMLMultiBlockDataWriter
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -58,6 +62,7 @@ if TYPE_CHECKING:
 
     from ._typing_core._dataset_types import _DataSetType
     from .filters.data_object import _NestedMeshValidationFields
+    from .utilities.writer import BaseWriter
 
 _TypeMultiBlockLeaf = Union['MultiBlock[Any]', DataSet, None]
 _NestedPolyData = Union['PolyData', 'MultiBlock[_NestedPolyData]']
@@ -168,6 +173,10 @@ class MultiBlock(  # type: ignore[ty:incompatible-property-override]
     """
 
     plot = pv._plot.plot
+
+    _WRITERS: ClassVar[dict[str, type[BaseWriter[Any]]]] = _map_extensions(
+        XMLMultiBlockDataWriter, *_HDF_WRITERS
+    )
 
     # fmt: off
     # ruff: disable[E501]

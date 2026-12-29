@@ -94,8 +94,7 @@ from pyvista.core.utilities.observers import ProgressMonitor
 from pyvista.core.utilities.state_manager import _StateManager
 from pyvista.core.utilities.transform import Transform
 from pyvista.core.utilities.writer import _DataFormatMixin
-from pyvista.core.utilities.writer import _default_mesh_type_names
-from pyvista.core.utilities.writer import _default_writers_for_mesh_class
+from pyvista.core.utilities.writer import _writable_mesh_type_names
 from pyvista.core.utilities.writer import _XMLWriter
 from pyvista.plotting.prop3d import _orientation_as_rotation_matrix
 from pyvista.plotting.widgets import _parse_interaction_event
@@ -4007,29 +4006,63 @@ def test_file_formats_unique_and_used():
 def test_writers_snapshot(mesh_type, expected):
     if pv.vtk_version_info < (9, 4):
         expected = {ext: cls for ext, cls in expected.items() if cls is not pv.HDFWriter}
-    assert expected == _default_writers_for_mesh_class(mesh_type)
+    assert expected == mesh_type._WRITERS
 
 
+def _writable_test_meshes():
+    """Return one small mesh of every type with a writer, keyed by type name."""
+    image = pv.ImageData(dimensions=(4, 4, 1))
+    image['data'] = np.arange(image.n_points, dtype=np.uint8)
+    poly = pv.Triangle()
+    grid = pv.ImageData(dimensions=(3, 3, 3)).cast_to_structured_grid()
+    meshes = [
+        image,
+        pv.RectilinearGrid([0.0, 1.0], [0.0, 1.0], [0.0, 1.0]),
+        grid,
+        pv.PointSet(poly.points),
+        poly,
+        ex.cells.Hexahedron(),
+        grid.cast_to_explicit_structured_grid(),
+        pv.MultiBlock([poly]),
+        pv.PartitionedDataSet([poly]),
+    ]
+    return {type(mesh).__name__: mesh for mesh in meshes}
+
+
+def _writes_file(writer_cls, mesh, directory):
+    """Return whether a writer writes a mesh to a non-empty file with no VTK error."""
+    path = directory / f'{type(mesh).__name__}{writer_cls.extensions[0]}'
+    try:
+        with pv.VtkErrorCatcher() as catcher:
+            writer = writer_cls(path, mesh)
+            writer.write()
+    except TypeError:
+        return False
+    written = Path(writer.written_path)
+    return not catcher.events and written.exists() and written.stat().st_size > 0
+
+
+@pytest.mark.skip_vtk_output_check(reason='A writer logs an error for a mesh type it rejects.')
 @pytest.mark.parametrize('writer_cls', _writer_params())
-def test_writer_default_mesh_types(writer_cls):
-    """A writer is the default only for mesh types which can be created."""
-    names = _default_mesh_type_names(writer_cls)
-    assert names
-    for name in names:
-        getattr(pv, name)()
+def test_writer_writable_mesh_types(writer_cls, tmp_path):
+    """The mesh types a writer declares are the ones it writes."""
+    if writer_cls is pv.HDFWriter and pv.vtk_version_info < (9, 4):
+        pytest.skip('Needs vtk 9.4')
+    meshes = _writable_test_meshes()
+    written = {name for name, mesh in meshes.items() if _writes_file(writer_cls, mesh, tmp_path)}
+    declared = set(_writable_mesh_type_names(writer_cls))
+    if writer_cls is pv.HDFWriter and pv.vtk_version_info >= (9, 7):
+        written -= {'ImageData', 'RectilinearGrid', 'StructuredGrid'}
+    assert declared == written
 
 
-def test_default_writers_for_mesh_class_without_writers():
-    assert _default_writers_for_mesh_class(pv.Table) == {}
-
-
-def test_default_writers_for_mesh_class_subclass():
-    """A subclass is saved like its PyVista base, whatever the subclass is named."""
-    plain = type('Custom', (pv.PolyData,), {})
-    shadowing = type('PointSet', (pv.PolyData,), {})
-    expected = _default_writers_for_mesh_class(pv.PolyData)
-    assert _default_writers_for_mesh_class(plain) == expected
-    assert _default_writers_for_mesh_class(shadowing) == expected
+def test_writers_declare_mesh_type():
+    """A mesh type is saved only with writers which declare it."""
+    for name, mesh in _writable_test_meshes().items():
+        # An ExplicitStructuredGrid is saved as an UnstructuredGrid
+        declared = 'UnstructuredGrid' if name == 'ExplicitStructuredGrid' else name
+        for writer_cls in mesh._WRITERS.values():
+            assert declared in _writable_mesh_type_names(writer_cls)
 
 
 def test_extract_generic_arg_unresolved_type_variable():

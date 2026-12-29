@@ -53,10 +53,26 @@ from .utilities.cells import create_mixed_cells
 from .utilities.cells import get_mixed_cells
 from .utilities.cells import numpy_to_idarr
 from .utilities.fileio import _CompressionOptions
+from .utilities.fileio import _map_extensions
 from .utilities.fileio import get_ext
 from .utilities.misc import _wraps
 from .utilities.misc import abstract_class
 from .utilities.points import vtk_points
+from .utilities.writer import _HDF_WRITERS
+from .utilities.writer import BaseWriter
+from .utilities.writer import EnSightWriter
+from .utilities.writer import HoudiniPolyDataWriter
+from .utilities.writer import IVWriter
+from .utilities.writer import OBJWriter
+from .utilities.writer import PLYWriter
+from .utilities.writer import PolyDataWriter
+from .utilities.writer import SimplePointsWriter
+from .utilities.writer import STLWriter
+from .utilities.writer import StructuredGridWriter
+from .utilities.writer import UnstructuredGridWriter
+from .utilities.writer import XMLPolyDataWriter
+from .utilities.writer import XMLStructuredGridWriter
+from .utilities.writer import XMLUnstructuredGridWriter
 from .utilities.writer_registry import _get_ext_handler as _get_writer_ext_handler
 
 if TYPE_CHECKING:
@@ -104,6 +120,8 @@ class _PointSetBase(DataSet):
         are visible in the documentation.
 
     """
+
+    _WRITERS: ClassVar[dict[str, type[BaseWriter[Any]]]] = _map_extensions(SimplePointsWriter)
 
     def center_of_mass(self, *, scalars_weight: bool = False) -> NDArray[np.float64]:
         """Return the coordinates for the center of mass of the mesh.
@@ -680,6 +698,17 @@ class PolyData(_PointSetBase, PolyDataFilters, _vtk.vtkPolyData):  # type: ignor
     >>> pl.show()
 
     """
+
+    _WRITERS: ClassVar[dict[str, type[BaseWriter[Any]]]] = _map_extensions(
+        HoudiniPolyDataWriter,
+        IVWriter,
+        OBJWriter,
+        PLYWriter,
+        PolyDataWriter,
+        STLWriter,
+        XMLPolyDataWriter,
+        *_HDF_WRITERS,
+    )
 
     def __init__(
         self,
@@ -2589,6 +2618,10 @@ class UnstructuredGrid(PointGrid, UnstructuredGridFilters, _vtk.vtkUnstructuredG
 
     """
 
+    _WRITERS: ClassVar[dict[str, type[BaseWriter[Any]]]] = _map_extensions(
+        EnSightWriter, UnstructuredGridWriter, XMLUnstructuredGridWriter, *_HDF_WRITERS
+    )
+
     def __init__(
         self,
         *args,
@@ -3864,6 +3897,10 @@ class StructuredGrid(  # type: ignore[ty:incompatible-property-override]
 
     """
 
+    _WRITERS: ClassVar[dict[str, type[StructuredGridWriter | XMLStructuredGridWriter]]] = (  # type: ignore[ty:incompatible-attribute-override]
+        _map_extensions(StructuredGridWriter, XMLStructuredGridWriter)  # type: ignore[assignment]
+    )
+
     def __init__(
         self,
         uinput: StructuredGrid
@@ -4259,6 +4296,10 @@ class ExplicitStructuredGrid(_StructuredDataMixin, PointGrid, _vtk.vtkExplicitSt
     >>> grid.plot(show_edges=True)
 
     """
+
+    _WRITERS: ClassVar[dict[str, type[BaseWriter[Any]]]] = _map_extensions(
+        UnstructuredGridWriter, XMLUnstructuredGridWriter
+    )
 
     _has_fixed_dimensions: ClassVar[bool] = True
 
