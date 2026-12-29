@@ -103,6 +103,12 @@ repos:
         language: pygrep
         entry: '^\s*(?:>>>|\.\.\.)?\s*import\s+pyvista\s*$'
         types_or: [rst, markdown]
+      - id: no-suffix-comparison
+        name: "No direct '.suffix' comparison (use 'get_ext', which ignores case)"
+        language: pygrep
+        entry: '\.suffix(?:\.lower\(\))?\s*(?:==|!=|(?:not\s+)?in\b)'
+        files: ^pyvista/
+        types: [python]
       - id: no-forbidden-plotter-names
         name: "No forbidden Plotter variable names (use 'pl')"
         language: pygrep

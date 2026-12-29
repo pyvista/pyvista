@@ -1162,8 +1162,9 @@ class Camera(_TextReprHTMLMixin, _NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkC
         self._renderer.ResetCameraClippingRange(x0, x1, y0, y1, z0, z1)
 
         if adjust_render_window:
-            ren_win = self._renderer.GetRenderWindow()
-            size = list(ren_win.GetSize())
+            plotter = self._renderer._plotter
+            plotter._get_render_window_not_none()
+            size = list(plotter.window_size)
             size_ratio = size[0] / size[1]
             tight_ratio = horiz_dist / vert_dist
             resize_ratio = tight_ratio / size_ratio
@@ -1172,10 +1173,7 @@ class Camera(_TextReprHTMLMixin, _NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkC
             else:
                 size[1] = round(size[1] / resize_ratio)
 
-            if self._renderer.parent is None:
-                ren_win.SetSize(size)
-            else:
-                self._renderer.parent.window_size = size
+            plotter.window_size = size
 
             # simply call tight again to reset the parallel scale due to the
             # resized window

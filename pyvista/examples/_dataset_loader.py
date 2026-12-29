@@ -947,7 +947,7 @@ _COMPOSITE_EXTS = frozenset(
 
 def _get_referenced_filepaths(filepath: Path) -> list[Path]:
     """Return the existing files referenced by a composite index file such as ``.vtm``."""
-    if filepath.suffix.lower() not in _COMPOSITE_EXTS:
+    if get_ext(filepath) not in _COMPOSITE_EXTS:
         return []
     try:
         root = ET.parse(filepath).getroot()

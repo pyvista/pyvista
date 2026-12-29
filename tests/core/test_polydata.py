@@ -15,6 +15,7 @@ from pyvista.core._vtk_utilities import _SUPPORTS_FIXED_SIZE_STORAGE
 from pyvista.core.errors import CellSizeError
 from pyvista.core.errors import NotAllTrianglesError
 from pyvista.core.errors import PyVistaFutureWarning
+from pyvista.core.utilities.reader import _CLASS_READERS
 from tests.core.test_dataobject_filters import invalid_random_polydata  # noqa: F401
 
 radius = 0.5
@@ -791,6 +792,29 @@ def test_volume_empty():
     with pv.VtkErrorCatcher() as catcher:
         assert pv.PolyData().volume == 0.0
     assert catcher.error_events == []
+
+
+@pytest.mark.parametrize(
+    'extension', [ext for ext in pv.PolyData._WRITERS if ext in _CLASS_READERS]
+)
+def test_save_uppercase_extension(sphere, extension, tmp_path):
+    """Each format saves to, and reads from, a name with an uppercase extension."""
+    filename = tmp_path / f'tmp{extension.upper()}'
+    sphere.save(filename)
+
+    assert filename.name in [path.name for path in tmp_path.iterdir()]
+    assert pv.read(filename).bounds == pytest.approx(sphere.bounds, abs=1e-5)
+
+
+@pytest.mark.parametrize('name', ['tmp.ply', 'tmp.PLY'])
+def test_ply_writer_failed_write(sphere, tmp_path, name):
+    """VTK reports a failed write the same way in either case."""
+    writer = pv.PLYWriter(tmp_path / 'missing' / name, sphere)
+    with pv.VtkErrorCatcher() as catcher:
+        writer.write()
+
+    assert catcher.error_events
+    assert not writer.written_path.exists()
 
 
 @pytest.mark.parametrize('binary', [True, False])

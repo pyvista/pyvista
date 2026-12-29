@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 import re
+import shutil
 from typing import TYPE_CHECKING
 
 from hypothesis import HealthCheck
@@ -176,27 +177,27 @@ def test_reader_output_type_override_for_multi_output():
     )
 
 
-def test_extract_base_reader_generic_arg_returns_none_for_unparameterized():
-    """``_extract_base_reader_generic_arg`` returns ``None`` when no ``BaseReader[X]``
+def test_extract_generic_arg_returns_none_for_unparameterized():
+    """``_extract_generic_arg`` returns ``None`` when no ``BaseReader[X]``
     is present in ``__orig_bases__``.
     """
-    from pyvista.core.utilities.reader import _extract_base_reader_generic_arg
+    from pyvista.core.utilities.fileio import _extract_generic_arg
 
     class _NotAReader:
         pass
 
-    assert _extract_base_reader_generic_arg(_NotAReader) is None  # type: ignore[arg-type]
+    assert _extract_generic_arg(_NotAReader, pv.BaseReader) is None
 
 
-def test_extract_base_reader_generic_arg_handles_real_class_parameterization():
+def test_extract_generic_arg_handles_real_class_parameterization():
     """The helper resolves ``BaseReader[ActualClass]`` (not only forward refs)."""
-    from pyvista.core.utilities.reader import _extract_base_reader_generic_arg
+    from pyvista.core.utilities.fileio import _extract_generic_arg
 
     class _RealPolyReader(pv.BaseReader[pv.PolyData]):  # uses the actual class, not 'PolyData'
         _vtk_module_name = 'vtkIOXML'
         _vtk_class_name = 'vtkXMLPolyDataReader'
 
-    assert _extract_base_reader_generic_arg(_RealPolyReader) == 'PolyData'
+    assert _extract_generic_arg(_RealPolyReader, pv.BaseReader) == 'PolyData'
 
 
 def test_derive_reader_output_types_raises_for_unparameterized():
@@ -210,23 +211,23 @@ def test_derive_reader_output_types_raises_for_unparameterized():
         _derive_reader_output_types(_UnparameterizedReader)  # type: ignore[arg-type]
 
 
-def test_extract_base_reader_generic_arg_forward_ref_path():
+def test_extract_generic_arg_forward_ref_path():
     """The helper resolves the ForwardRef branch used by real reader subclasses."""
-    from pyvista.core.utilities.reader import _extract_base_reader_generic_arg
+    from pyvista.core.utilities.fileio import _extract_generic_arg
 
     # Every real *Reader subclass uses ``BaseReader['PolyData']`` (string),
     # which stores a ForwardRef; the helper returns its text.
-    assert _extract_base_reader_generic_arg(pv.XMLPolyDataReader) == 'PolyData'
-    assert _extract_base_reader_generic_arg(pv.DICOMReader) == 'ImageData'
-    assert _extract_base_reader_generic_arg(pv.XMLMultiBlockDataReader) == 'MultiBlock'
+    assert _extract_generic_arg(pv.XMLPolyDataReader, pv.BaseReader) == 'PolyData'
+    assert _extract_generic_arg(pv.DICOMReader, pv.BaseReader) == 'ImageData'
+    assert _extract_generic_arg(pv.XMLMultiBlockDataReader, pv.BaseReader) == 'MultiBlock'
 
 
-def test_extract_base_reader_generic_arg_skips_non_base_reader_generics():
+def test_extract_generic_arg_skips_non_base_reader_generics():
     """Generic bases that are not ``BaseReader`` subclasses are skipped."""
     from typing import Generic
     from typing import TypeVar
 
-    from pyvista.core.utilities.reader import _extract_base_reader_generic_arg
+    from pyvista.core.utilities.fileio import _extract_generic_arg
 
     _T = TypeVar('_T')
 
@@ -236,7 +237,7 @@ def test_extract_base_reader_generic_arg_skips_non_base_reader_generics():
     class _MixedClass(_UnrelatedGeneric[int]):  # Generic, but not a BaseReader
         pass
 
-    assert _extract_base_reader_generic_arg(_MixedClass) is None  # type: ignore[arg-type]
+    assert _extract_generic_arg(_MixedClass, pv.BaseReader) is None
 
 
 def test_derive_reader_output_types_uses_override_for_multi_output():
@@ -350,6 +351,37 @@ def test_directory_without_reader_raises(tmp_path, func, name):
 
 
 @pytest.mark.expect_vtk_output(
+    "DICOMParser couldn't parse",
+    reason='VTK < 9.7 warns about each file it skips',
+)
+@pytest.mark.parametrize('other', ['.DS_Store', '._1-1.dcm', 'notes.txt', '0.stl'])
+def test_read_dicom_directory_ignores_other_files(tmp_path, other):
+    stack = examples.download_dicom_stack(load=False)
+    directory = shutil.copytree(stack, tmp_path / 'stack')
+    (directory / other).write_bytes(b'not a slice')
+    assert pv.read(directory) == pv.read(stack)
+
+
+def test_read_dicom_directory_with_uppercase_extension(tmp_path):
+    stack = examples.download_dicom_stack(load=False)
+    for file in Path(stack).glob('*.dcm'):
+        shutil.copy(file, tmp_path / f'{file.stem}.DCM')
+    assert pv.read(tmp_path) == pv.read(stack)
+
+
+def test_get_reader_directory_of_hidden_dicom_files_raises(tmp_path):
+    (tmp_path / '._slice.dcm').touch()
+    with pytest.raises(IsADirectoryError, match='Unable to read directory'):
+        pv.get_reader(tmp_path)
+
+
+def test_get_reader_directory_with_dicom_named_subdirectory_raises(tmp_path):
+    (tmp_path / 'scan.dcm').mkdir()
+    with pytest.raises(IsADirectoryError, match='Unable to read directory'):
+        pv.get_reader(tmp_path)
+
+
+@pytest.mark.expect_vtk_output(
     'Auto detection check failed',
     reason='the reader probes an empty file',
 )
@@ -444,7 +476,8 @@ def test_empty_directory_raises(tmp_path, func):
 
 
 @pytest.mark.parametrize(
-    ('name', 'slice_name'), [('scan.vtp', 'slice.dcm'), ('scan.dcm', 'IM0000')]
+    ('name', 'slice_name'),
+    [('scan.vtp', 'slice.dcm'), ('scan.vtp', 'slice.DCM'), ('scan.dcm', 'IM0000')],
 )
 def test_get_reader_dicom_directory_named_with_file_extension(tmp_path, name, slice_name):
     directory = tmp_path / name
@@ -2325,6 +2358,17 @@ def test_forbid_invalid_series_file(tmp_path: Path, files, match):
 
     with pytest.raises(ValueError, match=match):
         pv.get_reader(tmp_path / 'mesh.vtu.series')
+
+
+@pytest.mark.parametrize('series_name', ['mesh.VTP.SERIES', 'mesh.vtp.series'])
+def test_series_reader_uppercase_extension(tmp_path: Path, series_name):
+    """A series reads when its extensions are uppercase."""
+    sphere = pv.Sphere()
+    sphere.save(tmp_path / 'mesh_0.VTP')
+    series = '{"file-series-version": "1.0", "files": [{"name": "mesh_0.VTP", "time": 0.0}]}'
+    (tmp_path / series_name).write_text(series)
+
+    assert pv.read(tmp_path / series_name) == sphere
 
 
 def test_series_reader_non_ascii_dataset_name(tmp_path: Path):

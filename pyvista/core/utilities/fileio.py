@@ -82,17 +82,23 @@ _PassDataOptions = bool | _PointCellField | Sequence[_PointCellField]
 _ReadReturnT = TypeVar('_ReadReturnT', bound='DataObject')
 
 
+def _generic_arg(cls: type, generic: type) -> Any:
+    """Return ``X`` from a ``generic[X]`` base of ``cls``, or ``None`` if it has none."""
+    for klass in cls.__mro__:
+        for base in vars(klass).get('__orig_bases__', ()):
+            origin = get_origin(base)
+            if isinstance(origin, type) and issubclass(origin, generic):
+                return get_args(base)[0]
+    return None
+
+
 def _extract_generic_arg(cls: type, generic: type) -> str | None:
     """Return the name of ``X`` from a ``generic[X]`` base of ``cls``, if it has one."""
-    for base in getattr(cls, '__orig_bases__', ()):
-        origin = get_origin(base)
-        if not (isinstance(origin, type) and issubclass(origin, generic)):
-            continue
-        arg = get_args(base)[0]
-        if isinstance(arg, ForwardRef):
-            return arg.__forward_arg__
-        if isinstance(arg, type):
-            return arg.__name__
+    arg = _generic_arg(cls, generic)
+    if isinstance(arg, ForwardRef):
+        return arg.__forward_arg__
+    if isinstance(arg, type):
+        return arg.__name__
     return None
 
 
@@ -131,7 +137,7 @@ class _FileIOBase(ABC, _NoNewAttrMixin):
 
     @classmethod
     @abstractmethod
-    def _get_extension_mappings(cls) -> list[dict[str, type]]:
+    def _get_extension_mappings(cls) -> Sequence[Mapping[str, type]]:
         # Subclasses must override this, but `extensions` is a `_classproperty` and so is
         # evaluated on this class too, e.g. when Sphinx imports it. Match
         # `_get_extension_pattern_mappings` and return nothing rather than None.
@@ -322,6 +328,13 @@ def _get_ext_force(filename: str | Path, force_ext: str | None = None) -> str:
         return str(force_ext).lower()
     else:
         return get_ext(filename)
+
+
+def _strip_appended_ext(path: Path, ext: str) -> None:
+    """Rename the file VTK wrote as ``path`` plus ``ext`` to ``path``."""
+    appended = Path(f'{path}{ext}')
+    if appended.is_file():
+        appended.replace(path)
 
 
 def get_ext(filename: str | Path) -> str:

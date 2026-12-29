@@ -68,10 +68,66 @@ def test_plotter_image_before_show_subclass_getattr():
 def test_has_render_window_fail():
     pl = pv.Plotter()
     pl.close()
-    with pytest.raises(RenderWindowUnavailable, match='not available'):
+    with pytest.raises(RenderWindowUnavailable, match=r'^This plotter has been closed\.$'):
         pl._check_has_ren_win()
-    with pytest.raises(RenderWindowUnavailable, match='not available'):
+    with pytest.raises(RenderWindowUnavailable, match=r'^This plotter has been closed\.$'):
         pl._make_render_window_current()
+
+
+def test_render_window_unavailable_not_closed():
+    pl = pv.Plotter()
+    render_window, pl._render_window = pl._render_window, None
+    try:
+        with pytest.raises(
+            RenderWindowUnavailable,
+            match=r'^Render window is not available\. Unable to export the scene\.$',
+        ):
+            pl._get_render_window_not_none('Unable to export the scene.')
+    finally:
+        pl._render_window = render_window
+
+
+@pytest.mark.parametrize(
+    'use_render_window',
+    [
+        lambda pl: pl.window_size,
+        lambda pl: setattr(pl, 'window_size', (200, 200)),
+        lambda pl: pl.enable_anti_aliasing('fxaa'),
+        lambda pl: pl.enable_anti_aliasing('msaa'),
+        lambda pl: pl.disable_anti_aliasing(),
+        lambda pl: pl.add_background_image(pv.examples.mapfile),
+        lambda pl: pl.add_scalar_bar(mapper=pv.DataSetMapper(pv.Sphere())),
+        lambda pl: pl.add_scalar_bar(mapper=pv.DataSetMapper(pv.Sphere()), interactive=True),
+    ],
+    ids=[
+        'get_size',
+        'set_size',
+        'enable_fxaa',
+        'enable_msaa',
+        'disable_aa',
+        'background_image',
+        'scalar_bar',
+        'interactive_scalar_bar',
+    ],
+)
+def test_closed_plotter_render_window_unavailable(use_render_window):
+    pl = pv.Plotter()
+    pl.close()
+    with pytest.raises(RenderWindowUnavailable, match=r'^This plotter has been closed\.$'):
+        use_render_window(pl)
+
+
+@pytest.mark.parametrize('scene_format', ['gltf', 'vrml', '3ds', 'obj'])
+def test_closed_plotter_import_raises(scene_format, tmp_path):
+    filename = tmp_path / 'scene'
+    filename.touch()
+    pl = pv.Plotter()
+    pl.close()
+    with pytest.raises(
+        RenderWindowUnavailable,
+        match=r'^This plotter has been closed\. Unable to import the scene\.$',
+    ):
+        getattr(pl, f'import_{scene_format}')(filename)
 
 
 def test_ren_win_deprecated():
@@ -242,12 +298,6 @@ def test_plotter_theme_by_dotted_path():
 def test_plotter_anti_aliasing_raises():
     pl = pv.Plotter()
     pl.close()
-    with pytest.raises(
-        AttributeError,
-        match=r'The render window has been closed.',
-    ):
-        pl.enable_anti_aliasing(aa_type='msaa')
-
     with pytest.raises(
         ValueError,
         match=re.escape('Invalid `aa_type` "foo". Should be either "fxaa", "ssaa", or "msaa"'),
@@ -518,7 +568,8 @@ def test_save_graphic_raises():
     pl.close()
 
     with pytest.raises(
-        AttributeError, match=r'This plotter is closed and unable to save a screenshot.'
+        RenderWindowUnavailable,
+        match=r'^This plotter has been closed\. Unable to save the graphic\.$',
     ):
         pl.save_graphic(filename='foo.svg')
 

@@ -40,12 +40,14 @@ from .fileio import _get_ext_force
 from .fileio import _map_extensions
 from .fileio import _process_filename
 from .fileio import _read_grdecl
+from .fileio import get_ext
 from .helpers import wrap
 from .misc import _NoNewAttrMixin
 from .misc import abstract_class
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+    from collections.abc import Mapping
     from collections.abc import Sequence
     import re
 
@@ -106,6 +108,10 @@ def get_reader(filename: str | Path, force_ext: str | None = None) -> Any:
     .. versionchanged:: 0.50
         A directory that cannot be read raises :class:`IsADirectoryError` instead of
         :class:`ValueError`.
+
+    .. versionchanged:: 0.50
+        A directory with at least one ``.dcm`` file is read as DICOM, and other files
+        in it are ignored.
 
     Parameters
     ----------
@@ -173,8 +179,12 @@ def get_reader(filename: str | Path, force_ext: str | None = None) -> Any:
 
     if Path(filename).is_dir():
         has_handler = use_ext and _get_ext_handler(ext) is not None
-        files = list(Path(filename).iterdir())
-        if not has_handler and files and all(file.suffix == '.dcm' for file in files):
+        # Skip hidden files such as the ``._slice.dcm`` metadata files macOS writes
+        has_dicom = any(
+            get_ext(file) == '.dcm' and not file.name.startswith('.') and file.is_file()
+            for file in Path(filename).iterdir()
+        )
+        if has_dicom and not has_handler:
             return DICOMReader(filename)
 
         msg = f"Unable to read directory: '{filename}'."
@@ -332,13 +342,13 @@ class BaseReader(_FileIOBase, Generic[_T_Output_co]):
         return f"{self.__class__.__name__}('{self.path}')"
 
     @classmethod
-    def _get_extension_mappings(cls) -> list[dict[str, type]]:
+    def _get_extension_mappings(cls) -> Sequence[Mapping[str, type]]:
         # Includes plugins, so ``extensions`` answers for a registered class.
         # Holding the class means its registration already happened, so this
         # need not force entry-point discovery.
         from pyvista.core.utilities.reader_registry import _custom_class_readers  # noqa: PLC0415
 
-        return [_CLASS_READERS, _custom_class_readers]  # type: ignore[ty:invalid-explicit-return]
+        return [_CLASS_READERS, _custom_class_readers]
 
     @classmethod
     def _get_extension_pattern_mappings(
@@ -4617,9 +4627,9 @@ class _SeriesReader(BaseVTKReader, Generic[_SeriesEachReader]):
             raise ValueError(msg)
 
         self._filename = cast('str', self._filename)
-        parent_ext = Path(self._filename.removesuffix('.series')).suffix
+        parent_ext = get_ext(self._filename.lower().removesuffix('.series'))
 
-        child_exts = {Path(dataset.name).suffix for dataset in self._datasets}
+        child_exts = {get_ext(dataset.name) for dataset in self._datasets}
         if len(child_exts) != 1:
             msg = 'Datasets in series file have multiple extensions, cannot determine reader type.'
             raise ValueError(msg)
@@ -4829,11 +4839,6 @@ def __getattr__(name: str) -> Any:
     raise AttributeError(msg)
 
 
-def _extract_base_reader_generic_arg(cls: type[BaseReader[Any]]) -> str | None:
-    """Return the name of ``X`` from a ``BaseReader[X]`` base, if it has one."""
-    return _extract_generic_arg(cls, BaseReader)
-
-
 def _derive_reader_output_types(
     cls: type[BaseReader[Any]],
 ) -> _mesh_types | tuple[_mesh_types, ...]:
@@ -4847,7 +4852,7 @@ def _derive_reader_output_types(
     override = getattr(cls, '_output_types', None)
     if override is not None:
         return override
-    name = _extract_base_reader_generic_arg(cls)
+    name = _extract_generic_arg(cls, BaseReader)
     if name is None:
         msg = (
             f'Cannot derive output type for reader {cls.__name__!r}: '

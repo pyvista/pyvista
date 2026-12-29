@@ -33,6 +33,7 @@ from rich.panel import Panel
 from rich.text import Text
 
 import pyvista as pv
+from pyvista.core.utilities.fileio import get_ext
 from pyvista.plotting._typing import ThemeOptions
 
 from .app import CLI_APP
@@ -241,16 +242,14 @@ def _filter_multiblock_children(paths: list[Path]) -> tuple[list[Path], list[Pat
 
     Returns a ``(kept, filtered)`` tuple; both lists preserve the input order.
     """
-    sidecar_dirs = [
-        (p.parent / p.stem).resolve() for p in paths if p.suffix.lower() in _MULTIBLOCK_EXTS
-    ]
+    sidecar_dirs = [(p.parent / p.stem).resolve() for p in paths if get_ext(p) in _MULTIBLOCK_EXTS]
     if not sidecar_dirs:
         return paths, []
 
     kept: list[Path] = []
     filtered: list[Path] = []
     for p in paths:
-        if p.suffix.lower() in _MULTIBLOCK_EXTS:
+        if get_ext(p) in _MULTIBLOCK_EXTS:
             kept.append(p)
             continue
         resolved_parents = set(p.resolve().parents)

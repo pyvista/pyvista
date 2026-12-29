@@ -192,7 +192,7 @@ def _fix_clipping_range_on_render(
 
     # `StartEvent` is emitted before each render, ahead of whatever clipping range an
     # interactor style narrowed it to while handling the interaction that led here
-    plotter.render_window.AddObserver(_vtk.vtkCommand.StartEvent, fix)  # type: ignore[union-attr, ty:missing-union-attribute]
+    plotter._get_render_window_not_none().AddObserver(_vtk.vtkCommand.StartEvent, fix)
 
 
 # A dataset smaller than this fraction of all of them together is barely visible when
@@ -562,7 +562,7 @@ def _fit_labels_on_render(
 
     # `StartEvent` is emitted before each render, when the subplots already have the
     # size they are about to be drawn at
-    plotter.render_window.AddObserver(_vtk.vtkCommand.StartEvent, fit)  # type: ignore[union-attr, ty:missing-union-attribute]
+    plotter._get_render_window_not_none().AddObserver(_vtk.vtkCommand.StartEvent, fit)
 
 
 def plot_compare(  # noqa: ANN201
