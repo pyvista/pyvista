@@ -27,12 +27,8 @@ import pyvista as pv
 from pyvista import _vtk
 from pyvista import demos
 from pyvista import examples
-from pyvista.core.errors import DeprecationError
 from pyvista.core.errors import MissingDataError
 from pyvista.core.errors import PyVistaDeprecationWarning
-from pyvista.plotting import BackgroundPlotter
-from pyvista.plotting import QtDeprecationError
-from pyvista.plotting import QtInteractor
 from pyvista.plotting._plotting import process_opacity
 from pyvista.plotting._property import _HAS_NATIVE_POINT_SHAPES
 from pyvista.plotting._typing import OpacityOptions
@@ -142,17 +138,6 @@ def multicomp_poly():
     data['vector_values_points'] = vector_values_points
     data['vector_values_cells'] = vector_values_cells
     return data
-
-
-@pytest.mark.usefixtures('no_images_to_verify')
-def test_pyvista_qt_raises():
-    match = re.escape(QtDeprecationError.message.format(*[BackgroundPlotter.__name__] * 4))
-    with pytest.raises(QtDeprecationError, match=match):
-        BackgroundPlotter()
-
-    match = re.escape(QtDeprecationError.message.format(*[QtInteractor.__name__] * 4))
-    with pytest.raises(QtDeprecationError, match=match):
-        QtInteractor()
 
 
 @pytest.mark.usefixtures('no_images_to_verify')
@@ -669,12 +654,6 @@ def test_interactor_style(sphere, interaction, kwargs):
     getattr(pl, f'enable_{interaction}_style')(**kwargs)
     assert pl.iren._style_class is not None
     pl.close()
-
-
-@pytest.mark.usefixtures('no_images_to_verify')
-def test_lighting_disable_3_lights():
-    with pytest.raises(DeprecationError):
-        pv.Plotter().disable_3_lights()
 
 
 def test_lighting_enable_three_lights(sphere):
@@ -1358,6 +1337,31 @@ def test_open_gif_invalid():
     pl = pv.Plotter()
     with pytest.raises(ValueError):  # noqa: PT011
         pl.open_gif('file.abs')
+
+
+@pytest.mark.usefixtures('no_images_to_verify')
+def test_open_gif_uppercase_extension(sphere, tmp_path):
+    """A GIF is written to a name with an uppercase extension."""
+    pl = pv.Plotter()
+    pl.add_mesh(sphere)
+    pl.open_gif(tmp_path / 'tmp.GIF')
+    pl.write_frame()
+    pl.close()
+
+    assert [path.name for path in tmp_path.iterdir()] == ['tmp.GIF']
+
+
+@pytest.mark.usefixtures('no_images_to_verify')
+@pytest.mark.parametrize('ext', SUPPORTED_FORMATS)
+def test_screenshot_uppercase_extension(sphere, tmp_path, ext):
+    """A screenshot is written to a name with an uppercase extension."""
+    filename = tmp_path / f'tmp{ext.upper()}'
+    pl = pv.Plotter()
+    pl.add_mesh(sphere)
+    pl.screenshot(filename)
+
+    assert [path.name for path in tmp_path.iterdir()] == [filename.name]
+    assert pv.read(filename).n_points > 0
 
 
 def test_make_movie(sphere, tmpdir, verify_image_cache):
@@ -5750,6 +5754,53 @@ def test_export_obj(tmpdir, sphere):
     pl.close()
     with pytest.raises(RuntimeError, match=r'This plotter must still have a render window open.'):
         pl.export_obj(filename)
+
+
+@pytest.mark.usefixtures('no_images_to_verify')
+@pytest.mark.parametrize('name', ['tmp.obj', 'tmp.OBJ'])
+def test_export_obj_keeps_name(tmp_path, sphere, name):
+    """The requested name is kept, and the file still refers to its companions."""
+    pl = pv.Plotter()
+    pl.add_mesh(sphere)
+    pl.add_mesh(pv.Plane(), texture=pv.Texture(np.zeros((4, 4, 3), np.uint8)))
+    pl.export_obj(tmp_path / name)
+
+    names = {path.name for path in tmp_path.iterdir()}
+    textures = {name for name in names if name.endswith('.png')}
+    assert names - textures == {name, 'tmp.mtl'}
+    assert 'mtllib tmp.mtl' in (tmp_path / name).read_text()
+    assert len(textures) == 1
+    assert f'map_Kd {textures.pop()}' in (tmp_path / 'tmp.mtl').read_text()
+
+
+@pytest.mark.usefixtures('no_images_to_verify')
+@pytest.mark.skip_mac('The file system ignores case')
+@pytest.mark.skip_windows('The file system ignores case')
+def test_export_obj_uppercase_extension_keeps_lowercase_file(tmp_path, sphere):
+    """An existing ``.obj`` is a different file where names are case-sensitive."""
+    existing = tmp_path / 'tmp.obj'
+    existing.write_text('existing')
+
+    pl = pv.Plotter()
+    pl.add_mesh(sphere)
+    pl.export_obj(tmp_path / 'tmp.OBJ')
+
+    assert existing.read_text() == 'existing'
+    assert (tmp_path / 'tmp.OBJ').is_file()
+
+
+@pytest.mark.usefixtures('no_images_to_verify')
+@pytest.mark.parametrize('ext', ['.svg', '.eps', '.ps', '.pdf', '.tex'])
+def test_save_graphic_uppercase_extension(tmp_path, sphere, ext):
+    """The requested name is kept for every format VTK gives a lowercase extension."""
+    lower, upper = tmp_path / f'lower{ext}', tmp_path / f'upper{ext.upper()}'
+    pl = pv.Plotter()
+    pl.add_mesh(sphere)
+    pl.save_graphic(lower)
+    pl.save_graphic(upper)
+
+    assert {path.name for path in tmp_path.iterdir()} == {lower.name, upper.name}
+    assert upper.read_bytes()[:4] == lower.read_bytes()[:4]
 
 
 def test_multi_plot_scalars(verify_image_cache):

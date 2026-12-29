@@ -15,6 +15,7 @@ from pyvista.core._vtk_utilities import _SUPPORTS_FIXED_SIZE_STORAGE
 from pyvista.core.errors import AmbiguousDataError
 from pyvista.core.errors import MissingDataError
 from pyvista.core.utilities import reader as reader_module
+from pyvista.core.utilities.arrays import _default_active_scalars_info
 from pyvista.core.utilities.arrays import set_default_active_scalars
 from pyvista.core.utilities.points import make_tri_mesh
 from pyvista.examples import cells
@@ -1159,6 +1160,20 @@ def test_set_default_active_vectors():
     with pytest.raises(AmbiguousDataError):
         pv.set_default_active_vectors(mesh)
     assert mesh.active_vectors_name is None
+
+
+@pytest.mark.parametrize('association', ['point', 'cell'])
+def test_default_active_scalars_info(sphere, association):
+    sphere.clear_data()
+    n_values = sphere.n_points if association == 'point' else sphere.n_cells
+    getattr(sphere, f'{association}_data')['data'] = np.arange(n_values, dtype=float)
+    sphere.set_active_scalars(None)
+
+    expected = (pv.FieldAssociation[association.upper()], 'data')
+    assert _default_active_scalars_info(sphere) == expected
+    assert sphere.active_scalars_name is None
+    assert set_default_active_scalars(sphere) == expected
+    assert sphere.active_scalars_name == 'data'
 
 
 def test_set_default_active_scalarrs():

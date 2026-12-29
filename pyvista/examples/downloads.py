@@ -68,7 +68,7 @@ from pyvista.examples._dataset_loader import _SingleFileDownloadableDatasetLoade
 
 if TYPE_CHECKING:
     from collections.abc import Callable
-    from collections.abc import Iterator
+    from collections.abc import Generator
 
     from numpy import ndarray
 
@@ -297,7 +297,7 @@ def download_file(filename: str) -> str | list[str]:
 
 
 @contextlib.contextmanager
-def _file_lock(path: Path) -> Iterator[None]:
+def _file_lock(path: Path) -> Generator[None]:
     """Hold an advisory cross-process lock while ``path`` is downloaded."""
     if not _HAS_FILELOCK:
         yield
@@ -382,7 +382,7 @@ def _download_archive_file_or_folder(
     except (FileNotFoundError, RuntimeError):
         pass
     # Return folder, or re-raise error by calling function again
-    folder = str(Path(USER_DATA_PATH) / (filename + '.unzip') / target_file)  # type: ignore[operator]
+    folder = str(Path(USER_DATA_PATH) / (filename + '.unzip') / target_file)  # type: ignore[operator, ty:unsupported-operator]
     return (
         folder if Path(folder).is_dir() else _download_archive(filename, target_file=target_file)
     )
@@ -907,6 +907,7 @@ def download_procedural_cow(*, load: bool = True) -> PolyData | str:
     .. pyvista-plot::
         :force_static:
 
+        >>> import pyvista_zstd
         >>> from pyvista import examples
         >>> dataset = examples.download_procedural_cow()
         >>> dataset.plot(rgb=True, smooth_shading=True)
@@ -1767,6 +1768,7 @@ def download_iron_protein(*, load: bool = True) -> ImageData | str:
     .. pyvista-plot::
         :force_static:
 
+        >>> import colorcet
         >>> from pyvista import examples
         >>> dataset = examples.download_iron_protein()
         >>> dataset.plot(volume=True, cmap='blues')
@@ -3282,6 +3284,7 @@ def download_frd(*, load: bool = True) -> UnstructuredGrid | str:
 
     Examples
     --------
+    >>> import pyvista_frd
     >>> from pyvista import examples
     >>> dataset = examples.download_frd()
     >>> dataset.plot()
@@ -4329,7 +4332,7 @@ def _kitchen_split_load_func(mesh: StructuredGrid) -> MultiBlock:
     for key, extent in extents.items():
         alg = _vtk.vtkStructuredGridGeometryFilter()
         alg.SetInputDataObject(mesh)
-        alg.SetExtent(extent)  # type: ignore[call-overload]
+        alg.SetExtent(extent)  # type: ignore[call-overload, ty:invalid-argument-type]
         alg.Update()
         result = _get_output(alg, output_type=pv.PolyData)
         kitchen[key] = result
@@ -4704,6 +4707,7 @@ def download_dolfin(*, load: bool = True) -> UnstructuredGrid | str:
 
     Examples
     --------
+    >>> import meshio
     >>> from pyvista import examples
     >>> dataset = examples.download_dolfin()
     >>> dataset.plot(cpos='xy', show_edges=True)
@@ -5965,6 +5969,7 @@ def download_cylinder_crossflow(*, load: bool = True) -> MultiBlock[Unstructured
 
     Examples
     --------
+    >>> import colorcet
     >>> from pyvista import examples
     >>> dataset = examples.download_cylinder_crossflow()
     >>> dataset.plot(cpos='xy', cmap='blues', rng=[-200, 500])
@@ -6167,6 +6172,7 @@ def download_single_sphere_animation(*, load: bool = True) -> MultiBlock[PolyDat
 
     Examples
     --------
+    >>> import imageio
     >>> import os
     >>> from tempfile import mkdtemp
     >>> import pyvista as pv
@@ -6230,6 +6236,7 @@ def download_dual_sphere_animation(*, load: bool = True) -> MultiBlock[PolyData]
 
     Examples
     --------
+    >>> import imageio
     >>> import os
     >>> from tempfile import mkdtemp
     >>> import pyvista as pv
@@ -8849,7 +8856,7 @@ class _WholeBodyCTUtilities:
         if spec is not None:
             module = importlib.util.module_from_spec(spec)
             sys.modules[spec.name] = module
-            spec.loader.exec_module(module)  # type:ignore[union-attr]
+            spec.loader.exec_module(module)  # type:ignore[union-attr, ty:missing-union-attribute]
             return dict(sorted(module.colors.items()))
         else:
             msg = 'Unable to load colors.'

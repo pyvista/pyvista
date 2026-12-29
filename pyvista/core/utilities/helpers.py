@@ -309,7 +309,7 @@ def wrap(  # noqa: PLR0911
     # directly wrap.
     if isinstance(dataset, (np.ndarray, pv.pyvista_ndarray)):
         if (dataset.ndim == 1 and dataset.shape[0] == 3) or (
-            dataset.ndim == 2 and dataset.shape[1] == 3
+            dataset.ndim == 2 and dataset.shape[1] == 3  # type: ignore[ty:index-out-of-bounds]
         ):
             # `PolyData` raises for points that are not real numbers
             return pv.PolyData(cast('NDArray[_Scalar]', dataset))
@@ -334,9 +334,9 @@ def wrap(  # noqa: PLR0911
 
     # Check if a dataset is a VTK type
     if hasattr(dataset, 'GetClassName'):
-        key = dataset.GetClassName()
+        key = dataset.GetClassName()  # type: ignore[ty:not-callable]
         try:
-            wrapped_vtk: DataObject = pv._wrappers[key](dataset)
+            wrapped_vtk: DataObject = pv._wrappers[key](dataset)  # type: ignore[ty:invalid-argument-type, ty:no-matching-overload]
         except KeyError:
             msg = f'VTK data type ({key}) is not currently supported by pyvista.'
             raise TypeError(msg)
@@ -398,7 +398,7 @@ def generate_plane(normal: VectorLikeFloat, origin: VectorLikeFloat) -> _vtk.vtk
     normal_ = _validation.validate_array3(normal, dtype_out=float, name='normal')
     normal_ = normal_ / np.linalg.norm(normal_)
     plane.SetNormal(*normal_)
-    plane.SetOrigin(*origin)
+    plane.SetOrigin(*origin)  # type: ignore[ty:no-matching-overload]
     return plane
 
 

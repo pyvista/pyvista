@@ -1035,10 +1035,10 @@ class LookupTable(_TextReprHTMLMixin, _NoNewAttrMixin, DisableVtkSnakeCase, _vtk
     @annotations.setter
     def annotations(self, values: dict[float, str] | None) -> None:
         # Drop the arrays so a typed annotated-values array cannot truncate new keys
-        self.SetAnnotations(None, None)  # type: ignore[arg-type]
+        self.SetAnnotations(None, None)  # type: ignore[arg-type, ty:invalid-argument-type]
         if values is not None:
             for val, anno in values.items():
-                self.SetAnnotation(float(val), str(anno))  # type: ignore[call-overload]
+                self.SetAnnotation(float(val), str(anno))  # type: ignore[call-overload, ty:no-matching-overload]
 
     @property
     def _lookup_type(self) -> str:
@@ -1068,6 +1068,7 @@ class LookupTable(_TextReprHTMLMixin, _NoNewAttrMixin, DisableVtkSnakeCase, _vtk
 
             Plot the ``"viridis"`` colormap with the below and above colors.
 
+            >>> import colorcet
             >>> import pyvista as pv
             >>> lut = pv.LookupTable('viridis', n_values=8)
             >>> lut.below_range_color = 'black'

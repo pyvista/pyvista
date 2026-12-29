@@ -265,6 +265,39 @@ def test_del_slice(sphere):
     assert all(f'{i}' in multi.keys() for i in [0, 1, 2, 6, 7, 8, 9])
 
 
+@pytest.mark.parametrize(
+    ('index', 'expected_keys'),
+    [
+        (-1, ['0', '1', '2']),
+        (-2, ['0', '1', '3']),
+        (-4, ['1', '2', '3']),
+        (np.int64(-1), ['0', '1', '2']),
+    ],
+)
+def test_del_negative_index(index, expected_keys):
+    blocks = {f'{i}': pv.Sphere(phi_resolution=i + 3) for i in range(4)}
+    multi = MultiBlock(blocks)
+
+    del multi[index]
+
+    assert multi.keys() == expected_keys
+    assert [multi[k] for k in expected_keys] == [blocks[k] for k in expected_keys]
+    assert set(multi._refs) == {blocks[k].memory_address for k in expected_keys}
+
+
+@pytest.mark.parametrize('index', [3, -4])
+def test_del_index_out_of_range(index):
+    blocks = {f'{i}': pv.Sphere(phi_resolution=i + 3) for i in range(3)}
+    multi = MultiBlock(blocks)
+    refs_before = dict(multi._refs)
+
+    with pytest.raises(IndexError):
+        del multi[index]
+
+    assert multi.keys() == ['0', '1', '2']
+    assert multi._refs == refs_before
+
+
 def test_slicing_multiple_in_setitem(sphere):
     # equal length
     multi = MultiBlock({f'{i}': sphere for i in range(10)})
@@ -1749,17 +1782,18 @@ def test_generic_filter(multiblock_all_with_nested_and_none, function):
 
 
 @pytest.mark.parametrize('inplace', [True, False])
-def test_generic_filter_inplace(multiblock_all_with_nested_and_none, inplace):
+def test_generic_filter_inplace(multiblock_all_no_pointset_with_nested_and_none, inplace):
     # Include empty mesh
-    input_ = multiblock_all_with_nested_and_none
+    input_ = multiblock_all_no_pointset_with_nested_and_none
     empty_mesh = pv.PolyData()
-    multiblock_all_with_nested_and_none.append(empty_mesh)
-    flat_inputs = multiblock_all_with_nested_and_none.flatten(
+    multiblock_all_no_pointset_with_nested_and_none.append(empty_mesh)
+    flat_inputs = multiblock_all_no_pointset_with_nested_and_none.flatten(
         copy=False, check_duplicate_keys=False
     )
 
-    output = multiblock_all_with_nested_and_none.generic_filter(
-        'extract_largest',
+    output = multiblock_all_no_pointset_with_nested_and_none.generic_filter(
+        'translate',
+        (0, 0, 0),
         inplace=inplace,
     )
     flat_output = output.flatten(copy=False, check_duplicate_keys=False)
@@ -1773,6 +1807,34 @@ def test_generic_filter_inplace(multiblock_all_with_nested_and_none, inplace):
     # Test nested MultiBlock container
     nested_index = next(i for i, block in enumerate(input_) if isinstance(block, pv.MultiBlock))
     assert (input_[nested_index] is output[nested_index]) == inplace
+
+
+def test_generic_filter_inplace_not_updated():
+    def update_then_copy(block, **_):
+        block.field_data['updated'] = [1]
+        return block.copy() if isinstance(block, pv.ImageData) else block
+
+    nested = pv.MultiBlock([pv.ImageData(dimensions=(2, 2, 2))])
+    multi = pv.MultiBlock([pv.Sphere(), nested])
+    match = (
+        "The filter 'update_then_copy' returned a new ImageData for\n"
+        "the nested block at index [1][0] with name 'Block-00' and type ImageData.\n"
+        'With `inplace=True` the filter must update the block and return it or `None`.'
+    )
+    with pytest.raises(TypeError, match=re.escape(match)):
+        multi.generic_filter(update_then_copy, inplace=True)
+    assert 'updated' in multi[0].field_data
+
+
+@pytest.mark.parametrize('output', [None, 'self', 'tuple'])
+def test_generic_filter_inplace_allowed_outputs(output):
+    def update_block(block, **_):
+        block.field_data['updated'] = [1]
+        return {None: None, 'self': block, 'tuple': (block, 0)}[output]
+
+    multi = pv.MultiBlock([pv.Sphere(), pv.ImageData(dimensions=(2, 2, 2))])
+    assert multi.generic_filter(update_block, inplace=True) is multi
+    assert all('updated' in block.field_data for block in multi)
 
 
 def test_generic_filter_raises(multiblock_all_with_nested_and_none):

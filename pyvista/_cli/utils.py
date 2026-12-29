@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 from typing import Annotated
 from typing import Any
 from typing import Literal
-from typing import NoReturn
+from typing import Never
 from typing import get_args
 import warnings
 
@@ -33,6 +33,7 @@ from rich.panel import Panel
 from rich.text import Text
 
 import pyvista as pv
+from pyvista.core.utilities.fileio import get_ext
 from pyvista.plotting._typing import ThemeOptions
 
 from .app import CLI_APP
@@ -161,7 +162,7 @@ skip_unreadable = Annotated[
 ]
 
 
-def print_error_and_exit(message: str | Group, *, title: str = 'PyVista Error') -> NoReturn:
+def print_error_and_exit(message: str | Group, *, title: str = 'PyVista Error') -> Never:
     """Print an error panel and exit with a non-zero status.
 
     Parameters
@@ -241,16 +242,14 @@ def _filter_multiblock_children(paths: list[Path]) -> tuple[list[Path], list[Pat
 
     Returns a ``(kept, filtered)`` tuple; both lists preserve the input order.
     """
-    sidecar_dirs = [
-        (p.parent / p.stem).resolve() for p in paths if p.suffix.lower() in _MULTIBLOCK_EXTS
-    ]
+    sidecar_dirs = [(p.parent / p.stem).resolve() for p in paths if get_ext(p) in _MULTIBLOCK_EXTS]
     if not sidecar_dirs:
         return paths, []
 
     kept: list[Path] = []
     filtered: list[Path] = []
     for p in paths:
-        if p.suffix.lower() in _MULTIBLOCK_EXTS:
+        if get_ext(p) in _MULTIBLOCK_EXTS:
             kept.append(p)
             continue
         resolved_parents = set(p.resolve().parents)
@@ -505,7 +504,7 @@ def call_or_exit(func: Callable[..., Any], /, command: str, **kwargs) -> Any:
         # Prevent traceback and output error along with help message
         CLI_APP.help_print(tokens=command, console=CLI_APP.error_console)
 
-        called = f'pv.{func.__name__}'
+        called = f'pv.{func.__name__}'  # type: ignore[ty:missing-attribute]
         msg = Group(
             f':warning: The following exception has been raised when calling [u]{called}[/u]:',
             NewLine(),

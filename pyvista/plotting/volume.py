@@ -15,7 +15,7 @@ if TYPE_CHECKING:
     from .mapper import _BaseMapper
 
 
-class Volume(Prop3D, _vtk.vtkVolume):
+class Volume(Prop3D, _vtk.vtkVolume):  # type: ignore[ty:incompatible-property-override]
     """Wrapper class for VTK volume.
 
     This class represents a volume in a rendered scene. It inherits
@@ -51,11 +51,11 @@ class Volume(Prop3D, _vtk.vtkVolume):
                     z_max = 9.0)
 
         """
-        return self.GetMapper()  # type: ignore[return-value]
+        return self.GetMapper()  # type: ignore[return-value, ty:invalid-explicit-return]
 
     @mapper.setter
     def mapper(self, obj: _BaseMapper) -> None:
-        self.SetMapper(obj)  # type: ignore[arg-type]
+        self.SetMapper(obj)  # type: ignore[arg-type, ty:invalid-argument-type]
 
     @property
     def prop(self) -> VolumeProperty:  # numpydoc ignore=RT01
@@ -74,7 +74,7 @@ class Volume(Prop3D, _vtk.vtkVolume):
         0
 
         """
-        return self.GetProperty()  # type: ignore[return-value]
+        return self.GetProperty()  # type: ignore[return-value, ty:invalid-explicit-return]
 
     @prop.setter
     def prop(self, obj: VolumeProperty) -> None:

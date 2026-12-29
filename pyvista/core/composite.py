@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 from typing import Any
 from typing import ClassVar
 from typing import Literal
-from typing import NoReturn
+from typing import Never
 from typing import Self
 from typing import Union
 from typing import cast
@@ -74,7 +74,7 @@ _BlockType = TypeVar(
 )
 
 
-class MultiBlock(
+class MultiBlock(  # type: ignore[ty:incompatible-property-override]
     _BoundsSizeMixin,
     CompositeFilters,
     DataObject,
@@ -847,7 +847,7 @@ class MultiBlock(
 
                     def raise_key_error(
                         duplicate_key: str, block_name_: str, index_: tuple[int, ...]
-                    ) -> NoReturn:
+                    ) -> Never:
                         index_fmt = _format_nested_index(index_)
                         msg = (
                             f'The root user dict cannot be updated with data from nested '
@@ -1409,7 +1409,7 @@ class MultiBlock(
         blocks: Sequence[_TypeMultiBlockLeaf] = self
         return sum(block.volume for block in blocks if block)
 
-    def get_data_range(  # type: ignore[override]
+    def get_data_range(  # type: ignore[override, ty:incompatible-method-override]
         self,
         name: str | None,
         *,
@@ -1986,8 +1986,11 @@ class MultiBlock(
                 for i in range(*index.indices(self.n_blocks)):
                     self.__delitem__(i)
             return
-        if isinstance(index, str):
-            index = self.get_index_by_name(index)
+        index = (
+            self.get_index_by_name(index)
+            if isinstance(index, str)
+            else range(self.n_blocks)[index]
+        )
         self._remove_ref(index)
         self.RemoveBlock(index)
 
@@ -2249,7 +2252,7 @@ class MultiBlock(
 
     def __str__(self) -> str:
         """Return the str representation of the multi block."""
-        return MultiBlock.__repr__(self)
+        return MultiBlock.__repr__(self)  # type: ignore[ty:invalid-argument-type]
 
     def __len__(self) -> int:
         """Return the number of blocks."""
@@ -2302,7 +2305,7 @@ class MultiBlock(
         newobject.copy_meta_from(self, deep=deep)
         return newobject
 
-    def shallow_copy(  # type: ignore[override]
+    def shallow_copy(  # type: ignore[override, ty:incompatible-method-override]
         self,
         to_copy: MultiBlock[Any] | _vtk.vtkMultiBlockDataSet,
         *,
@@ -2341,7 +2344,7 @@ class MultiBlock(
         self._sync_user_dict()
         self.wrap_nested()
 
-    def deep_copy(  # type: ignore[override]
+    def deep_copy(  # type: ignore[override, ty:incompatible-method-override]
         self, to_copy: MultiBlock[Any] | _vtk.vtkMultiBlockDataSet
     ) -> None:
         """Overwrite this MultiBlock with another MultiBlock as a deep copy.
@@ -2824,7 +2827,7 @@ class MultiBlock(
                     raise ValueError(msg)
             scalars_name = self._convert_to_single_component(data_attr, scalars_name, component)
 
-        return field, scalars_name, dtype
+        return field, scalars_name, dtype  # type: ignore[ty:invalid-explicit-return]
 
     def _convert_to_real_scalars(self, data_attr: str, scalars_name: str) -> str:
         """Extract the real component of the active scalars of this dataset."""

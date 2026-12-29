@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from trame_pyvista.ui import UI_TITLE
-from trame_pyvista.ui import get_viewer
-from trame_pyvista.ui import plotter_ui
+from trame_pyvista.ui import UI_TITLE  # type: ignore[ty:import-not-found]
+from trame_pyvista.ui import get_viewer  # type: ignore[ty:import-not-found]
+from trame_pyvista.ui import plotter_ui  # type: ignore[ty:import-not-found]
 
 from pyvista._warn_external import warn_external
 from pyvista.core.errors import PyVistaDeprecationWarning

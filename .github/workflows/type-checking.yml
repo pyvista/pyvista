@@ -35,3 +35,24 @@ jobs:
 
       - name: Run Mypy
         run: tox run -e mypy
+
+  ty:
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: 3.15
+          cache: "pip"
+
+      - name: Install tox
+        run: pip install --group tox
+
+      - name: Run ty
+        run: tox run -e ty

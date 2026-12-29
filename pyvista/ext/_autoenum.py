@@ -238,8 +238,8 @@ def _patch_autosummary_objtype() -> None:
         """Return ``'enum'`` for ``Enum`` classes, else defer to autosummary's own lookup."""
         return 'enum' if _is_enum(obj) else original(obj, parent)
 
-    _get_documenter._autoenum_patch = True  # type: ignore[attr-defined]
-    generate._get_documenter = _get_documenter  # type: ignore[attr-defined, assignment]
+    _get_documenter._autoenum_patch = True  # type: ignore[attr-defined, ty:missing-attribute]
+    generate._get_documenter = _get_documenter  # type: ignore[attr-defined, assignment, ty:invalid-assignment]
 
 
 def setup(app: Sphinx) -> dict[str, Any]:  # numpydoc ignore=RT01

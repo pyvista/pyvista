@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from typing import TYPE_CHECKING
-from typing import NoReturn
+from typing import Never
 
 import numpy as np
 
@@ -31,8 +31,8 @@ if TYPE_CHECKING:
     from typing import Any
 
     from numpy.typing import NDArray
-    import pandas
-    import pyarrow
+    import pandas  # type: ignore[ty:import-not-found]
+    import pyarrow  # type: ignore[ty:import-not-found]
 
     from pyvista import pyvista_ndarray
     from pyvista.core._typing_core import MatrixLikeFloat
@@ -41,7 +41,7 @@ if TYPE_CHECKING:
     from pyvista.core._typing_core import _NumericArray
 
 
-class Table(DataObject, _vtk.vtkTable):
+class Table(DataObject, _vtk.vtkTable):  # type: ignore[ty:incompatible-property-override]
     """Wrapper for the :vtk:`vtkTable` class.
 
     Create by passing a 2D NumPy array of shape (``n_rows`` by ``n_columns``)
@@ -206,7 +206,7 @@ class Table(DataObject, _vtk.vtkTable):
         """
         return DataSetAttributes(
             vtkobject=self.GetRowData(),
-            dataset=self,  # type: ignore[arg-type]
+            dataset=self,  # type: ignore[arg-type, ty:invalid-argument-type]
             association=FieldAssociation.ROW,
         )
 
@@ -380,7 +380,7 @@ class Table(DataObject, _vtk.vtkTable):
 
         """
         try:
-            import pandas as pd  # noqa: PLC0415
+            import pandas as pd  # type: ignore[ty:import-not-found]  # noqa: PLC0415
         except ImportError:  # pragma: no cover
             msg = 'Install ``pandas`` to use this feature.'
             raise ImportError(msg)
@@ -411,6 +411,7 @@ class Table(DataObject, _vtk.vtkTable):
 
         Examples
         --------
+        >>> import pyarrow
         >>> import numpy as np
         >>> import pyvista as pv
         >>> table = pv.Table({'a': np.arange(3), 'b': np.array([0.5, 1.5, 2.5])})
@@ -419,7 +420,7 @@ class Table(DataObject, _vtk.vtkTable):
 
         """
         try:
-            import pyarrow as pa  # noqa: PLC0415
+            import pyarrow as pa  # type: ignore[ty:import-not-found]  # noqa: PLC0415
         except ImportError:  # pragma: no cover
             msg = 'Install ``pyarrow`` to use this feature.'
             raise ImportError(msg) from None
@@ -438,12 +439,12 @@ class Table(DataObject, _vtk.vtkTable):
         """
         return self.to_arrow().__arrow_c_stream__(requested_schema)
 
-    def save(self, *args, **kwargs) -> NoReturn:  # pragma: no cover  # numpydoc ignore=PR01
+    def save(self, *args, **kwargs) -> Never:  # pragma: no cover  # numpydoc ignore=PR01
         """Save the table."""
         msg = "Please use the `to_pandas` method and harness Pandas' wonderful file IO methods."
         raise NotImplementedError(msg)
 
-    def get_data_range(  # type: ignore[override]
+    def get_data_range(  # type: ignore[override, ty:incompatible-method-override]
         self,
         arr: str | None = None,
         preference: FieldLiteral | RowLiteral = 'row',
@@ -471,12 +472,12 @@ class Table(DataObject, _vtk.vtkTable):
             # use the first array in the row data
             arr = self.GetRowData().GetArrayName(0)
         if isinstance(arr, str):
-            arr = get_array(self, arr, preference=preference)  # type: ignore[assignment]
+            arr = get_array(self, arr, preference=preference)  # type: ignore[assignment, ty:invalid-assignment]
         # If array has no tuples return a NaN range
-        if arr.size == 0 or not np.issubdtype(arr.dtype, np.number):  # type: ignore[attr-defined]
+        if arr.size == 0 or not np.issubdtype(arr.dtype, np.number):  # type: ignore[attr-defined, ty:missing-attribute]
             return (np.nan, np.nan)
         # Use the array range
-        return np.nanmin(arr), np.nanmax(arr)  # type: ignore[call-overload]
+        return np.nanmin(arr), np.nanmax(arr)  # type: ignore[call-overload, ty:no-matching-overload]
 
     @property
     def is_empty(self) -> bool:  # numpydoc ignore=RT01

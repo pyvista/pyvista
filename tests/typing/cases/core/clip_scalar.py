@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Never
+
 import numpy as np
 from type_assert import assert_types
 
@@ -72,3 +74,8 @@ assert_types(unstructured_with_scalars().clip_scalar(value=0.0, both=True), tupl
 assert_types(image_with_scalars().clip_scalar(value=0.0), pv.UnstructuredGrid)
 assert_types(image_with_scalars().clip_scalar(value=0.0, both=True), tuple[pv.UnstructuredGrid, pv.UnstructuredGrid])
 assert_types(poly_with_scalars().clip_scalar(value=0.0, both=a_flag()), pv.PolyData | tuple[pv.PolyData, pv.PolyData])
+
+# Only the classes the output can be copied back into work in place; the rest raise
+assert_types(unstructured_with_scalars().clip_scalar(value=0.0, inplace=True), pv.UnstructuredGrid)
+assert_types(image_with_scalars().clip_scalar(value=0.0, inplace=True), Never)
+assert_types(image_with_scalars().clip_scalar(value=0.0, inplace=True, both=True), Never)

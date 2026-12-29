@@ -18,6 +18,7 @@ from typing import Literal
 from typing import ParamSpec
 from typing import Self
 from typing import TypeVar
+from typing import cast
 from typing import get_args
 import warnings
 
@@ -35,8 +36,8 @@ if TYPE_CHECKING:
 
     from numpy.typing import NDArray
 
-    from pyvista._typing_core import ArrayLikeFloat
-    from pyvista._typing_core import VectorLikeFloat
+    from pyvista._typing_core import ArrayLikeFloat  # type: ignore[ty:import-not-found]
+    from pyvista._typing_core import VectorLikeFloat  # type: ignore[ty:import-not-found]
 
     _T = TypeVar('_T')
 
@@ -184,12 +185,15 @@ def _wraps(
 _F = TypeVar('_F', bound='Callable[..., Any]')
 
 
-def _wraps_overloaded(target: Callable[..., Any]) -> Callable[[_F], _F]:
-    """Give an overloaded forwarding method ``target``'s docstring, name and signature."""
+def _wraps_overloaded(target: _F) -> Callable[[Callable[..., Any]], _F]:
+    """Give a forwarding method ``target``'s docstring, name, overloads and ``self`` type.
 
-    def decorate(method: _F) -> _F:
+    The overloads of ``target`` should use ``self: Any``.
+    """
+
+    def decorate(method: Callable[..., Any]) -> _F:
         functools.update_wrapper(method, target)
-        return method
+        return cast('_F', method)
 
     return decorate
 
@@ -280,7 +284,7 @@ def has_module(module_name: str) -> bool:
         ``True`` if the module can be imported, otherwise ``False``.
 
     """
-    module_spec = importlib.util.find_spec(module_name)
+    module_spec = importlib.util.find_spec(module_name)  # type: ignore[ty:possibly-missing-submodule]
     return module_spec is not None
 
 
@@ -509,7 +513,7 @@ class _AutoFreezeMeta(type):
     """Metaclass to automatically freeze a class when called."""
 
     def __call__(cls: type[_T], *args, **kwargs) -> _T:
-        obj = super().__call__(*args, **kwargs)  # type: ignore[misc]
+        obj = super().__call__(*args, **kwargs)  # type: ignore[misc, ty:invalid-super-argument]
         obj._no_new_attributes(cls)
         return obj
 
@@ -729,7 +733,7 @@ class _classproperty(property):  # noqa: N801
     """
 
     def __get__(self: property, owner_self: Any, owner_cls: type | None = None) -> Any:
-        return self.fget(owner_cls)  # type: ignore[misc]
+        return self.fget(owner_cls)  # type: ignore[misc, ty:not-callable]
 
 
 class _NameMixin:
@@ -749,12 +753,12 @@ class _NameMixin:
         """Get or set the unique name identifier used by PyVista."""
         if not hasattr(self, '_name') or self._name is None:
             address = (
-                self.GetAddressAsString('')
+                self.GetAddressAsString('')  # type: ignore[ty:not-callable]
                 if hasattr(self, 'GetAddressAsString')
                 else hex(id(self))
             )
             return f'{type(self).__name__}({address})'
-        return self._name
+        return self._name  # type: ignore[ty:invalid-explicit-return]
 
     @name.setter
     def name(self, value: str) -> None:
@@ -797,7 +801,7 @@ class _BoundsSizeMixin:
         (1.0, 1.0, 1.0)
 
         """
-        bounds = self.bounds  # type: ignore[attr-defined]
+        bounds = self.bounds  # type: ignore[attr-defined, ty:missing-attribute]
         return (
             bounds.x_max - bounds.x_min,
             bounds.y_max - bounds.y_min,

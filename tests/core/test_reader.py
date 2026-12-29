@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 import re
+import shutil
 from typing import TYPE_CHECKING
 
 from hypothesis import HealthCheck
@@ -333,12 +334,51 @@ def test_read_exodus_raises(sideset):
             pv.read_exodus(examples.download_mug(load=False), enabled_sidesets=[sideset])
 
 
-def test_get_reader_fail(tmp_path):
+def test_get_reader_fail():
     with pytest.raises(ValueError):  # noqa: PT011
         pv.get_reader('not_a_supported_file.no_data')
-    match = '`pyvista.get_reader` does not support reading from directory:\n\t'
-    with pytest.raises(ValueError, match=match):
-        pv.get_reader(str(tmp_path))
+
+
+@pytest.mark.parametrize('func', [pv.get_reader, pv.read])
+@pytest.mark.parametrize('name', ['plain', 'unknown.no_data', 'mesh.vtp', 'mesh.pv'])
+def test_directory_without_reader_raises(tmp_path, func, name):
+    directory = (tmp_path / name).resolve()
+    directory.mkdir()
+    (directory / 'mesh.stl').touch()
+    match = re.escape(f"Unable to read directory: '{directory}'. Provide a file path instead.")
+    with pytest.raises(IsADirectoryError, match=match):
+        func(directory)
+
+
+@pytest.mark.expect_vtk_output(
+    "DICOMParser couldn't parse",
+    reason='VTK < 9.7 warns about each file it skips',
+)
+@pytest.mark.parametrize('other', ['.DS_Store', '._1-1.dcm', 'notes.txt', '0.stl'])
+def test_read_dicom_directory_ignores_other_files(tmp_path, other):
+    stack = examples.download_dicom_stack(load=False)
+    directory = shutil.copytree(stack, tmp_path / 'stack')
+    (directory / other).write_bytes(b'not a slice')
+    assert pv.read(directory) == pv.read(stack)
+
+
+def test_read_dicom_directory_with_uppercase_extension(tmp_path):
+    stack = examples.download_dicom_stack(load=False)
+    for file in Path(stack).glob('*.dcm'):
+        shutil.copy(file, tmp_path / f'{file.stem}.DCM')
+    assert pv.read(tmp_path) == pv.read(stack)
+
+
+def test_get_reader_directory_of_hidden_dicom_files_raises(tmp_path):
+    (tmp_path / '._slice.dcm').touch()
+    with pytest.raises(IsADirectoryError, match='Unable to read directory'):
+        pv.get_reader(tmp_path)
+
+
+def test_get_reader_directory_with_dicom_named_subdirectory_raises(tmp_path):
+    (tmp_path / 'scan.dcm').mkdir()
+    with pytest.raises(IsADirectoryError, match='Unable to read directory'):
+        pv.get_reader(tmp_path)
 
 
 @pytest.mark.expect_vtk_output(
@@ -393,6 +433,98 @@ def test_reader_invalid_file():
     # cannot use the BaseReader
     with pytest.raises(FileNotFoundError, match='does not exist'):
         pv.DICOMReader('dummy/')
+
+
+@pytest.mark.parametrize(
+    'reader_cls',
+    [
+        pv.POpenFOAMReader,
+        pv.OpenFOAMReader,
+        pv.STLReader,
+        pv.PVDReader,
+        pytest.param(pv.EnSightReader, marks=pytest.mark.needs_io_extra),
+    ],
+)
+def test_reader_directory_not_supported(tmp_path: Path, reader_cls):
+    match = re.escape(
+        f"`{reader_cls.__name__}` does not support reading from a directory: '{tmp_path}'."
+    )
+    with pytest.raises(IsADirectoryError, match=match):
+        reader_cls(tmp_path)
+
+
+def test_reader_directory_path_setter_preserves_state(tmp_path: Path):
+    tmpfile = tmp_path / 'temp.vti'
+    pv.ImageData(dimensions=(2, 2, 2)).save(tmpfile)
+    reader = pv.XMLImageDataReader(tmpfile)
+    directory = tmp_path / 'subdir'
+    directory.mkdir()
+
+    match = re.escape(
+        f"`XMLImageDataReader` does not support reading from a directory: '{directory}'."
+    )
+    with pytest.raises(IsADirectoryError, match=match):
+        reader.path = directory
+    assert reader.path == str(tmpfile)
+    assert reader.read().n_points == 8
+
+
+@pytest.mark.parametrize('func', [pv.get_reader, pv.read])
+def test_empty_directory_raises(tmp_path, func):
+    with pytest.raises(IsADirectoryError, match='Unable to read directory'):
+        func(tmp_path)
+
+
+@pytest.mark.parametrize(
+    ('name', 'slice_name'),
+    [('scan.vtp', 'slice.dcm'), ('scan.vtp', 'slice.DCM'), ('scan.dcm', 'IM0000')],
+)
+def test_get_reader_dicom_directory_named_with_file_extension(tmp_path, name, slice_name):
+    directory = tmp_path / name
+    directory.mkdir()
+    (directory / slice_name).touch()
+    with pv.VtkErrorCatcher():  # the slice is an empty file
+        reader = pv.get_reader(directory)
+    assert isinstance(reader, pv.DICOMReader)
+
+
+@pytest.mark.parametrize('force_ext', ['', '.no_data'])
+@pytest.mark.parametrize('func', [pv.get_reader, pv.read])
+def test_directory_with_unknown_force_ext(tmp_path, func, force_ext):
+    with pytest.raises(IsADirectoryError, match='Unable to read directory'):
+        func(tmp_path, force_ext=force_ext)
+
+    (tmp_path / 'slice.dcm').touch()
+    with pv.VtkErrorCatcher():  # the slice is an empty file
+        assert isinstance(pv.get_reader(tmp_path, force_ext=force_ext), pv.DICOMReader)
+
+
+def test_get_reader_directory_with_file_extension_raises(tmp_path: Path):
+    foam_dir = tmp_path / 'case.foam'
+    foam_dir.mkdir()
+    match = re.escape(f"Unable to read directory: '{foam_dir}'.")
+    with pytest.raises(IsADirectoryError, match=match):
+        pv.get_reader(foam_dir)
+
+    force_match = re.escape(
+        f"`POpenFOAMReader` does not support reading from a directory: '{tmp_path}'."
+    )
+    with pytest.raises(IsADirectoryError, match=force_match):
+        pv.get_reader(tmp_path, force_ext='.foam')
+
+
+def test_read_directory_with_file_extension_raises(tmp_path: Path):
+    foam_dir = tmp_path / 'case.foam'
+    foam_dir.mkdir()
+    match = re.escape(f"Unable to read directory: '{foam_dir.resolve()}'.")
+    with pytest.raises(IsADirectoryError, match=match):
+        pv.read(foam_dir)
+
+    force_match = re.escape(
+        f"`POpenFOAMReader` does not support reading from a directory: '{tmp_path.resolve()}'."
+    )
+    with pytest.raises(IsADirectoryError, match=force_match):
+        pv.read(tmp_path, force_ext='.foam')
 
 
 def test_reader_path_setter_pathlib(tmpdir):
@@ -2226,6 +2358,27 @@ def test_forbid_invalid_series_file(tmp_path: Path, files, match):
 
     with pytest.raises(ValueError, match=match):
         pv.get_reader(tmp_path / 'mesh.vtu.series')
+
+
+@pytest.mark.parametrize('series_name', ['mesh.VTP.SERIES', 'mesh.vtp.series'])
+def test_series_reader_uppercase_extension(tmp_path: Path, series_name):
+    """A series reads when its extensions are uppercase."""
+    sphere = pv.Sphere()
+    sphere.save(tmp_path / 'mesh_0.VTP')
+    series = '{"file-series-version": "1.0", "files": [{"name": "mesh_0.VTP", "time": 0.0}]}'
+    (tmp_path / series_name).write_text(series)
+
+    assert pv.read(tmp_path / series_name) == sphere
+
+
+def test_series_reader_non_ascii_dataset_name(tmp_path: Path):
+    """Series files are UTF-8, regardless of the locale encoding."""
+    sphere = pv.Sphere()
+    sphere.save(tmp_path / 'mesh_é.vtp')
+    series = '{"file-series-version": "1.0", "files": [{"name": "mesh_é.vtp", "time": 0.0}]}'
+    (tmp_path / 'mesh.vtp.series').write_text(series, encoding='utf-8')
+
+    assert pv.read(tmp_path / 'mesh.vtp.series') == sphere
 
 
 def test_vrml_reader():

@@ -811,7 +811,7 @@ def convert_string_array(
         vtkarr = _vtk.vtkStringArray()
         if arr.ndim == 2:
             # The second axis is stored as components, as it is for numeric arrays
-            vtkarr.SetNumberOfComponents(arr.shape[1])
+            vtkarr.SetNumberOfComponents(arr.shape[1])  # type: ignore[ty:index-out-of-bounds]
 
         vtkarr.SetNumberOfValues(len(flat_list))
         # Optimization: a zero-length deque drives the map without building a list
@@ -964,6 +964,33 @@ def set_default_active_vectors(mesh: DataSet) -> _ActiveArrayExistsInfoTuple:
     return _ActiveArrayExistsInfoTuple(field, name)
 
 
+def _default_active_scalars_info(mesh: DataSet) -> _ActiveArrayExistsInfoTuple:
+    """Return the field and name of a mesh's active scalars, or of its only array."""
+    from pyvista.core.dataset import _ActiveArrayExistsInfoTuple  # noqa: PLC0415
+
+    field, name = mesh.active_scalars_info
+    if name is not None:
+        return _ActiveArrayExistsInfoTuple(field, name)
+
+    possible_scalars_point = mesh.point_data.keys()
+    possible_scalars_cell = mesh.cell_data.keys()
+    possible_scalars = possible_scalars_point + possible_scalars_cell
+
+    if len(possible_scalars) == 1:
+        field = FieldAssociation.POINT if possible_scalars_point else FieldAssociation.CELL
+        return _ActiveArrayExistsInfoTuple(field, possible_scalars[0])
+    if not possible_scalars:
+        msg = 'No data available.'
+        raise MissingDataError(msg)
+    msg = (
+        'Multiple data available\n'
+        f'cell data: {possible_scalars_cell}.\n'
+        f'point data: {possible_scalars_point}.\n'
+        'Set one as active using DataSet.set_active_scalars(name, preference=type)'
+    )
+    raise AmbiguousDataError(msg)
+
+
 def set_default_active_scalars(mesh: DataSet) -> _ActiveArrayExistsInfoTuple:
     """Set a default scalars array on mesh, if not already set.
 
@@ -996,38 +1023,13 @@ def set_default_active_scalars(mesh: DataSet) -> _ActiveArrayExistsInfoTuple:
         The field and name of the active array.
 
     """
-    from pyvista.core.dataset import _ActiveArrayExistsInfoTuple  # noqa: PLC0415
-
-    field, name = mesh.active_scalars_info
-    if name is None:
-        point_data = mesh.point_data
-        cell_data = mesh.cell_data
-
-        possible_scalars_point = point_data.keys()
-        possible_scalars_cell = cell_data.keys()
-
-        possible_scalars = possible_scalars_point + possible_scalars_cell
-        n_possible_scalars = len(possible_scalars)
-
-        if n_possible_scalars == 1:
-            preference: Literal['point', 'cell'] = (
-                'point' if len(possible_scalars_point) == 1 else 'cell'
-            )
-            name = possible_scalars[0]
-            mesh.set_active_scalars(name, preference=preference)
-            field = mesh.active_scalars_info.association
-        elif n_possible_scalars < 1:
-            msg = 'No data available.'
-            raise MissingDataError(msg)
-        else:  # n_possible_scalars > 1:
-            msg = (
-                'Multiple data available\n'
-                f'cell data: {possible_scalars_cell}.\n'
-                f'point data: {possible_scalars_point}.\n'
-                'Set one as active using DataSet.set_active_scalars(name, preference=type)'
-            )
-            raise AmbiguousDataError(msg)
-    return _ActiveArrayExistsInfoTuple(field, name)
+    info = _default_active_scalars_info(mesh)
+    if mesh.active_scalars_name is None:
+        preference: Literal['point', 'cell'] = (
+            'point' if info.association == FieldAssociation.POINT else 'cell'
+        )
+        mesh.set_active_scalars(info.name, preference=preference)
+    return info
 
 
 _JSONValueType = (
@@ -1042,7 +1044,7 @@ _JSONValueType = (
 )
 
 
-class _SerializedDictArray(DisableVtkSnakeCase, UserDict, _vtk.vtkStringArray):  # type: ignore[type-arg]
+class _SerializedDictArray(DisableVtkSnakeCase, UserDict, _vtk.vtkStringArray):  # type: ignore[type-arg, ty:missing-type-argument]
     """Dict-like object with a JSON-serialized string array representation.
 
     This class behaves just like a regular dict, except its contents

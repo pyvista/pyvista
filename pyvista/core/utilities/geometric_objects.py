@@ -287,7 +287,7 @@ def CylinderStructured(
     dz = height / (z_resolution - 1)
     zz = np.full((X.size, z_resolution), dz)
     zz *= np.arange(z_resolution)
-    zz = zz.ravel(order='f')  # type: ignore[arg-type, assignment]
+    zz = zz.ravel(order='f')  # type: ignore[arg-type, assignment, ty:invalid-argument-type]
 
     # Create the grid
     grid = pv.StructuredGrid()
@@ -2041,8 +2041,8 @@ def Wavelet(
 
     """
     wavelet_source = _vtk.vtkRTAnalyticSource()
-    wavelet_source.SetWholeExtent(*extent)
-    wavelet_source.SetCenter(*center)
+    wavelet_source.SetWholeExtent(*extent)  # type: ignore[ty:invalid-argument-type]
+    wavelet_source.SetCenter(*center)  # type: ignore[ty:no-matching-overload]
     wavelet_source.SetMaximum(maximum)
     wavelet_source.SetXFreq(x_freq)
     wavelet_source.SetYFreq(y_freq)
@@ -2136,9 +2136,9 @@ def CircularArc(
     point2[1] -= 1e-10
 
     alg = _vtk.vtkArcSource()
-    alg.SetPoint1(*pointa)
+    alg.SetPoint1(*pointa)  # type: ignore[ty:no-matching-overload]
     alg.SetPoint2(*point2)
-    alg.SetCenter(*center)
+    alg.SetCenter(*center)  # type: ignore[ty:no-matching-overload]
     alg.SetResolution(resolution)
     alg.SetNegative(negative)
     _update_alg(alg)
@@ -2225,13 +2225,13 @@ def CircularArcFromNormal(
     angle_ = 90.0 if angle is None else angle
 
     alg = _vtk.vtkArcSource()
-    alg.SetCenter(*center)
+    alg.SetCenter(*center)  # type: ignore[ty:no-matching-overload]
     alg.SetResolution(resolution)
     alg.UseNormalAndAngleOn()
     check_valid_vector(normal, 'normal')
-    alg.SetNormal(*normal)
+    alg.SetNormal(*normal)  # type: ignore[ty:no-matching-overload]
     check_valid_vector(polar, 'polar')
-    alg.SetPolarVector(*polar)
+    alg.SetPolarVector(*polar)  # type: ignore[ty:no-matching-overload]
     alg.SetAngle(angle_)
     _update_alg(alg)
     angle_ = np.deg2rad(alg.GetAngle())
@@ -2331,7 +2331,7 @@ def Triangle(points: MatrixLikeFloat | None = None) -> PolyData:
 
     """
     if points is None:
-        points = [[0, 0, 0], [1, 0, 0], [0.5, 0.5**0.5, 0]]
+        points = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.5, 0.5**0.5, 0.0]]
 
     if len(points) != 3:
         msg = 'Points must be given as length 3 np.ndarray or list'

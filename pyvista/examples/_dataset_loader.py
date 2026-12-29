@@ -406,8 +406,8 @@ class _SingleFileDatasetLoader(_SingleFile, _DatasetLoader):
         #       (this will require an update to the 'read_func' API)
         try:
             return (pv.get_reader(self._path),)
-        except (FileNotFoundError, ImportError, ValueError):
-            # Missing, read by a custom reader, or served by a package PyVista cannot import
+        except (FileNotFoundError, ImportError, IsADirectoryError, ValueError):
+            # Missing, a directory, read by a custom reader, or served by an unimportable package
             return (None,)
 
     @property
@@ -947,7 +947,7 @@ _COMPOSITE_EXTS = frozenset(
 
 def _get_referenced_filepaths(filepath: Path) -> list[Path]:
     """Return the existing files referenced by a composite index file such as ``.vtm``."""
-    if filepath.suffix.lower() not in _COMPOSITE_EXTS:
+    if get_ext(filepath) not in _COMPOSITE_EXTS:
         return []
     try:
         root = ET.parse(filepath).getroot()

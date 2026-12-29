@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Never
+
 import numpy as np
 from type_assert import assert_types
 
@@ -26,8 +28,19 @@ def point_set() -> pv.PointSet:
 
 # extract_largest delegates to connectivity and keeps its return type
 assert_types(poly().extract_largest(), pv.PolyData)
-assert_types(point_set().extract_largest(), pv.PointSet)
+assert_types(point_set().extract_largest(), Never)
 assert_types(as_data_set().extract_largest(), pv.UnstructuredGrid)
 assert_types(examples.load_hexbeam().extract_largest(), pv.UnstructuredGrid)
 assert_types(poly().extract_largest(inplace=True), pv.PolyData)
 assert_types(poly().extract_largest(progress_bar=True), pv.PolyData)
+assert_types(examples.load_uniform().extract_largest(), pv.UnstructuredGrid)
+assert_types(examples.load_rectilinear().extract_largest(), pv.UnstructuredGrid)
+assert_types(examples.load_structured().extract_largest(), pv.UnstructuredGrid)
+assert_types(examples.load_explicit_structured().extract_largest(), pv.UnstructuredGrid)
+
+# Only the classes the output can be copied back into work in place; the rest raise
+assert_types(examples.load_hexbeam().extract_largest(inplace=True), pv.UnstructuredGrid)
+assert_types(examples.load_uniform().extract_largest(inplace=True), Never)
+assert_types(examples.load_rectilinear().extract_largest(inplace=True), Never)
+assert_types(examples.load_structured().extract_largest(inplace=True), Never)
+assert_types(examples.load_explicit_structured().extract_largest(inplace=True), Never)

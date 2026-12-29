@@ -115,8 +115,11 @@ def _format_overloads(overloads):
     names = ' '.join(f"'{name}'," for name in sorted(overloads))
     packed = textwrap.wrap(names, width=90, initial_indent='    ', subsequent_indent='    ')
     lines = ['ExampleName = Literal[', *packed, ']']
+    # mypy stops comparing overloads for overlap at 50, and reports it on the first.
+    decorator = '@overload  # type: ignore[performance-limit]'
     for name, (dataset, readers) in sorted(overloads.items()):
-        lines.append('@overload')
+        lines.append(decorator)
+        decorator = '@overload'
         lines.append(
             f"def get_example(name: Literal['{name}'], *, download: bool = ...)"
             f' -> Example[{dataset}, {readers}]: ...'
@@ -359,7 +362,7 @@ def test_format_overloads_renders_one_line_per_stub():
         'ExampleName = Literal[\n'
         "    'ant', 'cow',\n"
         ']\n'
-        '@overload\n'
+        '@overload  # type: ignore[performance-limit]\n'
         "def get_example(name: Literal['ant'], *, download: bool = ...)"
         ' -> Example[PolyData, tuple[PLYReader]]: ...\n'
         '@overload\n'

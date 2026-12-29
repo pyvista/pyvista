@@ -150,10 +150,10 @@ class RenderPasses(_NoNewAttrMixin):
             if render_pass is not None:
                 self._release_graphics_resources(render_pass)
         if self._renderer is not None:
-            self._renderer.SetPass(None)  # type: ignore[arg-type]
+            self._renderer.SetPass(None)  # type: ignore[arg-type, ty:invalid-argument-type]
         self._renderer_ref = None  # type: ignore[assignment]
         if self.__seq_pass is not None:
-            self.__seq_pass.SetPasses(None)  # type: ignore[arg-type]
+            self.__seq_pass.SetPasses(None)  # type: ignore[arg-type, ty:invalid-argument-type]
         self.__seq_pass = None
         self.__pass_collection = None
         self.__camera_pass = None
@@ -358,13 +358,21 @@ class RenderPasses(_NoNewAttrMixin):
 
         # reset to the default rendering if no special passes have been added
         if current_pass is self._camera_pass and self._shadow_map_pass is None:
-            self._renderer.SetPass(None)  # type: ignore[union-attr, arg-type]
+            self._renderer.SetPass(None)  # type: ignore[union-attr, arg-type, ty:invalid-argument-type, ty:missing-union-attribute]
         else:
-            self._renderer.SetPass(current_pass)  # type: ignore[union-attr]
+            self._renderer.SetPass(current_pass)  # type: ignore[union-attr, ty:missing-union-attribute]
+
+    @staticmethod
+    def _pass_name(render_pass: _vtk.vtkRenderPass) -> str:
+        """Return the name a pass is ordered by, which a backend override inherits."""
+        for class_name in PRE_PASS + POST_PASS:
+            if render_pass.IsA(class_name):
+                return class_name
+        return render_pass.GetClassName()
 
     def _add_pass(self, render_pass: _DelegatingPass) -> None:
         """Add a render pass."""
-        class_name = render_pass.GetClassName()
+        class_name = self._pass_name(render_pass)
 
         if class_name in PRE_PASS and render_pass in self._passes.get(class_name, []):
             return
@@ -389,7 +397,7 @@ class RenderPasses(_NoNewAttrMixin):
         Remove a pass and reassemble the pass ordering.
 
         """
-        class_name = render_pass.GetClassName()
+        class_name = self._pass_name(render_pass)
 
         if class_name not in self._passes:  # pragma: no cover
             return

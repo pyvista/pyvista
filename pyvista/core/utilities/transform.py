@@ -346,10 +346,10 @@ class Transform(
         """
         copied = self._copy_about_origin()
         try:
-            transform = copied.scale(other, multiply_mode='post')  # type: ignore[arg-type]
+            transform = copied.scale(other, multiply_mode='post')  # type: ignore[arg-type, ty:invalid-argument-type]
         except (ValueError, TypeError):
             try:
-                transform = copied.compose(other, multiply_mode='post')  # type: ignore[arg-type]
+                transform = copied.compose(other, multiply_mode='post')  # type: ignore[arg-type, ty:invalid-argument-type]
             except TypeError:
                 msg = (
                     f"Unsupported operand type(s) for *: '{self.__class__.__name__}' "
@@ -636,7 +636,7 @@ class Transform(
         """
         valid_factor = cast(
             'tuple[float, float, float]',
-            _validation.validate_array3(
+            _validation.validate_array3(  # type: ignore[ty:no-matching-overload]
                 factor,  # type: ignore[arg-type]
                 broadcast=True,
                 dtype_out=float,
@@ -716,7 +716,7 @@ class Transform(
                [ 0.,  0.,  0.,  1.]])
 
         """
-        valid_normal = _validation.validate_array3(
+        valid_normal = _validation.validate_array3(  # type: ignore[ty:no-matching-overload]
             normal,  # type: ignore[arg-type]
             dtype_out=float,
             to_tuple=True,
@@ -979,7 +979,7 @@ class Transform(
         """
         valid_vector = cast(
             'tuple[float, float, float]',
-            _validation.validate_array3(
+            _validation.validate_array3(  # type: ignore[ty:no-matching-overload]
                 vector,  # type: ignore[arg-type]
                 dtype_out=float,
                 to_tuple=True,
@@ -1548,7 +1548,7 @@ class Transform(
             Current inverse transformation matrix.
 
         """
-        array = array_from_vtkmatrix(self.GetInverse().GetMatrix())  # type: ignore[attr-defined]
+        array = array_from_vtkmatrix(self.GetInverse().GetMatrix())  # type: ignore[attr-defined, ty:missing-attribute]
         if self.check_finite:
             _validation.check_finite(array, name='matrix')
         return array
@@ -1600,7 +1600,7 @@ class Transform(
 
         """
         return [
-            array_from_vtkmatrix(self.GetConcatenatedTransform(i).GetInverse().GetMatrix())  # type: ignore[attr-defined]
+            array_from_vtkmatrix(self.GetConcatenatedTransform(i).GetInverse().GetMatrix())  # type: ignore[attr-defined, ty:missing-attribute]
             for i in range(self.n_transformations)
         ]
 
@@ -2518,7 +2518,7 @@ class Transform(
 
         Compose a second translation and get the component again.
 
-        >>> trans += (4, 5, 6)
+        >>> trans = trans + (4, 5, 6)
         >>> trans.translation
         (5.0, 7.0, 9.0)
 
@@ -2664,7 +2664,7 @@ class Transform(
 
         Compose a second scale matrix and get the factors again.
 
-        >>> trans *= (4, 5, 6)
+        >>> trans = trans * (4, 5, 6)
         >>> trans.scale_factors
         (4.0, 10.0, 18.0)
 
@@ -2865,6 +2865,7 @@ class Transform(
         --------
         Create a rotation matrix and initialize a :class:`Transform` from it.
 
+        >>> import scipy
         >>> import numpy as np
         >>> import pyvista as pv
         >>> matrix = [[0, -1, 0], [1, 0, 0], [0, 0, 1]]
@@ -2917,7 +2918,7 @@ class Transform(
             raise ImportError(msg)
 
         if isinstance(representation, str):
-            representation = representation.lower()  # type: ignore[assignment]
+            representation = representation.lower()  # type: ignore[assignment, ty:invalid-assignment]
 
         _validation.check_contains(
             ['quat', 'matrix', 'rotvec', 'mrp', 'euler', 'davenport', None],

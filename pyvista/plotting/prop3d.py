@@ -75,7 +75,7 @@ class Prop3D(_NoNewAttrMixin, _NameMixin, _BoundsSizeMixin, DisableVtkSnakeCase,
 
     @scale.setter
     def scale(self, value: float | VectorLikeFloat) -> None:
-        self.SetScale(value)  # type: ignore[arg-type]
+        self.SetScale(value)  # type: ignore[arg-type, ty:no-matching-overload]
 
     @property
     def position(self) -> tuple[float, float, float]:  # numpydoc ignore=RT01
@@ -100,7 +100,7 @@ class Prop3D(_NoNewAttrMixin, _NameMixin, _BoundsSizeMixin, DisableVtkSnakeCase,
 
     @position.setter
     def position(self, value: VectorLikeFloat) -> None:
-        self.SetPosition(value)  # type: ignore[call-overload]
+        self.SetPosition(value)  # type: ignore[call-overload, ty:invalid-argument-type]
 
     def rotate_x(self, angle: float) -> None:
         """Rotate the entity about the x-axis.
@@ -273,7 +273,7 @@ class Prop3D(_NoNewAttrMixin, _NameMixin, _BoundsSizeMixin, DisableVtkSnakeCase,
 
     @orientation.setter
     def orientation(self, value: VectorLikeFloat) -> None:
-        self.SetOrientation(value)  # type: ignore[call-overload]
+        self.SetOrientation(value)  # type: ignore[call-overload, ty:invalid-argument-type]
 
     @property
     def origin(self) -> tuple[float, float, float]:  # numpydoc ignore=RT01
@@ -288,10 +288,10 @@ class Prop3D(_NoNewAttrMixin, _NameMixin, _BoundsSizeMixin, DisableVtkSnakeCase,
 
     @origin.setter
     def origin(self, value: VectorLikeFloat) -> None:
-        self.SetOrigin(value)  # type: ignore[arg-type]
+        self.SetOrigin(value)  # type: ignore[arg-type, ty:invalid-argument-type]
 
     @property
-    def bounds(self) -> BoundsTuple:  # numpydoc ignore=RT01
+    def bounds(self) -> BoundsTuple:  # type: ignore[ty:incompatible-property-override]  # numpydoc ignore=RT01
         """Return the bounds of the entity.
 
         Bounds are ``(x_min, x_max, y_min, y_max, z_min, z_max)``
@@ -314,7 +314,7 @@ class Prop3D(_NoNewAttrMixin, _NameMixin, _BoundsSizeMixin, DisableVtkSnakeCase,
         return BoundsTuple(*self.GetBounds())
 
     @property
-    def center(self) -> tuple[float, float, float]:  # numpydoc ignore=RT01
+    def center(self) -> tuple[float, float, float]:  # type: ignore[ty:incompatible-property-override]  # numpydoc ignore=RT01
         """Return the center of the entity.
 
         Examples
@@ -473,7 +473,7 @@ class Prop3D(_NoNewAttrMixin, _NameMixin, _BoundsSizeMixin, DisableVtkSnakeCase,
         raise NotImplementedError  # pragma: no cover
 
     @property
-    def length(self) -> float:  # numpydoc ignore=RT01
+    def length(self) -> float:  # type: ignore[ty:incompatible-property-override]  # numpydoc ignore=RT01
         """Return the length of the entity.
 
         Examples

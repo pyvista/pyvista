@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 from typing import Literal
-from typing import NoReturn
+from typing import Never
 
 import numpy as np
 
@@ -300,7 +300,7 @@ def cell_quality_info(
 
     """
 
-    def raise_error(item_: str, valid_options_: Sequence[str]) -> NoReturn:
+    def raise_error(item_: str, valid_options_: Sequence[str]) -> Never:
         msg = (
             f'Cell quality info is not available for {item_}. Valid options are:\n{valid_options_}'
         )

@@ -344,6 +344,44 @@ def test_get_array_bool_array_should_be_identical(insert_bool_array):
     assert np.array_equal(output_array, sample_array)
 
 
+@pytest.mark.parametrize('method', ['contour', 'marching_cubes'])
+def test_bool_array_contour_output(method):
+    image = pv.ImageData(dimensions=(6, 6, 6))
+    mask = np.zeros(image.dimensions, dtype=bool)
+    mask[2:4, 2:4, 2:4] = True
+    image.point_data['mask'] = mask.ravel(order='F')
+
+    contours = image.contour([0.5], scalars='mask', method=method)
+
+    assert contours.n_points
+    array = contours.point_data['mask']
+    assert array.dtype == np.float32
+    assert np.array_equal(array, np.full(contours.n_points, 0.5))
+
+
+def test_bool_array_integrate_data_output():
+    mesh = pv.Plane(i_resolution=2, j_resolution=2)
+    mesh.point_data['point_mask'] = np.ones(mesh.n_points, dtype=bool)
+    mesh.cell_data['cell_mask'] = np.ones(mesh.n_cells, dtype=bool)
+
+    integrated = mesh.integrate_data()
+
+    for array in (integrated.point_data['point_mask'], integrated.cell_data['cell_mask']):
+        assert array.dtype == np.float64
+        assert np.allclose(array, [mesh.area])
+
+
+def test_bool_array_name_reused_by_int8_array():
+    mesh = pv.Plane(i_resolution=2, j_resolution=2)
+    mesh.point_data['mask'] = np.ones(mesh.n_points, dtype=bool)
+    replacement = pv.convert_array(np.arange(mesh.n_points, dtype=np.int8), name='mask')
+    mesh.point_data.VTKObject.AddArray(replacement)
+
+    array = mesh.point_data['mask']
+    assert array.dtype == np.int8
+    assert np.array_equal(array, np.arange(mesh.n_points))
+
+
 def test_add_should_not_add_none_array(hexbeam_point_attributes):
     with pytest.raises(TypeError):
         hexbeam_point_attributes.set_array(None, 'sample_array')

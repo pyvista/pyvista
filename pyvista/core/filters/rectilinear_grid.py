@@ -4,26 +4,53 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
+from typing import Any
 
 import numpy as np
+import pyvista_validation as _validation
 
 import pyvista as pv
 from pyvista import _vtk
 from pyvista.core.errors import MissingDataError
 from pyvista.core.filters import _get_output
 from pyvista.core.filters import _update_alg
+from pyvista.core.filters._axis_aligned import convert_axis_aligned_cells
+from pyvista.core.filters.data_object import _copy_active_attributes
+from pyvista.core.utilities.misc import _wraps_overloaded
 from pyvista.core.utilities.misc import abstract_class
 
 if TYPE_CHECKING:
+    from numpy.typing import NDArray
+
+    from pyvista import RectilinearGrid
     from pyvista import UnstructuredGrid
+
+
+def _validate_mixed(
+    *, mixed: str | Sequence[int] | NDArray[np.integer] | bool, n_cells: int
+) -> str | NDArray[np.integer] | bool:
+    """Validate ``mixed`` and return a sequence as an integer array with one value per cell."""
+    _validation.check_instance(mixed, (str, bool, np.ndarray, Sequence), name='mixed')
+    if isinstance(mixed, (str, bool)):
+        return mixed
+    return _validation.validate_array(
+        mixed, must_have_length=n_cells, must_be_integer=True, dtype_out=int, name='mixed'
+    )
 
 
 @abstract_class
 class RectilinearGridFilters:
     """An internal class to manage filters/algorithms for rectilinear grid datasets."""
 
-    def to_tetrahedra(
-        self,
+    @_wraps_overloaded(convert_axis_aligned_cells)
+    def convert_axis_aligned_cells(
+        self: RectilinearGrid, *args, **kwargs
+    ) -> UnstructuredGrid:  # numpydoc ignore=PR01,RT01
+        """Wrap ``convert_axis_aligned_cells``."""
+        return convert_axis_aligned_cells(self, *args, **kwargs)
+
+    def to_tetrahedra(  # type: ignore[misc]
+        self: RectilinearGrid,
         tetra_per_cell: int = 5,
         *,
         mixed: str | Sequence[int] | bool = False,
@@ -107,18 +134,16 @@ class RectilinearGridFilters:
         alg.SetRememberVoxelId(pass_cell_ids or pass_data)
         # The filter reads 5 or 12 from the active cell scalars, so name the array on a copy
         mesh = self
-        if mixed is not False:
-            if isinstance(mixed, str):
-                mesh = self.copy(deep=False)  # type: ignore[attr-defined]
-                mesh.cell_data.active_scalars_name = mixed
-            elif isinstance(mixed, (np.ndarray, Sequence)):
-                mesh = self.copy(deep=False)  # type: ignore[attr-defined]
-                mesh.cell_data['_MIXED_CELLS_'] = mixed
+        valid_mixed = _validate_mixed(mixed=mixed, n_cells=self.n_cells)
+        if valid_mixed is not False:
+            if isinstance(valid_mixed, str):
+                mesh = self.copy(deep=False)
+                mesh.cell_data.active_scalars_name = valid_mixed
+            elif isinstance(valid_mixed, np.ndarray):
+                mesh = self.copy(deep=False)
+                mesh.cell_data['_MIXED_CELLS_'] = valid_mixed
                 mesh.cell_data.active_scalars_name = '_MIXED_CELLS_'
-            elif not isinstance(mixed, bool):
-                msg = '`mixed` must be either a sequence of ints or bool'  # type: ignore[unreachable]
-                raise TypeError(msg)
-            elif self.cell_data.active_scalars_name is None:  # type: ignore[attr-defined]
+            elif self.cell_data.active_scalars_name is None:
                 msg = (
                     '`mixed=True` reads the active cell scalars to choose 5 or 12 tetrahedra '
                     'per cell, but this grid has no active cell scalars.'
@@ -132,10 +157,10 @@ class RectilinearGridFilters:
 
             # Edge case causing a seg-fault where grid is flat in one dimension
             # See: https://gitlab.kitware.com/vtk/vtk/-/issues/18650
-            if 1 in self.dimensions and tetra_per_cell == 12:  # type: ignore[attr-defined]
+            if 1 in self.dimensions and tetra_per_cell == 12:
                 msg = (
                     'Cannot split cells into 12 tetrahedrals when at least '
-                    f'one dimension is 1. Dimensions are {self.dimensions}.'  # type: ignore[attr-defined]
+                    f'one dimension is 1. Dimensions are {self.dimensions}.'
                 )
                 raise RuntimeError(msg)
 
@@ -150,19 +175,17 @@ class RectilinearGridFilters:
             # this does not preserve active scalars, but we need to
             # keep active scalars until they are renamed
             voxel_ids = np.asarray(out.cell_data.active_scalars)
-            for name in self.cell_data:  # type: ignore[attr-defined]
+            for name in self.cell_data:
                 if name != out.cell_data.active_scalars_name:
-                    out[name] = self.cell_data[name][out.cell_data.active_scalars]  # type: ignore[attr-defined]
+                    out[name] = self.cell_data[name][out.cell_data.active_scalars]
 
             # Interpolate onto the center point added to every cell split into 12
             centers = split = None
-            if self.point_data and out.n_points > self.n_points:  # type: ignore[attr-defined]
-                split = np.flatnonzero(
-                    np.bincount(voxel_ids, minlength=self.n_cells) == 12  # type: ignore[attr-defined]
-                )
-                centers = self.point_data_to_cell_data()  # type: ignore[attr-defined]
-            for name in self.point_data:  # type: ignore[attr-defined]
-                values = self.point_data[name]  # type: ignore[attr-defined]
+            if self.point_data and out.n_points > self.n_points:
+                split = np.flatnonzero(np.bincount(voxel_ids, minlength=self.n_cells) == 12)
+                centers = self.point_data_to_cell_data()
+            for name in self.point_data:
+                values: NDArray[Any] = self.point_data[name]
                 if centers is not None:
                     values = np.concatenate((values, centers.cell_data[name][split]))
                 out[name] = values
@@ -176,8 +199,7 @@ class RectilinearGridFilters:
             out.cell_data.set_array(out.cell_data.pop(voxel_ids_name), 'vtkOriginalCellIds')
 
         if pass_data:
-            # Now reset active scalars in cast the original mesh had data with active scalars
-            association, name = self.active_scalars_info  # type: ignore[attr-defined]
-            out.set_active_scalars(name, preference=association)
+            # Adding the arrays made the first of each active, so the input's choice is restored
+            _copy_active_attributes(self, out)
 
         return out

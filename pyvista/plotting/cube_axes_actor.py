@@ -406,7 +406,7 @@ class CubeAxesActor(
         self._text_config = dict(
             color=color_, font_size=font_size, font_family=font_family, bold=bold
         )
-        self._configure_text(**self._text_config, use_3d_text=use_3d_text)  # type: ignore[arg-type]
+        self._configure_text(**self._text_config, use_3d_text=use_3d_text)  # type: ignore[arg-type, ty:invalid-argument-type]
 
     def _configure_grid_lines(
         self, *, grid: bool | str | None, color: Color, visibility: tuple[bool, bool, bool]
@@ -439,7 +439,7 @@ class CubeAxesActor(
     def _disable_3d_text(self) -> None:
         """Redraw the titles and labels as 2D text actors."""
         if self.GetUseTextActor3D():
-            self._configure_text(**self._text_config, use_3d_text=False)  # type: ignore[arg-type]
+            self._configure_text(**self._text_config, use_3d_text=False)  # type: ignore[arg-type, ty:invalid-argument-type]
 
     def _configure_text(
         self,
@@ -545,7 +545,7 @@ class CubeAxesActor(
 
     @bounds.setter
     def bounds(self, bounds: VectorLikeFloat) -> None:
-        self.SetBounds(bounds)  # type: ignore[arg-type]
+        self.SetBounds(bounds)  # type: ignore[arg-type, ty:invalid-argument-type]
         self._update_labels()
         bnds = self.bounds
         self.x_axis_range = bnds.x_min, bnds.x_max
@@ -553,7 +553,7 @@ class CubeAxesActor(
         self.z_axis_range = bnds.z_min, bnds.z_max
 
     @property
-    def center(self) -> tuple[float, float, float]:
+    def center(self) -> tuple[float, float, float]:  # type: ignore[ty:incompatible-property-override]
         """Return the center.
 
         Returns
@@ -608,8 +608,8 @@ class CubeAxesActor(
         """Return or set the distance between title and labels."""
         if pv.vtk_version_info < (9, 5, 0):
             offx, offy = (_vtk.reference(0.0), _vtk.reference(0.0))
-            self.GetTitleOffset(offx, offy)  # type: ignore[call-arg]
-            return offx, offy  # type: ignore[return-value]
+            self.GetTitleOffset(offx, offy)  # type: ignore[call-arg, ty:too-many-positional-arguments]
+            return offx, offy  # type: ignore[return-value, ty:invalid-explicit-return]
 
         return self.GetTitleOffset()
 

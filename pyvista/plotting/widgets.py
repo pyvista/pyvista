@@ -516,11 +516,11 @@ class WidgetComponent(_NoNewAttrMixin):
     # fmt: off
     # ruff: disable[E501]
     @overload
-    def add_plane_widget(self, callback: Callable[..., object] | None, *, normal: VectorLikeFloat | _NormalsLiteral = ..., origin: VectorLikeFloat | None = ..., bounds: VectorLikeFloat | None = ..., factor: float = ..., color: ColorLike | None = ..., assign_to_axis: str | int | None = ..., tubing: bool = ..., outline_translation: bool = ..., origin_translation: bool = ..., implicit: Literal[True] = ..., pass_widget: bool = ..., test_callback: bool = ..., normal_rotation: bool = ..., interaction_event: InteractionEventType = ..., outline_opacity: bool | float | None = ...) -> _vtk.vtkImplicitPlaneWidget: ...
+    def add_plane_widget(self: Any, callback: Callable[..., object] | None, *, normal: VectorLikeFloat | _NormalsLiteral = ..., origin: VectorLikeFloat | None = ..., bounds: VectorLikeFloat | None = ..., factor: float = ..., color: ColorLike | None = ..., assign_to_axis: str | int | None = ..., tubing: bool = ..., outline_translation: bool = ..., origin_translation: bool = ..., implicit: Literal[True] = ..., pass_widget: bool = ..., test_callback: bool = ..., normal_rotation: bool = ..., interaction_event: InteractionEventType = ..., outline_opacity: bool | float | None = ...) -> _vtk.vtkImplicitPlaneWidget: ...
     @overload
-    def add_plane_widget(self, callback: Callable[..., object] | None, *, normal: VectorLikeFloat | _NormalsLiteral = ..., origin: VectorLikeFloat | None = ..., bounds: VectorLikeFloat | None = ..., factor: float = ..., color: ColorLike | None = ..., assign_to_axis: str | int | None = ..., tubing: bool = ..., outline_translation: bool = ..., origin_translation: bool = ..., implicit: Literal[False], pass_widget: bool = ..., test_callback: bool = ..., normal_rotation: bool = ..., interaction_event: InteractionEventType = ..., outline_opacity: bool | float | None = ...) -> _vtk.vtkPlaneWidget: ...
+    def add_plane_widget(self: Any, callback: Callable[..., object] | None, *, normal: VectorLikeFloat | _NormalsLiteral = ..., origin: VectorLikeFloat | None = ..., bounds: VectorLikeFloat | None = ..., factor: float = ..., color: ColorLike | None = ..., assign_to_axis: str | int | None = ..., tubing: bool = ..., outline_translation: bool = ..., origin_translation: bool = ..., implicit: Literal[False], pass_widget: bool = ..., test_callback: bool = ..., normal_rotation: bool = ..., interaction_event: InteractionEventType = ..., outline_opacity: bool | float | None = ...) -> _vtk.vtkPlaneWidget: ...
     @overload
-    def add_plane_widget(self, callback: Callable[..., object] | None, *, normal: VectorLikeFloat | _NormalsLiteral = ..., origin: VectorLikeFloat | None = ..., bounds: VectorLikeFloat | None = ..., factor: float = ..., color: ColorLike | None = ..., assign_to_axis: str | int | None = ..., tubing: bool = ..., outline_translation: bool = ..., origin_translation: bool = ..., implicit: bool = ..., pass_widget: bool = ..., test_callback: bool = ..., normal_rotation: bool = ..., interaction_event: InteractionEventType = ..., outline_opacity: bool | float | None = ...) -> _vtk.vtkImplicitPlaneWidget | _vtk.vtkPlaneWidget: ...
+    def add_plane_widget(self: Any, callback: Callable[..., object] | None, *, normal: VectorLikeFloat | _NormalsLiteral = ..., origin: VectorLikeFloat | None = ..., bounds: VectorLikeFloat | None = ..., factor: float = ..., color: ColorLike | None = ..., assign_to_axis: str | int | None = ..., tubing: bool = ..., outline_translation: bool = ..., origin_translation: bool = ..., implicit: bool = ..., pass_widget: bool = ..., test_callback: bool = ..., normal_rotation: bool = ..., interaction_event: InteractionEventType = ..., outline_opacity: bool | float | None = ...) -> _vtk.vtkImplicitPlaneWidget | _vtk.vtkPlaneWidget: ...
     # ruff: enable[E501]
     # fmt: on
     def add_plane_widget(
@@ -968,11 +968,11 @@ class WidgetComponent(_NoNewAttrMixin):
     # fmt: off
     # ruff: disable[E501]
     @overload
-    def add_volume_clip_plane(self, /, volume: Volume | ImageData | RectilinearGrid, *, normal: VectorLikeFloat | _NormalsLiteral = ..., invert: bool = ..., widget_color: ColorLike | None = ..., value: float = ..., factor: float = ..., assign_to_axis: str | int | None = ..., tubing: bool = ..., origin_translation: bool = ..., outline_translation: bool = ..., implicit: Literal[True] = ..., normal_rotation: bool = ..., interaction_event: InteractionEventType = ..., origin: VectorLikeFloat | None = ..., outline_opacity: bool | float | None = ..., **kwargs: Any) -> _vtk.vtkImplicitPlaneWidget: ...
+    def add_volume_clip_plane(self: Any, /, volume: Volume | ImageData | RectilinearGrid, *, normal: VectorLikeFloat | _NormalsLiteral = ..., invert: bool = ..., widget_color: ColorLike | None = ..., value: float = ..., factor: float = ..., assign_to_axis: str | int | None = ..., tubing: bool = ..., origin_translation: bool = ..., outline_translation: bool = ..., implicit: Literal[True] = ..., normal_rotation: bool = ..., interaction_event: InteractionEventType = ..., origin: VectorLikeFloat | None = ..., outline_opacity: bool | float | None = ..., **kwargs: Any) -> _vtk.vtkImplicitPlaneWidget: ...
     @overload
-    def add_volume_clip_plane(self, /, volume: Volume | ImageData | RectilinearGrid, *, normal: VectorLikeFloat | _NormalsLiteral = ..., invert: bool = ..., widget_color: ColorLike | None = ..., value: float = ..., factor: float = ..., assign_to_axis: str | int | None = ..., tubing: bool = ..., origin_translation: bool = ..., outline_translation: bool = ..., implicit: Literal[False], normal_rotation: bool = ..., interaction_event: InteractionEventType = ..., origin: VectorLikeFloat | None = ..., outline_opacity: bool | float | None = ..., **kwargs: Any) -> _vtk.vtkPlaneWidget: ...
+    def add_volume_clip_plane(self: Any, /, volume: Volume | ImageData | RectilinearGrid, *, normal: VectorLikeFloat | _NormalsLiteral = ..., invert: bool = ..., widget_color: ColorLike | None = ..., value: float = ..., factor: float = ..., assign_to_axis: str | int | None = ..., tubing: bool = ..., origin_translation: bool = ..., outline_translation: bool = ..., implicit: Literal[False], normal_rotation: bool = ..., interaction_event: InteractionEventType = ..., origin: VectorLikeFloat | None = ..., outline_opacity: bool | float | None = ..., **kwargs: Any) -> _vtk.vtkPlaneWidget: ...
     @overload
-    def add_volume_clip_plane(self, /, volume: Volume | ImageData | RectilinearGrid, *, normal: VectorLikeFloat | _NormalsLiteral = ..., invert: bool = ..., widget_color: ColorLike | None = ..., value: float = ..., factor: float = ..., assign_to_axis: str | int | None = ..., tubing: bool = ..., origin_translation: bool = ..., outline_translation: bool = ..., implicit: bool = ..., normal_rotation: bool = ..., interaction_event: InteractionEventType = ..., origin: VectorLikeFloat | None = ..., outline_opacity: bool | float | None = ..., **kwargs: Any) -> _vtk.vtkImplicitPlaneWidget | _vtk.vtkPlaneWidget: ...
+    def add_volume_clip_plane(self: Any, /, volume: Volume | ImageData | RectilinearGrid, *, normal: VectorLikeFloat | _NormalsLiteral = ..., invert: bool = ..., widget_color: ColorLike | None = ..., value: float = ..., factor: float = ..., assign_to_axis: str | int | None = ..., tubing: bool = ..., origin_translation: bool = ..., outline_translation: bool = ..., implicit: bool = ..., normal_rotation: bool = ..., interaction_event: InteractionEventType = ..., origin: VectorLikeFloat | None = ..., outline_opacity: bool | float | None = ..., **kwargs: Any) -> _vtk.vtkImplicitPlaneWidget | _vtk.vtkPlaneWidget: ...
     # ruff: enable[E501]
     # fmt: on
     def add_volume_clip_plane(
@@ -1092,8 +1092,8 @@ class WidgetComponent(_NoNewAttrMixin):
             plane_normal: VectorLikeFloat, plane_origin: VectorLikeFloat
         ) -> None:  # numpydoc ignore=PR01
             """Update the plane used to clip the volume."""
-            plane.SetNormal(*plane_normal)
-            plane.SetOrigin(*plane_origin)
+            plane.SetNormal(*plane_normal)  # type: ignore[ty:no-matching-overload]
+            plane.SetOrigin(*plane_origin)  # type: ignore[ty:no-matching-overload]
 
         widget = self.add_plane_widget(
             callback=callback,
@@ -1748,7 +1748,7 @@ class WidgetComponent(_NoNewAttrMixin):
         slider_rep.SetMinimumValue(rng_[0])
         slider_rep.SetMaximumValue(rng_[1])
         slider_rep.SetValue(slider_value)
-        slider_rep.SetTitleText(title)  # type: ignore[arg-type] # VTK accepts a null title
+        slider_rep.SetTitleText(title)  # type: ignore[arg-type, ty:invalid-argument-type] # VTK accepts a null title
         slider_rep.GetTitleProperty().SetColor(slider_color.float_rgb)
         slider_rep.GetSliderProperty().SetColor(slider_color.float_rgb)
         slider_rep.GetCapProperty().SetColor(slider_color.float_rgb)
@@ -2542,9 +2542,9 @@ class WidgetComponent(_NoNewAttrMixin):
     # fmt: off
     # ruff: disable[E501]
     @overload
-    def add_sphere_widget(self, callback: Callable[..., object] | None, *, center: Sequence[float] | _VectorSequence = ..., radius: float = ..., theta_resolution: int = ..., phi_resolution: int = ..., color: ColorLike | Sequence[ColorLike] | None = ..., style: _SphereStyleOptions = ..., selected_color: ColorLike = ..., indices: Sequence[int] | None = ..., pass_widget: bool = ..., test_callback: bool = ..., interaction_event: InteractionEventType = ...) -> _vtk.vtkSphereWidget: ...
+    def add_sphere_widget(self: Any, callback: Callable[..., object] | None, *, center: Sequence[float] | _VectorSequence = ..., radius: float = ..., theta_resolution: int = ..., phi_resolution: int = ..., color: ColorLike | Sequence[ColorLike] | None = ..., style: _SphereStyleOptions = ..., selected_color: ColorLike = ..., indices: Sequence[int] | None = ..., pass_widget: bool = ..., test_callback: bool = ..., interaction_event: InteractionEventType = ...) -> _vtk.vtkSphereWidget: ...
     @overload
-    def add_sphere_widget(self, callback: Callable[..., object] | None, *, center: VectorLikeFloat | MatrixLikeFloat = ..., radius: float = ..., theta_resolution: int = ..., phi_resolution: int = ..., color: ColorLike | Sequence[ColorLike] | None = ..., style: _SphereStyleOptions = ..., selected_color: ColorLike = ..., indices: Sequence[int] | None = ..., pass_widget: bool = ..., test_callback: bool = ..., interaction_event: InteractionEventType = ...) -> _vtk.vtkSphereWidget | list[_vtk.vtkSphereWidget]: ...
+    def add_sphere_widget(self: Any, callback: Callable[..., object] | None, *, center: VectorLikeFloat | MatrixLikeFloat = ..., radius: float = ..., theta_resolution: int = ..., phi_resolution: int = ..., color: ColorLike | Sequence[ColorLike] | None = ..., style: _SphereStyleOptions = ..., selected_color: ColorLike = ..., indices: Sequence[int] | None = ..., pass_widget: bool = ..., test_callback: bool = ..., interaction_event: InteractionEventType = ...) -> _vtk.vtkSphereWidget | list[_vtk.vtkSphereWidget]: ...
     # ruff: enable[E501]
     # fmt: on
     def add_sphere_widget(
@@ -2647,7 +2647,7 @@ class WidgetComponent(_NoNewAttrMixin):
 
         def _the_callback(widget: _vtk.vtkSphereWidget, _event: str | None) -> None:
             point = widget.GetCenter()
-            index = widget.WIDGET_INDEX  # type: ignore[attr-defined]
+            index = widget.WIDGET_INDEX  # type: ignore[attr-defined, ty:missing-attribute]
             if callable(callback):
                 args: list[Any] = [point, index] if num > 1 else [point]
                 if pass_widget:
@@ -2662,7 +2662,7 @@ class WidgetComponent(_NoNewAttrMixin):
         for i in range(num):
             loc = centers[i] if centers.ndim > 1 else centers
             sphere_widget = _vtk.vtkSphereWidget()
-            sphere_widget.WIDGET_INDEX = indices[i]  # type: ignore[attr-defined] # Monkey patch the index
+            sphere_widget.WIDGET_INDEX = indices[i]  # type: ignore[attr-defined, ty:missing-attribute] # Monkey patch the index
             if style == 'wireframe':
                 sphere_widget.SetRepresentationToWireframe()
             else:
@@ -3268,8 +3268,8 @@ class WidgetComponent(_NoNewAttrMixin):
 
         representation = _vtk.vtkLogoRepresentation()
         representation.SetImage(logo)
-        representation.SetPosition(*position)
-        representation.SetPosition2(*size)
+        representation.SetPosition(*position)  # type: ignore[ty:no-matching-overload]
+        representation.SetPosition2(*size)  # type: ignore[ty:no-matching-overload]
         representation.GetImageProperty().SetOpacity(opacity)
         widget = _vtk.vtkLogoWidget()
         widget.SetInteractor(self._plotter._get_iren_not_none(_CLOSED_PLOTTER_MSG).interactor)

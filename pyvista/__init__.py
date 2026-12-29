@@ -217,7 +217,12 @@ def __getattr__(name: str) -> Any:
 
     plotting = sys.modules['pyvista.plotting']
     try:
-        feature = plotting if name == 'plotting' else inspect.getattr_static(plotting, name)
+        if name == 'plotting':
+            feature = plotting
+        elif name in plotting._LAZY_CHARTS:
+            feature = getattr(plotting, name)
+        else:
+            feature = inspect.getattr_static(plotting, name)
     except AttributeError:
         msg = f"module 'pyvista' has no attribute '{name}'"
         raise AttributeError(msg) from None

@@ -24,7 +24,7 @@ dependencies = [
   'pillow',
   'pooch',
   'pyobjc-framework-Cocoa; sys_platform == "darwin"', # see pyvista/pulls/7828, 8423, and 8832
-  'pyvista-validation==0.5.4', # Exact pin: the validation API is still unstable
+  'pyvista-validation==0.6.0', # Exact pin: the validation API is still unstable
   'scooby>=0.5.1',
   'typing-extensions>=4.10',
   'vtk!=9.4.0',
@@ -65,6 +65,7 @@ pinned = [ # Pinned versions of core dependencies
   'pyobjc-framework-Cocoa<13.2.0; sys_platform == "darwin"',
   'scooby>=0.11.2,<0.13.0',
   'typing-extensions<4.17.0',
+  'vtk<9.7.4',
 ]
 
 # Deliberately empty: integration envs use the target project's test deps, not ours (see tox.ini)
@@ -72,11 +73,12 @@ integration = []
 
 typing = [
   'meshio<5.4.0',
-  'mypy<2.5.0',
+  'mypy>=2.5.0,<2.6.0',
   'numpy>=2.0.0',
   'scipy-stubs<1.18.0',
   'sphinx<9.2.0',
   'trimesh<5.3.0',
+  'ty==1.5.0',
   'types-docutils<0.24.0',
   { include-group = 'pinned' },
 ]
@@ -92,10 +94,8 @@ test = [
   'imageio-ffmpeg<0.9.0',
   'imageio<2.39.0',
   'ipython<10.0.0',
-  'ipywidgets<9.0.0',
   'libcst<1.9.1',
   'meshio<5.4.0',
-  'nest-asyncio2<1.8.0',
   'numpydoc<1.12.0',
   'pandas<=3.1.1',
   'polars<=2.2.0',
@@ -118,15 +118,15 @@ test = [
   'sphinx-autoopengraph<0.3',
   'sphinx-book-theme<1.5.0',
   'sphinx-design<0.8.0',
-  'sphinx-examples-as-code[gallery]==0.13.0',
+  'sphinx-examples-as-code[gallery]==0.14.1',
   'sphinx-gallery<0.23.0',
   'sphinx<9.2.0',
   'sphinxext-opengraph<0.14.0',
   'sympy<1.15.0',
   'tqdm<4.71.0',
-  'trame-pyvista<0.3.0',
+  'trame-pyvista[jupyter]<0.4.0',
   'trimesh<5.3.0',
-  'type-assert==0.6.0',
+  'type-assert==0.7.0',
   'typing-extensions<4.17.0',
   { include-group = 'typing' },
 ]
@@ -150,8 +150,7 @@ docs = [
   'matplotlib>=3.11; python_version >= "3.11"',
   'meshio==5.3.5',
   'mypy-extensions==1.2.0',
-  'mypy==2.4.1',
-  'nest-asyncio2==1.7.4',
+  'mypy==2.5.0',
   'numpydoc==1.11.0',
   'pandas==3.1.1',
   'pyarrow==26.0.1',
@@ -169,7 +168,7 @@ docs = [
   'sphinx-book-theme==1.4.0; python_version >= "3.11"',
   'sphinx-copybutton==0.5.2',
   'sphinx-design==0.7.0; python_version >= "3.11"',
-  'sphinx-examples-as-code[gallery]==0.13.0',
+  'sphinx-examples-as-code[gallery]==0.14.1',
   'sphinx-gallery==0.22.1',
   'sphinx-notfound-page==1.1.0',
   'sphinx-sitemap==2.9.0',
@@ -183,7 +182,7 @@ docs = [
   'sphinxcontrib-websupport==2.0.0',
   'sphinxext-opengraph==0.13.0',
   'sympy==1.14.0',
-  'trame-pyvista==0.2.3',
+  'trame-pyvista[jupyter]==0.3.7',
   'trimesh==5.2.2',
   { include-group = 'pinned' },
 ]
@@ -192,13 +191,15 @@ docs-test = [
   'pytest-pyvista[vtksz]==0.3.3',
   'pytest-xdist<3.9.0',
   'refleak>=0.2.2,<0.3.0', # tests/conftest.py imports it for the leak check
-  'trame-pyvista==0.2.3',
-  'type-assert==0.6.0', # registers the type_assert_cases option
+  'trame-pyvista==0.3.7',
   { include-group = 'pinned' },
 ]
 
-# Exact pins: CI installs this group, so a new tox, tox-uv or uv reaches it through a pull request
-tox = ['tox-uv==1.38.1', 'tox==4.68.3', 'uv==0.13.15']
+tox = [ # Exact pins: CI installs this group, so a new tox, tox-uv or uv reaches it through a pull request
+  'tox-uv==1.39.0',
+  'tox==4.68.4',
+  'uv==0.13.15',
+]
 
 dev = [
   'pre-commit',
@@ -305,6 +306,7 @@ filterwarnings = [
   'ignore:.*numpy.dtype size changed.*:RuntimeWarning', # bogus numpy ABI warning (see numpy/#432)
   'ignore:.*numpy.ufunc size changed.*:RuntimeWarning', # bogus numpy ABI warning (see numpy/#432)
   'ignore:Call to deprecated method GetData:DeprecationWarning', # emitted by trame-vtk via trame-pyvista
+  'ignore:Call to deprecated method GetPolyhedronFace:DeprecationWarning', # latest VTK master deprecates these for the oriented getters
   'ignore:Passing .{1}N.{1} to ListedColormap is deprecated since:DeprecationWarning', # https://github.com/matplotlib/cmocean/pull/114
   'ignore:Setting the shape on a NumPy array has been deprecated in NumPy 2.5.', # https://numpy.org/devdocs/release/2.5.0-notes.html#setting-the-shape-attribute-is-deprecated
   'ignore:The .*interactive_bk.* attribute was deprecated in Matplotlib 3\.9.*:matplotlib.MatplotlibDeprecationWarning', # https://github.com/microsoft/debugpy/issues/1623
@@ -338,7 +340,6 @@ markers = [
 ]
 minversion = "7"
 testpaths = 'tests'
-type_assert_cases = 'tests/typing/cases'
 xfail_strict = true
 
 # pytest-pyvista options
@@ -357,7 +358,7 @@ max_vtksz_file_size = 5 # MB
 
 [tool.mypy]
 check_untyped_defs = true
-disallow_any_generics = true
+disallow_any_generics = true # matches ty: missing-type-argument
 disallow_subclassing_any = true
 enable_error_code = ['ignore-without-code', 'redundant-expr', 'truthy-bool']
 extra_checks = true
@@ -366,15 +367,31 @@ ignore_missing_imports = true
 native_parser = true
 no_implicit_reexport = true
 packages = ['pyvista']
-platform = 'linux'
-plugins = ['pyvista.typing.mypy_plugin']
+platform = 'linux' # matches ty: environment.python-platform
 pretty = true
 show_error_context = true
 strict_equality = true
-warn_redundant_casts = true
+warn_redundant_casts = true # matches ty: redundant-cast
 warn_unreachable = true
 warn_unused_configs = true
-warn_unused_ignores = true
+warn_unused_ignores = true # matches ty: unused-ignore-comment, unused-type-ignore-comment
+
+[tool.type-assert]
+cases = 'tests/typing/cases'
+checkers = ['mypy', 'ty']
+
+[tool.ty.environment]
+python-platform = 'linux' # matches mypy: platform
+python-version = '3.15'
+
+[tool.ty.rules]
+blanket-ignore-comment = 'error'
+missing-type-argument = 'error' # matches mypy: disallow_any_generics
+unused-ignore-comment = 'error' # matches mypy: warn_unused_ignores
+unused-type-ignore-comment = 'error' # matches mypy: warn_unused_ignores
+
+[tool.ty.terminal]
+error-on-warning = true
 
 [tool.numpydoc_validation]
 checks = [
@@ -592,6 +609,7 @@ pyvista = "pv"
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 "numpy.typing.ArrayLike".msg = "Use `pyvista.typing.ArrayLikeFloat`, `ArrayLikeInt` or `ArrayLikeBool` instead, with a scalar type added where scalars are accepted"
 "pyvista_validation.typing".msg = "Import validation types from `pyvista.core._typing_core` instead"
+"typing.NoReturn".msg = "Use `typing.Never` instead"
 "vtk".msg = "Use `pyvista._vtk` instead to lazily load from vtkmodules, and avoid pulling in the entire VTK package"
 "vtkmodules".msg = "Use `pyvista._vtk` instead to lazily load from vtkmodules"
 

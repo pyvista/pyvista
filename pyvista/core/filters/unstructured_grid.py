@@ -10,9 +10,11 @@ import pyvista as pv
 from pyvista import _vtk
 from pyvista.core.filters import _get_output
 from pyvista.core.filters import _update_alg
+from pyvista.core.filters._axis_aligned import convert_axis_aligned_cells
 from pyvista.core.filters.data_set import DataSetFilters
 from pyvista.core.filters.poly_data import PolyDataFilters
 from pyvista.core.utilities.misc import _wraps
+from pyvista.core.utilities.misc import _wraps_overloaded
 from pyvista.core.utilities.misc import abstract_class
 
 if TYPE_CHECKING:
@@ -26,16 +28,20 @@ class UnstructuredGridFilters(DataSetFilters):
     """An internal class to manage filters/algorithms for unstructured grid datasets."""
 
     @_wraps(PolyDataFilters.delaunay_2d)
-    def delaunay_2d(self, *args, **kwargs) -> PolyData:  # numpydoc ignore=PR01,RT01
+    def delaunay_2d(
+        self: UnstructuredGrid, *args, **kwargs
+    ) -> PolyData:  # numpydoc ignore=PR01,RT01
         """Wrap ``PolyDataFilters.delaunay_2d``."""
-        return PolyDataFilters.delaunay_2d(self, *args, **kwargs)  # type: ignore[arg-type]
+        return PolyDataFilters.delaunay_2d(self, *args, **kwargs)  # type: ignore[arg-type, ty:invalid-argument-type]
 
     @_wraps(PolyDataFilters.reconstruct_surface)
-    def reconstruct_surface(self, *args, **kwargs) -> PolyData:  # numpydoc ignore=PR01,RT01
+    def reconstruct_surface(
+        self: UnstructuredGrid, *args, **kwargs
+    ) -> PolyData:  # numpydoc ignore=PR01,RT01
         """Wrap ``PolyDataFilters.reconstruct_surface``."""
-        return PolyDataFilters.reconstruct_surface(self, *args, **kwargs)  # type: ignore[arg-type]
+        return PolyDataFilters.reconstruct_surface(self, *args, **kwargs)  # type: ignore[arg-type, ty:invalid-argument-type]
 
-    def subdivide_tetra(self) -> UnstructuredGrid:
+    def subdivide_tetra(self: UnstructuredGrid) -> UnstructuredGrid:  # type: ignore[misc]
         """Subdivide each tetrahedron into twelve tetrahedrons.
 
         Returns
@@ -62,8 +68,8 @@ class UnstructuredGridFilters(DataSetFilters):
         _update_alg(alg)
         return _get_output(alg, output_type=pv.UnstructuredGrid)
 
-    def clean(
-        self,
+    def clean(  # type: ignore[misc]
+        self: UnstructuredGrid,
         *,
         tolerance: float = 0,
         remove_unused_points: bool = True,
@@ -92,7 +98,7 @@ class UnstructuredGridFilters(DataSetFilters):
             process datasets with no cells (and just points). If on in this
             case, and there are no cells, the output will be empty.
 
-        produce_merge_map : bool, default: False
+        produce_merge_map : bool, default: True
             Indicate whether a merge map should be produced on output.
             The merge map, if requested, maps each input point to its
             output point id, or provides a value of -1 if the input point
@@ -157,15 +163,22 @@ class UnstructuredGridFilters(DataSetFilters):
         """
         alg = _vtk.vtkStaticCleanUnstructuredGrid()
         # https://github.com/pyvista/pyvista/pull/6337
-        alg.SetInputDataObject(self.copy())  # type: ignore[attr-defined]
+        alg.SetInputDataObject(self.copy())
         alg.SetAbsoluteTolerance(True)
         alg.SetTolerance(tolerance)
-        alg.SetMergingArray(merging_array_name)  # type: ignore[arg-type]
+        alg.SetMergingArray(merging_array_name)  # type: ignore[arg-type, ty:invalid-argument-type]
         alg.SetRemoveUnusedPoints(remove_unused_points)
         alg.SetProduceMergeMap(produce_merge_map)
         alg.SetAveragePointData(average_point_data)
         _update_alg(alg, progress_bar=progress_bar, message='Cleaning Unstructured Grid')
         return _get_output(alg, output_type=pv.UnstructuredGrid)
+
+    @_wraps_overloaded(convert_axis_aligned_cells)
+    def convert_axis_aligned_cells(
+        self: _UnstructuredGridType, *args, **kwargs
+    ) -> _UnstructuredGridType:  # numpydoc ignore=PR01,RT01
+        """Wrap ``convert_axis_aligned_cells``."""
+        return convert_axis_aligned_cells(self, *args, **kwargs)
 
     def remove_unused_points(  # type: ignore[misc]
         self: _UnstructuredGridType,

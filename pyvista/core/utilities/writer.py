@@ -19,7 +19,9 @@ from pyvista.core.filters.composite import _format_nested_index
 from pyvista.core.utilities import _file_formats as _formats
 from pyvista.core.utilities.fileio import _CompressionOptions
 from pyvista.core.utilities.fileio import _FileIOBase
+from pyvista.core.utilities.fileio import _strip_appended_ext
 from pyvista.core.utilities.fileio import _warn_multiblock_nested_field_data
+from pyvista.core.utilities.fileio import get_ext
 from pyvista.core.utilities.misc import abstract_class
 
 if TYPE_CHECKING:
@@ -69,9 +71,9 @@ class _DataFormatMixin:
     def data_format(self) -> _DataFormatOptions:  # numpydoc ignore=RT01
         """Return or set whether the file is written as ``'ascii'`` or ``'binary'``."""
         try:
-            mode = self.writer.GetDataMode()  # type: ignore[attr-defined]
+            mode = self.writer.GetDataMode()  # type: ignore[attr-defined, ty:missing-attribute]
         except AttributeError:
-            mode = self.writer.GetFileType()  # type: ignore[attr-defined]
+            mode = self.writer.GetFileType()  # type: ignore[attr-defined, ty:missing-attribute]
         return self._format_mapping[mode]
 
     @data_format.setter
@@ -80,17 +82,17 @@ class _DataFormatMixin:
         if data_format == 'binary':
             try:
                 # DataWriter, PLYWriter, STLWriter
-                self.writer.SetDataModeToBinary()  # type: ignore[attr-defined]
+                self.writer.SetDataModeToBinary()  # type: ignore[attr-defined, ty:missing-attribute]
             except AttributeError:
                 # XMLWriter
-                self.writer.SetFileTypeToBinary()  # type: ignore[attr-defined]
+                self.writer.SetFileTypeToBinary()  # type: ignore[attr-defined, ty:missing-attribute]
         else:
             try:
                 # DataWriter, PLYWriter, STLWriter
-                self.writer.SetDataModeToAscii()  # type: ignore[attr-defined]
+                self.writer.SetDataModeToAscii()  # type: ignore[attr-defined, ty:missing-attribute]
             except AttributeError:
                 # XMLWriter
-                self.writer.SetFileTypeToASCII()  # type: ignore[attr-defined]
+                self.writer.SetFileTypeToASCII()  # type: ignore[attr-defined, ty:missing-attribute]
 
 
 @abstract_class
@@ -131,7 +133,7 @@ class BaseWriter(_FileIOBase):
             pv.MultiBlock,
             pv.PartitionedDataSet,
         )
-        return [mesh_type._WRITERS for mesh_type in all_mesh_types]
+        return [mesh_type._WRITERS for mesh_type in all_mesh_types]  # type: ignore[ty:invalid-explicit-return]
 
     @property
     def writer(self) -> _vtk.vtkWriter:
@@ -162,11 +164,11 @@ class BaseWriter(_FileIOBase):
             The path of the file to write to.
 
         """
-        return self.writer.GetFileName()  # type: ignore[attr-defined]
+        return self.writer.GetFileName()  # type: ignore[attr-defined, ty:missing-attribute]
 
     @path.setter
     def path(self, path: str | Path) -> None:
-        self.writer.SetFileName(str(path))  # type: ignore[attr-defined]
+        self.writer.SetFileName(str(path))  # type: ignore[attr-defined, ty:missing-attribute]
 
     @property
     def data_object(self) -> DataObject:  # numpydoc ignore=RT01
@@ -390,31 +392,39 @@ class PLYWriter(BaseWriter, _DataFormatMixin):
     _vtk_class_name = 'vtkPLYWriter'
     _format = _formats.PLY
 
+    def write(self) -> None:
+        """Write data to path."""
+        super().write()
+        path = Path(self.path)
+        # VTK appends ``.ply`` to any name that does not end with it in lowercase
+        if get_ext(path) == '.ply' and not path.name.endswith('.ply'):
+            _strip_appended_ext(path, '.ply')
+
     @property
     def texture(self) -> str | None:  # numpydoc ignore=RT01
         """Get or set a texture array to be written."""
-        return self.writer.GetArrayName()  # type: ignore[attr-defined]
+        return self.writer.GetArrayName()  # type: ignore[attr-defined, ty:missing-attribute]
 
     @texture.setter
     def texture(self, texture: str | NDArray[np.uint8] | None) -> None:
         if texture is None:
-            self.writer.SetArrayName(None)  # type: ignore[attr-defined]
+            self.writer.SetArrayName(None)  # type: ignore[attr-defined, ty:missing-attribute]
             return
         _validation.check_instance(texture, (str, np.ndarray), name='texture')
         if isinstance(texture, str):
             array_name = texture
-            array = self.data_object[array_name]  # type: ignore[index]
+            array = self.data_object[array_name]  # type: ignore[index, ty:not-subscriptable]
         else:
             array_name = '_color_array'
             array = texture
-            self.data_object[array_name] = texture
+            self.data_object[array_name] = texture  # type: ignore[ty:invalid-assignment]
 
         _validation.check_subdtype(array, 'uint8', name='texture')
-        self.writer.SetArrayName(array_name)  # type: ignore[attr-defined]
+        self.writer.SetArrayName(array_name)  # type: ignore[attr-defined, ty:missing-attribute]
 
         # enable alpha channel if applicable
         enable_alpha = array.shape[-1] == 4
-        self.writer.SetEnableAlpha(enable_alpha)  # type: ignore[attr-defined]
+        self.writer.SetEnableAlpha(enable_alpha)  # type: ignore[attr-defined, ty:missing-attribute]
 
 
 class PNGWriter(BaseWriter):
@@ -560,8 +570,8 @@ class EnSightWriter(BaseWriter):
     def path(self) -> str:  # numpydoc ignore=RT01
         """Return or set the filename or directory of the writer."""
         # vtkEnSightWriter has no single FileName concept, only Path/BaseName.
-        path = Path(self.writer.GetPath())  # type: ignore[attr-defined]
-        basename = self.writer.GetBaseName()  # type: ignore[attr-defined]
+        path = Path(self.writer.GetPath())  # type: ignore[attr-defined, ty:missing-attribute]
+        basename = self.writer.GetBaseName()  # type: ignore[attr-defined, ty:missing-attribute]
         return str(path / basename) if basename else str(path)
 
     @path.setter
@@ -570,15 +580,24 @@ class EnSightWriter(BaseWriter):
         # which splits FileName on the last '/' and breaks on Windows backslash
         # paths (falls back to Path="./" and mangles the rest into BaseName).
         raw_path = Path(path)
-        self.writer.SetPath(str(raw_path.parent))  # type: ignore[attr-defined]
-        self.writer.SetBaseName(raw_path.stem)  # type: ignore[attr-defined]
+        self.writer.SetPath(str(raw_path.parent))  # type: ignore[attr-defined, ty:missing-attribute]
+        self.writer.SetBaseName(raw_path.stem)  # type: ignore[attr-defined, ty:missing-attribute]
+        self._case_ext = raw_path.suffix if get_ext(raw_path) == '.case' else '.case'
 
     def _execute_before_write(self) -> None:
         # ProcessNumber can still change after path is set (e.g. via writer_kwargs),
         # so the final filename must be resolved here, not in the path setter.
         raw_path = Path(self.path)
-        process_number = self.writer.GetProcessNumber()  # type: ignore[attr-defined]
-        self.written_path = raw_path.parent / f'{raw_path.stem}.{process_number}.case'
+        process_number = self.writer.GetProcessNumber()  # type: ignore[attr-defined, ty:missing-attribute]
+        self.written_path = raw_path.parent / f'{raw_path.name}.{process_number}{self._case_ext}'
+
+    def write(self) -> None:
+        """Write data to path."""
+        super().write()
+        # VTK only writes a lowercase ``.case``
+        lowercase = self.written_path.with_suffix('.case')
+        if self._case_ext != '.case' and lowercase.is_file():
+            lowercase.replace(self.written_path)
 
 
 @abstract_class
@@ -618,13 +637,13 @@ class _XMLWriter(BaseWriter, _DataFormatMixin):
         _validation.check_contains(supported, must_contain=compression, name='compression')
         self._compression = compression
         if compression is None:
-            self.writer.SetCompressorTypeToNone()  # type: ignore[attr-defined]
+            self.writer.SetCompressorTypeToNone()  # type: ignore[attr-defined, ty:missing-attribute]
         elif compression == 'zlib':
-            self.writer.SetCompressorTypeToZLib()  # type: ignore[attr-defined]
+            self.writer.SetCompressorTypeToZLib()  # type: ignore[attr-defined, ty:missing-attribute]
         elif compression == 'lz4':
-            self.writer.SetCompressorTypeToLZ4()  # type: ignore[attr-defined]
+            self.writer.SetCompressorTypeToLZ4()  # type: ignore[attr-defined, ty:missing-attribute]
         else:
-            self.writer.SetCompressorTypeToLZMA()  # type: ignore[attr-defined]
+            self.writer.SetCompressorTypeToLZMA()  # type: ignore[attr-defined, ty:missing-attribute]
 
 
 class XMLImageDataWriter(_XMLWriter):

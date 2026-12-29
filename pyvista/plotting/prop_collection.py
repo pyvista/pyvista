@@ -32,17 +32,17 @@ class _PropCollection(MutableSequence[_vtk.vtkProp]):
         super().__init__()
         self._prop_collection = prop_collection
 
-    def __getitem__(self, key: int | np.integer[Any] | str) -> _vtk.vtkProp:  # type: ignore[override]
+    def __getitem__(self, key: int | np.integer[Any] | str) -> _vtk.vtkProp:  # type: ignore[override, ty:incompatible-method-override]
         if isinstance(key, (int, np.integer)):
             # lookup from index number
             key = self._validate_index(key)
-            return cast('_vtk.vtkProp', self._prop_collection.GetItemAsObject(int(key)))
+            return cast('_vtk.vtkProp', self._prop_collection.GetItemAsObject(int(key)))  # type: ignore[ty:missing-union-attribute]
         elif isinstance(key, str):
             # lookup from actor name
             names = self.keys()
             try:
                 index = names.index(key)
-                return cast('_vtk.vtkProp', self._prop_collection.GetItemAsObject(index))
+                return cast('_vtk.vtkProp', self._prop_collection.GetItemAsObject(index))  # type: ignore[ty:missing-union-attribute]
             except ValueError:
                 msg = f"No item found with name '{key}'."
                 raise KeyError(msg)
@@ -50,13 +50,13 @@ class _PropCollection(MutableSequence[_vtk.vtkProp]):
         raise TypeError(msg)
 
     def __len__(self) -> int:
-        return self._prop_collection.GetNumberOfItems()
+        return self._prop_collection.GetNumberOfItems()  # type: ignore[ty:missing-union-attribute]
 
-    def __delitem__(self, key: int | np.integer[Any] | str) -> None:  # type: ignore[override]
+    def __delitem__(self, key: int | np.integer[Any] | str) -> None:  # type: ignore[override, ty:incompatible-method-override]
         if isinstance(key, (int, np.integer)):
             # remove by index
             key = self._validate_index(key)
-            self._prop_collection.RemoveItem(key)
+            self._prop_collection.RemoveItem(key)  # type: ignore[ty:missing-union-attribute]
         elif isinstance(key, str):
             # remove by name
             names = self.keys()
@@ -70,14 +70,14 @@ class _PropCollection(MutableSequence[_vtk.vtkProp]):
             msg = f'Key must be an index or a string, got {type(key).__name__}.'  # type: ignore[unreachable]
             raise TypeError(msg)
 
-    def __setitem__(  # type: ignore[override]
+    def __setitem__(  # type: ignore[override, ty:incompatible-method-override]
         self, key: int | np.integer[Any] | str, value: _vtk.vtkProp
     ) -> None:
         _validation.check_instance(value, _vtk.vtkProp)
         if isinstance(key, (int, np.integer)):
             # set by index
             key = self._validate_index(key)
-            self._prop_collection.ReplaceItem(key, value)
+            self._prop_collection.ReplaceItem(key, value)  # type: ignore[ty:missing-union-attribute]
         elif isinstance(key, str):
             if hasattr(value, 'name') and value.name != key:
                 msg = f"Name of the new actor '{value.name}' must match the key name '{key}'."
@@ -109,7 +109,7 @@ class _PropCollection(MutableSequence[_vtk.vtkProp]):
         if index < 0:
             index = len(self) + index + 1
         index = min(index, len(self))
-        self._prop_collection.InsertItem(index - 1, value)
+        self._prop_collection.InsertItem(index - 1, value)  # type: ignore[ty:missing-union-attribute]
 
     def append(self, value: _vtk.vtkProp) -> None:
         """Add a prop to the end of the collection.
@@ -122,11 +122,11 @@ class _PropCollection(MutableSequence[_vtk.vtkProp]):
 
         """
         _validation.check_instance(value, _vtk.vtkProp)
-        self._prop_collection.AddItem(value)
+        self._prop_collection.AddItem(value)  # type: ignore[ty:missing-union-attribute]
 
     def keys(self) -> list[str]:
         """Return the name of each prop in the collection."""
-        return [
+        return [  # type: ignore[ty:invalid-explicit-return]
             prop.name
             if hasattr(prop, 'name')
             else f'{type(prop).__name__}({prop.GetAddressAsString("")})'

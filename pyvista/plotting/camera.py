@@ -779,7 +779,7 @@ class Camera(_TextReprHTMLMixin, _NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkC
             raise ValueError(msg)
         width, height = self._viewport_size()
         projection = array_from_vtkmatrix(
-            self.GetProjectionTransformMatrix(self._renderer.GetTiledAspectRatio(), -1.0, 1.0)
+            self.GetProjectionTransformMatrix(self._renderer.GetTiledAspectRatio(), -1.0, 1.0)  # type: ignore[ty:missing-union-attribute]
         )
         return np.array(
             [
@@ -904,9 +904,9 @@ class Camera(_TextReprHTMLMixin, _NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkC
 
         """
         frustum_planes = [0] * 24
-        self.GetFrustumPlanes(aspect, frustum_planes)  # type: ignore[arg-type]
+        self.GetFrustumPlanes(aspect, frustum_planes)  # type: ignore[arg-type, ty:invalid-argument-type]
         planes = _vtk.vtkPlanes()
-        planes.SetFrustumPlanes(frustum_planes)  # type: ignore[arg-type]
+        planes.SetFrustumPlanes(frustum_planes)  # type: ignore[arg-type, ty:invalid-argument-type]
 
         frustum_source = _vtk.vtkFrustumSource()
         frustum_source.ShowLinesOff()
@@ -1172,7 +1172,10 @@ class Camera(_TextReprHTMLMixin, _NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkC
             else:
                 size[1] = round(size[1] / resize_ratio)
 
-            ren_win.SetSize(size)
+            if self._renderer.parent is None:
+                ren_win.SetSize(size)
+            else:
+                self._renderer.parent.window_size = size
 
             # simply call tight again to reset the parallel scale due to the
             # resized window
