@@ -187,7 +187,7 @@ def test_export_gltf(tmpdir, sphere, airplane, hexbeam, verify_image_cache):
 
     with pytest.raises(
         RenderWindowUnavailable,
-        match=r'This plotter has been closed\. Unable to export the scene\.',
+        match=r'^This plotter has been closed\. Unable to export the scene\.$',
     ):
         pl_import.export_gltf(filename)
 
@@ -217,7 +217,7 @@ def test_export_vrml(tmpdir, sphere):
 
     with pytest.raises(
         RenderWindowUnavailable,
-        match=r'This plotter has been closed\. Unable to export the scene\.',
+        match=r'^This plotter has been closed\. Unable to export the scene\.$',
     ):
         pl_import.export_vrml(filename)
 
@@ -4933,7 +4933,7 @@ def test_enable_stereo_rendering_raises_when_window_closed():
     pl = pv.Plotter()
     pl.add_mesh(pv.Cube())
     pl.close()
-    with pytest.raises(RenderWindowUnavailable, match='This plotter has been closed'):
+    with pytest.raises(RenderWindowUnavailable, match=r'^This plotter has been closed\.$'):
         pl._enable_stereo_rendering()
 
 
@@ -5508,7 +5508,7 @@ def test_export_obj(tmpdir, sphere):
     pl.close()
     with pytest.raises(
         RenderWindowUnavailable,
-        match=r'This plotter has been closed\. Unable to export the scene\.',
+        match=r'^This plotter has been closed\. Unable to export the scene\.$',
     ):
         pl.export_obj(filename)
 
@@ -6837,7 +6837,7 @@ def test_not_current(verify_image_cache):
 
     pl = pv.Plotter()
     assert not pl.render_window.IsCurrent()
-    with pytest.raises(RenderWindowUnavailable, match='current'):
+    with pytest.raises(RenderWindowUnavailable, match=r'^Render window is not current\.$'):
         pl._check_has_ren_win()
     pl.show(auto_close=False)
     pl._make_render_window_current()

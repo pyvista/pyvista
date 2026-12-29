@@ -68,9 +68,9 @@ def test_plotter_image_before_show_subclass_getattr():
 def test_has_render_window_fail():
     pl = pv.Plotter()
     pl.close()
-    with pytest.raises(RenderWindowUnavailable, match='This plotter has been closed'):
+    with pytest.raises(RenderWindowUnavailable, match=r'^This plotter has been closed\.$'):
         pl._check_has_ren_win()
-    with pytest.raises(RenderWindowUnavailable, match='This plotter has been closed'):
+    with pytest.raises(RenderWindowUnavailable, match=r'^This plotter has been closed\.$'):
         pl._make_render_window_current()
 
 
@@ -113,7 +113,7 @@ def test_render_window_unavailable_not_closed():
 def test_closed_plotter_render_window_unavailable(use_render_window):
     pl = pv.Plotter()
     pl.close()
-    with pytest.raises(RenderWindowUnavailable, match='This plotter has been closed'):
+    with pytest.raises(RenderWindowUnavailable, match=r'^This plotter has been closed\.$'):
         use_render_window(pl)
 
 
@@ -125,7 +125,7 @@ def test_closed_plotter_import_raises(scene_format, tmp_path):
     pl.close()
     with pytest.raises(
         RenderWindowUnavailable,
-        match=r'This plotter has been closed\. Unable to import the scene\.',
+        match=r'^This plotter has been closed\. Unable to import the scene\.$',
     ):
         getattr(pl, f'import_{scene_format}')(filename)
 
@@ -569,7 +569,7 @@ def test_save_graphic_raises():
 
     with pytest.raises(
         RenderWindowUnavailable,
-        match=r'This plotter has been closed\. Unable to save the graphic\.',
+        match=r'^This plotter has been closed\. Unable to save the graphic\.$',
     ):
         pl.save_graphic(filename='foo.svg')
 

@@ -8,6 +8,7 @@ import pytest
 
 import pyvista as pv
 from pyvista import transformations
+from pyvista.plotting.errors import RenderWindowUnavailable
 
 # pyvista attr -- value -- vtk name triples:
 configuration = [
@@ -390,7 +391,7 @@ def test_tight_closed_plotter_raises():
     pl.add_mesh(pv.Sphere())
     camera = pl.camera
     pl.close()
-    with pytest.raises(pv.RenderWindowUnavailable, match='This plotter has been closed'):
+    with pytest.raises(RenderWindowUnavailable, match=r'^This plotter has been closed\.$'):
         camera.tight()
 
 
@@ -399,7 +400,9 @@ def test_tight_deep_cleaned_plotter_raises():
     pl.add_mesh(pv.Sphere())
     camera = pl.camera
     pl.deep_clean()
-    with pytest.raises(RuntimeError, match='no longer has a plotter'):
+    with pytest.raises(
+        RuntimeError, match=r'^The renderer has been closed and no longer has a plotter\.$'
+    ):
         camera.tight()
     pl.close()
 
