@@ -4105,13 +4105,17 @@ def test_writer_accepts_subclass(tmp_path):
     assert writer.data_object is mesh
 
 
-def test_writer_wraps_vtk_object(tmp_path):
-    path = tmp_path / 'mesh.vtp'
-    writer = pv.XMLPolyDataWriter(path, _vtk.vtkPolyData())
-    assert type(writer.data_object) is pv.PolyData
-    match = 'XMLPolyDataWriter cannot write ImageData. Supported mesh types: PolyData.'
-    with pytest.raises(TypeError, match=re.escape(match)):
-        pv.XMLPolyDataWriter(path, _vtk.vtkImageData())
+def test_writer_raises_vtk_object(tmp_path):
+    class UntypedWriter(pv.BaseWriter):
+        _vtk_class_name = 'vtkXMLPolyDataWriter'
+
+    for writer_cls in (pv.XMLPolyDataWriter, UntypedWriter):
+        match = (
+            f'{writer_cls.__name__} cannot write vtkPolyData, which is not a PyVista mesh. '
+            'Wrap a VTK object with pyvista.wrap() first.'
+        )
+        with pytest.raises(TypeError, match=re.escape(match)):
+            writer_cls(tmp_path / 'mesh.vtp', _vtk.vtkPolyData())
 
 
 def test_writer_without_declared_mesh_types(tmp_path):

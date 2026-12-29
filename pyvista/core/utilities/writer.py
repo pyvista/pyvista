@@ -14,7 +14,6 @@ from typing import Generic
 from typing import Literal
 from typing import TypeVar
 from typing import Union
-from typing import cast
 from typing import get_args
 from typing import get_origin
 
@@ -129,7 +128,8 @@ class BaseWriter(_FileIOBase, Generic[_DataObjectType]):
 
     .. versionchanged:: 0.50
 
-        Raise ``TypeError`` for a mesh type the writer does not declare.
+        Raise ``TypeError`` for a mesh type the writer does not declare, and for an
+        object which is not a PyVista mesh.
 
     Parameters
     ----------
@@ -206,17 +206,22 @@ class BaseWriter(_FileIOBase, Generic[_DataObjectType]):
 
     @data_object.setter
     def data_object(self, data_object: _DataObjectType) -> None:
-        mesh = cast('_DataObjectType', pv.wrap(data_object))
         mesh_types = _writable_mesh_types(type(self))
-        if mesh_types and not isinstance(mesh, mesh_types):
+        if not isinstance(data_object, pv.DataObject):
+            msg = (  # type: ignore[unreachable]
+                f'{type(self).__name__} cannot write {type(data_object).__name__}, which is not '
+                f'a PyVista mesh. Wrap a VTK object with pyvista.wrap() first.'
+            )
+            raise TypeError(msg)
+        if mesh_types and not isinstance(data_object, mesh_types):
             supported = ', '.join(mesh_type.__name__ for mesh_type in mesh_types)
             msg = (
-                f'{type(self).__name__} cannot write {type(mesh).__name__}. '
+                f'{type(self).__name__} cannot write {type(data_object).__name__}. '
                 f'Supported mesh types: {supported}.'
             )
             raise TypeError(msg)
-        self._data_object = mesh
-        self.writer.SetInputData(mesh)
+        self._data_object = data_object
+        self.writer.SetInputData(data_object)
 
     @property
     def written_path(self) -> Path:
