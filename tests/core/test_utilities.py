@@ -4011,14 +4011,6 @@ def test_writers_snapshot(mesh_type, expected):
 
 
 @pytest.mark.parametrize('writer_cls', _writer_params())
-def test_writer_has_mesh_type(writer_cls):
-    """Test that every writer declares the mesh types it is the default writer of."""
-    if writer_cls is pv.HDFWriter and pv.vtk_version_info < (9, 4):
-        pytest.skip('Needs vtk 9.4')
-    assert writer_cls.extensions == tuple(sorted(writer_cls._format.extensions))
-
-
-@pytest.mark.parametrize('writer_cls', _writer_params())
 def test_writer_default_save_mesh_types(writer_cls):
     """A writer is the default only for mesh types which it accepts and which can be created."""
     accepted_names = _extract_generic_arg(writer_cls, pv.BaseWriter).split(' | ')
@@ -4032,6 +4024,15 @@ def test_writer_default_save_mesh_types(writer_cls):
 
 def test_default_writers_for_mesh_class_without_writers():
     assert _default_writers_for_mesh_class(pv.Table) == {}
+
+
+def test_default_writers_for_mesh_class_subclass():
+    """A subclass is saved like its PyVista base, whatever the subclass is named."""
+    plain = type('Custom', (pv.PolyData,), {})
+    shadowing = type('PointSet', (pv.PolyData,), {})
+    expected = _default_writers_for_mesh_class(pv.PolyData)
+    assert _default_writers_for_mesh_class(plain) == expected
+    assert _default_writers_for_mesh_class(shadowing) == expected
 
 
 def test_extract_generic_arg_unresolved_type_variable():

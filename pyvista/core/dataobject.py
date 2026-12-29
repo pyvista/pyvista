@@ -332,11 +332,7 @@ class DataObject(
                 raise ImportError(missing)
             if not writer_exts and not _list_custom_writer_exts():
                 name = type(self).__name__
-                msg = (
-                    f'{name} has no writers. Add a writer with `pyvista.register_writer`, '
-                    f'or declare {name!r} in the mesh types of a writer class, '
-                    f'e.g. `BaseWriter[{name!r}]`.'
-                )
+                msg = f'{name} has no writers. Add a writer with `pyvista.register_writer`.'
                 raise ValueError(msg)
             msg = (
                 f'Invalid file extension {file_ext!r} for data type {type(self)}.\n'

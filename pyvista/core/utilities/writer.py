@@ -784,11 +784,12 @@ def _default_writers_by_extension(mesh_type_name: str) -> dict[str, type[BaseWri
     return _map_extensions(*writers)
 
 
-@functools.cache
 def _default_writers_for_mesh_class(mesh_class: type) -> dict[str, type[BaseWriter[Any]]]:
-    """Return the writers a mesh class or its nearest named base is saved with by default."""
+    """Return the writers a mesh class or its nearest PyVista base is saved with by default."""
     for base in mesh_class.__mro__:
-        if writers := _default_writers_by_extension(base.__name__):
+        if getattr(pv, base.__name__, None) is base and (
+            writers := _default_writers_by_extension(base.__name__)
+        ):
             return writers
     return {}
 
