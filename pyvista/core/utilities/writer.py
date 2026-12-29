@@ -5,6 +5,7 @@ from __future__ import annotations
 from abc import abstractmethod
 import contextlib
 from pathlib import Path
+import sys
 from types import UnionType
 from typing import TYPE_CHECKING
 from typing import Any
@@ -174,17 +175,22 @@ class BaseWriter(_FileIOBase, Generic[_DataObjectType, _T_Writer_co]):
             return
         arg = _generic_arg(cls, BaseWriter, index=1, inherit=False)
         if isinstance(arg, ForwardRef):
-            name = arg.__forward_arg__.rpartition('.')[2]
-            if name not in _vtk._VTK_CLASS_TO_MODULE:
-                msg = f'{cls.__name__} declares {name!r}, which is not a VTK class.'
-                raise TypeError(msg)
-            cls._vtk_class_name = name
-        elif isinstance(arg, type):
-            if not issubclass(arg, _vtk.vtkAlgorithm):
-                msg = f'{cls.__name__} declares {arg.__name__!r}, which is not a VTK algorithm.'
-                raise TypeError(msg)
-            cls._vtk_class_name = arg.__name__
-            cls._vtk_class = arg  # type: ignore[method-assign, assignment]
+            *namespace, name = arg.__forward_arg__.split('.')
+            if name in _vtk._VTK_CLASS_TO_MODULE:
+                cls._vtk_class_name = name
+                return
+            arg = sys.modules.get(cls.__module__)
+            for attr in (*namespace, name):
+                arg = getattr(arg, attr, None)
+        elif not isinstance(arg, type):
+            return
+        if not (isinstance(arg, type) and issubclass(arg, _vtk.vtkAlgorithm)):
+            declared = _generic_arg(cls, BaseWriter, index=1, inherit=False)
+            name = getattr(declared, '__forward_arg__', getattr(declared, '__name__', declared))
+            msg = f'{cls.__name__} declares {name!r}, which is not a VTK algorithm class.'
+            raise TypeError(msg)
+        cls._vtk_class_name = arg.__name__
+        cls._vtk_class = arg  # type: ignore[method-assign, assignment]
 
     def __init__(self, path: str | Path, data_object: _DataObjectType) -> None:
         """Initialize writer."""
