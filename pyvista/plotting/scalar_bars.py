@@ -762,7 +762,7 @@ class ScalarBars(_NoNewAttrMixin):
             title=fit['title'],
             label_text=scalar_bar.GetLabelTextProperty(),
             pad=_title_pad(fit, scalar_bar),
-            dpi=self._plotter.render_window.GetDPI(),
+            dpi=self._plotter._get_render_window_not_none().GetDPI(),
             viewport=fit['renderer'],
         )
         scalar_bar.SetWidth(fitted_width)
@@ -787,7 +787,7 @@ class ScalarBars(_NoNewAttrMixin):
         unconstrained: bool,
     ) -> None:
         """Refit a scalar bar's box whenever the window it is drawn in changes."""
-        window = self._plotter.render_window
+        window = self._plotter._get_render_window_not_none()
         fit = {
             'request': _layout_settings(scalar_bar),
             'vertical': vertical,
@@ -829,7 +829,7 @@ class ScalarBars(_NoNewAttrMixin):
             # it measures hold
             state = (
                 tuple(fit['renderer'].GetSize()),  # type: ignore[ty:missing-union-attribute]
-                self._plotter.render_window.GetDPI(),
+                self._plotter._get_render_window_not_none().GetDPI(),
                 bool(bar.GetDrawFrame() or bar.GetDrawBackground()),
                 tuple(_label_texts(bar)),
             )
@@ -1764,6 +1764,7 @@ class ScalarBars(_NoNewAttrMixin):
         # set color
         title_text.SetColor(color.float_rgb)
 
+        dpi = self._plotter._get_render_window_not_none().GetDPI()
         self._scalar_bar_actors[title] = scalar_bar
         if interactive:
             scalar_widget = _vtk.vtkScalarBarWidget()
@@ -1810,7 +1811,6 @@ class ScalarBars(_NoNewAttrMixin):
         # A turned title is padded off the bar, not the labels, so it goes by its own size
         pad = round(title_pad * title_text.GetFontSize())
         viewport_width, viewport_height = self._plotter.renderer.GetSize()
-        dpi = self._plotter.render_window.GetDPI()
 
         keep_fitted = False
         if unconstrained:
