@@ -755,6 +755,7 @@ _PLOTTING_MODULES: dict[str, tuple[str, ...]] = {
         'vtkFollower',
         'vtkHardwarePicker',
         'vtkImageActor',
+        'vtkInteractorObserver',
         'vtkInteractorStyle',
         'vtkLight',
         'vtkLightActor',

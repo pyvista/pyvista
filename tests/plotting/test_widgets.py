@@ -552,6 +552,170 @@ def test_close_with_widgets_does_not_render(uniform):
     assert not on_render
 
 
+def test_clear_box_widgets_during_mouse_drag():
+    """Let the plotter own the only reference to the box during the drag."""
+    pl = pv.Plotter(window_size=(400, 400))
+    pl.add_mesh(pv.Sphere())
+    calls = []
+
+    def on_change(box):
+        calls.append(box)
+        if len(calls) > 1:  # The first call runs during setup.
+            pl.clear_box_widgets()
+
+    pl.add_box_widget(on_change)
+    pl.show(auto_close=False)
+    pl.iren._mouse_move(200, 200)
+    pl.iren._mouse_left_button_press(200, 200)
+    pl.iren._mouse_move(230, 220)
+    pl.iren._mouse_left_button_release(230, 220)
+
+    assert len(calls) == 2
+    assert not pl.widgets.box_widgets
+    assert pl.render_window.GetCurrentCursor() == 0
+    pl.close()
+    assert not pl.widgets._retired_widgets
+
+
+@pytest.mark.parametrize(
+    ('name', 'kwargs'),
+    [
+        ('box', {}),
+        ('plane', {}),
+        ('plane', {'implicit': False, 'pass_widget': True}),
+        ('line', {'use_vertices': True, 'pass_widget': True}),
+        ('slider', {'rng': [0, 1]}),
+        ('text_slider', {'data': ['a', 'b']}),
+        ('spline', {'pass_widget': True}),
+        ('sphere', {}),
+    ],
+)
+def test_clear_widgets_in_own_callback(name, kwargs):
+    """Keep the disabled widget alive until VTK finishes dispatching the event."""
+    pl = pv.Plotter()
+    group = name.removeprefix('text_')
+    active = getattr(pl.widgets, f'{group}_widgets')
+    clear = getattr(pl, f'clear_{group}_widgets')
+    calls = []
+
+    def on_change(*args):
+        calls.append(args)
+        if len(calls) > 1:
+            clear()
+
+    widget = getattr(pl, f'add_{name}_widget')(on_change, **kwargs)
+    widget.InvokeEvent(_vtk.vtkCommand.EndInteractionEvent)
+
+    assert len(calls) == 2
+    assert not active
+    assert not widget.GetEnabled()
+    assert pl.widgets._retired_widgets == [widget]
+    pl.add_box_widget(None)
+    assert not pl.widgets._retired_widgets
+    pl.close()
+
+
+def test_clear_measure_widgets_in_callback():
+    """Clearing a completed measurement releases the handle cursor."""
+    pl = pv.Plotter(window_size=(400, 400))
+    pl.add_mesh(pv.Sphere())
+    distances = []
+
+    def on_measure(_start, _end, distance):
+        assert pl.render_window.GetCurrentCursor() != 0
+        distances.append(distance)
+        pl.clear_measure_widgets()
+
+    pl.add_measurement_widget(on_measure)
+    pl.show(auto_close=False)
+    pl.iren._mouse_left_button_click(150, 150)
+    pl.iren._mouse_move(220, 220)
+    pl.iren._mouse_left_button_click(220, 220)
+
+    assert len(distances) == 1
+    assert distances[0] > 0
+    assert not pl.widgets.distance_widgets
+    assert pl.render_window.GetCurrentCursor() == 0
+    assert len(pl.widgets._retired_widgets) == 1
+    pl.close()
+
+
+def test_clear_measure_widgets_preserves_button_cursor():
+    """An idle measurement widget does not own the hovered button's cursor."""
+    pl = pv.Plotter(window_size=(400, 400))
+    pl.add_measurement_widget()
+    pl.add_checkbox_button_widget(None)
+    pl.show(auto_close=False)
+    pl.iren._mouse_move(35, 35)
+    cursor = pl.render_window.GetCurrentCursor()
+    assert cursor != 0
+
+    pl.clear_measure_widgets()
+    assert pl.render_window.GetCurrentCursor() == cursor
+    pl.close()
+
+
+def test_clear_disabled_widgets_preserves_other_cursor_and_missing_rep():
+    """Disabled widgets and missing representations do not crash or reset another cursor."""
+    pl = pv.Plotter(window_size=(400, 400))
+    pl.add_mesh(pv.Sphere())
+    dw = pl.add_measurement_widget()
+    checkbox = pl.add_checkbox_button_widget(None, position=(10, 10))
+    pl.add_radio_button_widget(None, 'group', position=(10, 100))
+    pl.show(auto_close=False)
+
+    pl.iren._mouse_left_button_click(150, 150)
+    pl.iren._mouse_move(220, 220)
+    pl.iren._mouse_left_button_click(220, 220)
+    dw.Off()
+
+    pl.iren._mouse_move(35, 35)
+    cursor = pl.render_window.GetCurrentCursor()
+    assert cursor != 0
+    pl.clear_measure_widgets()
+    assert pl.render_window.GetCurrentCursor() == cursor
+
+    checkbox.Off()
+    pl.iren._mouse_move(35, 125)
+    radio_cursor = pl.render_window.GetCurrentCursor()
+    assert radio_cursor != 0
+    pl.clear_button_widgets()
+    assert pl.render_window.GetCurrentCursor() == radio_cursor
+
+    dw_missing = pl.add_measurement_widget()
+    dw_missing.Off()
+    dw_missing.SetRepresentation(None)
+    pl.clear_measure_widgets()
+    assert not pl.widgets.distance_widgets
+    pl.close()
+
+
+def test_clear_non_callback_widgets_retired_during_callback():
+    """Clearing camera, logo, and camera3d widgets inside a callback defers release."""
+    pl = pv.Plotter()
+    pl.add_mesh(pv.Sphere())
+    camera = pl.add_camera_orientation_widget()
+    logo = pl.add_logo_widget()
+    camera3d = pl.add_camera3d_widget()
+    retired_in_callback = []
+
+    def on_box(_box):
+        if len(retired_in_callback) == 0 and pl.widgets.box_widgets:
+            pl.clear_box_widgets()
+            pl.clear_camera_widgets()
+            pl.clear_logo_widgets()
+            pl.clear_camera3d_widgets()
+            retired_in_callback.extend(pl.widgets._retired_widgets)
+
+    box = pl.add_box_widget(on_box)
+    box.InvokeEvent(_vtk.vtkCommand.EndInteractionEvent)
+
+    assert retired_in_callback == [box, camera, logo, camera3d]
+    assert pl.widgets._retired_widgets == [box, camera, logo, camera3d]
+    pl.close()
+    assert not pl.widgets._retired_widgets
+
+
 def test_clear_button_widgets_in_callback_resets_cursor(uniform):
     """Clearing button widgets inside a click callback resets the hand cursor."""
     pl = pv.Plotter()
@@ -620,7 +784,7 @@ def test_clear_and_readd_button_widgets_in_callback_bounds_retention(uniform):
         pl.iren._mouse_left_button_click(*center)
 
     assert len(clicks) == 4
-    assert len(pl.widgets._retired_button_widgets) == 1
+    assert len(pl.widgets._retired_widgets) == 1
     pl.close()
 
 
@@ -637,10 +801,10 @@ def test_clear_button_widgets_in_nested_callbacks():
     radio = pl.add_radio_button_widget(pl.clear_radio_button_widgets, 'group')
     checkbox.InvokeEvent(_vtk.vtkCommand.StateChangedEvent)
 
-    assert pl.widgets._retired_button_widgets == [checkbox, radio]
+    assert pl.widgets._retired_widgets == [checkbox, radio]
     assert len(pl.widgets.radio_button_widget_dict['group']) == 1
     pl.clear_button_widgets()
-    assert not pl.widgets._retired_button_widgets
+    assert not pl.widgets._retired_widgets
     pl.close()
 
 

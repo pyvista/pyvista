@@ -39,7 +39,9 @@ from .utilities.algorithms import outline_algorithm
 from .utilities.algorithms import pointset_to_polydata_algorithm
 from .utilities.algorithms import set_algorithm_input
 
-_VTK_CURSOR_DEFAULT = 0  # vtkRenderWindow.h; vtkCommonCore only exports it on VTK >= 9.7.
+# vtkRenderWindow.h; vtkCommonCore only exports these on VTK >= 9.7.
+_VTK_CURSOR_DEFAULT = 0
+_VTK_CURSOR_HAND = 9
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -214,11 +216,34 @@ class WidgetComponent(_NoNewAttrMixin):
         self.button_widgets: list[_vtk.vtkButtonWidget] = []
         self.radio_button_widget_dict: dict[str, list[_vtk.vtkButtonWidget]] = {}
         self.radio_button_title_dict: dict[str, list[Text]] = {}
-        self._retired_button_widgets: list[_vtk.vtkButtonWidget] = []
-        self._in_button_callback = 0
         self.distance_widgets: list[_vtk.vtkDistanceWidget] = []
         self.logo_widgets: list[_vtk.vtkLogoWidget] = []
         self.camera3d_widgets: list[_vtk.vtkCamera3DWidget] = []
+        self._retired_widgets: list[_vtk.vtkInteractorObserver] = []
+        self._in_widget_callback = 0
+
+    def _clear_retired_widgets(self) -> None:
+        """Release disabled widgets only after VTK has finished dispatching their events."""
+        if self._in_widget_callback == 0:
+            self._retired_widgets.clear()
+
+    def _retire_widgets(self, widgets: Sequence[_vtk.vtkInteractorObserver]) -> None:
+        """Keep widgets alive while VTK is still handling a callback."""
+        if self._in_widget_callback > 0:
+            self._retired_widgets.extend(widgets)
+        else:
+            self._retired_widgets.clear()
+
+    def _invoke_widget_callback(self, callback: Callable[..., object] | None, *args: Any) -> None:
+        """Protect widgets across nested callbacks."""
+        self._clear_retired_widgets()
+        if not callable(callback):
+            return
+        self._in_widget_callback += 1
+        try:
+            try_callback(callback, *args)
+        finally:
+            self._in_widget_callback -= 1
 
     def add_box_widget(
         self,
@@ -331,8 +356,9 @@ class WidgetComponent(_NoNewAttrMixin):
                 args: list[Any] = [planes] if use_planes else [the_box]
                 if pass_widget:
                     args.append(box_widget)
-                try_callback(callback, *args)
+                self._invoke_widget_callback(callback, *args)
 
+        self._clear_retired_widgets()
         box_widget = _vtk.vtkBoxWidget()
         box_widget.GetOutlineProperty().SetColor(
             Color(color, default_color=pv.global_theme.font.color).float_rgb,
@@ -357,6 +383,7 @@ class WidgetComponent(_NoNewAttrMixin):
         """Remove all of the box widgets."""
         for box_widget in self.box_widgets:
             box_widget.Off()
+        self._retire_widgets(self.box_widgets)
         self.box_widgets.clear()
 
     def add_mesh_clip_box(
@@ -664,12 +691,12 @@ class WidgetComponent(_NoNewAttrMixin):
             widget.GetPlane(the_plane)
             plane_normal = the_plane.GetNormal()
             plane_origin = the_plane.GetOrigin()
-            if callable(callback):
-                if pass_widget:
-                    try_callback(callback, plane_normal, plane_origin, widget)
-                else:
-                    try_callback(callback, plane_normal, plane_origin)
+            if pass_widget:
+                self._invoke_widget_callback(callback, plane_normal, plane_origin, widget)
+            else:
+                self._invoke_widget_callback(callback, plane_normal, plane_origin)
 
+        self._clear_retired_widgets()
         plane_widget: _PlaneWidget
         if implicit:
             implicit_widget = _vtk.vtkImplicitPlaneWidget()
@@ -769,6 +796,7 @@ class WidgetComponent(_NoNewAttrMixin):
         """Remove all of the plane widgets."""
         for plane_widget in self.plane_widgets:
             plane_widget.Off()
+        self._retire_widgets(self.plane_widgets)
         self.plane_widgets.clear()
 
     def add_mesh_clip_plane(
@@ -1451,8 +1479,9 @@ class WidgetComponent(_NoNewAttrMixin):
                     args = [the_line]
                 if pass_widget:
                     args.append(widget)
-                try_callback(callback, *args)
+                self._invoke_widget_callback(callback, *args)
 
+        self._clear_retired_widgets()
         line_widget = _vtk.vtkLineWidget()
         line_widget.GetLineProperty().SetColor(line_color.float_rgb)
         line_widget.SetInteractor(self._plotter._get_iren_not_none(_CLOSED_PLOTTER_MSG).interactor)
@@ -1475,6 +1504,7 @@ class WidgetComponent(_NoNewAttrMixin):
         """Remove all of the line widgets."""
         for line_widget in self.line_widgets:
             line_widget.Off()
+        self._retire_widgets(self.line_widgets)
         self.line_widgets.clear()
 
     def add_text_slider_widget(
@@ -1560,8 +1590,7 @@ class WidgetComponent(_NoNewAttrMixin):
                 # handle limit index
                 if idx == n_states:
                     idx = n_states - 1
-                if callable(callback):
-                    try_callback(callback, data[idx])
+                self._invoke_widget_callback(callback, data[idx])
 
         slider_widget = self.add_slider_widget(
             callback=_the_callback,
@@ -1771,12 +1800,12 @@ class WidgetComponent(_NoNewAttrMixin):
 
         def _the_callback(widget: _vtk.vtkSliderWidget, _event: str | None) -> None:
             current = slider_rep.GetValue()
-            if callable(callback):
-                if pass_widget:
-                    try_callback(callback, current, widget)
-                else:
-                    try_callback(callback, current)
+            if pass_widget:
+                self._invoke_widget_callback(callback, current, widget)
+            else:
+                self._invoke_widget_callback(callback, current)
 
+        self._clear_retired_widgets()
         slider_widget = _vtk.vtkSliderWidget()
         slider_widget.SetInteractor(iren.interactor)
         slider_widget.SetCurrentRenderer(self._plotter.renderer)
@@ -1816,6 +1845,7 @@ class WidgetComponent(_NoNewAttrMixin):
         """
         for slider_widget in self.slider_widgets:
             slider_widget.Off()
+        self._retire_widgets(self.slider_widgets)
         self.slider_widgets.clear()
 
     def add_mesh_threshold(
@@ -2269,12 +2299,12 @@ class WidgetComponent(_NoNewAttrMixin):
             _update_alg(para_source)
             polyline = pv.wrap(para_source.GetOutput())
             ribbon.shallow_copy(polyline.ribbon(normal=(0, 0, 1), angle=90.0))
-            if callable(callback):
-                if pass_widget:
-                    try_callback(callback, polyline, widget)
-                else:
-                    try_callback(callback, polyline)
+            if pass_widget:
+                self._invoke_widget_callback(callback, polyline, widget)
+            else:
+                self._invoke_widget_callback(callback, polyline)
 
+        self._clear_retired_widgets()
         spline_widget = _vtk.vtkSplineWidget()
         spline_widget.GetLineProperty().SetColor(spline_color.float_rgb)
         spline_widget.SetNumberOfHandles(n_handles)
@@ -2307,6 +2337,7 @@ class WidgetComponent(_NoNewAttrMixin):
         """Remove all of the spline widgets."""
         for spline_widget in self.spline_widgets:
             spline_widget.Off()
+        self._retire_widgets(self.spline_widgets)
         self.spline_widgets.clear()
 
     def add_mesh_slice_spline(
@@ -2487,6 +2518,7 @@ class WidgetComponent(_NoNewAttrMixin):
         handle = _vtk.vtkPointHandleRepresentation3D()
         representation = _vtk.vtkDistanceRepresentation3D()
         representation.SetHandleRepresentation(handle)
+        self._clear_retired_widgets()
         widget = _vtk.vtkDistanceWidget()
         widget.SetInteractor(iren.interactor)
         widget.SetRepresentation(representation)
@@ -2513,7 +2545,7 @@ class WidgetComponent(_NoNewAttrMixin):
             a = representation.GetPoint1Representation().GetWorldPosition()
             b = representation.GetPoint2Representation().GetWorldPosition()
             if callable(callback):
-                try_callback(callback, a, b, compute(a, b))
+                self._invoke_widget_callback(callback, a, b, compute(a, b))
 
         widget.AddObserver(_vtk.vtkCommand.EndInteractionEvent, place_point)
 
@@ -2523,8 +2555,24 @@ class WidgetComponent(_NoNewAttrMixin):
 
     def clear_measure_widgets(self) -> None:
         """Remove all of the measurement widgets."""
+        window = self._plotter.render_window
         for distance_widget in self.distance_widgets:
+            # The two handle widgets manage the hand cursor independently of their parent.
+            if (
+                window is not None
+                and window.GetCurrentCursor() == _VTK_CURSOR_HAND
+                and distance_widget.GetEnabled()
+            ):
+                rep = distance_widget.GetDistanceRepresentation()
+                if rep is not None:
+                    handles = (rep.GetPoint1Representation(), rep.GetPoint2Representation())
+                    if any(
+                        handle is not None and handle.GetInteractionState() != handle.Outside
+                        for handle in handles
+                    ):
+                        window.SetCurrentCursor(_VTK_CURSOR_DEFAULT)
             distance_widget.Off()
+        self._retire_widgets(self.distance_widgets)
         self.distance_widgets.clear()
 
     # fmt: off
@@ -2640,12 +2688,13 @@ class WidgetComponent(_NoNewAttrMixin):
                 args: list[Any] = [point, index] if num > 1 else [point]
                 if pass_widget:
                     args.append(widget)
-                try_callback(callback, *args)
+                self._invoke_widget_callback(callback, *args)
 
         if indices is None:
             indices = list(range(num))
 
         iren = self._plotter._get_iren_not_none(_CLOSED_PLOTTER_MSG)
+        self._clear_retired_widgets()
         new_widgets = []
         for i in range(num):
             loc = centers[i] if centers.ndim > 1 else centers
@@ -2684,6 +2733,7 @@ class WidgetComponent(_NoNewAttrMixin):
         """Remove all of the sphere widgets."""
         for sphere_widget in self.sphere_widgets:
             sphere_widget.Off()
+        self._retire_widgets(self.sphere_widgets)
         self.sphere_widgets.clear()
 
     def add_affine_transform_widget(
@@ -2888,9 +2938,9 @@ class WidgetComponent(_NoNewAttrMixin):
         button_widget.On()
 
         def _the_callback(widget: _vtk.vtkButtonWidget, _event: str | None) -> None:  # noqa: ARG001
-            self._invoke_button_callback(callback, bool(button_rep.GetState()))
+            self._invoke_widget_callback(callback, bool(button_rep.GetState()))
 
-        self._clear_retired_button_widgets()
+        self._clear_retired_widgets()
         button_widget.AddObserver(_vtk.vtkCommand.StateChangedEvent, _the_callback)
         self.button_widgets.append(button_widget)
         return button_widget
@@ -3075,30 +3125,14 @@ class WidgetComponent(_NoNewAttrMixin):
                 button_rep.SetState(1)
             else:
                 toggle_other_buttons_off(widget)
-            self._invoke_button_callback(callback)
+            self._invoke_widget_callback(callback)
 
-        self._clear_retired_button_widgets()
+        self._clear_retired_widgets()
         button_widget.AddObserver(_vtk.vtkCommand.StateChangedEvent, _the_callback)
         self.radio_button_widget_dict[radio_button_group].append(button_widget)
         if value:
             toggle_other_buttons_off(button_widget)
         return button_widget
-
-    def _clear_retired_button_widgets(self) -> None:
-        """Release disabled buttons only after VTK has finished dispatching their events."""
-        if self._in_button_callback == 0:
-            self._retired_button_widgets.clear()
-
-    def _invoke_button_callback(self, callback: Callable[..., object] | None, *args: bool) -> None:
-        """Keep disabled buttons alive across nested button callbacks."""
-        self._clear_retired_button_widgets()
-        if not callable(callback):
-            return
-        self._in_button_callback += 1
-        try:
-            try_callback(callback, *args)
-        finally:
-            self._in_button_callback -= 1
 
     def _disable_button_widgets(self, widgets: list[_vtk.vtkButtonWidget]) -> bool:
         """Turn off button widgets, deferring release while a callback is active."""
@@ -3107,6 +3141,7 @@ class WidgetComponent(_NoNewAttrMixin):
             rep = widget.GetRepresentation()
             if (
                 isinstance(rep, _vtk.vtkButtonRepresentation)
+                and widget.GetEnabled()
                 and widget.GetManagesCursor()
                 and rep.GetHighlightState() != rep.HighlightNormal
             ):
@@ -3116,10 +3151,7 @@ class WidgetComponent(_NoNewAttrMixin):
             for renderer in self._plotter.renderers:
                 renderer.RemoveViewProp(rep)
 
-        if self._in_button_callback > 0:
-            self._retired_button_widgets.extend(widgets)
-        else:
-            self._retired_button_widgets.clear()
+        self._retire_widgets(widgets)
 
         if reset_cursor and self._plotter.render_window is not None:
             self._plotter.render_window.SetCurrentCursor(_VTK_CURSOR_DEFAULT)
@@ -3186,6 +3218,7 @@ class WidgetComponent(_NoNewAttrMixin):
 
         """
         self._plotter._get_iren_not_none(_CLOSED_PLOTTER_MSG)
+        self._clear_retired_widgets()
         widget = _vtk.vtkCameraOrientationWidget()
         widget.SetParentRenderer(self._plotter.renderer)
         widget.SetAnimate(animate)
@@ -3234,6 +3267,7 @@ class WidgetComponent(_NoNewAttrMixin):
         self._camera_widget_observers.clear()
         for camera_widget in self.camera_widgets:
             camera_widget.Off()
+        self._retire_widgets(self.camera_widgets)
         self.camera_widgets.clear()
 
     def _clear_button_widgets(self, *, render: bool = True) -> None:
@@ -3316,6 +3350,7 @@ class WidgetComponent(_NoNewAttrMixin):
         representation.SetPosition(*position)
         representation.SetPosition2(*size)
         representation.GetImageProperty().SetOpacity(opacity)
+        self._clear_retired_widgets()
         widget = _vtk.vtkLogoWidget()
         widget.SetInteractor(self._plotter._get_iren_not_none(_CLOSED_PLOTTER_MSG).interactor)
         widget.SetRepresentation(representation)
@@ -3327,6 +3362,7 @@ class WidgetComponent(_NoNewAttrMixin):
         """Remove all of the logo widgets."""
         for logo_widget in self.logo_widgets:
             logo_widget.Off()
+        self._retire_widgets(self.logo_widgets)
         self.logo_widgets.clear()
 
     def add_camera3d_widget(self) -> _vtk.vtkCamera3DWidget:
@@ -3356,6 +3392,7 @@ class WidgetComponent(_NoNewAttrMixin):
         """
         representation = _vtk.vtkCamera3DRepresentation()
         representation.SetCamera(self._plotter.renderer.GetActiveCamera())
+        self._clear_retired_widgets()
         widget = _vtk.vtkCamera3DWidget()
         widget.SetInteractor(self._plotter._get_iren_not_none(_CLOSED_PLOTTER_MSG).interactor)
         widget.SetRepresentation(representation)
@@ -3367,6 +3404,7 @@ class WidgetComponent(_NoNewAttrMixin):
         """Remove all of the camera3d widgets."""
         for camera3d_widget in self.camera3d_widgets:
             camera3d_widget.Off()
+        self._retire_widgets(self.camera3d_widgets)
         self.camera3d_widgets.clear()
 
     def __plotter_close__(self) -> None:
