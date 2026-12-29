@@ -19,6 +19,7 @@ from pyvista._version import _is_deprecation_due
 from pyvista._warn_external import warn_external
 from pyvista.core.errors import PyVistaDeprecationWarning
 from pyvista.core.utilities.fileio import _map_extensions
+from pyvista.core.utilities.writer import _HDF_GRID_WRITERS
 from pyvista.core.utilities.writer import BaseWriter
 from pyvista.core.utilities.writer import BMPWriter
 from pyvista.core.utilities.writer import DataSetWriter
@@ -253,7 +254,7 @@ class RectilinearGrid(Grid, RectilinearGridFilters, _vtk.vtkRectilinearGrid):  #
     """
 
     _WRITERS: ClassVar[dict[str, type[BaseWriter[Any]]]] = _map_extensions(
-        RectilinearGridWriter, XMLRectilinearGridWriter
+        RectilinearGridWriter, XMLRectilinearGridWriter, *_HDF_GRID_WRITERS
     )
 
     _has_fixed_dimensions: ClassVar[bool] = True
@@ -715,6 +716,7 @@ class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):  # type: ignore[ty:i
         PNMWriter,
         TIFFWriter,
         XMLImageDataWriter,
+        *_HDF_GRID_WRITERS,
     )
 
     def __init__(

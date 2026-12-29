@@ -612,14 +612,35 @@ def test_multi_block_hdf_invalid_block_types_vtk94(tmpdir):
 def test_multi_block_hdf_invalid_block_type(tmpdir):
     filename = tmpdir / 'multi.vtkhdf'
 
-    multi = pv.MultiBlock([pv.ImageData()])
+    multi = pv.MultiBlock([pv.PointSet()])
+    supported = ['PolyData', 'UnstructuredGrid', 'NoneType', 'MultiBlock', 'PartitionedDataSet']
+    if pv.vtk_version_info >= (9, 7):
+        supported += ['ImageData', 'RectilinearGrid', 'StructuredGrid']
     match = (
-        "Block at index [0] with name 'Block-00' has type 'ImageData' which cannot be saved to "
-        "the VTKHDF format.\nSupported types are: ['PolyData', 'UnstructuredGrid', 'NoneType', "
-        "'MultiBlock', 'PartitionedDataSet']."
+        "Block at index [0] with name 'Block-00' has type 'PointSet' which cannot be saved to "
+        f'the VTKHDF format.\nSupported types are: {supported}.'
     )
     with pytest.raises(TypeError, match=re.escape(match)):
         multi.save(filename)
+
+
+@pytest.mark.needs_vtk_version(at_least=(9, 4, 0), less_than=(9, 7, 0))
+def test_multi_block_hdf_grid_block_needs_vtk_9_7(tmpdir):
+    multi = pv.MultiBlock([pv.ImageData()])
+    with pytest.raises(TypeError, match="has type 'ImageData' which cannot be saved"):
+        multi.save(tmpdir / 'multi.vtkhdf')
+
+
+@pytest.mark.needs_vtk_version(at_least=(9, 7, 0))
+def test_multi_block_hdf_grid_blocks(tmp_path):
+    image = pv.ImageData(dimensions=(3, 3, 3))
+    image['data'] = np.arange(image.n_points, dtype=float)
+    multi = pv.MultiBlock(
+        [image, pv.RectilinearGrid([0.0, 1.0], [0.0, 1.0]), image.cast_to_structured_grid()]
+    )
+    filename = tmp_path / 'multi.vtkhdf'
+    multi.save(filename)
+    assert pv.read(filename) == multi
 
 
 @pytest.mark.needs_vtk_version(at_least=(9, 5, 0))

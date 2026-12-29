@@ -356,6 +356,8 @@ class HDFWriter(_HDFWriterBase):
             pv.MultiBlock,
             pv.PartitionedDataSet,
         ]
+        if pv.vtk_version_info >= (9, 7):
+            supported_block_types += [pv.ImageData, pv.RectilinearGrid, pv.StructuredGrid]
         for id_, name, block in mesh.recursive_iterator('all'):
             if type(block) not in supported_block_types:
                 index_fmt = _format_nested_index(id_)
@@ -370,6 +372,9 @@ class HDFWriter(_HDFWriterBase):
 
 # HDFWriter where the installed VTK can write VTKHDF, for splatting into a _WRITERS table
 _HDF_WRITERS: tuple[type[HDFWriter], ...] = (HDFWriter,) if vtk_version_info >= (9, 4) else ()
+
+# HDFWriter where the installed VTK can write ImageData, RectilinearGrid and StructuredGrid
+_HDF_GRID_WRITERS: tuple[type[HDFWriter], ...] = (HDFWriter,) if vtk_version_info >= (9, 7) else ()
 
 
 class HoudiniPolyDataWriter(BaseWriter['PolyData']):
