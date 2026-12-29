@@ -7178,7 +7178,8 @@ class BasePlotter(_BoundsSizeMixin):
         Parameters
         ----------
         cent : np.ndarray
-            Array of centers.
+            Starting points of the arrows. Each row gives the coordinates
+            of the tail of the corresponding arrow.
 
         direction : np.ndarray
             Array of direction vectors.
