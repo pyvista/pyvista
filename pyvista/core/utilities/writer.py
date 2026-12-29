@@ -30,6 +30,7 @@ from pyvista.core.utilities.fileio import _CompressionOptions
 from pyvista.core.utilities.fileio import _declared_vtk_class
 from pyvista.core.utilities.fileio import _FileIOBase
 from pyvista.core.utilities.fileio import _generic_arg
+from pyvista.core.utilities.fileio import _GenericArg
 from pyvista.core.utilities.fileio import _strip_appended_ext
 from pyvista.core.utilities.fileio import _warn_multiblock_nested_field_data
 from pyvista.core.utilities.fileio import get_ext
@@ -832,7 +833,7 @@ class XMLUnstructuredGridWriter(
 
 def _writable_mesh_types(cls: type[BaseWriter[Any, Any]]) -> tuple[type[DataObject], ...]:
     """Return the mesh types a writer declares, or nothing if it accepts any mesh type."""
-    arg = _generic_arg(cls, BaseWriter)
+    arg = _generic_arg(cls, BaseWriter, _GenericArg.MESH_TYPE)
     if arg is None or arg is Any or isinstance(arg, TypeVar):
         return ()
     mesh_types: list[Any] = []

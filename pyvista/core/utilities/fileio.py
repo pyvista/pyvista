@@ -5,6 +5,7 @@ from __future__ import annotations
 from abc import ABC
 from abc import abstractmethod
 from collections.abc import Sequence
+from enum import IntEnum
 import itertools
 import json
 from pathlib import Path
@@ -83,8 +84,15 @@ _PassDataOptions = bool | _PointCellField | Sequence[_PointCellField]
 _ReadReturnT = TypeVar('_ReadReturnT', bound='DataObject')
 
 
-def _generic_arg(cls: type, generic: type, *, index: int = 0, inherit: bool = True) -> Any:
-    """Return an argument of a ``generic[X, ...]`` base of ``cls``, or ``None`` if it has none."""
+class _GenericArg(IntEnum):
+    """Position of an argument of a ``BaseReader[X, Y]`` or ``BaseWriter[X, Y]`` base."""
+
+    MESH_TYPE = 0
+    VTK_CLASS = 1
+
+
+def _generic_arg(cls: type, generic: type, index: _GenericArg, *, inherit: bool = True) -> Any:
+    """Return an argument of a ``generic[X, Y]`` base of ``cls``, or ``None`` if it has none."""
     for klass in cls.__mro__ if inherit else (cls,):
         for base in vars(klass).get('__orig_bases__', ()):
             origin = get_origin(base)
@@ -101,7 +109,7 @@ def _declared_vtk_class(cls: Any, *, load: bool = True) -> Any:
     by name is not imported.
     """
     for klass in cls.__mro__:
-        declared = _generic_arg(klass, _FileIOBase, index=1, inherit=False)
+        declared = _generic_arg(klass, _FileIOBase, _GenericArg.VTK_CLASS, inherit=False)
         if declared is None or declared is Any or isinstance(declared, (str, TypeVar)):
             continue
         vtk_class: Any = declared
@@ -129,7 +137,7 @@ def _declared_vtk_class(cls: Any, *, load: bool = True) -> Any:
 
 def _extract_generic_arg(cls: type, generic: type) -> str | None:
     """Return the name of ``X`` from a ``generic[X]`` base of ``cls``, if it has one."""
-    arg = _generic_arg(cls, generic)
+    arg = _generic_arg(cls, generic, _GenericArg.MESH_TYPE)
     if isinstance(arg, ForwardRef):
         return arg.__forward_arg__
     if isinstance(arg, type):
