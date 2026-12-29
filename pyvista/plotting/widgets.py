@@ -2565,7 +2565,10 @@ class WidgetComponent(_NoNewAttrMixin):
             ):
                 rep = distance_widget.GetDistanceRepresentation()
                 if rep is not None:
-                    handles = (rep.GetPoint1Representation(), rep.GetPoint2Representation())
+                    handles: tuple[Any, ...] = (
+                        rep.GetPoint1Representation(),
+                        rep.GetPoint2Representation(),
+                    )
                     if any(
                         handle is not None and handle.GetInteractionState() != handle.Outside
                         for handle in handles
