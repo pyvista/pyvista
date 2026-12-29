@@ -4029,8 +4029,24 @@ def _writable_test_meshes():
     return {type(mesh).__name__: mesh for mesh in meshes}
 
 
+def _leaf_sizes(mesh):
+    """Return the point and cell counts of a mesh or of each mesh it contains."""
+    if isinstance(mesh, (pv.MultiBlock, pv.PartitionedDataSet)):
+        return [size for block in mesh for size in _leaf_sizes(block)]
+    return [(mesh.n_points, mesh.n_cells)]
+
+
+def _reads_back(path, mesh):
+    """Return whether a written file holds the mesh, for the formats which can be checked."""
+    if path.suffix in ('.geo', '.iv'):
+        return True  # No reader
+    if path.suffix == '.txt':
+        return len(np.loadtxt(path, ndmin=2)) == mesh.n_points
+    return _leaf_sizes(pv.read(path)) == _leaf_sizes(mesh)
+
+
 def _writes_file(writer_cls, mesh, directory):
-    """Return whether a writer writes a mesh to a non-empty file with no VTK error."""
+    """Return whether a writer writes a mesh, with no VTK error, to a file which holds it."""
     path = directory / f'{type(mesh).__name__}{writer_cls.extensions[0]}'
     try:
         with pv.VtkErrorCatcher() as catcher:
@@ -4039,13 +4055,15 @@ def _writes_file(writer_cls, mesh, directory):
     except TypeError:
         return False
     written = Path(writer.written_path)
-    return not catcher.events and written.exists() and written.stat().st_size > 0
+    if catcher.events or not written.exists() or written.stat().st_size == 0:
+        return False
+    return _reads_back(written, mesh)
 
 
 @pytest.mark.skip_vtk_output_check(reason='A writer logs an error for a mesh type it rejects.')
 @pytest.mark.parametrize('writer_cls', _writer_params())
 def test_writer_writable_mesh_types(writer_cls, tmp_path):
-    """The mesh types a writer declares are the ones it writes."""
+    """The mesh types a writer declares are the ones it writes and which read back."""
     if writer_cls is pv.HDFWriter and pv.vtk_version_info < (9, 4):
         pytest.skip('Needs vtk 9.4')
     meshes = _writable_test_meshes()
