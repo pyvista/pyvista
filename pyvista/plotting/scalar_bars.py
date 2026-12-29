@@ -1764,6 +1764,7 @@ class ScalarBars(_NoNewAttrMixin):
         # set color
         title_text.SetColor(color.float_rgb)
 
+        dpi = self._plotter._get_render_window_not_none().GetDPI()
         self._scalar_bar_actors[title] = scalar_bar
         if interactive:
             scalar_widget = _vtk.vtkScalarBarWidget()
@@ -1810,7 +1811,6 @@ class ScalarBars(_NoNewAttrMixin):
         # A turned title is padded off the bar, not the labels, so it goes by its own size
         pad = round(title_pad * title_text.GetFontSize())
         viewport_width, viewport_height = self._plotter.renderer.GetSize()
-        dpi = self._plotter._get_render_window_not_none().GetDPI()
 
         keep_fitted = False
         if unconstrained:

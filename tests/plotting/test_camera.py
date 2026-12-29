@@ -394,6 +394,16 @@ def test_tight_closed_plotter_raises():
         camera.tight()
 
 
+def test_tight_deep_cleaned_plotter_raises():
+    pl = pv.Plotter()
+    pl.add_mesh(pv.Sphere())
+    camera = pl.camera
+    pl.deep_clean()
+    with pytest.raises(RuntimeError, match='no longer has a plotter'):
+        camera.tight()
+    pl.close()
+
+
 def test_copy():
     camera = pv.Camera()
     for name, value, _ in configuration:

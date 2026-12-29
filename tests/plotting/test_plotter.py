@@ -97,6 +97,7 @@ def test_render_window_unavailable_not_closed():
         lambda pl: pl.disable_anti_aliasing(),
         lambda pl: pl.add_background_image(pv.examples.mapfile),
         lambda pl: pl.add_scalar_bar(mapper=pv.DataSetMapper(pv.Sphere())),
+        lambda pl: pl.add_scalar_bar(mapper=pv.DataSetMapper(pv.Sphere()), interactive=True),
     ],
     ids=[
         'get_size',
@@ -106,6 +107,7 @@ def test_render_window_unavailable_not_closed():
         'disable_aa',
         'background_image',
         'scalar_bar',
+        'interactive_scalar_bar',
     ],
 )
 def test_closed_plotter_render_window_unavailable(use_render_window):
@@ -121,7 +123,10 @@ def test_closed_plotter_import_raises(scene_format, tmp_path):
     filename.touch()
     pl = pv.Plotter()
     pl.close()
-    with pytest.raises(RenderWindowUnavailable, match='This plotter has been closed'):
+    with pytest.raises(
+        RenderWindowUnavailable,
+        match=r'This plotter has been closed\. Unable to import the scene\.',
+    ):
         getattr(pl, f'import_{scene_format}')(filename)
 
 

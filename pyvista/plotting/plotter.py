@@ -838,7 +838,7 @@ class BasePlotter(_BoundsSizeMixin):
 
         importer = _vtk.vtkGLTFImporter()
         importer.SetFileName(filename)  # type: ignore[arg-type, ty:invalid-argument-type]
-        importer.SetRenderWindow(self._get_render_window_not_none())
+        importer.SetRenderWindow(self._get_render_window_not_none('Unable to import the scene.'))
         importer.Update()
 
         # set camera position to a three.js viewing perspective
@@ -875,7 +875,7 @@ class BasePlotter(_BoundsSizeMixin):
 
         importer = _vtk.vtkVRMLImporter()
         importer.SetFileName(filename)  # type: ignore[arg-type, ty:invalid-argument-type]
-        importer.SetRenderWindow(self._get_render_window_not_none())
+        importer.SetRenderWindow(self._get_render_window_not_none('Unable to import the scene.'))
         importer.Update()
 
     def import_3ds(self, filename: str | Path) -> None:
@@ -910,7 +910,7 @@ class BasePlotter(_BoundsSizeMixin):
 
         importer = _vtk.vtk3DSImporter()
         importer.SetFileName(filename)  # type: ignore[arg-type, ty:invalid-argument-type]
-        importer.SetRenderWindow(self._get_render_window_not_none())
+        importer.SetRenderWindow(self._get_render_window_not_none('Unable to import the scene.'))
         importer.Update()
 
     def import_obj(self, filename: str | Path, filename_mtl: str | Path | None = None) -> None:
@@ -963,7 +963,7 @@ class BasePlotter(_BoundsSizeMixin):
         if filename_mtl_path.is_file():
             importer.SetFileNameMTL(str(filename_mtl_path))
             importer.SetTexturePath(str(filename_mtl_path.parents[0]))
-        importer.SetRenderWindow(self._get_render_window_not_none())
+        importer.SetRenderWindow(self._get_render_window_not_none('Unable to import the scene.'))
         importer.Update()
 
     def export_html(self, filename: str | Path | None) -> StringIO | None:
