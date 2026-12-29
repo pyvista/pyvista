@@ -16,7 +16,7 @@ from pyvista.core.errors import CellSizeError
 from pyvista.core.errors import NotAllTrianglesError
 from pyvista.core.errors import PyVistaFutureWarning
 from pyvista.core.utilities.reader import _CLASS_READERS
-from pyvista.core.utilities.writer import _get_mesh_writers
+from pyvista.core.utilities.writer import _default_writers_for_mesh_class
 from tests.core.test_dataobject_filters import invalid_random_polydata  # noqa: F401
 
 radius = 0.5
@@ -796,7 +796,8 @@ def test_volume_empty():
 
 
 @pytest.mark.parametrize(
-    'extension', [ext for ext in _get_mesh_writers(pv.PolyData) if ext in _CLASS_READERS]
+    'extension',
+    [ext for ext in _default_writers_for_mesh_class(pv.PolyData) if ext in _CLASS_READERS],
 )
 def test_save_uppercase_extension(sphere, extension, tmp_path):
     """Each format saves to, and reads from, a name with an uppercase extension."""
@@ -819,7 +820,7 @@ def test_ply_writer_failed_write(sphere, tmp_path, name):
 
 
 @pytest.mark.parametrize('binary', [True, False])
-@pytest.mark.parametrize('extension', _get_mesh_writers(pv.PolyData))
+@pytest.mark.parametrize('extension', _default_writers_for_mesh_class(pv.PolyData))
 def test_save(sphere, extension, binary, tmpdir):
     filename = str(tmpdir.mkdir('tmpdir').join(f'tmp{extension}'))
 

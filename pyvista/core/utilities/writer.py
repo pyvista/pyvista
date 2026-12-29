@@ -134,7 +134,7 @@ class BaseWriter(_FileIOBase, Generic[_DataObjectType]):
     """
 
     # Mesh types saved with this writer by default, where they differ from the types it accepts
-    _default_for: ClassVar[tuple[str, ...] | None] = None
+    _default_save_mesh_types: ClassVar[tuple[str, ...] | None] = None
     # Whether the installed VTK can write this format
     _supported: ClassVar[bool] = True
 
@@ -148,7 +148,7 @@ class BaseWriter(_FileIOBase, Generic[_DataObjectType]):
 
     @classmethod
     def _get_extension_mappings(cls) -> Sequence[Mapping[str, type]]:
-        return _get_writer_tables()
+        return _all_default_writer_tables()
 
     @property
     def writer(self) -> _vtk.vtkWriter:
@@ -262,7 +262,7 @@ class DataSetWriter(BaseWriter['DataSet'], _DataFormatMixin):
 
     _vtk_class_name = 'vtkDataSetWriter'
     _format = _formats.LEGACY_VTK
-    _default_for = ('ImageData',)
+    _default_save_mesh_types = ('ImageData',)
 
     def _execute_before_write(self) -> None:
         # Warn if data will be lost
@@ -516,7 +516,7 @@ class SimplePointsWriter(BaseWriter['DataSet'], _DataFormatMixin):
 
     _vtk_class_name = 'vtkSimplePointsWriter'
     _format = _formats.XYZ_POINTS
-    _default_for = ('PointSet',)
+    _default_save_mesh_types = ('PointSet',)
 
 
 class StructuredGridWriter(BaseWriter['StructuredGrid'], _DataFormatMixin):
@@ -756,10 +756,10 @@ class XMLUnstructuredGridWriter(_XMLWriter['UnstructuredGrid | ExplicitStructure
     _format = _formats.VTK_UNSTRUCTURED_GRID
 
 
-def _writer_mesh_types(cls: type[BaseWriter[Any]]) -> tuple[str, ...]:
+def _default_mesh_type_names(cls: type[BaseWriter[Any]]) -> tuple[str, ...]:
     """Return the names of the mesh types saved with a writer by default."""
-    if cls._default_for is not None:
-        return cls._default_for
+    if cls._default_save_mesh_types is not None:
+        return cls._default_save_mesh_types
     return tuple((_extract_generic_arg(cls, BaseWriter) or '').split(' | '))
 
 
@@ -776,23 +776,25 @@ def _registered_writers() -> list[type[BaseWriter[Any]]]:
 
 
 @functools.cache
-def _get_writers(mesh_type: str) -> dict[str, type[BaseWriter[Any]]]:
+def _default_writers_by_extension(mesh_type_name: str) -> dict[str, type[BaseWriter[Any]]]:
     """Return the writers a mesh type is saved with by default, keyed by file extension."""
-    writers = (cls for cls in _registered_writers() if mesh_type in _writer_mesh_types(cls))
+    writers = (
+        cls for cls in _registered_writers() if mesh_type_name in _default_mesh_type_names(cls)
+    )
     return _map_extensions(*writers)
 
 
 @functools.cache
-def _get_mesh_writers(mesh_type: type) -> dict[str, type[BaseWriter[Any]]]:
+def _default_writers_for_mesh_class(mesh_class: type) -> dict[str, type[BaseWriter[Any]]]:
     """Return the writers a mesh class or its nearest named base is saved with by default."""
-    for base in mesh_type.__mro__:
-        if writers := _get_writers(base.__name__):
+    for base in mesh_class.__mro__:
+        if writers := _default_writers_by_extension(base.__name__):
             return writers
     return {}
 
 
-def _get_writer_tables() -> list[dict[str, type[BaseWriter[Any]]]]:
+def _all_default_writer_tables() -> list[dict[str, type[BaseWriter[Any]]]]:
     """Return the extension to writer table of every mesh type with a writer."""
     writers = _registered_writers()
-    mesh_types = sorted({name for cls in writers for name in _writer_mesh_types(cls)})
-    return [_get_writers(mesh_type) for mesh_type in mesh_types]
+    mesh_types = sorted({name for cls in writers for name in _default_mesh_type_names(cls)})
+    return [_default_writers_by_extension(name) for name in mesh_types]

@@ -20,7 +20,7 @@ from pyvista import _vtk
 from pyvista import examples as ex
 from pyvista.core.dataobject import USER_DICT_KEY
 from pyvista.core.errors import DeprecationError
-from pyvista.core.utilities.writer import _get_mesh_writers
+from pyvista.core.utilities.writer import _default_writers_for_mesh_class
 
 
 def test_multi_block_init_vtk():
@@ -557,7 +557,7 @@ def test_multi_block_eq(multiblock_all_with_nested_and_none):
 
 
 @pytest.mark.parametrize('binary', [True, False])
-@pytest.mark.parametrize('extension', _get_mesh_writers(pv.MultiBlock))
+@pytest.mark.parametrize('extension', _default_writers_for_mesh_class(pv.MultiBlock))
 @pytest.mark.parametrize('use_pathlib', [True, False])
 def test_multi_block_io(
     extension, binary, tmpdir, use_pathlib, multiblock_all_with_nested_and_none

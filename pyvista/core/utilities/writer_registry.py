@@ -15,7 +15,7 @@ from pyvista._warn_external import warn_external
 from pyvista.core.utilities._optional_formats import _WRITE
 from pyvista.core.utilities._optional_formats import _missing_message
 from pyvista.core.utilities._registry_helpers import handler_source
-from pyvista.core.utilities.writer import _get_writer_tables
+from pyvista.core.utilities.writer import _all_default_writer_tables
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -105,7 +105,7 @@ def _get_builtin_writer_exts() -> frozenset[str]:
     if _builtin_writer_exts is not None:
         return _builtin_writer_exts
 
-    exts = {ext for table in _get_writer_tables() for ext in table}
+    exts = {ext for table in _all_default_writer_tables() for ext in table}
     _builtin_writer_exts = frozenset(exts)
     return _builtin_writer_exts
 

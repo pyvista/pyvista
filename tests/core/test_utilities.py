@@ -94,7 +94,8 @@ from pyvista.core.utilities.observers import ProgressMonitor
 from pyvista.core.utilities.state_manager import _StateManager
 from pyvista.core.utilities.transform import Transform
 from pyvista.core.utilities.writer import _DataFormatMixin
-from pyvista.core.utilities.writer import _get_mesh_writers
+from pyvista.core.utilities.writer import _default_mesh_type_names
+from pyvista.core.utilities.writer import _default_writers_for_mesh_class
 from pyvista.core.utilities.writer import _XMLWriter
 from pyvista.plotting.prop3d import _orientation_as_rotation_matrix
 from pyvista.plotting.widgets import _parse_interaction_event
@@ -4006,7 +4007,7 @@ def test_file_formats_unique_and_used():
 def test_writers_snapshot(mesh_type, expected):
     if pv.vtk_version_info < (9, 4):
         expected = {ext: cls for ext, cls in expected.items() if cls is not pv.HDFWriter}
-    assert expected == _get_mesh_writers(mesh_type)
+    assert expected == _default_writers_for_mesh_class(mesh_type)
 
 
 @pytest.mark.parametrize('writer_cls', _writer_params())
@@ -4017,8 +4018,20 @@ def test_writer_has_mesh_type(writer_cls):
     assert writer_cls.extensions == tuple(sorted(writer_cls._format.extensions))
 
 
-def test_get_mesh_writers_without_writers():
-    assert _get_mesh_writers(pv.Table) == {}
+@pytest.mark.parametrize('writer_cls', _writer_params())
+def test_writer_default_save_mesh_types(writer_cls):
+    """A writer is the default only for mesh types which it accepts and which can be created."""
+    accepted_names = _extract_generic_arg(writer_cls, pv.BaseWriter).split(' | ')
+    accepted = tuple(getattr(pv, name) for name in accepted_names)
+    for name in _default_mesh_type_names(writer_cls):
+        mesh_class = getattr(pv, name)
+        assert issubclass(mesh_class, accepted)
+        # An abstract type such as ``DataSet`` is never saved: set ``_default_save_mesh_types``
+        mesh_class()
+
+
+def test_default_writers_for_mesh_class_without_writers():
+    assert _default_writers_for_mesh_class(pv.Table) == {}
 
 
 def test_extract_generic_arg_unresolved_type_variable():

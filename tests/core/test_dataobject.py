@@ -843,7 +843,7 @@ def test_pickle_deletes_cached_locators():
 
 
 def test_save_raises_no_writers(monkeypatch: pytest.MonkeyPatch):
-    monkeypatch.setattr(pv.core.dataobject, '_get_mesh_writers', lambda _: {})
+    monkeypatch.setattr(pv.core.dataobject, '_default_writers_for_mesh_class', lambda _: {})
     monkeypatch.setattr(pv.core.dataobject, '_list_custom_writer_exts', list)
     match = re.escape(
         'PolyData has no writers. Add a writer with `pyvista.register_writer`, or declare '

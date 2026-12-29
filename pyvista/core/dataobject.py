@@ -39,7 +39,7 @@ from .utilities.misc import _DataObjectMeta
 from .utilities.misc import _NoNewAttrMixin
 from .utilities.misc import abstract_class
 from .utilities.state_manager import vtk_verbosity
-from .utilities.writer import _get_mesh_writers
+from .utilities.writer import _default_writers_for_mesh_class
 from .utilities.writer_registry import _get_ext_handler as _get_writer_ext_handler
 from .utilities.writer_registry import _list_custom_exts as _list_custom_writer_exts
 from .utilities.writer_registry import _missing_writer_message
@@ -284,7 +284,7 @@ class DataObject(
         # registered via :func:`pyvista.register_writer` win over
         # built-in writers, so ``override=True`` actually replaces a
         # built-in writer at save time.
-        writers = _get_mesh_writers(type(self))
+        writers = _default_writers_for_mesh_class(type(self))
         writer_exts = writers.keys()
         if (custom_writer := _get_writer_ext_handler(file_ext)) is not None:
             if not file_path.parent.exists():
