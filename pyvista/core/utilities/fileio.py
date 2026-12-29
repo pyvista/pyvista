@@ -82,17 +82,22 @@ _PassDataOptions = bool | _PointCellField | Sequence[_PointCellField]
 _ReadReturnT = TypeVar('_ReadReturnT', bound='DataObject')
 
 
-def _extract_generic_arg(cls: type, generic: type) -> str | None:
-    """Return the name of ``X`` from a ``generic[X]`` base of ``cls``, if it has one."""
+def _generic_arg(cls: type, generic: type) -> Any:
+    """Return ``X`` from a ``generic[X]`` base of ``cls``, or ``None`` if it has none."""
     for base in getattr(cls, '__orig_bases__', ()):
         origin = get_origin(base)
-        if not (isinstance(origin, type) and issubclass(origin, generic)):
-            continue
-        arg = get_args(base)[0]
-        if isinstance(arg, ForwardRef):
-            return arg.__forward_arg__
-        if isinstance(arg, type):
-            return arg.__name__
+        if isinstance(origin, type) and issubclass(origin, generic):
+            return get_args(base)[0]
+    return None
+
+
+def _extract_generic_arg(cls: type, generic: type) -> str | None:
+    """Return the name of ``X`` from a ``generic[X]`` base of ``cls``, if it has one."""
+    arg = _generic_arg(cls, generic)
+    if isinstance(arg, ForwardRef):
+        return arg.__forward_arg__
+    if isinstance(arg, type):
+        return arg.__name__
     return None
 
 

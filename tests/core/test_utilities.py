@@ -24,6 +24,7 @@ from typing import TYPE_CHECKING
 from typing import Any
 from typing import Literal
 from typing import TypeVar
+from typing import Union
 from typing import get_args
 from unittest.mock import MagicMock
 from unittest.mock import patch
@@ -95,7 +96,7 @@ from pyvista.core.utilities.observers import ProgressMonitor
 from pyvista.core.utilities.state_manager import _StateManager
 from pyvista.core.utilities.transform import Transform
 from pyvista.core.utilities.writer import _DataFormatMixin
-from pyvista.core.utilities.writer import _writable_mesh_type_names
+from pyvista.core.utilities.writer import _writable_mesh_types
 from pyvista.core.utilities.writer import _XMLWriter
 from pyvista.plotting.prop3d import _orientation_as_rotation_matrix
 from pyvista.plotting.widgets import _parse_interaction_event
@@ -3872,7 +3873,7 @@ def test_writer_data_mode_mixin(writer_cls):
         pytest.skip(f'{writer_cls.__name__} does not support ASCII mode, skipping')
 
     assert _DataFormatMixin in writer_cls.__mro__, f'{writer_cls.__name__} missing DataModeMixin'
-    mesh = getattr(pv, _writable_mesh_type_names(writer_cls)[0])()
+    mesh = _writable_mesh_types(writer_cls)[0]()
 
     obj = writer_cls('', mesh)
     assert obj.data_format == 'binary'
@@ -4065,6 +4066,11 @@ def _writes_file(writer_cls, mesh, directory):
     return _reads_back(written, mesh)
 
 
+def _writable_mesh_type_names(writer_cls):
+    """Return the names of the mesh types a writer declares."""
+    return [mesh_type.__name__ for mesh_type in _writable_mesh_types(writer_cls)]
+
+
 @pytest.mark.skip_vtk_output_check(reason='A writer logs an error for a mesh type it rejects.')
 @pytest.mark.parametrize('writer_cls', _writer_params())
 def test_writer_writable_mesh_types(writer_cls, tmp_path, monkeypatch):
@@ -4109,6 +4115,31 @@ def test_writer_without_declared_mesh_types(tmp_path):
 
     for writer_cls in (UntypedWriter, AnyWriter):
         writer_cls(tmp_path / 'mesh.vtp', pv.ImageData())
+
+
+def test_writer_declared_with_classes(tmp_path):
+    """Mesh types can be declared as classes, unions and third-party subclasses."""
+
+    class CustomMesh(pv.PolyData): ...
+
+    class ClassWriter(pv.BaseWriter[pv.PolyData]):
+        _vtk_class_name = 'vtkXMLPolyDataWriter'
+
+    class UnionWriter(pv.BaseWriter[CustomMesh | pv.ImageData]):
+        _vtk_class_name = 'vtkXMLPolyDataWriter'
+
+    class TypingUnionWriter(pv.BaseWriter[Union['PolyData', pv.ImageData]]):  # noqa: F821
+        _vtk_class_name = 'vtkXMLPolyDataWriter'
+
+    assert _writable_mesh_types(ClassWriter) == (pv.PolyData,)
+    assert _writable_mesh_types(UnionWriter) == (CustomMesh, pv.ImageData)
+    assert _writable_mesh_types(TypingUnionWriter) == (pv.PolyData, pv.ImageData)
+
+    path = tmp_path / 'mesh.vtp'
+    UnionWriter(path, CustomMesh())
+    match = 'UnionWriter cannot write PolyData. Supported mesh types: CustomMesh, ImageData.'
+    with pytest.raises(TypeError, match=re.escape(match)):
+        UnionWriter(path, pv.PolyData())
 
 
 def test_writers_declare_mesh_type():

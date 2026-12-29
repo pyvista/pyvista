@@ -5,12 +5,16 @@ from __future__ import annotations
 from abc import abstractmethod
 import contextlib
 from pathlib import Path
+from types import UnionType
 from typing import TYPE_CHECKING
 from typing import Any
 from typing import ClassVar
+from typing import ForwardRef
 from typing import Generic
 from typing import Literal
+from typing import Union
 from typing import get_args
+from typing import get_origin
 
 import numpy as np
 import pyvista_validation as _validation
@@ -21,8 +25,8 @@ from pyvista.core._vtk_utilities import vtk_version_info
 from pyvista.core.filters.composite import _format_nested_index
 from pyvista.core.utilities import _file_formats as _formats
 from pyvista.core.utilities.fileio import _CompressionOptions
-from pyvista.core.utilities.fileio import _extract_generic_arg
 from pyvista.core.utilities.fileio import _FileIOBase
+from pyvista.core.utilities.fileio import _generic_arg
 from pyvista.core.utilities.fileio import _strip_appended_ext
 from pyvista.core.utilities.fileio import _warn_multiblock_nested_field_data
 from pyvista.core.utilities.fileio import get_ext
@@ -118,7 +122,8 @@ class BaseWriter(_FileIOBase, Generic[_DataObjectType]):
     The base functionality includes writing data to a file,
     and allowing access to the underlying vtk writer.
 
-    Subclasses declare the mesh types they can write as ``BaseWriter['PolyData']``.
+    Subclasses declare the mesh types they can write as ``BaseWriter[pv.PolyData]``, or
+    ``BaseWriter[pv.PolyData | pv.ImageData]`` for several.
 
     .. versionchanged:: 0.50
 
@@ -134,7 +139,7 @@ class BaseWriter(_FileIOBase, Generic[_DataObjectType]):
 
     """
 
-    def __init__(self, path: str | Path, data_object: DataObject) -> None:
+    def __init__(self, path: str | Path, data_object: _DataObjectType) -> None:
         """Initialize writer."""
         self._writer = self._vtk_class()
         super().__init__()
@@ -193,12 +198,12 @@ class BaseWriter(_FileIOBase, Generic[_DataObjectType]):
         self.writer.SetFileName(str(path))  # type: ignore[attr-defined, ty:missing-attribute]
 
     @property
-    def data_object(self) -> DataObject:  # numpydoc ignore=RT01
+    def data_object(self) -> _DataObjectType:  # numpydoc ignore=RT01
         """Get or set the dataset to write."""
         return self._data_object
 
     @data_object.setter
-    def data_object(self, data_object: DataObject) -> None:
+    def data_object(self, data_object: _DataObjectType) -> None:
         mesh_types = _writable_mesh_types(type(self))
         if (
             mesh_types
@@ -461,11 +466,11 @@ class PLYWriter(BaseWriter['PolyData'], _DataFormatMixin):
         _validation.check_instance(texture, (str, np.ndarray), name='texture')
         if isinstance(texture, str):
             array_name = texture
-            array = self.data_object[array_name]  # type: ignore[index, ty:not-subscriptable]
+            array: NDArray[Any] = self.data_object[array_name]
         else:
             array_name = '_color_array'
             array = texture
-            self.data_object[array_name] = texture  # type: ignore[ty:invalid-assignment]
+            self.data_object[array_name] = texture
 
         _validation.check_subdtype(array, 'uint8', name='texture')
         self.writer.SetArrayName(array_name)  # type: ignore[attr-defined, ty:missing-attribute]
@@ -791,19 +796,16 @@ class XMLUnstructuredGridWriter(_XMLWriter['UnstructuredGrid']):
     _format = _formats.VTK_UNSTRUCTURED_GRID
 
 
-def _writable_mesh_type_names(cls: type[BaseWriter[Any]]) -> tuple[str, ...]:
-    """Return the mesh type names a writer declares as ``BaseWriter['A | B']``."""
-    names = _extract_generic_arg(cls, BaseWriter)
-    return tuple(name.strip() for name in names.split('|')) if names else ()
-
-
 def _writable_mesh_types(cls: type[BaseWriter[Any]]) -> tuple[type[DataObject], ...]:
     """Return the mesh types a writer declares, or nothing if it accepts any mesh type."""
-    names = _writable_mesh_type_names(cls)
-    mesh_types = tuple(
-        mesh_type
-        for name in names
-        if isinstance(mesh_type := vars(pv).get(name), type)
-        and issubclass(mesh_type, pv.DataObject)
-    )
-    return mesh_types if len(mesh_types) == len(names) else ()
+    arg = _generic_arg(cls, BaseWriter)
+    mesh_types: list[Any] = []
+    for member in get_args(arg) if get_origin(arg) in (Union, UnionType) else (arg,):
+        if isinstance(member, ForwardRef):
+            names = member.__forward_arg__.split('|')
+            mesh_types.extend(vars(pv).get(name.strip()) for name in names)
+        else:
+            mesh_types.append(member)
+    if all(isinstance(m, type) and issubclass(m, pv.DataObject) for m in mesh_types):
+        return tuple(mesh_types)
+    return ()
