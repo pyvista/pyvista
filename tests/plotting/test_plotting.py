@@ -2623,6 +2623,16 @@ def test_remove_actor_during_render(sphere):
 
 
 @pytest.mark.usefixtures('no_images_to_verify')
+def test_remove_vertices_during_render(sphere):
+    """A callback can remove the vertices before they are linked to the mesh."""
+    pl = pv.Plotter()
+    pl.add_on_render_callback(lambda view: view.remove_actor('mesh-vertices', render=False))
+    actor = pl.add_mesh(sphere, name='mesh', show_vertices=True)
+    assert pl.actors == {'mesh': actor}
+    assert not pl.renderer._actor_parents
+
+
+@pytest.mark.usefixtures('no_images_to_verify')
 @pytest.mark.parametrize('kind', ['labels', 'volume', 'slices'])
 @pytest.mark.parametrize('render', [True, False])
 def test_remove_actor_group_during_render(uniform, kind, render):
@@ -2762,7 +2772,8 @@ def test_multiblock_volume_invalid_culling(uniform):
 
 
 @pytest.mark.usefixtures('no_images_to_verify')
-def test_multiblock_volume_scalar_bar_slots():
+@pytest.mark.parametrize('multiblock', [False, True])
+def test_multiblock_volume_scalar_bar_slots(multiblock):
     """Account for shared and reusable scalar bars before replacing a group."""
     pl = pv.Plotter()
 
@@ -2772,7 +2783,7 @@ def test_multiblock_volume_scalar_bar_slots():
         return grid
 
     pl.add_volume(block('shared'), name='other', show_scalar_bar=True)
-    old = pv.MultiBlock([block('shared'), block('old')])
+    old = pv.MultiBlock([block('shared'), block('old')]) if multiblock else block('old')
     pl.add_volume(old, name='data', show_scalar_bar=True)
     original = pl.actors
     new = pv.MultiBlock([block(str(i)) for i in range(pv.MAX_N_COLOR_BARS)])
@@ -2801,14 +2812,17 @@ def test_replace_multiblock_volume(uniform):
 def test_multiblock_volume_name_in_use(uniform):
     """A generated block name must not overwrite an independent mesh."""
     pl = pv.Plotter()
-    other = pl.add_mesh(uniform, name='data-1', show_scalar_bar=False)
+    independent = {
+        name: pl.add_mesh(uniform, name=name, show_scalar_bar=False)
+        for name in ('data-1', 'data-1-1', 'data-1-2')
+    }
     group = pl.add_volume(pv.MultiBlock([uniform]), name='data-0', show_scalar_bar=False)
     actors = pl.add_volume(pv.MultiBlock([uniform, uniform]), name='data', show_scalar_bar=False)
-    assert pl.actors['data-1'] is other
-    assert len(pl.actors) == 4
+    assert len(pl.actors) == 6
+    assert all(pl.actors[name] is actor for name, actor in independent.items())
     assert all(actor in pl.actors.values() for actor in actors)
     pl.remove_actor('data')
-    assert pl.actors == {'data-1': other, 'data-0-0': group[0]}
+    assert pl.actors == {**independent, 'data-0-0': group[0]}
 
 
 @pytest.mark.usefixtures('no_images_to_verify')
@@ -6172,6 +6186,17 @@ def test_plotter_volume_add_scalars(uniform):
     pl = pv.Plotter()
     pl.add_volume(uniform, scalars=uniform.z, show_scalar_bar=False)
     pl.show()
+
+
+@pytest.mark.usefixtures('no_images_to_verify')
+def test_add_volume_cell_scalars():
+    """An explicit array with one value per cell uses cell scalar mapping."""
+    grid = pv.ImageData(dimensions=(4, 4, 4))
+    scalars = np.arange(grid.n_cells, dtype=float)
+    pl = pv.Plotter()
+    actor = pl.add_volume(grid, scalars=scalars, show_scalar_bar=False)
+    assert actor.mapper.scalar_map_mode == 'cell'
+    np.testing.assert_array_equal(actor.mapper.dataset.cell_data.active_scalars, scalars)
 
 
 @skip_windows_mesa  # due to opacity
