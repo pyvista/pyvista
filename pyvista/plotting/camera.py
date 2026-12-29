@@ -1163,6 +1163,7 @@ class Camera(_TextReprHTMLMixin, _NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkC
 
         if adjust_render_window:
             plotter = self._renderer._plotter
+            plotter._get_render_window_not_none()
             size = list(plotter.window_size)
             size_ratio = size[0] / size[1]
             tight_ratio = horiz_dist / vert_dist

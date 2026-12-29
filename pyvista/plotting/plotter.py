@@ -699,9 +699,9 @@ class BasePlotter(_BoundsSizeMixin):
     def _get_render_window_not_none(self, detail: str | None = None) -> _vtk.vtkRenderWindow:
         """Return the render window, or raise an error with the reason and any detail."""
         if (render_window := self.render_window) is None:
-            reason = 'This plotter has been closed.' if self._closed else RenderWindowUnavailable()
-            msg = f'{reason} {detail}' if detail else str(reason)
-            raise RenderWindowUnavailable(msg)
+            closed_msg = 'This plotter has been closed.'
+            msg = closed_msg if self._closed else str(RenderWindowUnavailable())
+            raise RenderWindowUnavailable(f'{msg} {detail}' if detail else msg)
         return render_window
 
     def _get_mwriter_not_none(self, msg: str | None = None) -> imageio.plugins.ffmpeg.Writer:
@@ -1557,6 +1557,10 @@ class BasePlotter(_BoundsSizeMixin):
         """Enable anti-aliasing.
 
         This tends to make edges appear softer and less pixelated.
+
+        .. versionchanged:: 0.50
+            A :class:`RuntimeError` is raised instead of an
+            :class:`AttributeError` when the plotter is closed.
 
         Parameters
         ----------
@@ -7286,6 +7290,10 @@ class BasePlotter(_BoundsSizeMixin):
         * ``'.ps'``
         * ``'.pdf'``
         * ``'.tex'``
+
+        .. versionchanged:: 0.50
+            A :class:`RuntimeError` is raised instead of an
+            :class:`AttributeError` when the plotter is closed.
 
         Parameters
         ----------

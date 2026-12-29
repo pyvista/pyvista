@@ -386,8 +386,22 @@ def test_tight_scaled_window_size():
     pl.close()
 
 
-def test_tight_closed_plotter_raises():
-    pl = pv.Plotter()
+class _FixedSizePlotter(pv.Plotter):
+    """Plotter whose window size does not come from the render window, like a Qt plotter."""
+
+    @property
+    def window_size(self):
+        """Return a fixed window size."""
+        return 300, 300
+
+    @window_size.setter
+    def window_size(self, window_size):
+        """Ignore the window size."""
+
+
+@pytest.mark.parametrize('plotter_type', [pv.Plotter, _FixedSizePlotter])
+def test_tight_closed_plotter_raises(plotter_type):
+    pl = plotter_type()
     pl.add_mesh(pv.Sphere())
     camera = pl.camera
     pl.close()
