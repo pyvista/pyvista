@@ -68,10 +68,23 @@ def test_plotter_image_before_show_subclass_getattr():
 def test_has_render_window_fail():
     pl = pv.Plotter()
     pl.close()
-    with pytest.raises(RenderWindowUnavailable, match='not available'):
+    with pytest.raises(RenderWindowUnavailable, match='This plotter has been closed'):
         pl._check_has_ren_win()
-    with pytest.raises(RenderWindowUnavailable, match='not available'):
+    with pytest.raises(RenderWindowUnavailable, match='This plotter has been closed'):
         pl._make_render_window_current()
+
+
+def test_render_window_unavailable_not_closed():
+    pl = pv.Plotter()
+    render_window, pl._render_window = pl._render_window, None
+    try:
+        with pytest.raises(
+            RenderWindowUnavailable,
+            match=r'^Render window is not available\. Unable to export the scene\.$',
+        ):
+            pl._get_render_window_not_none('Unable to export the scene.')
+    finally:
+        pl._render_window = render_window
 
 
 @pytest.mark.parametrize(
@@ -98,7 +111,7 @@ def test_has_render_window_fail():
 def test_closed_plotter_render_window_unavailable(use_render_window):
     pl = pv.Plotter()
     pl.close()
-    with pytest.raises(RenderWindowUnavailable, match='Render window is not available'):
+    with pytest.raises(RenderWindowUnavailable, match='This plotter has been closed'):
         use_render_window(pl)
 
 
@@ -108,7 +121,7 @@ def test_closed_plotter_import_raises(scene_format, tmp_path):
     filename.touch()
     pl = pv.Plotter()
     pl.close()
-    with pytest.raises(RenderWindowUnavailable, match='Render window is not available'):
+    with pytest.raises(RenderWindowUnavailable, match='This plotter has been closed'):
         getattr(pl, f'import_{scene_format}')(filename)
 
 
@@ -551,7 +564,7 @@ def test_save_graphic_raises():
 
     with pytest.raises(
         RenderWindowUnavailable,
-        match=r'Render window is not available\. Unable to save the graphic\.',
+        match=r'This plotter has been closed\. Unable to save the graphic\.',
     ):
         pl.save_graphic(filename='foo.svg')
 

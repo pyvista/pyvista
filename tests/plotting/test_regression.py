@@ -112,7 +112,7 @@ def test_compare_images_two_plotters_same(sphere, tmpdir):
     pl1.close()
     with pytest.raises(
         pv.RenderWindowUnavailable,
-        match=r'Render window is not available\. Unable to extract an image\.',
+        match=r'This plotter has been closed\. Unable to extract an image\.',
     ):
         pv.compare_images(pl1, pl2)
 

@@ -697,10 +697,11 @@ class BasePlotter(_BoundsSizeMixin):
             return iren
 
     def _get_render_window_not_none(self, detail: str | None = None) -> _vtk.vtkRenderWindow:
-        """Return the render window, or raise with any detail added to the default message."""
+        """Return the render window, or raise an error with the reason and any detail."""
         if (render_window := self.render_window) is None:
-            error = RenderWindowUnavailable()
-            raise error if detail is None else RenderWindowUnavailable(f'{error} {detail}')
+            reason = 'This plotter has been closed.' if self._closed else RenderWindowUnavailable()
+            msg = f'{reason} {detail}' if detail else str(reason)
+            raise RenderWindowUnavailable(msg)
         return render_window
 
     def _get_mwriter_not_none(self, msg: str | None = None) -> imageio.plugins.ffmpeg.Writer:

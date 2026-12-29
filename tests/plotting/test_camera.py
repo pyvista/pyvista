@@ -390,7 +390,7 @@ def test_tight_closed_plotter_raises():
     pl.add_mesh(pv.Sphere())
     camera = pl.camera
     pl.close()
-    with pytest.raises(pv.RenderWindowUnavailable, match='Render window is not available'):
+    with pytest.raises(pv.RenderWindowUnavailable, match='This plotter has been closed'):
         camera.tight()
 
 
