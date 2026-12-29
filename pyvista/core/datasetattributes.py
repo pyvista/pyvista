@@ -844,16 +844,16 @@ class DataSetAttributes(_NoNewAttrMixin, DisableVtkSnakeCase, VTKObjectWrapperCh
                 # point to the underlying object
                 if data.flags.c_contiguous:
                     # the early returns below skip the bookkeeping further down, so
-                    # record bool and complex data here
+                    # clear stale bool/complex records and update for the new array
                     kind = data.dtype.kind
-                    if kind == 'b' or (
-                        kind == 'c' and data.VTKObject.GetNumberOfComponents() == 2
-                    ):
-                        bool_names = dataset._association_bitarray_names[association.name]  # type: ignore[union-attr]
-                        cplx_names = dataset._association_complex_names[association.name]  # type: ignore[union-attr]
-                        bool_names.discard(name)
-                        cplx_names.discard(name)
-                        (bool_names if kind == 'b' else cplx_names).add(name)
+                    bool_names = dataset._association_bitarray_names[association.name]  # type: ignore[union-attr]
+                    cplx_names = dataset._association_complex_names[association.name]  # type: ignore[union-attr]
+                    bool_names.discard(name)
+                    cplx_names.discard(name)
+                    if kind == 'b':
+                        bool_names.add(name)
+                    elif kind == 'c' and data.VTKObject.GetNumberOfComponents() == 2:
+                        cplx_names.add(name)
 
                     # no reason to return a shallow copy if the array and name
                     # are identical, just return the underlying array name

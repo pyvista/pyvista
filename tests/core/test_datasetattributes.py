@@ -1321,3 +1321,30 @@ def test_complex_view_of_scalar_array_is_not_tagged_complex():
     mesh.point_data['view'] = mesh.point_data['floats'].view(np.complex64)[:4]
 
     assert mesh.point_data['view'].dtype.kind == 'f'
+
+
+def test_reusing_plain_array_over_bool_or_complex_name_uses_new_dtype():
+    mesh = pv.PolyData(np.zeros((4, 3)))
+    mesh.point_data['flag'] = np.array([True, False, True, False])
+    mesh.point_data['ids'] = np.array([0, 5, 7, 9], dtype=np.uint8)
+    mesh.point_data['flag'] = mesh.point_data['ids']
+    assert mesh.point_data['flag'].dtype == np.uint8
+    assert np.array_equal(mesh.point_data['flag'], [0, 5, 7, 9])
+
+    mesh = pv.PolyData(np.zeros((4, 3)))
+    mesh.point_data['z'] = np.arange(4) + 1j
+    mesh.point_data['x'] = np.arange(4.0)
+    mesh.point_data['z'] = mesh.point_data['x']
+    assert mesh.point_data['z'].dtype == np.float64
+    assert np.array_equal(mesh.point_data['z'], [0.0, 1.0, 2.0, 3.0])
+
+
+def test_rename_plain_array_over_removed_complex_name_uses_new_dtype():
+    mesh = pv.PolyData(np.zeros((4, 3)))
+    mesh.point_data['a'] = np.arange(4) + 1j
+    mesh.rename_array('a', 'b')
+    mesh.point_data.remove('b')
+    mesh.point_data['c'] = np.arange(8.0).reshape(4, 2)
+    mesh.rename_array('c', 'b')
+    assert mesh.point_data['b'].dtype == np.float64
+    assert mesh.point_data['b'].shape == (4, 2)
