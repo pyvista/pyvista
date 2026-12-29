@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 import re
+import shutil
 from typing import TYPE_CHECKING
 
 from hypothesis import HealthCheck
@@ -347,6 +348,37 @@ def test_directory_without_reader_raises(tmp_path, func, name):
     match = re.escape(f"Unable to read directory: '{directory}'. Provide a file path instead.")
     with pytest.raises(IsADirectoryError, match=match):
         func(directory)
+
+
+@pytest.mark.expect_vtk_output(
+    "DICOMParser couldn't parse",
+    reason='VTK < 9.7 warns about each file it skips',
+)
+@pytest.mark.parametrize('other', ['.DS_Store', '._1-1.dcm', 'notes.txt', '0.stl'])
+def test_read_dicom_directory_ignores_other_files(tmp_path, other):
+    stack = examples.download_dicom_stack(load=False)
+    directory = shutil.copytree(stack, tmp_path / 'stack')
+    (directory / other).write_bytes(b'not a slice')
+    assert pv.read(directory) == pv.read(stack)
+
+
+def test_read_dicom_directory_with_uppercase_extension(tmp_path):
+    stack = examples.download_dicom_stack(load=False)
+    for file in Path(stack).glob('*.dcm'):
+        shutil.copy(file, tmp_path / f'{file.stem}.DCM')
+    assert pv.read(tmp_path) == pv.read(stack)
+
+
+def test_get_reader_directory_of_hidden_dicom_files_raises(tmp_path):
+    (tmp_path / '._slice.dcm').touch()
+    with pytest.raises(IsADirectoryError, match='Unable to read directory'):
+        pv.get_reader(tmp_path)
+
+
+def test_get_reader_directory_with_dicom_named_subdirectory_raises(tmp_path):
+    (tmp_path / 'scan.dcm').mkdir()
+    with pytest.raises(IsADirectoryError, match='Unable to read directory'):
+        pv.get_reader(tmp_path)
 
 
 @pytest.mark.expect_vtk_output(

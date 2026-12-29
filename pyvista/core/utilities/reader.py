@@ -109,6 +109,10 @@ def get_reader(filename: str | Path, force_ext: str | None = None) -> Any:
         A directory that cannot be read raises :class:`IsADirectoryError` instead of
         :class:`ValueError`.
 
+    .. versionchanged:: 0.50
+        A directory with at least one ``.dcm`` file is read as DICOM, and other files
+        in it are ignored.
+
     Parameters
     ----------
     filename : str, Path
@@ -175,8 +179,12 @@ def get_reader(filename: str | Path, force_ext: str | None = None) -> Any:
 
     if Path(filename).is_dir():
         has_handler = use_ext and _get_ext_handler(ext) is not None
-        files = list(Path(filename).iterdir())
-        if not has_handler and files and all(get_ext(file) == '.dcm' for file in files):
+        # Skip hidden files such as the ``._slice.dcm`` metadata files macOS writes
+        has_dicom = any(
+            get_ext(file) == '.dcm' and not file.name.startswith('.') and file.is_file()
+            for file in Path(filename).iterdir()
+        )
+        if has_dicom and not has_handler:
             return DICOMReader(filename)
 
         msg = f"Unable to read directory: '{filename}'."
