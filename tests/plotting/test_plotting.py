@@ -27,6 +27,7 @@ import pyvista as pv
 from pyvista import _vtk
 from pyvista import demos
 from pyvista import examples
+from pyvista.core.errors import MissingDataError
 from pyvista.core.errors import PyVistaDeprecationWarning
 from pyvista.plotting._plotting import process_opacity
 from pyvista.plotting._property import _HAS_NATIVE_POINT_SHAPES
@@ -2583,6 +2584,271 @@ def test_orthographic_slicer(uniform):
     pl.disable()
 
     pl.show()
+
+
+@pytest.mark.usefixtures('no_images_to_verify')
+def test_hyphenated_actor_names(sphere):
+    """Adding, replacing, and removing an actor preserves independently named actors."""
+    pl = pv.Plotter()
+    names = ('Cube-1', 'Cube-2', 'Cube-3', 'Cube-other', 'Cube-1-extra')
+    independent = {name: pl.add_mesh(sphere, name=name) for name in names}
+    first = pl.add_mesh(sphere, name='Cube')
+    assert pl.actors == {**independent, 'Cube': first}
+
+    second = pl.add_mesh(sphere, name='Cube')
+    assert pl.actors == {**independent, 'Cube': second}
+    pl.remove_actor('Cube')
+    assert pl.actors == independent
+
+
+@pytest.mark.usefixtures('no_images_to_verify')
+def test_remove_generated_actors(sphere):
+    """Only generated actors still belonging to the mesh are removed with it."""
+    pl = pv.Plotter()
+    pl.add_mesh(sphere, name='mesh', show_vertices=True, silhouette=True)
+    assert set(pl.actors) == {'mesh', 'mesh-vertices', 'mesh-silhouette'}
+    replacement = pl.add_mesh(sphere, name='mesh-vertices')
+    pl.remove_actor('mesh')
+    assert pl.actors == {'mesh-vertices': replacement}
+
+
+@pytest.mark.usefixtures('no_images_to_verify')
+def test_remove_actor_during_render(sphere):
+    """A callback can remove the new actor before add_mesh returns."""
+    pl = pv.Plotter()
+    pl.add_on_render_callback(lambda view: view.remove_actor('mesh', render=False))
+    pl.add_mesh(sphere, name='mesh', show_vertices=True)
+    assert not pl.actors
+    assert not pl.renderer._actor_parents
+
+
+@pytest.mark.usefixtures('no_images_to_verify')
+def test_remove_vertices_during_render(sphere):
+    """A callback can remove the vertices before they are linked to the mesh."""
+    pl = pv.Plotter()
+    pl.add_on_render_callback(lambda view: view.remove_actor('mesh-vertices', render=False))
+    actor = pl.add_mesh(sphere, name='mesh', show_vertices=True)
+    assert pl.actors == {'mesh': actor}
+    assert not pl.renderer._actor_parents
+
+
+@pytest.mark.usefixtures('no_images_to_verify')
+@pytest.mark.parametrize('kind', ['labels', 'volume', 'slices'])
+@pytest.mark.parametrize('render', [True, False])
+def test_remove_actor_group_during_render(uniform, kind, render):
+    """Render callbacks can remove all members of a named group."""
+    pl = pv.Plotter()
+    pl.add_on_render_callback(lambda view: view.remove_actor('group', render=False))
+    if kind == 'labels':
+        pl.add_point_labels(uniform.points[:2], ['A', 'B'], name='group', render=render)
+    elif kind == 'volume':
+        blocks = pv.MultiBlock([uniform, uniform])
+        pl.add_volume(blocks, name='group', show_scalar_bar=False, render=render)
+    else:
+        pl.add_mesh_slice_orthogonal(uniform, name='group', show_scalar_bar=False, render=render)
+        pl.clear_plane_widgets()
+    if not render:
+        assert pl.actors
+        pl.render()
+    assert not pl.actors
+
+
+@pytest.mark.usefixtures('no_images_to_verify')
+def test_change_renderer_during_render(sphere):
+    """Generated vertices belong to the renderer that added the mesh."""
+    pl = pv.Plotter(shape=(1, 2), border=False)
+    renderer = pl.renderer
+    pl.add_on_render_callback(lambda view: view.subplot(0, 1))
+    pl.add_mesh(sphere, name='mesh', show_vertices=True, silhouette=True)
+    assert pl.renderer is not renderer
+    assert set(renderer.actors) == {'mesh', 'mesh-vertices', 'mesh-silhouette'}
+    renderer.remove_actor('mesh', render=False)
+    assert not renderer.actors
+
+
+@pytest.mark.usefixtures('no_images_to_verify')
+def test_silhouette_name_in_use(sphere):
+    """An existing actor stays accessible when a silhouette would reuse its name."""
+    pl = pv.Plotter()
+    other = pl.add_mesh(sphere, name='mesh-silhouette')
+    pl.add_mesh(sphere, name='mesh', silhouette=True)
+    assert len(pl.actors) == 3
+    assert pl.actors['mesh-silhouette'] is other
+    pl.remove_actor('mesh')
+    assert pl.actors == {'mesh-silhouette': other}
+
+
+@pytest.mark.usefixtures('no_images_to_verify')
+def test_remove_unhashable_actor(sphere):
+    """An unrelated actor need not be hashable when a mesh has generated actors."""
+
+    class CustomActor(pv.Actor):
+        __hash__ = None
+
+    pl = pv.Plotter()
+    pl.add_mesh(sphere, name='mesh', show_vertices=True)
+    other = CustomActor(mapper=pv.DataSetMapper(sphere))
+    pl.add_actor(other, name='other')
+    pl.remove_actor('other')
+    assert set(pl.actors) == {'mesh', 'mesh-vertices'}
+    pl.remove_actor('mesh')
+    assert not pl.actors
+
+
+@pytest.mark.usefixtures('no_images_to_verify')
+def test_remove_renamed_actor_children(sphere):
+    """Reusing a generated name does not transfer ownership to another actor."""
+    pl = pv.Plotter()
+    other = pl.add_mesh(sphere, name='other')
+    mesh = pl.add_mesh(sphere, name='mesh', show_vertices=True)
+    pl.actors['mesh-vertices'].name = 'renamed-vertices'
+    other.name = 'mesh-vertices'
+    mesh.name = 'renamed'
+    pl.remove_actor('renamed')
+    assert pl.actors == {'mesh-vertices': other}
+
+
+@pytest.mark.usefixtures('no_images_to_verify')
+def test_remove_actor_children_across_renderers(sphere):
+    """Removing an actor by identity leaves same-named children in other views linked."""
+    pl = pv.Plotter(shape=(1, 2), border=False)
+    other = pl.add_mesh(sphere, name='mesh-vertices')
+    pl.subplot(0, 1)
+    mesh = pl.add_mesh(sphere, name='mesh', show_vertices=True)
+    pl.remove_actor(other)
+    assert set(pl.actors) == {'mesh', 'mesh-vertices'}
+    pl.remove_actor(mesh)
+    assert not pl.actors
+
+
+@pytest.mark.usefixtures('no_images_to_verify')
+def test_remove_point_labels_by_name(sphere):
+    """A label group can be removed without a top-level actor of the same name."""
+    pl = pv.Plotter()
+    other = pl.add_mesh(sphere, name='sample-other')
+    pl.add_point_labels(sphere.points[:2], ['A', 'B'], name='sample')
+    assert set(pl.actors) == {'sample-other', 'sample-points', 'sample-labels'}
+    pl.remove_actor('sample')
+    assert pl.actors == {'sample-other': other}
+
+
+@pytest.mark.usefixtures('no_images_to_verify')
+@pytest.mark.parametrize('valid_first', [False, True])
+def test_invalid_multiblock_volume_replacement(uniform, valid_first):
+    """A failed replacement leaves the original volume intact and removable."""
+    pl = pv.Plotter()
+    pl.add_volume(pv.MultiBlock([uniform, uniform]), name='data', show_scalar_bar=True)
+    original = pl.actors
+    mapper = pl.mapper
+    blocks = pv.MultiBlock([uniform] if valid_first else [])
+    blocks.append(pv.ImageData(dimensions=(4, 4, 4)))
+    with pytest.raises(MissingDataError, match='No scalars'):
+        pl.add_volume(blocks, name='data', show_scalar_bar=True)
+    assert pl.actors == original
+    assert pl.mapper is mapper
+    pl.remove_actor('data')
+    assert not pl.actors
+
+
+@pytest.mark.usefixtures('no_images_to_verify')
+def test_empty_multiblock_volume_replacement(uniform):
+    """An empty input adds nothing and leaves the previous group intact."""
+    pl = pv.Plotter()
+    original = pl.add_volume(pv.MultiBlock([uniform]), name='data', show_scalar_bar=False)
+    assert pl.add_volume(pv.MultiBlock(), name='data', show_scalar_bar=False) == []
+    assert pl.actors == {'data-0': original[0]}
+
+
+@pytest.mark.usefixtures('no_images_to_verify')
+def test_multiblock_volume_invalid_culling(uniform):
+    """Validate culling before removing any blocks."""
+    pl = pv.Plotter()
+    blocks = pv.MultiBlock([uniform, uniform])
+    pl.add_volume(blocks, name='data', show_scalar_bar=False)
+    original = pl.actors
+    with pytest.raises(ValueError, match='Culling option'):
+        pl.add_volume(blocks, name='data', culling='invalid', show_scalar_bar=False)
+    assert pl.actors == original
+
+
+@pytest.mark.usefixtures('no_images_to_verify')
+@pytest.mark.parametrize('multiblock', [False, True])
+def test_multiblock_volume_scalar_bar_slots(multiblock):
+    """Account for shared and reusable scalar bars before replacing a group."""
+    pl = pv.Plotter()
+
+    def block(title):
+        grid = pv.ImageData(dimensions=(3, 3, 3))
+        grid[title] = np.arange(grid.n_points, dtype=float)
+        return grid
+
+    pl.add_volume(block('shared'), name='other', show_scalar_bar=True)
+    old = pv.MultiBlock([block('shared'), block('old')]) if multiblock else block('old')
+    pl.add_volume(old, name='data', show_scalar_bar=True)
+    original = pl.actors
+    new = pv.MultiBlock([block(str(i)) for i in range(pv.MAX_N_COLOR_BARS)])
+    with pytest.raises(RuntimeError, match='Maximum number of color bars'):
+        pl.add_volume(new, name='data', show_scalar_bar=True)
+    assert pl.actors == original
+
+    new[0] = block('shared')
+    pl.add_volume(new, name='data', show_scalar_bar=True)
+    assert 'old' not in pl.scalar_bars.keys()
+    assert len(pl.scalar_bars.keys()) == pv.MAX_N_COLOR_BARS
+    pl.remove_actor('data')
+    assert set(pl.scalar_bars.keys()) == {'shared'}
+
+
+@pytest.mark.usefixtures('no_images_to_verify')
+def test_replace_multiblock_volume(uniform):
+    """Replacing a volume with fewer blocks removes the whole previous group."""
+    pl = pv.Plotter()
+    pl.add_volume(pv.MultiBlock([uniform] * 3), name='data', show_scalar_bar=False)
+    actors = pl.add_volume(pv.MultiBlock([uniform]), name='data', show_scalar_bar=False)
+    assert pl.actors == {'data-0': actors[0]}
+
+
+@pytest.mark.usefixtures('no_images_to_verify')
+def test_multiblock_volume_name_in_use(uniform):
+    """A generated block name must not overwrite an independent mesh."""
+    pl = pv.Plotter()
+    independent = {
+        name: pl.add_mesh(uniform, name=name, show_scalar_bar=False)
+        for name in ('data-1', 'data-1-1', 'data-1-2')
+    }
+    group = pl.add_volume(pv.MultiBlock([uniform]), name='data-0', show_scalar_bar=False)
+    actors = pl.add_volume(pv.MultiBlock([uniform, uniform]), name='data', show_scalar_bar=False)
+    assert len(pl.actors) == 6
+    assert all(pl.actors[name] is actor for name, actor in independent.items())
+    assert all(actor in pl.actors.values() for actor in actors)
+    pl.remove_actor('data')
+    assert pl.actors == {**independent, 'data-0-0': group[0]}
+
+
+@pytest.mark.usefixtures('no_images_to_verify')
+def test_remove_multiblock_volume_by_name(uniform):
+    """Numeric suffixes can belong to both volume blocks and independent actors."""
+    pl = pv.Plotter()
+    other = pl.add_mesh(uniform, name='data-2', show_scalar_bar=False)
+    pl.add_volume(pv.MultiBlock([uniform, uniform]), name='data', show_scalar_bar=False)
+    assert set(pl.actors) == {'data-0', 'data-1', 'data-2'}
+    pl.remove_actor('data')
+    assert pl.actors == {'data-2': other}
+
+
+@pytest.mark.usefixtures('no_images_to_verify')
+@pytest.mark.parametrize('remove_existing_actor', [True, False])
+def test_remove_orthogonal_slices_by_name(uniform, remove_existing_actor):
+    """Removing a slice group preserves unrelated actors with the same prefix."""
+    pl = pv.Plotter()
+    other = pl.add_mesh(uniform, name='slices-other', show_scalar_bar=False)
+    pl.add_mesh_slice_orthogonal(
+        uniform, name='slices', show_scalar_bar=False, remove_existing_actor=remove_existing_actor
+    )
+    assert {'slices-x', 'slices-y', 'slices-z'} <= set(pl.actors)
+    pl.clear_plane_widgets()
+    pl.remove_actor('slices')
+    assert pl.actors == {'slices-other': other}
 
 
 def test_remove_actor(uniform):
@@ -5920,6 +6186,17 @@ def test_plotter_volume_add_scalars(uniform):
     pl = pv.Plotter()
     pl.add_volume(uniform, scalars=uniform.z, show_scalar_bar=False)
     pl.show()
+
+
+@pytest.mark.usefixtures('no_images_to_verify')
+def test_add_volume_cell_scalars():
+    """An explicit array with one value per cell uses cell scalar mapping."""
+    grid = pv.ImageData(dimensions=(4, 4, 4))
+    scalars = np.arange(grid.n_cells, dtype=float)
+    pl = pv.Plotter()
+    actor = pl.add_volume(grid, scalars=scalars, show_scalar_bar=False)
+    assert actor.mapper.scalar_map_mode == 'cell'
+    np.testing.assert_array_equal(actor.mapper.dataset.cell_data.active_scalars, scalars)
 
 
 @skip_windows_mesa  # due to opacity

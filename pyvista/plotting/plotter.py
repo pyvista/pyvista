@@ -96,6 +96,7 @@ from .prop_collection import _PropCollection
 from .render_window_interactor import RenderWindowInteractor
 from .renderer import CameraPosition
 from .renderer import Renderer
+from .renderer import _normalize_culling
 from .renderer import make_legend_face
 from .renderers import Renderers
 from .scalar_bars import ScalarBars
@@ -3746,8 +3747,9 @@ class BasePlotter(_BoundsSizeMixin):
 
         # add this immediately prior to adding the actor to ensure vertices
         # are rendered
+        vertex_actor = None
         if show_vertices and style not in ['points', 'points_gaussian']:
-            self.add_composite(
+            vertex_actor, _ = self.add_composite(
                 dataset,
                 style=vertex_style,
                 point_size=point_size,
@@ -3761,6 +3763,7 @@ class BasePlotter(_BoundsSizeMixin):
                 show_vertices=False,
             )
 
+        renderer = self.renderer
         self.add_actor(
             actor,
             reset_camera=reset_camera,
@@ -3769,6 +3772,8 @@ class BasePlotter(_BoundsSizeMixin):
             render=render,
             remove_existing_actor=remove_existing_actor,
         )
+        if vertex_actor is not None:
+            renderer._link_actor(vertex_actor, actor)
 
         return actor, mapper
 
@@ -4612,10 +4617,9 @@ class BasePlotter(_BoundsSizeMixin):
         if silhouette is None:
             silhouette = self._theme.silhouette.enabled
         if silhouette:
-            if isinstance(silhouette, dict):
-                silhouette_actor = self.add_silhouette(algo or mesh, **silhouette)
-            else:
-                silhouette_actor = self.add_silhouette(algo or mesh)
+            # Defer render callbacks until the mesh and its silhouette share a renderer.
+            options = silhouette if isinstance(silhouette, dict) else {}
+            silhouette_actor = self._add_silhouette(algo or mesh, render=False, **options)
             silhouette_actor.user_matrix = user_matrix
 
         # Try to plot something if no preference given
@@ -4898,8 +4902,9 @@ class BasePlotter(_BoundsSizeMixin):
 
         # add this immediately prior to adding the actor to ensure vertices
         # are rendered
+        vertex_actor = None
         if show_vertices and style not in ['points', 'points_gaussian']:
-            self.add_mesh(
+            vertex_actor = self.add_mesh(
                 extract_surface_algorithm(algo or mesh),
                 style=vertex_style,
                 point_size=point_size,
@@ -4916,6 +4921,7 @@ class BasePlotter(_BoundsSizeMixin):
         if line_style is not None:
             actor.line_style = line_style
 
+        renderer = self.renderer
         self.add_actor(
             actor,
             reset_camera=reset_camera,
@@ -4924,11 +4930,14 @@ class BasePlotter(_BoundsSizeMixin):
             render=render,
             remove_existing_actor=remove_existing_actor,
         )
+        if vertex_actor is not None:
+            renderer._link_actor(vertex_actor, actor)
 
         if silhouette:
-            # Give the silhouette actor a name to avoid duplicate
-            # silhouettes for the same actor
-            silhouette_actor.name = f'{name}-silhouette'
+            silhouette_name = f'{name}-silhouette'
+            if silhouette_name not in renderer.actors:
+                silhouette_actor.name = silhouette_name
+            renderer._link_actor(silhouette_actor, actor)
 
         # hide scalar bar if using special scalars
         if scalar_bar_args.get('title') == '__custom_rgba':
@@ -5303,10 +5312,6 @@ class BasePlotter(_BoundsSizeMixin):
             >>> pl.show()
 
         """
-        # Handle default arguments
-
-        if user_matrix is None:
-            user_matrix = np.eye(4)
         # Supported aliases
         clim = kwargs.pop('rng', clim)
         cmap = kwargs.pop('colormap', cmap)
@@ -5322,9 +5327,6 @@ class BasePlotter(_BoundsSizeMixin):
 
         if show_scalar_bar is None:
             show_scalar_bar = bool(self._theme.show_scalar_bar or scalar_bar_args)
-
-        # Avoid mutating input
-        scalar_bar_args = {} if scalar_bar_args is None else scalar_bar_args.copy()
 
         if culling is True:
             culling = 'backface'
@@ -5368,43 +5370,168 @@ class BasePlotter(_BoundsSizeMixin):
                 'Purples',
             ]
             cycler = itertools.cycle(cmaps)
-            # Now iteratively plot each element of the multiblock dataset
-            actors: list[Volume] = []
-            for idx, block in enumerate(volume.recursive_iterator(skip_none=True)):
-                # Get a good name to use
-                next_name = f'{name}-{idx}'
-                if resolution is None and isinstance(block, pv.ImageData):
-                    block_resolution: VectorLikeFloat | None = block.spacing
-                else:
-                    block_resolution = resolution
+            # Prepare all blocks before replacing anything in the renderer. A later
+            # block can fail validation even when the first one is valid.
+            prepared = []
+            for block in volume.recursive_iterator(skip_none=True):
                 color = next(cycler) if multi_colors else cmap
 
-                a = self.add_volume(
-                    block,
-                    resolution=block_resolution,
-                    opacity=opacity,
-                    n_colors=n_colors,
-                    cmap=color,
-                    flip_scalars=flip_scalars,
+                prepared.append(
+                    self._prepare_volume(
+                        block.cell_data_to_point_data(),
+                        opacity=opacity,
+                        n_colors=n_colors,
+                        cmap=color,
+                        flip_scalars=flip_scalars,
+                        ambient=ambient,
+                        categories=categories,
+                        clim=clim,
+                        mapper=mapper,
+                        opacity_unit_distance=opacity_unit_distance,
+                        shade=shade,
+                        diffuse=diffuse,
+                        specular=specular,
+                        specular_power=specular_power,
+                        show_scalar_bar=show_scalar_bar,
+                    )
+                )
+            if not prepared:
+                return []
+
+            renderer = self.renderer
+            # Check renderer constraints before removing the old group.
+            _normalize_culling(culling=culling)
+            titles = {bar.get('title', '') for _, _, bar in prepared if bar is not None}
+            needed = titles - self.scalar_bars.keys()
+            if len(needed) > len(self._scalar_bar_slots):
+                # Only bars used exclusively by the old group will free a slot.
+                old = [
+                    child for child, parent in renderer._actor_parents.items() if parent == name
+                ]
+                if (existing := renderer.actors.get(name)) is not None:
+                    old.append(existing)
+                mappers = {
+                    get_mapper()
+                    for actor in old
+                    if callable(get_mapper := getattr(actor, 'GetMapper', None))
+                }
+                freed = sum(
+                    title not in titles and bool(owners) and all(m in mappers for m in owners)
+                    for title, owners in self.scalar_bars._scalar_bar_mappers.items()
+                    if title in self._scalar_bar_slot_lookup
+                )
+                if len(needed) > len(self._scalar_bar_slots) + freed:
+                    msg = f'Maximum number of color bars ({pv.MAX_N_COLOR_BARS}) reached.'
+                    raise RuntimeError(msg)
+
+            if (
+                renderer.remove_actor(name, reset_camera=False, render=False)
+                and reset_camera is None
+            ):
+                reset_camera = False
+
+            # A generated name must not replace an independent actor or another named group.
+            reserved = set(renderer.actors)
+            reserved.update(
+                parent for parent in renderer._actor_parents.values() if isinstance(parent, str)
+            )
+            actors: list[Volume] = []
+            for idx, (a, block_mapper, bar_args) in enumerate(prepared):
+                next_name = f'{name}-{idx}'
+                if next_name in reserved:
+                    suffix = 1
+                    while f'{name}-{idx}-{suffix}' in reserved:
+                        suffix += 1
+                    next_name = f'{name}-{idx}-{suffix}'
+                self.volume = a
+                self.mapper = block_mapper
+                self.add_actor(
+                    a,
                     reset_camera=reset_camera,
                     name=next_name,
-                    ambient=ambient,
-                    categories=categories,
                     culling=culling,
-                    clim=clim,
-                    mapper=mapper,
                     pickable=pickable,
-                    opacity_unit_distance=opacity_unit_distance,
-                    shade=shade,
-                    diffuse=diffuse,
-                    specular=specular,
-                    specular_power=specular_power,
-                    render=render,
-                    show_scalar_bar=show_scalar_bar,
+                    render=False,
                 )
+                renderer._link_actor(a, name)
                 actors.append(a)
+                if bar_args is not None:
+                    bar_args['render'] = False
+                    self.add_scalar_bar(**bar_args)
+            if render:
+                self.render()
             return actors
 
+        self.volume, self.mapper, bar_args = self._prepare_volume(
+            volume,
+            scalars=scalars,
+            clim=clim,
+            opacity=opacity,
+            n_colors=n_colors,
+            cmap=cmap,
+            flip_scalars=flip_scalars,
+            ambient=ambient,
+            categories=categories,
+            blending=blending,
+            mapper=mapper,
+            scalar_bar_args=scalar_bar_args,
+            show_scalar_bar=show_scalar_bar,
+            annotations=annotations,
+            preference=preference,
+            opacity_unit_distance=opacity_unit_distance,
+            shade=shade,
+            diffuse=diffuse,
+            specular=specular,
+            specular_power=specular_power,
+            user_matrix=user_matrix,
+            log_scale=log_scale,
+        )
+        actor, _ = self.add_actor(
+            self.volume,
+            reset_camera=reset_camera,
+            name=name,
+            culling=culling,
+            pickable=pickable,
+            render=render,
+        )
+
+        # Add scalar bar if scalars are available
+        if bar_args is not None:
+            self.add_scalar_bar(**bar_args)
+
+        self.renderer.Modified()
+        return actor
+
+    def _prepare_volume(
+        self,
+        volume: DataSet,
+        *,
+        scalars: str | NDArray[np.floating] | None = None,
+        clim: float | tuple[float, float] | None = None,
+        opacity: float | OpacityOptions | VectorLikeFloat = 'linear',
+        n_colors: int = 256,
+        cmap: ColormapOptions | LookupTable | None = None,
+        flip_scalars: bool = False,
+        ambient: float | None = None,
+        categories: bool | int = False,
+        blending: Literal['additive', 'maximum', 'minimum', 'composite', 'average'] = 'composite',
+        mapper: Literal['fixed_point', 'gpu', 'open_gl', 'smart', 'ugrid'] | None = None,
+        scalar_bar_args: ScalarBarArgs | None = None,
+        show_scalar_bar: bool | None = None,
+        annotations: dict[float, str] | None = None,
+        preference: PointLiteral | CellLiteral = 'point',
+        opacity_unit_distance: float | None = None,
+        shade: bool = False,
+        diffuse: float = 0.7,
+        specular: float = 0.2,
+        specular_power: float = 10.0,
+        user_matrix: TransformLike | None = None,
+        log_scale: bool = False,
+    ) -> tuple[Volume, _BaseMapper, ScalarBarArgs | None]:
+        """Build one volume without changing the current scene."""
+        scalar_bar_args = {} if scalar_bar_args is None else scalar_bar_args.copy()
+        if user_matrix is None:
+            user_matrix = np.eye(4)
         # Make sure structured grids are not less than 3D
         # ImageData and RectilinearGrid should be olay as <3D
         if isinstance(volume, pv.StructuredGrid) and any(d < 2 for d in volume.dimensions):
@@ -5496,7 +5623,7 @@ class BasePlotter(_BoundsSizeMixin):
                 f'{", ".join(mappers_lookup.keys())}'
             )
             raise TypeError(msg)
-        self.mapper = mappers_lookup[mapper](theme=self._theme)
+        volume_mapper = mappers_lookup[mapper](theme=self._theme)
 
         category_values = None
         if categories is True and scalars.ndim == 1 and not isinstance(cmap, pv.LookupTable):
@@ -5522,16 +5649,16 @@ class BasePlotter(_BoundsSizeMixin):
 
         # Scalars interpolation approach
         if scalars.shape[0] == volume.n_points:
-            self.mapper.scalar_map_mode = 'point'
+            volume_mapper.scalar_map_mode = 'point'
         elif scalars.shape[0] == volume.n_cells:
-            self.mapper.scalar_map_mode = 'cell'
+            volume_mapper.scalar_map_mode = 'cell'
         else:
             raise_not_matching(scalars, volume)
 
-        self.mapper.scalar_range = clim
+        volume_mapper.scalar_range = clim
 
         if isinstance(cmap, pv.LookupTable):
-            self.mapper.lookup_table = cmap
+            volume_mapper.lookup_table = cmap
         else:
             if cmap is None:
                 cmap = self._theme.cmap
@@ -5544,28 +5671,30 @@ class BasePlotter(_BoundsSizeMixin):
                 cmap_obj = cmap_obj.reversed()
 
             # Set colormap and build lookup table
-            self.mapper.lookup_table.apply_cmap(cmap_obj, n_colors)
-            self.mapper.lookup_table.apply_opacity(opacity)
-            self.mapper.lookup_table.scalar_range = clim
-            self.mapper.lookup_table.log_scale = log_scale
+            volume_mapper.lookup_table.apply_cmap(cmap_obj, n_colors)
+            volume_mapper.lookup_table.apply_opacity(opacity)
+            volume_mapper.lookup_table.scalar_range = clim
+            volume_mapper.lookup_table.log_scale = log_scale
             if category_values is not None:
-                labels = _apply_categories(self.mapper.lookup_table, category_values, annotations)
+                labels = _apply_categories(
+                    volume_mapper.lookup_table, category_values, annotations
+                )
                 scalar_bar_args.setdefault('tick_locations', labels)
                 integral = np.array_equal(category_values, np.round(category_values))
                 scalar_bar_args.setdefault('fmt', '%.0f' if integral else '%g')
             elif isinstance(annotations, dict):
-                self.mapper.lookup_table.annotations = annotations
+                volume_mapper.lookup_table.annotations = annotations
 
-        self.mapper.dataset = volume
-        self.mapper.blend_mode = blending
-        self.mapper.update()
+        volume_mapper.dataset = volume
+        volume_mapper.blend_mode = blending
+        volume_mapper.update()
 
-        self.volume = Volume()
-        self.volume.mapper = self.mapper
-        self.volume.user_matrix = user_matrix
+        actor = Volume()
+        actor.mapper = volume_mapper
+        actor.user_matrix = user_matrix
 
-        self.volume.prop = VolumeProperty(
-            lookup_table=self.mapper.lookup_table,
+        actor.prop = VolumeProperty(
+            lookup_table=volume_mapper.lookup_table,
             ambient=ambient,
             shade=shade,
             specular=specular,
@@ -5575,24 +5704,10 @@ class BasePlotter(_BoundsSizeMixin):
         )
 
         if scalars.ndim == 2:
-            self.volume.prop.independent_components = False
+            actor.prop.independent_components = False
             show_scalar_bar = False
 
-        actor, _ = self.add_actor(
-            self.volume,
-            reset_camera=reset_camera,
-            name=name,
-            culling=culling,
-            pickable=pickable,
-            render=render,
-        )
-
-        # Add scalar bar if scalars are available
-        if show_scalar_bar and scalars is not None:
-            self.add_scalar_bar(**scalar_bar_args)
-
-        self.renderer.Modified()
-        return actor
+        return actor, volume_mapper, scalar_bar_args if show_scalar_bar else None
 
     def add_silhouette(
         self,
@@ -5651,6 +5766,28 @@ class BasePlotter(_BoundsSizeMixin):
         >>> pl.show()
 
         """
+        return self._add_silhouette(
+            mesh,
+            color=color,
+            line_width=line_width,
+            opacity=opacity,
+            feature_angle=feature_angle,
+            decimate=decimate,
+            render=True,
+        )
+
+    def _add_silhouette(
+        self,
+        mesh: DataSet | MultiBlock[Any] | _vtk.vtkAlgorithm | _vtk.vtkAlgorithmOutput,
+        *,
+        render: bool,
+        color: ColorLike | None = None,
+        line_width: float | None = None,
+        opacity: float | None = None,
+        feature_angle: float | None = None,
+        decimate: float | None = None,
+    ) -> Actor:
+        """Add a silhouette alone or as part of a mesh render."""
         mesh, algo = algorithm_to_mesh_handler(mesh)
         if not isinstance(mesh, pv.PolyData):
             algo = extract_surface_algorithm(algo or mesh)
@@ -5687,7 +5824,7 @@ class BasePlotter(_BoundsSizeMixin):
             alg.SetEnableFeatureAngle(False)
         mapper = DataSetMapper(theme=self._theme)
         mapper.SetInputConnection(alg.GetOutputPort())
-        actor, prop = self.add_actor(mapper)
+        actor, prop = self.add_actor(mapper, render=render)
         prop.SetColor(Color(color).float_rgb)  # type: ignore[call-overload, ty:invalid-argument-type]
         prop.SetOpacity(opacity)
         prop.SetLineWidth(line_width)
@@ -7005,7 +7142,7 @@ class BasePlotter(_BoundsSizeMixin):
         # add points
         if show_points:
             # Explicitly set render=False to defer rendering to the final add_actor call
-            self.add_mesh(
+            point_actor = self.add_mesh(
                 algo or points,
                 color=point_color,
                 point_size=point_size,
@@ -7015,6 +7152,7 @@ class BasePlotter(_BoundsSizeMixin):
                 reset_camera=reset_camera,
                 render=False,
             )
+            self.renderer._link_actor(point_actor, name)
 
         label_actor = _vtk.vtkActor2D()
         label_actor.SetMapper(label_mapper)
@@ -7023,8 +7161,11 @@ class BasePlotter(_BoundsSizeMixin):
             reset_camera=False,
             name=f'{name}-labels',
             pickable=False,
-            render=render,
+            render=False,
         )
+        self.renderer._link_actor(label_actor, name)
+        if render:
+            self.render()
         return label_actor
 
     def add_point_scalar_labels(

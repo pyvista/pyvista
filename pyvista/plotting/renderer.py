@@ -100,6 +100,20 @@ _MIN_LUT_SIZE = 128
 _MIN_LUT_SAMPLES = 128
 
 
+def _normalize_culling(*, culling: str | bool) -> str | None:
+    """Validate culling before replacing any actors."""
+    if isinstance(culling, str):
+        culling = culling.lower()
+    if not culling or culling == 'none':
+        return None
+    if culling in [True, 'back', 'backface', 'b']:
+        return 'back'
+    if culling in ['front', 'frontface', 'f']:
+        return 'front'
+    msg = f'Culling option ({culling}) not understood.'
+    raise ValueError(msg)
+
+
 def _scale_ibl(default: int, minimum: int, rate: float) -> int:
     """Scale an image-based lighting parameter, clamped between ``minimum`` and ``default``."""
     return min(default, max(minimum, round(default * rate)))
@@ -446,6 +460,8 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
         self.axes_widget: _vtk.vtkOrientationMarkerWidget | None = None
         self.scale = [1.0, 1.0, 1.0]
         self.AutomaticLightCreationOff()
+        # Some groups (e.g. point labels) have a name but no parent prop.
+        self._actor_parents: dict[_vtk.vtkProp, _vtk.vtkProp | str] = {}
         self._labels: dict[
             str, tuple[_vtk.vtkPolyData | _vtk.vtkImageData, str, Color]
         ] = {}  # tracks labeled actors
@@ -1269,6 +1285,7 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
             The property of the actor, or ``None`` if it has none.
 
         """
+        face = _normalize_culling(culling=culling)
         # Remove actor by that name if present
         rv = None
         if name and remove_existing_actor:
@@ -1298,19 +1315,11 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
 
         self.update_bounds_axes()
 
-        if isinstance(culling, str):
-            culling = culling.lower()
-
         prop = actor.GetProperty() if hasattr(actor, 'GetProperty') else None  # type: ignore[ty:not-callable]
 
-        if culling and culling != 'none':
-            if culling in [True, 'back', 'backface', 'b']:
-                enable_culling = getattr(prop, 'BackfaceCullingOn', None)
-            elif culling in ['front', 'frontface', 'f']:
-                enable_culling = getattr(prop, 'FrontfaceCullingOn', None)
-            else:
-                msg = f'Culling option ({culling}) not understood.'
-                raise ValueError(msg)
+        if face:
+            method = 'BackfaceCullingOn' if face == 'back' else 'FrontfaceCullingOn'
+            enable_culling = getattr(prop, method, None)
             if enable_culling is not None:
                 enable_culling()
 
@@ -2779,6 +2788,7 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
 
     def clear_actors(self) -> None:
         """Remove all actors (keep lights and properties)."""
+        self._actor_parents.clear()
         if self._actors:
             for actor in list(self._actors):
                 with contextlib.suppress(KeyError):
@@ -3006,6 +3016,16 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
         self.camera.parallel_scale = value
         self.Modified()
 
+    def _link_actor(self, child: _vtk.vtkProp, parent: _vtk.vtkProp | str) -> None:
+        """Register a generated actor with its parent or named group."""
+        # Render callbacks can remove either actor before the plotting method returns.
+        if not self.HasViewProp(child):
+            return
+        if not isinstance(parent, str) and not self.HasViewProp(parent):
+            self.remove_actor(child, reset_camera=False, render=False)
+            return
+        self._actor_parents[child] = parent
+
     def remove_actor(
         self,
         actor: str | _vtk.vtkProp | Sequence[str | _vtk.vtkProp] | None,
@@ -3051,14 +3071,12 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
         """
         if isinstance(actor, str):
             name = actor
-            actors = self.actors
-            names = [k for k in actors if k.startswith(f'{name}-')]
-            if len(names) > 0:
-                self.remove_actor(names, reset_camera=reset_camera, render=render)
-            if name not in actors:
-                # If actor of that name is not present then return success
-                return False
-            prop = actors[name]
+            prop = self.actors.get(name)
+            group = [child for child, parent in self._actor_parents.items() if parent == name]
+            if group:
+                self.remove_actor(group, reset_camera=reset_camera, render=render)
+            if prop is None:
+                return bool(group)
         elif isinstance(actor, Iterable):
             success = False
             for entry in actor:
@@ -3070,6 +3088,14 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
             return False
         else:
             prop = actor
+
+        if self._actor_parents:
+            # User-provided props can be unhashable or define their own equality.
+            if any(child is prop for child in self._actor_parents):
+                del self._actor_parents[prop]
+            children = [child for child, parent in self._actor_parents.items() if parent is prop]
+            if children:
+                self.remove_actor(children, reset_camera=reset_camera, render=render)
 
         # remove any labels associated with the actor
         self._labels.pop(prop.GetAddressAsString(''), None)
@@ -4125,6 +4151,7 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
         # cube axes actor's axis label arrays) alive as long as it's still attached
         # here, regardless of whether we still hold a Python attribute pointing to it.
         self.RemoveAllViewProps()
+        self._actor_parents.clear()
 
         self._bounding_box = None
         self._box_object = None
@@ -4186,6 +4213,7 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
         self.remove_floors(render=render)
         self.remove_legend(render=render)
         self.RemoveAllViewProps()
+        self._actor_parents.clear()
         self._camera = None
         self._bounding_box = None
         self._marker_actor = None

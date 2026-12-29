@@ -355,6 +355,15 @@ class WidgetComponent(_NoNewAttrMixin):
             box_widget.Off()
         self.box_widgets.clear()
 
+    def _add_mesh_with_outline(
+        self, source: _vtk.vtkAlgorithm | _vtk.vtkAlgorithmOutput, outline: Actor, **kwargs: Any
+    ) -> Actor:
+        """Link the widget's bounds outline to the mesh displayed by the widget."""
+        renderer = self._plotter.renderer
+        actor = self._plotter.add_mesh(source, **kwargs)
+        renderer._link_actor(outline, actor)
+        return actor
+
     def add_mesh_clip_box(
         self,
         /,
@@ -453,7 +462,9 @@ class WidgetComponent(_NoNewAttrMixin):
         kwargs.setdefault('clim', kwargs.pop('rng', rng))
         mesh.set_active_scalars(kwargs.get('scalars', mesh.active_scalars_name))
 
-        self._plotter.add_mesh(outline_algorithm(algo), name=f'{name}-outline', opacity=0.0)
+        outline = self._plotter.add_mesh(
+            outline_algorithm(algo), name=f'{name}-outline', opacity=0.0, render=False
+        )
 
         port = 1 if invert else 0
 
@@ -499,9 +510,8 @@ class WidgetComponent(_NoNewAttrMixin):
             interaction_event=interaction_event,
         )
 
-        if crinkle:
-            return self._plotter.add_mesh(crinkler, reset_camera=False, **kwargs)
-        return self._plotter.add_mesh(clipper.GetOutputPort(port), reset_camera=False, **kwargs)
+        source = crinkler if crinkle else clipper.GetOutputPort(port)
+        return self._add_mesh_with_outline(source, outline, reset_camera=False, **kwargs)
 
     # fmt: off
     # ruff: disable[E501]
@@ -901,7 +911,9 @@ class WidgetComponent(_NoNewAttrMixin):
         if origin is None:
             origin = mesh.center
 
-        self._plotter.add_mesh(outline_algorithm(algo), name=f'{name}-outline', opacity=0.0)
+        outline = self._plotter.add_mesh(
+            outline_algorithm(algo), name=f'{name}-outline', opacity=0.0, render=False
+        )
 
         if isinstance(mesh, _vtk.vtkPolyData):
             clipper = _vtk.vtkClipPolyData()
@@ -951,9 +963,7 @@ class WidgetComponent(_NoNewAttrMixin):
             outline_opacity=outline_opacity,
         )
 
-        if crinkle:
-            return self._plotter.add_mesh(crinkler, **kwargs)
-        return self._plotter.add_mesh(clipper, **kwargs)
+        return self._add_mesh_with_outline(crinkler if crinkle else clipper, outline, **kwargs)
 
     # fmt: off
     # ruff: disable[E501]
@@ -1227,8 +1237,8 @@ class WidgetComponent(_NoNewAttrMixin):
         if origin is None:
             origin = mesh.center
 
-        self._plotter.add_mesh(
-            outline_algorithm(algo or mesh), name=f'{name}-outline', opacity=0.0
+        outline = self._plotter.add_mesh(
+            outline_algorithm(algo or mesh), name=f'{name}-outline', opacity=0.0, render=False
         )
 
         alg = _vtk.vtkCutter()  # Construct the cutter object
@@ -1263,7 +1273,7 @@ class WidgetComponent(_NoNewAttrMixin):
             outline_opacity=outline_opacity,
         )
 
-        return self._plotter.add_mesh(alg, **kwargs)
+        return self._add_mesh_with_outline(alg, outline, **kwargs)
 
     def add_mesh_slice_orthogonal(
         self,
@@ -1333,12 +1343,14 @@ class WidgetComponent(_NoNewAttrMixin):
         """
         actors: list[Actor] = []
         name = kwargs.pop('name', None)
+        render = kwargs.pop('render', True)
         for ax in ['x', 'y', 'z']:
             axkwargs = kwargs.copy()
             if name:
                 axkwargs['name'] = f'{name}-{ax}'
             a = self.add_mesh_slice(
                 mesh,
+                render=False,
                 assign_to_axis=ax,
                 origin_translation=False,
                 outline_translation=False,
@@ -1348,8 +1360,12 @@ class WidgetComponent(_NoNewAttrMixin):
                 interaction_event=_parse_interaction_event(interaction_event),
                 **axkwargs,
             )
+            if name:
+                self._plotter.renderer._link_actor(a, name)
             actors.append(a)
 
+        if render:
+            self._plotter.render()
         return actors
 
     def add_line_widget(
@@ -1952,8 +1968,8 @@ class WidgetComponent(_NoNewAttrMixin):
             title = scalars
         mesh.set_active_scalars(scalars)
 
-        self._plotter.add_mesh(
-            outline_algorithm(algo or mesh), name=f'{name}-outline', opacity=0.0
+        outline = self._plotter.add_mesh(
+            outline_algorithm(algo or mesh), name=f'{name}-outline', opacity=0.0, render=False
         )
 
         alg = _vtk.vtkThreshold()
@@ -1986,7 +2002,7 @@ class WidgetComponent(_NoNewAttrMixin):
         )
 
         kwargs.setdefault('reset_camera', False)
-        return self._plotter.add_mesh(alg, scalars=scalars, **kwargs)
+        return self._add_mesh_with_outline(alg, outline, scalars=scalars, **kwargs)
 
     def add_mesh_isovalue(
         self,
@@ -2135,8 +2151,8 @@ class WidgetComponent(_NoNewAttrMixin):
         alg.SetInputArrayToProcess(0, 0, 0, field.value, scalars)
         alg.SetNumberOfContours(1)  # Only one contour level
 
-        self._plotter.add_mesh(
-            outline_algorithm(algo or mesh), name=f'{name}-outline', opacity=0.0
+        outline = self._plotter.add_mesh(
+            outline_algorithm(algo or mesh), name=f'{name}-outline', opacity=0.0, render=False
         )
 
         isovalue_mesh = pv.wrap(alg.GetOutput())
@@ -2157,7 +2173,7 @@ class WidgetComponent(_NoNewAttrMixin):
         )
 
         kwargs.setdefault('reset_camera', False)
-        return self._plotter.add_mesh(alg, scalars=scalars, **kwargs)
+        return self._add_mesh_with_outline(alg, outline, scalars=scalars, **kwargs)
 
     def add_spline_widget(
         self,
@@ -2403,8 +2419,8 @@ class WidgetComponent(_NoNewAttrMixin):
         kwargs.setdefault('clim', kwargs.pop('rng', rng))
         mesh.set_active_scalars(kwargs.get('scalars', mesh.active_scalars_name))
 
-        self._plotter.add_mesh(
-            outline_algorithm(algo or mesh), name=f'{name}-outline', opacity=0.0
+        outline = self._plotter.add_mesh(
+            outline_algorithm(algo or mesh), name=f'{name}-outline', opacity=0.0, render=False
         )
 
         alg = _vtk.vtkCutter()  # Construct the cutter object
@@ -2440,7 +2456,7 @@ class WidgetComponent(_NoNewAttrMixin):
             interaction_event=_parse_interaction_event(interaction_event),
         )
 
-        return self._plotter.add_mesh(alg, **kwargs)
+        return self._add_mesh_with_outline(alg, outline, **kwargs)
 
     def add_measurement_widget(
         self,
