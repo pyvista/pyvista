@@ -4293,7 +4293,13 @@ def test_write_path_of_ensight_writer(tmp_path, hexbeam):
 
 def test_supported_mesh_types():
     assert pv.STLWriter.supported_mesh_types() == (pv.PolyData,)
-    assert pv.DataSetWriter.supported_mesh_types() == _writable_mesh_types(pv.DataSetWriter)
+    assert pv.SimplePointsWriter.supported_mesh_types() == (
+        pv.PointSet,
+        pv.PolyData,
+        pv.StructuredGrid,
+        pv.UnstructuredGrid,
+        pv.ExplicitStructuredGrid,
+    )
     assert pv.BaseWriter.supported_mesh_types() == ()
 
 

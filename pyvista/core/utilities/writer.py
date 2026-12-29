@@ -189,6 +189,8 @@ class BaseWriter(_FileIOBase, Generic[_DataObjectType]):
     def can_write(cls, mesh: DataObject | type[DataObject]) -> bool:
         """Return whether this writer accepts a mesh or a mesh type.
 
+        Only the mesh type is checked, not its contents.
+
         .. versionadded:: 0.50
 
         Parameters
@@ -256,7 +258,6 @@ class BaseWriter(_FileIOBase, Generic[_DataObjectType]):
 
     @data_object.setter
     def data_object(self, data_object: _DataObjectType) -> None:
-        mesh_types = self.supported_mesh_types()
         if not isinstance(data_object, pv.DataObject):
             msg = (  # type: ignore[unreachable]
                 f'{type(self).__name__} cannot write {type(data_object).__name__}, which is not '
@@ -264,6 +265,7 @@ class BaseWriter(_FileIOBase, Generic[_DataObjectType]):
             )
             raise TypeError(msg)
         if not self.can_write(data_object):
+            mesh_types = self.supported_mesh_types()
             supported = ', '.join(mesh_type.__name__ for mesh_type in mesh_types)
             msg = (
                 f'{type(self).__name__} cannot write {type(data_object).__name__}. '

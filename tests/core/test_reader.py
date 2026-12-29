@@ -2423,8 +2423,9 @@ def test_can_read():
     assert not pv.STLReader.can_read('mesh.vtp')
     assert not pv.STLReader.can_read('mesh')
     assert not pv.BaseReader.can_read('mesh.stl')
-    for pattern, reader_cls in pv.BaseReader._get_extension_pattern_mappings():
+    assert pv.PExodusIIReader.can_read('mesh.e.4.0')
+    assert not pv.ExodusIIReader.can_read('mesh.e.4.0')
+    for _, reader_cls in pv.BaseReader._get_extension_pattern_mappings():
         assert not reader_cls.can_read('mesh.stl')
-        assert pattern.pattern
     for ext, reader_cls in pv.core.utilities.reader._CLASS_READERS.items():
         assert reader_cls.can_read(f'mesh{ext}')

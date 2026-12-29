@@ -421,6 +421,11 @@ class BaseReader(_FileIOBase, Generic[_T_Output_co]):
     def can_read(cls, path: str | Path) -> bool:
         """Return whether this reader is associated with the extension of a file.
 
+        Only the file name is checked, against :attr:`extensions` and
+        :attr:`extension_patterns`, which is how :func:`~pyvista.get_reader` selects a
+        reader. A reader created directly may still read a file for which this
+        returns ``False``.
+
         .. versionadded:: 0.50
 
         Parameters
@@ -432,7 +437,7 @@ class BaseReader(_FileIOBase, Generic[_T_Output_co]):
         -------
         bool
             ``True`` if the file extension is one of this reader's
-            :attr:`extensions`.
+            :attr:`extensions` or matches one of its :attr:`extension_patterns`.
 
         Examples
         --------
