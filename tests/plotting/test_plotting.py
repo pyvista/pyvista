@@ -2746,6 +2746,45 @@ def test_empty_multiblock_volume_replacement(uniform):
 
 
 @pytest.mark.usefixtures('no_images_to_verify')
+def test_multiblock_volume_invalid_culling(uniform):
+    """Validate culling before removing any blocks."""
+    pl = pv.Plotter()
+    blocks = pv.MultiBlock([uniform, uniform])
+    pl.add_volume(blocks, name='data', show_scalar_bar=False)
+    original = pl.actors
+    with pytest.raises(ValueError, match='Culling option'):
+        pl.add_volume(blocks, name='data', culling='invalid', show_scalar_bar=False)
+    assert pl.actors == original
+
+
+@pytest.mark.usefixtures('no_images_to_verify')
+def test_multiblock_volume_scalar_bar_slots():
+    """Account for shared and reusable scalar bars before replacing a group."""
+    pl = pv.Plotter()
+
+    def block(title):
+        grid = pv.ImageData(dimensions=(3, 3, 3))
+        grid[title] = np.arange(grid.n_points, dtype=float)
+        return grid
+
+    pl.add_volume(block('shared'), name='other', show_scalar_bar=True)
+    old = pv.MultiBlock([block('shared'), block('old')])
+    pl.add_volume(old, name='data', show_scalar_bar=True)
+    original = pl.actors
+    new = pv.MultiBlock([block(str(i)) for i in range(pv.MAX_N_COLOR_BARS)])
+    with pytest.raises(RuntimeError, match='Maximum number of color bars'):
+        pl.add_volume(new, name='data', show_scalar_bar=True)
+    assert pl.actors == original
+
+    new[0] = block('shared')
+    pl.add_volume(new, name='data', show_scalar_bar=True)
+    assert 'old' not in pl.scalar_bars.keys()
+    assert len(pl.scalar_bars.keys()) == pv.MAX_N_COLOR_BARS
+    pl.remove_actor('data')
+    assert set(pl.scalar_bars.keys()) == {'shared'}
+
+
+@pytest.mark.usefixtures('no_images_to_verify')
 def test_replace_multiblock_volume(uniform):
     """Replacing a volume with fewer blocks removes the whole previous group."""
     pl = pv.Plotter()

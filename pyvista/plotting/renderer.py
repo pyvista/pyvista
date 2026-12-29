@@ -103,6 +103,20 @@ _MIN_LUT_SIZE = 128
 _MIN_LUT_SAMPLES = 128
 
 
+def _normalize_culling(*, culling: str | bool) -> str | None:
+    """Validate culling before replacing any actors."""
+    if isinstance(culling, str):
+        culling = culling.lower()
+    if not culling or culling == 'none':
+        return None
+    if culling in [True, 'back', 'backface', 'b']:
+        return 'back'
+    if culling in ['front', 'frontface', 'f']:
+        return 'front'
+    msg = f'Culling option ({culling}) not understood.'
+    raise ValueError(msg)
+
+
 def _scale_ibl(default: int, minimum: int, rate: float) -> int:
     """Scale an image-based lighting parameter, clamped between ``minimum`` and ``default``."""
     return min(default, max(minimum, round(default * rate)))
@@ -1248,6 +1262,7 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
             The property of the actor, or ``None`` if it has none.
 
         """
+        face = _normalize_culling(culling=culling)
         # Remove actor by that name if present
         rv = None
         if name and remove_existing_actor:
@@ -1277,19 +1292,11 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
 
         self.update_bounds_axes()
 
-        if isinstance(culling, str):
-            culling = culling.lower()
-
         prop = actor.GetProperty() if hasattr(actor, 'GetProperty') else None
 
-        if culling and culling != 'none':
-            if culling in [True, 'back', 'backface', 'b']:
-                enable_culling = getattr(prop, 'BackfaceCullingOn', None)
-            elif culling in ['front', 'frontface', 'f']:
-                enable_culling = getattr(prop, 'FrontfaceCullingOn', None)
-            else:
-                msg = f'Culling option ({culling}) not understood.'
-                raise ValueError(msg)
+        if face:
+            method = 'BackfaceCullingOn' if face == 'back' else 'FrontfaceCullingOn'
+            enable_culling = getattr(prop, method, None)
             if enable_culling is not None:
                 enable_culling()
 

@@ -95,6 +95,7 @@ from .renderer import CameraPosition
 from .renderer import Renderer
 from .renderer import _Actor2DT
 from .renderer import _ActorT
+from .renderer import _normalize_culling
 from .renderer import _PropT
 from .renderer import _VolumeT
 from .renderer import make_legend_face
@@ -5344,10 +5345,6 @@ class BasePlotter(_BoundsSizeMixin):
             >>> pl.show()
 
         """
-        # Handle default arguments
-
-        if user_matrix is None:
-            user_matrix = np.eye(4)
         # Supported aliases
         clim = kwargs.pop('rng', clim)
         cmap = kwargs.pop('colormap', cmap)
@@ -5363,9 +5360,6 @@ class BasePlotter(_BoundsSizeMixin):
 
         if show_scalar_bar is None:
             show_scalar_bar = bool(self._theme.show_scalar_bar or scalar_bar_args)
-
-        # Avoid mutating input
-        scalar_bar_args = {} if scalar_bar_args is None else scalar_bar_args.copy()
 
         if culling is True:
             culling = 'backface'
@@ -5438,6 +5432,27 @@ class BasePlotter(_BoundsSizeMixin):
                 return []
 
             renderer = self.renderer
+            # Check renderer constraints before removing the old group.
+            _normalize_culling(culling=culling)
+            titles = {bar.get('title', '') for _, _, bar in prepared if bar is not None}
+            needed = titles - self.scalar_bars.keys()
+            if len(needed) > len(self._scalar_bar_slots):
+                # Only bars used exclusively by the old group will free a slot.
+                old = [
+                    child for child, parent in renderer._actor_parents.items() if parent == name
+                ]
+                if (existing := renderer.actors.get(name)) is not None:
+                    old.append(existing)
+                mappers = {actor.GetMapper() for actor in old if hasattr(actor, 'GetMapper')}
+                freed = sum(
+                    title not in titles and bool(owners) and all(m in mappers for m in owners)
+                    for title, owners in self.scalar_bars._scalar_bar_mappers.items()
+                    if title in self._scalar_bar_slot_lookup
+                )
+                if len(needed) > len(self._scalar_bar_slots) + freed:
+                    msg = f'Maximum number of color bars ({pv.MAX_N_COLOR_BARS}) reached.'
+                    raise RuntimeError(msg)
+
             if (
                 renderer.remove_actor(name, reset_camera=False, render=False)
                 and reset_camera is None
@@ -5470,6 +5485,7 @@ class BasePlotter(_BoundsSizeMixin):
                 renderer._link_actor(a, name)
                 actors.append(a)
                 if bar_args is not None:
+                    bar_args['render'] = False
                     self.add_scalar_bar(**bar_args)
             if render:
                 self.render()
@@ -5542,8 +5558,7 @@ class BasePlotter(_BoundsSizeMixin):
         log_scale: bool = False,
     ) -> tuple[Volume, _BaseMapper, ScalarBarArgs | None]:
         """Build one volume without changing the current scene."""
-        if scalar_bar_args is None:
-            scalar_bar_args = {}
+        scalar_bar_args = {} if scalar_bar_args is None else scalar_bar_args.copy()
         if user_matrix is None:
             user_matrix = np.eye(4)
         # Make sure structured grids are not less than 3D
