@@ -21,6 +21,7 @@ import signal
 import sys
 from types import SimpleNamespace
 from typing import TYPE_CHECKING
+from typing import Any
 from typing import Literal
 from typing import TypeVar
 from typing import get_args
@@ -3871,9 +3872,7 @@ def test_writer_data_mode_mixin(writer_cls):
         pytest.skip(f'{writer_cls.__name__} does not support ASCII mode, skipping')
 
     assert _DataFormatMixin in writer_cls.__mro__, f'{writer_cls.__name__} missing DataModeMixin'
-    mesh = (
-        pv.PartitionedDataSet() if writer_cls is pv.XMLPartitionedDataSetWriter else pv.PolyData()
-    )
+    mesh = getattr(pv, _writable_mesh_type_names(writer_cls)[0])()
 
     obj = writer_cls('', mesh)
     assert obj.data_format == 'binary'
@@ -4030,10 +4029,10 @@ def _writable_test_meshes():
 
 
 def _leaf_sizes(mesh):
-    """Return the point and cell counts of a mesh or of each mesh it contains."""
+    """Return the type and the point and cell counts of a mesh or of each mesh it contains."""
     if isinstance(mesh, (pv.MultiBlock, pv.PartitionedDataSet)):
         return [size for block in mesh for size in _leaf_sizes(block)]
-    return [(mesh.n_points, mesh.n_cells)]
+    return [(type(mesh), mesh.n_points, mesh.n_cells)]
 
 
 def _reads_back(path, mesh):
@@ -4062,16 +4061,50 @@ def _writes_file(writer_cls, mesh, directory):
 
 @pytest.mark.skip_vtk_output_check(reason='A writer logs an error for a mesh type it rejects.')
 @pytest.mark.parametrize('writer_cls', _writer_params())
-def test_writer_writable_mesh_types(writer_cls, tmp_path):
+def test_writer_writable_mesh_types(writer_cls, tmp_path, monkeypatch):
     """The mesh types a writer declares are the ones it writes and which read back."""
     if writer_cls is pv.HDFWriter and pv.vtk_version_info < (9, 4):
         pytest.skip('Needs vtk 9.4')
+    declared = set(_writable_mesh_type_names(writer_cls))
+    # Let every mesh type reach VTK
+    monkeypatch.setattr(pv.core.utilities.writer, '_writable_mesh_types', lambda _: ())
     meshes = _writable_test_meshes()
     written = {name for name, mesh in meshes.items() if _writes_file(writer_cls, mesh, tmp_path)}
-    declared = set(_writable_mesh_type_names(writer_cls))
-    if writer_cls is pv.HDFWriter and pv.vtk_version_info >= (9, 7):
-        written -= {'ImageData', 'RectilinearGrid', 'StructuredGrid'}
+    if writer_cls is pv.HDFWriter and pv.vtk_version_info < (9, 7):
+        declared -= {'ImageData', 'RectilinearGrid', 'StructuredGrid'}
     assert declared == written
+
+
+@pytest.mark.parametrize('writer_cls', _writer_params())
+def test_writer_raises_unsupported_mesh_type(writer_cls, tmp_path):
+    declared = _writable_mesh_type_names(writer_cls)
+    path = tmp_path / f'mesh{writer_cls.extensions[0]}'
+    for name, mesh in _writable_test_meshes().items():
+        if name in declared:
+            writer_cls(path, mesh)
+        else:
+            match = f'{writer_cls.__name__} cannot write {name}. Supported mesh types: '
+            with pytest.raises(TypeError, match=re.escape(match + ', '.join(declared))):
+                writer_cls(path, mesh)
+
+
+def test_writer_accepts_subclass_and_vtk_object(tmp_path):
+    subclass = type('Custom', (pv.PolyData,), {})
+    pv.XMLPolyDataWriter(tmp_path / 'mesh.vtp', subclass())
+    pv.XMLPolyDataWriter(tmp_path / 'mesh.vtp', _vtk.vtkPolyData())
+
+
+def test_writer_without_declared_mesh_types(tmp_path):
+    """A writer which declares no mesh types accepts any."""
+
+    class UntypedWriter(pv.BaseWriter):
+        _vtk_class_name = 'vtkXMLPolyDataWriter'
+
+    class AnyWriter(pv.BaseWriter[Any]):
+        _vtk_class_name = 'vtkXMLPolyDataWriter'
+
+    for writer_cls in (UntypedWriter, AnyWriter):
+        writer_cls(tmp_path / 'mesh.vtp', pv.ImageData())
 
 
 def test_writers_declare_mesh_type():

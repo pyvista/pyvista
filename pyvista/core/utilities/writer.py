@@ -120,6 +120,10 @@ class BaseWriter(_FileIOBase, Generic[_DataObjectType]):
 
     Subclasses declare the mesh types they can write as ``BaseWriter['PolyData']``.
 
+    .. versionchanged:: 0.50
+
+        Raise ``TypeError`` for a mesh type the writer does not declare.
+
     Parameters
     ----------
     path : str, Path
@@ -195,6 +199,18 @@ class BaseWriter(_FileIOBase, Generic[_DataObjectType]):
 
     @data_object.setter
     def data_object(self, data_object: DataObject) -> None:
+        mesh_types = _writable_mesh_types(type(self))
+        if (
+            mesh_types
+            and isinstance(data_object, pv.DataObject)  # type: ignore[redundant-expr]
+            and not isinstance(data_object, mesh_types)
+        ):
+            supported = ', '.join(mesh_type.__name__ for mesh_type in mesh_types)
+            msg = (
+                f'{type(self).__name__} cannot write {type(data_object).__name__}. '
+                f'Supported mesh types: {supported}.'
+            )
+            raise TypeError(msg)
         self._data_object = data_object
         self.writer.SetInputData(data_object)
 
@@ -283,10 +299,17 @@ class DataSetWriter(
             raise ValueError(msg)
 
 
-class HDFWriter(BaseWriter['PolyData | UnstructuredGrid | MultiBlock | PartitionedDataSet']):
+class HDFWriter(
+    BaseWriter[
+        'ImageData | RectilinearGrid | StructuredGrid | PolyData | UnstructuredGrid | MultiBlock | PartitionedDataSet'  # noqa: E501
+    ]
+):
     """Writer for the VTKHDF format (``.hdf``, ``.vtkhdf``).
 
     Wraps :vtk:`vtkHDFWriter`.
+
+    Writing :class:`~pyvista.ImageData`, :class:`~pyvista.RectilinearGrid` or
+    :class:`~pyvista.StructuredGrid` requires VTK 9.7.
 
     .. versionadded:: 0.47.0
 
@@ -767,4 +790,16 @@ class XMLUnstructuredGridWriter(_XMLWriter['UnstructuredGrid']):
 def _writable_mesh_type_names(cls: type[BaseWriter[Any]]) -> tuple[str, ...]:
     """Return the mesh type names a writer declares as ``BaseWriter['A | B']``."""
     names = _extract_generic_arg(cls, BaseWriter)
-    return tuple(names.split(' | ')) if names else ()
+    return tuple(name.strip() for name in names.split('|')) if names else ()
+
+
+def _writable_mesh_types(cls: type[BaseWriter[Any]]) -> tuple[type[DataObject], ...]:
+    """Return the mesh types a writer declares, or nothing if it accepts any mesh type."""
+    names = _writable_mesh_type_names(cls)
+    mesh_types = tuple(
+        mesh_type
+        for name in names
+        if isinstance(mesh_type := vars(pv).get(name), type)
+        and issubclass(mesh_type, pv.DataObject)
+    )
+    return mesh_types if len(mesh_types) == len(names) else ()
