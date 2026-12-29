@@ -4070,8 +4070,6 @@ def test_writer_writable_mesh_types(writer_cls, tmp_path, monkeypatch):
     monkeypatch.setattr(pv.core.utilities.writer, '_writable_mesh_types', lambda _: ())
     meshes = _writable_test_meshes()
     written = {name for name, mesh in meshes.items() if _writes_file(writer_cls, mesh, tmp_path)}
-    if writer_cls is pv.HDFWriter and pv.vtk_version_info < (9, 7):
-        declared -= {'ImageData', 'RectilinearGrid', 'StructuredGrid'}
     assert declared == written
 
 

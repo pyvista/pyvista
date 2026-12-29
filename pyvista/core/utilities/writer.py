@@ -299,11 +299,15 @@ class DataSetWriter(
             raise ValueError(msg)
 
 
-class HDFWriter(
-    BaseWriter[
+if TYPE_CHECKING or vtk_version_info >= (9, 7):
+    _HDFWriterBase = BaseWriter[
         'ImageData | RectilinearGrid | StructuredGrid | PolyData | UnstructuredGrid | MultiBlock | PartitionedDataSet'  # noqa: E501
     ]
-):
+else:
+    _HDFWriterBase = BaseWriter['PolyData | UnstructuredGrid | MultiBlock | PartitionedDataSet']
+
+
+class HDFWriter(_HDFWriterBase):
     """Writer for the VTKHDF format (``.hdf``, ``.vtkhdf``).
 
     Wraps :vtk:`vtkHDFWriter`.
