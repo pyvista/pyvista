@@ -61,7 +61,7 @@ class PartitionedDataSet(DataObject, MutableSequence, _vtk.vtkPartitionedDataSet
 
     plot = pv._plot.plot
 
-    _WRITERS: ClassVar[dict[str, type[BaseWriter]]] = _map_extensions(
+    _WRITERS: ClassVar[dict[str, type[BaseWriter[Any]]]] = _map_extensions(
         XMLPartitionedDataSetWriter, *_HDF_WRITERS
     )
 

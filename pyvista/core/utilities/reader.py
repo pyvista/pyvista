@@ -12,14 +12,12 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 from typing import Any
 from typing import ClassVar
-from typing import ForwardRef
 from typing import Generic
 from typing import Literal
 from typing import Never
 from typing import TypeVar
 from typing import cast
 from typing import get_args
-from typing import get_origin
 import warnings
 import weakref
 from xml.etree import ElementTree as ET
@@ -36,6 +34,7 @@ from pyvista.core.errors import PyVistaDeprecationWarning
 from pyvista.core.filters import _update_alg
 
 from . import _file_formats as _formats
+from .fileio import _extract_generic_arg
 from .fileio import _FileIOBase
 from .fileio import _get_ext_force
 from .fileio import _map_extensions
@@ -48,6 +47,7 @@ from .misc import abstract_class
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+    from collections.abc import Mapping
     from collections.abc import Sequence
     import re
 
@@ -342,13 +342,13 @@ class BaseReader(_FileIOBase, Generic[_T_Output_co]):
         return f"{self.__class__.__name__}('{self.path}')"
 
     @classmethod
-    def _get_extension_mappings(cls) -> list[dict[str, type]]:
+    def _get_extension_mappings(cls) -> Sequence[Mapping[str, type]]:
         # Includes plugins, so ``extensions`` answers for a registered class.
         # Holding the class means its registration already happened, so this
         # need not force entry-point discovery.
         from pyvista.core.utilities.reader_registry import _custom_class_readers  # noqa: PLC0415
 
-        return [_CLASS_READERS, _custom_class_readers]  # type: ignore[ty:invalid-explicit-return]
+        return [_CLASS_READERS, _custom_class_readers]
 
     @classmethod
     def _get_extension_pattern_mappings(
@@ -4839,29 +4839,6 @@ def __getattr__(name: str) -> Any:
     raise AttributeError(msg)
 
 
-def _extract_base_reader_generic_arg(cls: type[BaseReader[Any]]) -> str | None:
-    """Return the forward-reference name from a ``BaseReader[X]`` base.
-
-    Walks ``cls.__orig_bases__`` looking for a ``BaseReader[X]`` base and
-    returns ``X`` as a string (the forward-reference text, or a real
-    class's ``__name__``). Returns ``None`` when the class is not a
-    parameterized :class:`BaseReader` subclass.
-    """
-    for base in getattr(cls, '__orig_bases__', ()):
-        origin = get_origin(base)
-        if origin is None or not (isinstance(origin, type) and issubclass(origin, BaseReader)):
-            continue
-        args = get_args(base)
-        if not args:
-            continue
-        arg = args[0]
-        if isinstance(arg, ForwardRef):
-            return arg.__forward_arg__
-        if isinstance(arg, type):
-            return arg.__name__
-    return None
-
-
 def _derive_reader_output_types(
     cls: type[BaseReader[Any]],
 ) -> _mesh_types | tuple[_mesh_types, ...]:
@@ -4875,7 +4852,7 @@ def _derive_reader_output_types(
     override = getattr(cls, '_output_types', None)
     if override is not None:
         return override
-    name = _extract_base_reader_generic_arg(cls)
+    name = _extract_generic_arg(cls, BaseReader)
     if name is None:
         msg = (
             f'Cannot derive output type for reader {cls.__name__!r}: '

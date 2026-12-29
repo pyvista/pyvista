@@ -11,11 +11,14 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 from typing import Any
 from typing import ClassVar
+from typing import ForwardRef
 from typing import Literal
 from typing import Never
 from typing import TextIO
 from typing import TypeVar
 from typing import cast
+from typing import get_args
+from typing import get_origin
 from typing import overload
 import urllib.parse
 
@@ -79,6 +82,26 @@ _PassDataOptions = bool | _PointCellField | Sequence[_PointCellField]
 _ReadReturnT = TypeVar('_ReadReturnT', bound='DataObject')
 
 
+def _generic_arg(cls: type, generic: type) -> Any:
+    """Return ``X`` from a ``generic[X]`` base of ``cls``, or ``None`` if it has none."""
+    for klass in cls.__mro__:
+        for base in vars(klass).get('__orig_bases__', ()):
+            origin = get_origin(base)
+            if isinstance(origin, type) and issubclass(origin, generic):
+                return get_args(base)[0]
+    return None
+
+
+def _extract_generic_arg(cls: type, generic: type) -> str | None:
+    """Return the name of ``X`` from a ``generic[X]`` base of ``cls``, if it has one."""
+    arg = _generic_arg(cls, generic)
+    if isinstance(arg, ForwardRef):
+        return arg.__forward_arg__
+    if isinstance(arg, type):
+        return arg.__name__
+    return None
+
+
 class _FileIOBase(ABC, _NoNewAttrMixin):
     """Base class for readers and writers, which are matched to files by extension.
 
@@ -114,7 +137,7 @@ class _FileIOBase(ABC, _NoNewAttrMixin):
 
     @classmethod
     @abstractmethod
-    def _get_extension_mappings(cls) -> list[dict[str, type]]:
+    def _get_extension_mappings(cls) -> Sequence[Mapping[str, type]]:
         # Subclasses must override this, but `extensions` is a `_classproperty` and so is
         # evaluated on this class too, e.g. when Sphinx imports it. Match
         # `_get_extension_pattern_mappings` and return nothing rather than None.
