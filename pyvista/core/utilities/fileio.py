@@ -84,10 +84,11 @@ _ReadReturnT = TypeVar('_ReadReturnT', bound='DataObject')
 
 def _generic_arg(cls: type, generic: type) -> Any:
     """Return ``X`` from a ``generic[X]`` base of ``cls``, or ``None`` if it has none."""
-    for base in getattr(cls, '__orig_bases__', ()):
-        origin = get_origin(base)
-        if isinstance(origin, type) and issubclass(origin, generic):
-            return get_args(base)[0]
+    for klass in cls.__mro__:
+        for base in vars(klass).get('__orig_bases__', ()):
+            origin = get_origin(base)
+            if isinstance(origin, type) and issubclass(origin, generic):
+                return get_args(base)[0]
     return None
 
 

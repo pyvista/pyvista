@@ -12,6 +12,7 @@ from typing import ClassVar
 from typing import ForwardRef
 from typing import Generic
 from typing import Literal
+from typing import TypeVar
 from typing import Union
 from typing import get_args
 from typing import get_origin
@@ -207,6 +208,7 @@ class BaseWriter(_FileIOBase, Generic[_DataObjectType]):
         mesh_types = _writable_mesh_types(type(self))
         if (
             mesh_types
+            # A VTK object which is not wrapped is not checked
             and isinstance(data_object, pv.DataObject)  # type: ignore[redundant-expr]
             and not isinstance(data_object, mesh_types)
         ):
@@ -318,7 +320,7 @@ class HDFWriter(_HDFWriterBase):
     Wraps :vtk:`vtkHDFWriter`.
 
     Writing :class:`~pyvista.ImageData`, :class:`~pyvista.RectilinearGrid` or
-    :class:`~pyvista.StructuredGrid` requires VTK 9.7.
+    :class:`~pyvista.StructuredGrid` requires VTK 9.7 or later.
 
     .. versionadded:: 0.47.0
 
@@ -667,19 +669,18 @@ class _XMLWriter(BaseWriter[_DataObjectType], _DataFormatMixin):
 
     Parameters
     ----------
-    *args : tuple, optional
-        Positional arguments passed to the parent class.
+    path : str, Path
+        Path of the file to write to.
 
-    **kwargs : dict, optional
-        Keyword arguments passed to the parent class.
-
+    data_object : DataObject
+        Data object to write.
 
     """
 
     _format_mapping = _DataFormatMixin._ascii0_binary1
 
-    def __init__(self, *args, **kwargs) -> None:
-        super().__init__(*args, **kwargs)
+    def __init__(self, path: str | Path, data_object: _DataObjectType) -> None:
+        super().__init__(path, data_object)
         self.compression = 'zlib'
 
     @property
@@ -799,13 +800,20 @@ class XMLUnstructuredGridWriter(_XMLWriter['UnstructuredGrid']):
 def _writable_mesh_types(cls: type[BaseWriter[Any]]) -> tuple[type[DataObject], ...]:
     """Return the mesh types a writer declares, or nothing if it accepts any mesh type."""
     arg = _generic_arg(cls, BaseWriter)
+    if arg is None or arg is Any or isinstance(arg, TypeVar):
+        return ()
     mesh_types: list[Any] = []
     for member in get_args(arg) if get_origin(arg) in (Union, UnionType) else (arg,):
         if isinstance(member, ForwardRef):
             names = member.__forward_arg__.split('|')
-            mesh_types.extend(vars(pv).get(name.strip()) for name in names)
+            mesh_types.extend(vars(pv).get(name.strip(), name.strip()) for name in names)
         else:
             mesh_types.append(member)
-    if all(isinstance(m, type) and issubclass(m, pv.DataObject) for m in mesh_types):
-        return tuple(mesh_types)
-    return ()
+    for mesh_type in mesh_types:
+        if not (isinstance(mesh_type, type) and issubclass(mesh_type, pv.DataObject)):
+            msg = (
+                f'{cls.__name__} declares {mesh_type!r}, which is not a mesh type. Declare '
+                f'DataObject subclasses, such as BaseWriter[pv.PolyData].'
+            )
+            raise TypeError(msg)
+    return tuple(mesh_types)

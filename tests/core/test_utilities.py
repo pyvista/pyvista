@@ -22,6 +22,7 @@ import sys
 from types import SimpleNamespace
 from typing import TYPE_CHECKING
 from typing import Any
+from typing import Generic
 from typing import Literal
 from typing import TypeVar
 from typing import Union
@@ -4058,7 +4059,7 @@ def _writes_file(writer_cls, mesh, directory):
         with pv.VtkErrorCatcher() as catcher:
             writer = writer_cls(path, mesh)
             writer.write()
-    except TypeError:
+    except TypeError:  # VTK rejects the input type
         return False
     written = Path(writer.written_path)
     if catcher.events or not written.exists() or written.stat().st_size == 0:
@@ -4140,6 +4141,38 @@ def test_writer_declared_with_classes(tmp_path):
     match = 'UnionWriter cannot write PolyData. Supported mesh types: CustomMesh, ImageData.'
     with pytest.raises(TypeError, match=re.escape(match)):
         UnionWriter(path, pv.PolyData())
+
+
+def test_writer_subclass_inherits_mesh_types(tmp_path):
+    T = TypeVar('T')
+
+    class Mixin(Generic[T]): ...
+
+    class Subclass(pv.XMLPolyDataWriter): ...
+
+    class MixinSubclass(pv.XMLPolyDataWriter, Mixin[int]): ...
+
+    for writer_cls in (Subclass, MixinSubclass):
+        assert _writable_mesh_types(writer_cls) == (pv.PolyData,)
+        with pytest.raises(TypeError, match='cannot write ImageData'):
+            writer_cls(tmp_path / 'mesh.vtp', pv.ImageData())
+
+
+@pytest.mark.parametrize(
+    ('declared', 'invalid'),
+    [
+        ('PolyDat', "'PolyDat'"),
+        ('pv.PolyData', "'pv.PolyData'"),
+        (pv.PolyData | int, "<class 'int'>"),
+    ],
+)
+def test_writer_raises_invalid_mesh_type_declaration(declared, invalid, tmp_path):
+    class InvalidWriter(pv.BaseWriter[declared]):
+        _vtk_class_name = 'vtkXMLPolyDataWriter'
+
+    match = f'InvalidWriter declares {invalid}, which is not a mesh type.'
+    with pytest.raises(TypeError, match=re.escape(match)):
+        InvalidWriter(tmp_path / 'mesh.vtp', pv.PolyData())
 
 
 def test_writers_declare_mesh_type():
