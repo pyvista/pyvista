@@ -317,6 +317,11 @@ else:
     _HDFWriterBase = BaseWriter['PolyData | UnstructuredGrid | MultiBlock | PartitionedDataSet']
 
 
+def _hdf_grid_types() -> tuple[type[DataObject], ...]:
+    """Return the grid types which VTK 9.7 or later writes to the VTKHDF format."""
+    return (pv.ImageData, pv.RectilinearGrid, pv.StructuredGrid)
+
+
 class HDFWriter(_HDFWriterBase):
     """Writer for the VTKHDF format (``.hdf``, ``.vtkhdf``).
 
@@ -334,16 +339,22 @@ class HDFWriter(_HDFWriterBase):
     _vtk_class_name = 'vtkHDFWriter'
     _format = _formats.VTKHDF
 
+    @staticmethod
+    def _warn_unsaved_grid_data(mesh: DataObject | None, description: str) -> None:
+        """Warn about data of a grid which VTK does not write to the VTKHDF format."""
+        unsaved = []
+        if isinstance(mesh, _hdf_grid_types()) and mesh.field_data.keys():
+            unsaved.append('field data')
+        if isinstance(mesh, (pv.RectilinearGrid, pv.StructuredGrid)) and any(mesh.extent[::2]):
+            unsaved.append('a non-zero extent start')
+        for data in unsaved:
+            msg = f'{description} has {data} which will not be saved to the VTKHDF format.'
+            warn_external(msg)
+
     def _execute_before_write(self) -> None:
         mesh = self.data_object
-        grid_types = (pv.ImageData, pv.RectilinearGrid, pv.StructuredGrid)
         if not isinstance(mesh, pv.MultiBlock):
-            if isinstance(mesh, grid_types) and mesh.field_data.keys():
-                msg = (
-                    f'{type(mesh).__name__} has field data which will not be saved to the '
-                    f'VTKHDF format.'
-                )
-                warn_external(msg)
+            self._warn_unsaved_grid_data(mesh, type(mesh).__name__)
             return
         # Check multiblock block types
         if pv.vtk_version_info < (9, 5, 0):
@@ -368,25 +379,19 @@ class HDFWriter(_HDFWriterBase):
             pv.PartitionedDataSet,
         ]
         if _HDF_GRID_WRITERS:
-            supported_block_types += grid_types
+            supported_block_types += _hdf_grid_types()
         for id_, name, block in mesh.recursive_iterator('all'):
-            index_fmt = _format_nested_index(id_)
+            description = f"Block at index {_format_nested_index(id_)} with name '{name}'"
             if type(block) not in supported_block_types:
                 msg = (
-                    f"Block at index {index_fmt} with name '{name}' has type "
-                    f'{block.__class__.__name__!r} '
+                    f'{description} has type {block.__class__.__name__!r} '
                     f'which cannot be saved to the VTKHDF format.\n'
                     f'Supported types are: {[typ.__name__ for typ in supported_block_types]}.'
                 )
-                if type(block) in grid_types:
+                if type(block) in _hdf_grid_types():
                     msg += '\nUpgrade to VTK>=9.7 for this functionality.'
                 raise TypeError(msg)
-            if isinstance(block, grid_types) and block.field_data.keys():
-                msg = (
-                    f"Block at index {index_fmt} with name '{name}' has field data which "
-                    f'will not be saved to the VTKHDF format.'
-                )
-                warn_external(msg)
+            self._warn_unsaved_grid_data(block, description)
 
 
 # HDFWriter where the installed VTK can write VTKHDF, for splatting into a _WRITERS table

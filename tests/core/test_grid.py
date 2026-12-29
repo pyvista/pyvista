@@ -2518,6 +2518,18 @@ def test_save_grid_hdf_warns_field_data(mesh, tmp_path):
     assert not pv.read(tmp_path / 'mesh.vtkhdf').field_data.keys()
 
 
+@pytest.mark.needs_vtk_version(at_least=(9, 7, 0))
+@pytest.mark.parametrize('mesh', _hdf_grid_meshes()[1:], ids=lambda mesh: type(mesh).__name__)
+def test_save_grid_hdf_warns_extent_start(mesh, tmp_path):
+    mesh = mesh.copy()
+    mesh.offset = (1, 2, 3)
+    match = f'{type(mesh).__name__} has a non-zero extent start which will not be saved'
+    with pytest.warns(UserWarning, match=match):
+        mesh.save(tmp_path / 'mesh.vtkhdf')
+    assert mesh.extent == (1, 3, 2, 5, 3, 7)
+    assert pv.read(tmp_path / 'mesh.vtkhdf').extent == (0, 2, 0, 3, 0, 4)
+
+
 @pytest.mark.needs_vtk_version(less_than=(9, 7, 0))
 @pytest.mark.parametrize('mesh', _hdf_grid_meshes(), ids=lambda mesh: type(mesh).__name__)
 def test_save_grid_hdf_needs_vtk_9_7(mesh, tmp_path):
