@@ -2530,6 +2530,45 @@ def test_save_grid_hdf_warns_extent_start(mesh, tmp_path):
     assert pv.read(tmp_path / 'mesh.vtkhdf').extent == (0, 2, 0, 3, 0, 4)
 
 
+@pytest.mark.needs_vtk_version(at_least=(9, 7, 0))
+def test_save_image_hdf_keeps_extent_start(tmp_path):
+    image = _hdf_grid_meshes()[0]
+    image.offset = (1, 2, 3)
+    image.save(tmp_path / 'mesh.vtkhdf')
+    assert pv.read(tmp_path / 'mesh.vtkhdf').extent == (1, 3, 2, 5, 3, 7)
+
+
+@pytest.mark.needs_vtk_version(at_least=(9, 7, 0))
+@pytest.mark.parametrize('mesh', _hdf_grid_meshes(), ids=lambda mesh: type(mesh).__name__)
+def test_save_grid_partition_hdf_warns_field_data(mesh, tmp_path):
+    mesh = mesh.copy()
+    mesh.field_data['field'] = [1, 2]
+    match = 'Partition at index 0 has field data which will not be saved to the VTKHDF format.'
+    with pytest.warns(UserWarning, match=re.escape(match)):
+        pv.PartitionedDataSet([mesh]).save(tmp_path / 'mesh.vtkhdf')
+    assert not pv.read(tmp_path / 'mesh.vtkhdf').field_data.keys()
+
+
+@pytest.mark.needs_vtk_version(at_least=(9, 7, 0))
+@pytest.mark.parametrize('mesh', _hdf_grid_meshes()[1:], ids=lambda mesh: type(mesh).__name__)
+@pytest.mark.parametrize(
+    ('container', 'description'),
+    [
+        (pv.PartitionedDataSet, 'Partition at index 0'),
+        (pv.MultiBlock, "Block at index [0] with name 'Block-00'"),
+    ],
+)
+def test_save_grid_hdf_warns_nested_extent_start(mesh, container, description, tmp_path):
+    mesh = mesh.copy()
+    mesh.offset = (1, 2, 3)
+    match = f'{description} has a non-zero extent start which will not be saved'
+    with pytest.warns(UserWarning, match=re.escape(match)):
+        container([mesh]).save(tmp_path / 'mesh.vtkhdf')
+    saved = pv.read(tmp_path / 'mesh.vtkhdf')
+    saved = saved[0] if isinstance(saved, pv.MultiBlock) else saved
+    assert saved.extent == (0, 2, 0, 3, 0, 4)
+
+
 @pytest.mark.needs_vtk_version(less_than=(9, 7, 0))
 @pytest.mark.parametrize('mesh', _hdf_grid_meshes(), ids=lambda mesh: type(mesh).__name__)
 def test_save_grid_hdf_needs_vtk_9_7(mesh, tmp_path):

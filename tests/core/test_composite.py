@@ -637,32 +637,39 @@ def _mesh_with_field_data(mesh):
     return mesh
 
 
+_XML_REMEDY = 'Save to a VTK XML format instead to keep it.'
+
+
 @pytest.mark.needs_vtk_version(at_least=(9, 5, 0))
 @pytest.mark.parametrize(
-    ('mesh', 'description'),
+    ('mesh', 'description', 'remedy'),
     [
-        (_mesh_with_field_data(pv.MultiBlock([pv.Triangle()])), 'MultiBlock'),
+        (_mesh_with_field_data(pv.MultiBlock([pv.Triangle()])), 'MultiBlock', _XML_REMEDY),
         (
             pv.MultiBlock([_mesh_with_field_data(pv.Triangle())]),
             "Block at index [0] with name 'Block-00'",
+            _XML_REMEDY,
         ),
         (
             pv.MultiBlock([_mesh_with_field_data(pv.Triangle().cast_to_unstructured_grid())]),
             "Block at index [0] with name 'Block-00'",
+            _XML_REMEDY,
         ),
         (
             pv.MultiBlock([_mesh_with_field_data(pv.MultiBlock([pv.Triangle()]))]),
             "Block at index [0] with name 'Block-00'",
+            'Use `move_nested_field_data_to_root` to store it with the root MultiBlock.',
         ),
-        (_mesh_with_field_data(pv.PartitionedDataSet([pv.Triangle()])), 'PartitionedDataSet'),
+        (
+            _mesh_with_field_data(pv.PartitionedDataSet([pv.Triangle()])),
+            'PartitionedDataSet',
+            _XML_REMEDY,
+        ),
     ],
 )
-def test_hdf_warns_field_data(mesh, description, tmp_path):
+def test_hdf_warns_field_data(mesh, description, remedy, tmp_path):
     filename = tmp_path / 'mesh.vtkhdf'
-    match = (
-        f'{description} has field data which will not be saved to the VTKHDF format.\n'
-        'Save to a VTK XML format instead to keep it.'
-    )
+    match = f'{description} has field data which will not be saved to the VTKHDF format.\n{remedy}'
     with pytest.warns(UserWarning, match=re.escape(match)):
         mesh.save(filename)
     saved = pv.read(filename)

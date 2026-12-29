@@ -338,10 +338,11 @@ class HDFWriter(_HDFWriterBase):
     .. warning::
         Field data is only saved for a :class:`~pyvista.PolyData` or
         :class:`~pyvista.UnstructuredGrid` which is not a block of a
-        :class:`~pyvista.MultiBlock`.
+        :class:`~pyvista.MultiBlock`. Field data of a :class:`~pyvista.MultiBlock`
+        or :class:`~pyvista.PartitionedDataSet` itself is not saved either.
 
     .. warning::
-        The non-zero extent start of a :class:`~pyvista.RectilinearGrid` or
+        A non-zero extent start of a :class:`~pyvista.RectilinearGrid` or
         :class:`~pyvista.StructuredGrid` is not saved.
 
     .. versionadded:: 0.47.0
@@ -364,16 +365,21 @@ class HDFWriter(_HDFWriterBase):
         # See https://gitlab.kitware.com/vtk/vtk/-/issues/20093
         if isinstance(mesh, (pv.RectilinearGrid, pv.StructuredGrid)) and any(mesh.extent[::2]):
             unsaved.append('a non-zero extent start')
+        remedy = 'Save to a VTK XML format instead to keep it.'
+        if is_block and isinstance(mesh, pv.MultiBlock):
+            remedy = 'Use `move_nested_field_data_to_root` to store it with the root MultiBlock.'
         for data in unsaved:
             msg = (
-                f'{description} has {data} which will not be saved to the VTKHDF format.\n'
-                f'Save to a VTK XML format instead to keep it.'
+                f'{description} has {data} which will not be saved to the VTKHDF format.\n{remedy}'
             )
             warn_external(msg)
 
     def _execute_before_write(self) -> None:
         mesh = self.data_object
         self._warn_unsaved_data(mesh, type(mesh).__name__, is_block=False)
+        if isinstance(mesh, pv.PartitionedDataSet):
+            for index, partition in enumerate(mesh):
+                self._warn_unsaved_data(partition, f'Partition at index {index}', is_block=False)
         if not isinstance(mesh, pv.MultiBlock):
             return
         # Check multiblock block types
