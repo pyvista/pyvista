@@ -4220,11 +4220,18 @@ class _ThirdPartyVTKWriter(_vtk.vtkXMLPolyDataWriter):
     """VTK writer which pyvista does not wrap."""
 
 
+class _ThirdPartyNamespace:
+    """Namespace holding a VTK writer which pyvista does not wrap."""
+
+    Writer = _ThirdPartyVTKWriter
+
+
 @pytest.mark.parametrize(
     ('vtk_class', 'expected'),
     [
         (_ThirdPartyVTKWriter, _ThirdPartyVTKWriter),
         ('_ThirdPartyVTKWriter', _ThirdPartyVTKWriter),
+        ('_ThirdPartyNamespace.Writer', _ThirdPartyVTKWriter),
         (_vtk.vtkXMLPolyDataWriter, _vtk.vtkXMLPolyDataWriter),
         ('vtkXMLPolyDataWriter', _vtk.vtkXMLPolyDataWriter),
         ('vtk.vtkXMLPolyDataWriter', _vtk.vtkXMLPolyDataWriter),
@@ -4245,14 +4252,51 @@ def test_writer_subclass_public_declaration(vtk_class, expected, mesh_type, tmp_
         CustomWriter(tmp_path / 'mesh.vtp', pv.ImageData())
 
 
+def _set_test_module(namespace):
+    """Define a class made with ``new_class`` in this module."""
+    namespace['__module__'] = __name__
+
+
+def test_writer_subclass_overrides_declared_vtk_class():
+    class Parent(pv.BaseWriter[pv.PolyData, _ThirdPartyVTKWriter]): ...
+
+    class Child(Parent):
+        _vtk_class_name = 'vtkSTLWriter'
+
+    class OneArgument(pv.BaseWriter['PolyData']): ...
+
+    class OneArgumentChild(OneArgument):
+        _vtk_class_name = 'vtkSTLWriter'
+
+    assert Parent._vtk_class is _ThirdPartyVTKWriter
+    assert Child._vtk_class is _vtk.vtkSTLWriter
+    assert OneArgument._vtk_class is None
+    assert OneArgumentChild._vtk_class is _vtk.vtkSTLWriter
+
+
 @pytest.mark.parametrize(
     ('arg', 'name'),
-    [('_vtk.vtkPLYWritr', '_vtk.vtkPLYWritr'), ('Missing', 'Missing'), (pv.PolyData, 'PolyData')],
+    [
+        (pv.PolyData, 'PolyData'),
+        ('sys.path', 'sys.path'),
+        (_vtk.vtkSTLWriter | _vtk.vtkPLYWriter, repr(_vtk.vtkSTLWriter | _vtk.vtkPLYWriter)),
+        (42, '42'),
+    ],
 )
 def test_writer_subclass_invalid_vtk_class(arg, name):
     match = f'Custom declares {name!r}, which is not a VTK algorithm class.'
     with pytest.raises(TypeError, match=re.escape(match)):
-        new_class('Custom', (pv.BaseWriter['PolyData', arg],))
+        new_class('Custom', (pv.BaseWriter['PolyData', arg],), exec_body=_set_test_module)
+
+
+@pytest.mark.parametrize('name', ['_vtk.vtkPLYWritr', 'Missing'])
+def test_writer_subclass_unknown_vtk_class_name(name):
+    match = (
+        f'Custom declares {name!r}, which cannot be found in {__name__}. '
+        f'Declare the class itself instead of its name.'
+    )
+    with pytest.raises(TypeError, match=re.escape(match)):
+        new_class('Custom', (pv.BaseWriter['PolyData', name],), exec_body=_set_test_module)
 
 
 def test_writers_declare_mesh_type():

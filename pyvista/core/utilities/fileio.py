@@ -99,19 +99,26 @@ def _set_vtk_class_from_generic_arg(cls: type[_FileIOBase], generic: type) -> No
     if '_vtk_class_name' in vars(cls):
         return
     declared = _generic_arg(cls, generic, index=1, inherit=False)
+    if declared is None or declared is Any or isinstance(declared, (str, TypeVar)):
+        return
     vtk_class: Any = declared
+    name = declared.__name__ if isinstance(declared, type) else repr(declared)
     if isinstance(declared, ForwardRef):
-        *namespace, name = declared.__forward_arg__.split('.')
-        if name in _vtk._VTK_CLASS_TO_MODULE:
-            cls._vtk_class_name = name
+        name = declared.__forward_arg__
+        *namespace, class_name = name.split('.')
+        if class_name in _vtk._VTK_CLASS_TO_MODULE:
+            cls._vtk_class_name = class_name
             return
         vtk_class = sys.modules.get(cls.__module__)
-        for attr in (*namespace, name):
+        for attr in (*namespace, class_name):
             vtk_class = getattr(vtk_class, attr, None)
-    elif declared is Any or not isinstance(declared, type):
-        return
+        if vtk_class is None:
+            msg = (
+                f'{cls.__name__} declares {name!r}, which cannot be found in '
+                f'{cls.__module__}. Declare the class itself instead of its name.'
+            )
+            raise TypeError(msg)
     if not (isinstance(vtk_class, type) and issubclass(vtk_class, _vtk.vtkAlgorithm)):
-        name = getattr(declared, '__forward_arg__', getattr(declared, '__name__', declared))
         msg = f'{cls.__name__} declares {name!r}, which is not a VTK algorithm class.'
         raise TypeError(msg)
     cls._vtk_class_name = vtk_class.__name__

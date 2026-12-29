@@ -20,3 +20,10 @@ assert_types(PolyDataWriter('mesh.vtk', MESH).writer, _vtk.vtkPolyDataWriter)
 assert_types(EnSightWriter('mesh.case', pv.UnstructuredGrid()).writer, _vtk.vtkEnSightWriter)
 assert_types(XMLPolyDataWriter('mesh.vtp', MESH).writer, _vtk.vtkXMLPolyDataWriter)
 assert_types(BMPWriter('image.bmp', pv.ImageData()).writer, _vtk.vtkBMPWriter)
+
+
+class _GLTFWriter(pv.BaseWriter[pv.MultiBlock, _vtk.vtkGLTFWriter]):
+    """Writer wrapping a VTK class outside the built-in writer families."""
+
+
+assert_types(_GLTFWriter('mesh.gltf', pv.MultiBlock()).writer, _vtk.vtkGLTFWriter)

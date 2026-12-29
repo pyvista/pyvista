@@ -75,7 +75,7 @@ if TYPE_CHECKING:
 _DataFormatOptions = Literal['binary', 'ascii']
 
 _T_Writer_co = TypeVar(
-    '_T_Writer_co', bound='_FileNameWriter', default='_FileNameWriter', covariant=True
+    '_T_Writer_co', bound='_vtk.vtkAlgorithm', default='_FileNameWriter', covariant=True
 )
 _T_XMLWriter_co = TypeVar(
     '_T_XMLWriter_co', bound='_XMLFileWriter', default='_XMLFileWriter', covariant=True
@@ -151,12 +151,18 @@ class BaseWriter(_FileIOBase, Generic[_DataObjectType, _T_Writer_co]):
     and allowing access to the underlying vtk writer.
 
     Subclasses declare the mesh types they can write as ``BaseWriter[pv.PolyData]``, or
-    ``BaseWriter[pv.PolyData | pv.ImageData]`` for several.
+    ``BaseWriter[pv.PolyData | pv.ImageData]`` for several. The VTK class a subclass
+    wraps is the second argument, as a class or as its name:
+    ``BaseWriter[pv.PolyData, vtkSTLWriter]``.
 
     .. versionchanged:: 0.50
 
         Raise ``TypeError`` for a mesh type the writer does not declare, and for an
         object which is not a PyVista mesh.
+
+    .. versionchanged:: 0.50
+
+        Add the VTK class as an optional second argument.
 
     Parameters
     ----------
@@ -225,11 +231,11 @@ class BaseWriter(_FileIOBase, Generic[_DataObjectType, _T_Writer_co]):
             The path of the file to write to.
 
         """
-        return self.writer.GetFileName()
+        return self._writer.GetFileName()
 
     @path.setter
     def path(self, path: str | Path) -> None:
-        self.writer.SetFileName(str(path))
+        self._writer.SetFileName(str(path))
 
     @property
     def data_object(self) -> _DataObjectType:  # numpydoc ignore=RT01
@@ -253,7 +259,7 @@ class BaseWriter(_FileIOBase, Generic[_DataObjectType, _T_Writer_co]):
             )
             raise TypeError(msg)
         self._data_object = data_object
-        self.writer.SetInputData(data_object)
+        self._writer.SetInputData(data_object)
 
     @property
     def written_path(self) -> Path:
@@ -289,7 +295,7 @@ class BaseWriter(_FileIOBase, Generic[_DataObjectType, _T_Writer_co]):
     def write(self) -> None:
         """Write data to path."""
         self._execute_before_write()
-        self.writer.Write()
+        self._writer.Write()
 
     def _apply_kwargs_safely(self, **kwargs) -> None:
         """Try to set property keyword values and ignore attribute errors."""
@@ -824,7 +830,7 @@ class XMLUnstructuredGridWriter(
     _format = _formats.VTK_UNSTRUCTURED_GRID
 
 
-def _writable_mesh_types(cls: type[BaseWriter[Any]]) -> tuple[type[DataObject], ...]:
+def _writable_mesh_types(cls: type[BaseWriter[Any, Any]]) -> tuple[type[DataObject], ...]:
     """Return the mesh types a writer declares, or nothing if it accepts any mesh type."""
     arg = _generic_arg(cls, BaseWriter)
     if arg is None or arg is Any or isinstance(arg, TypeVar):
