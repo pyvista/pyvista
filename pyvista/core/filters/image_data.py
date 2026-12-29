@@ -84,6 +84,9 @@ _InterpolationOptions = Literal[
 ]
 _BorderModeOptions = Literal['clamp', 'wrap', 'mirror']
 _AxisOptions = Literal[0, 1, 2, 'x', 'y', 'z']
+_BoundaryStyleOptions = Literal['external', 'internal', 'all', 'strict_external']
+_LabelModeOptions = Literal['size', 'constant', 'seeds']
+_RegionExtractionModeOptions = Literal['all', 'largest', 'seeded']
 _ConcatenateModeOptions = Literal[
     'strict',
     'resample-off-axis',
@@ -2426,7 +2429,7 @@ class ImageDataFilters(DataSetFilters):
 
     def contour_labels(  # type: ignore[misc]
         self: ImageData,
-        boundary_style: Literal['external', 'internal', 'all', 'strict_external'] = 'external',
+        boundary_style: _BoundaryStyleOptions = 'external',
         *,
         background_value: int = 0,
         select_inputs: int | VectorLikeInt | None = None,
@@ -2951,9 +2954,7 @@ class ImageDataFilters(DataSetFilters):
             )
 
         _validation.check_contains(
-            ['all', 'internal', 'external', 'strict_external'],
-            must_contain=boundary_style,
-            name='boundary_style',
+            get_args(_BoundaryStyleOptions), must_contain=boundary_style, name='boundary_style'
         )
         _validation.check_contains(
             [None, 'quads', 'triangles'],
@@ -3919,9 +3920,9 @@ class ImageDataFilters(DataSetFilters):
         *,
         scalars: str | None = None,
         scalar_range: (Literal['auto', 'foreground', 'vtk_default'] | VectorLikeFloat) = 'auto',
-        extraction_mode: Literal['all', 'largest', 'seeded'] = 'all',
+        extraction_mode: _RegionExtractionModeOptions = 'all',
         point_seeds: (MatrixLikeFloat | VectorLikeFloat | DataSet | _vtk.vtkDataSet | None) = None,
-        label_mode: Literal['size', 'constant', 'seeds'] = 'size',
+        label_mode: _LabelModeOptions = 'size',
         constant_value: int | None = None,
         inplace: bool = False,
         progress_bar: bool = False,
@@ -4146,11 +4147,16 @@ class ImageDataFilters(DataSetFilters):
             scalars,
         )  # args: (idx, port, connection, field, name)
 
+        _validation.check_contains(
+            get_args(_RegionExtractionModeOptions),
+            must_contain=extraction_mode,
+            name='extraction_mode',
+        )
         if extraction_mode == 'all':
             alg.SetExtractionModeToAllRegions()
         elif extraction_mode == 'largest':
             alg.SetExtractionModeToLargestRegion()
-        elif extraction_mode == 'seeded':
+        else:
             if point_seeds is None:
                 msg = '`point_seeds` must be specified when `extraction_mode="seeded"`.'
                 raise ValueError(msg)
@@ -4159,13 +4165,10 @@ class ImageDataFilters(DataSetFilters):
 
             alg.SetExtractionModeToSeededRegions()
             alg.SetSeedData(point_seeds)
-        else:
-            msg = (  # type: ignore[unreachable]
-                f'Invalid `extraction_mode` "{extraction_mode}", '
-                f'use "all", "largest", or "seeded".'
-            )
-            raise ValueError(msg)
 
+        _validation.check_contains(
+            get_args(_LabelModeOptions), must_contain=label_mode, name='label_mode'
+        )
         if label_mode == 'size':
             alg.SetLabelModeToSizeRank()
         elif label_mode == 'constant':
@@ -4174,14 +4177,11 @@ class ImageDataFilters(DataSetFilters):
                 msg = f'`constant_value` must be provided when `extraction_mode`is "{label_mode}".'
                 raise ValueError(msg)
             alg.SetLabelConstantValue(int(constant_value))
-        elif label_mode == 'seeds':
+        else:
             if point_seeds is None:
                 msg = '`point_seeds` must be specified when `label_mode="seeds"`.'
                 raise ValueError(msg)
             alg.SetLabelModeToSeedScalar()
-        else:
-            msg = f'Invalid `label_mode` "{label_mode}", use "size", "constant", or "seeds".'  # type: ignore[unreachable]
-            raise ValueError(msg)
 
         _update_alg(
             alg, progress_bar=progress_bar, message='Identifying and Labelling Connected Regions'

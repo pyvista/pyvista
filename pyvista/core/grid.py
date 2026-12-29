@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from typing import Any
 from typing import ClassVar
 from typing import Literal
+from typing import get_args
 from typing import overload
 
 import numpy as np
@@ -67,6 +68,8 @@ if TYPE_CHECKING:
     from pyvista.core._typing_core import _Scalar
 
     from .filters.data_object import _NestedMeshValidationFields
+
+_IndexModeOptions = Literal['extent', 'dimensions']
 
 
 def _deprecate_grid_conversion(name: str) -> None:
@@ -808,12 +811,12 @@ class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):  # type: ignore[ty:i
             int | slice | tuple[int, int] | list[int],
         ],
         *,
-        index_mode: Literal['extent', 'dimensions'] = 'dimensions',
+        index_mode: _IndexModeOptions = 'dimensions',
         strict_index: bool = False,
     ) -> NDArray[np.signedinteger]:
         """Compute VOI extents from indexing values."""
         _validation.check_contains(
-            ['extent', 'dimensions'], must_contain=index_mode, name='index_mode'
+            get_args(_IndexModeOptions), must_contain=index_mode, name='index_mode'
         )
         if not (isinstance(indices, tuple) and len(indices) == 3):  # type: ignore[redundant-expr]
             msg = 'Exactly 3 slices must be specified, one for each IJK-coordinate axis.'  # type: ignore[unreachable]

@@ -48,6 +48,8 @@ if TYPE_CHECKING:
     from pyvista.core.dataset import DataSet
     from pyvista.core.pointset import PolyData
 
+_SourcePointsDtypeOptions = Literal['float32', 'float64']
+
 
 def _warn_point_dtype_deprecated() -> None:
     """Warn that the ``point_dtype`` spelling has been renamed."""
@@ -1265,9 +1267,9 @@ class CubeSource(_AlgorithmSource, _vtk.vtkCubeSource):
 
     @points_dtype.setter
     def points_dtype(self: CubeSource, points_dtype: str) -> None:
-        if points_dtype not in ['float32', 'float64']:
-            msg = "Points dtype must be either 'float32' or 'float64'"
-            raise ValueError(msg)
+        _validation.check_contains(
+            get_args(_SourcePointsDtypeOptions), must_contain=points_dtype, name='points_dtype'
+        )
         precision = {
             'float32': SINGLE_PRECISION,
             'float64': DOUBLE_PRECISION,

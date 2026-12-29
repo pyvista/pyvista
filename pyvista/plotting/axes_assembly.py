@@ -56,6 +56,8 @@ if TYPE_CHECKING:
     from pyvista.plotting.camera import Camera
 
 ScaleModeOptions = Literal['default', 'anti_distortion']
+_LabelModeOptions = Literal['2D', '3D']
+_LabelEdgeOptions = Literal['top', 'bottom', 'right', 'left']
 
 # Labels are given one per axis, so a bare string is not a sequence of them
 _LabelSequence: TypeAlias = list[str] | tuple[str, ...]
@@ -1205,9 +1207,9 @@ def _select_members(
     raise ValueError(msg)
 
 
-def _validate_label_mode(mode: Literal['2D', '3D']) -> Literal['2D', '3D']:
+def _validate_label_mode(mode: _LabelModeOptions) -> _LabelModeOptions:
     """Return the label mode, raising if it is not a valid option."""
-    _validation.check_contains(['2D', '3D'], must_contain=mode, name='label_mode')
+    _validation.check_contains(get_args(_LabelModeOptions), must_contain=mode, name='label_mode')
     return mode
 
 
@@ -1839,10 +1841,10 @@ class PlanesAssembly(_XYZAssembly):
         label_color: ColorLike = 'black',
         show_labels: bool = True,
         label_position: float | VectorLikeFloat = 0.5,
-        label_edge: Literal['top', 'bottom', 'right', 'left'] | _LabelSequence = 'right',
+        label_edge: _LabelEdgeOptions | _LabelSequence = 'right',
         label_offset: float = 0.05,
         label_size: int = 50,
-        label_mode: Literal['2D', '3D'] = '3D',
+        label_mode: _LabelModeOptions = '3D',
         x_color: ColorLike | None = None,
         y_color: ColorLike | None = None,
         z_color: ColorLike | None = None,
@@ -2176,7 +2178,7 @@ class PlanesAssembly(_XYZAssembly):
         return self._label_edge
 
     @label_edge.setter
-    def label_edge(self, edge: Literal['top', 'bottom', 'right', 'left'] | _LabelSequence) -> None:
+    def label_edge(self, edge: _LabelEdgeOptions | _LabelSequence) -> None:
         valid_edge = (
             [edge] * 3
             if isinstance(edge, str)
@@ -2184,9 +2186,7 @@ class PlanesAssembly(_XYZAssembly):
         )
         for edge_ in valid_edge:
             _validation.check_contains(
-                ['top', 'bottom', 'right', 'left'],
-                must_contain=edge_,
-                name='label_edge',
+                get_args(_LabelEdgeOptions), must_contain=edge_, name='label_edge'
             )
         self._label_edge = (valid_edge[0], valid_edge[1], valid_edge[2])
         self._update_label_positions()
@@ -2207,7 +2207,7 @@ class PlanesAssembly(_XYZAssembly):
         self._update_label_positions()
 
     @property
-    def label_mode(self) -> Literal['2D', '3D']:  # numpydoc ignore=RT01
+    def label_mode(self) -> _LabelModeOptions:  # numpydoc ignore=RT01
         """Mode to use for text labels.
 
         Mode must be either ``'2D'`` or ``'3D'``. In 2D mode, the label actors are
@@ -2219,7 +2219,7 @@ class PlanesAssembly(_XYZAssembly):
         return self._label_mode
 
     @label_mode.setter
-    def label_mode(self, mode: Literal['2D', '3D']) -> None:
+    def label_mode(self, mode: _LabelModeOptions) -> None:
         self._label_mode = _validate_label_mode(mode)
         for axis in self._axis_actors:
             axis.SetUse2DMode(mode == '2D')

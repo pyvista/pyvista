@@ -250,7 +250,7 @@ def test_plotter_anti_aliasing_raises():
 
     with pytest.raises(
         ValueError,
-        match=re.escape('Invalid `aa_type` "foo". Should be either "fxaa", "ssaa", or "msaa"'),
+        match="aa_type 'foo' is not valid",
     ):
         pl.enable_anti_aliasing(aa_type='foo')
 
@@ -875,7 +875,7 @@ def test_remove_blurring():
 
 def test_add_points_invalid_style(sphere):
     pl = pv.Plotter()
-    with pytest.raises(ValueError, match='Should be either "points"'):
+    with pytest.raises(ValueError, match="style 'wireframe' is not valid"):
         pl.add_points(sphere, style='wireframe')
 
 
@@ -937,7 +937,7 @@ def test_anti_aliasing_multiplot():
 
 def test_anti_aliasing_invalid():
     pl = pv.Plotter()
-    with pytest.raises(ValueError, match='Should be either "fxaa" or "ssaa"'):
+    with pytest.raises(ValueError, match="aa_type 'invalid' is not valid"):
         pl.renderer.enable_anti_aliasing('invalid')
 
 

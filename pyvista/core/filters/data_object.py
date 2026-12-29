@@ -337,6 +337,7 @@ _ExtractSurfaceOptions = Literal['geometry', 'dataset_surface', None]  # noqa: P
 _NestedStrings = str | Sequence['_NestedStrings']
 
 _ActionOptions = Literal['warn', 'error']
+_ResampleMethodOptions = Literal['sample', 'interpolate']
 _ReportBodyOptions = Literal['fields', 'message']
 _DataFields = Literal[
     'cell_data_wrong_length',
@@ -6432,7 +6433,7 @@ class DataObjectFilters:
         rounding_func: Callable[[VectorLikeFloat], VectorLikeInt] | None = None,
         cell_length_percentile: float | None = None,
         cell_length_sample_size: int | None = None,
-        method: Literal['sample', 'interpolate'] | None = None,
+        method: _ResampleMethodOptions | None = None,
         null_value: float | None = None,
         mark_blank: bool = False,
         tolerance: float | None = None,
@@ -6751,7 +6752,7 @@ class DataObjectFilters:
             chosen = 'sample' if source.max_cell_dimensionality == 3 else 'interpolate'
         else:
             _validation.check_contains(
-                ['sample', 'interpolate'], must_contain=chosen, name='method'
+                get_args(_ResampleMethodOptions), must_contain=chosen, name='method'
             )
         chosen_for = '' if method is not None else ', chosen for this input'
         unused = (

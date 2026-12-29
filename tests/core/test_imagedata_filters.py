@@ -1196,10 +1196,7 @@ def test_label_connectivity_inplace_with_float_casting(segmented_grid):
 
 
 def test_label_connectivity_invalid_parameters(segmented_grid):
-    with pytest.raises(
-        ValueError,
-        match=r'Invalid `extraction_mode` "invalid", use "all", "largest", or "seeded".',
-    ):
+    with pytest.raises(ValueError, match="extraction_mode 'invalid' is not valid"):
         _ = segmented_grid.label_connectivity(extraction_mode='invalid')
     with pytest.raises(
         ValueError,
@@ -1211,10 +1208,7 @@ def test_label_connectivity_invalid_parameters(segmented_grid):
     )
     with pytest.raises(ValueError, match=match):
         _ = segmented_grid.label_connectivity(extraction_mode='seeded', point_seeds=2.0)
-    with pytest.raises(
-        ValueError,
-        match=r'Invalid `label_mode` "invalid", use "size", "constant", or "seeds".',
-    ):
+    with pytest.raises(ValueError, match="label_mode 'invalid' is not valid"):
         _ = segmented_grid.label_connectivity(label_mode='invalid')
     with pytest.raises(
         ValueError, match=r'`point_seeds` must be specified when `label_mode="seeds"`.'

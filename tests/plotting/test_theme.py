@@ -817,7 +817,7 @@ def test_save_before_close_callback(tmpdir, default_theme):
 
 
 def test_anti_aliasing(default_theme):
-    with pytest.raises(ValueError, match='anti_aliasing must be either'):
+    with pytest.raises(ValueError, match="anti_aliasing 'invalid value' is not valid"):
         default_theme.anti_aliasing = 'invalid value'
 
     with pytest.raises(TypeError, match='must be either'):

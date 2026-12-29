@@ -95,6 +95,20 @@ _SelectInteriorPointsOptions = Literal['signed_distance', 'cell_locator']
 
 _ConnectivityMode = Literal['all', 'largest', 'specified', 'cell_seed', 'point_seed', 'closest']
 _RegionAssignmentMode = Literal['ascending', 'descending', 'unspecified']
+_ThresholdComponentModeOptions = Literal['component', 'all', 'any']
+_ThresholdMethodOptions = Literal['upper', 'lower']
+_ContourMethodOptions = Literal['contour', 'marching_cubes', 'flying_edges']
+_GlyphColorModeOptions = Literal['scale', 'scalar', 'vector']
+_NullPointsStrategyOptions = Literal['null_value', 'mask_points', 'closest_point']
+_IntegratorTypeOptions = Literal[45, 2, 4]
+_EvenlySpacedIntegratorTypeOptions = Literal[2, 4]
+_IntegrationDirectionOptions = Literal['both', 'back', 'backward', 'forward']
+_StepUnitOptions = Literal['cl', 'l']
+_InterpolatorTypeOptions = Literal['point', 'cell', 'p', 'c']
+_AdjacentCellsModeOptions = Literal['any', 'all']
+_BoxStyleOptions = Literal['frame', 'outline', 'face']
+_ColoringModeOptions = Literal['index', 'cycle']
+_ColorTypeOptions = Literal['int_rgb', 'float_rgb', 'int_rgba', 'float_rgba']
 
 
 _CLIP_SURFACE_SCALARS = '__pyvista_clip_surface_distance'
@@ -1046,9 +1060,9 @@ class DataSetFilters(DataObjectFilters):
         continuous: bool = False,
         preference: PointLiteral | CellLiteral = 'cell',
         all_scalars: bool = False,
-        component_mode: Literal['component', 'all', 'any'] = 'all',
+        component_mode: _ThresholdComponentModeOptions = 'all',
         component: int = 0,
-        method: Literal['upper', 'lower'] = 'upper',
+        method: _ThresholdMethodOptions = 'upper',
         progress_bar: bool = False,
     ) -> PointSet | UnstructuredGrid:
         """Apply a :vtk:`vtkThreshold` filter to the input dataset.
@@ -1250,6 +1264,11 @@ class DataSetFilters(DataObjectFilters):
 
         _set_threshold_limit(alg, value=value, method=method, invert=invert)
 
+        _validation.check_contains(
+            get_args(_ThresholdComponentModeOptions),
+            must_contain=component_mode,
+            name='component_mode',
+        )
         if component_mode == 'component':
             alg.SetComponentModeToUseSelected()
             dim = arr.shape[1]
@@ -1262,11 +1281,8 @@ class DataSetFilters(DataObjectFilters):
             alg.SetSelectedComponent(component)
         elif component_mode == 'all':
             alg.SetComponentModeToUseAll()
-        elif component_mode == 'any':
-            alg.SetComponentModeToUseAny()
         else:
-            msg = f"component_mode must be 'component', 'all', or 'any' got: {component_mode}"  # type: ignore[unreachable]
-            raise ValueError(msg)
+            alg.SetComponentModeToUseAny()
 
         # Run the threshold
         _update_alg(alg, progress_bar=progress_bar, message='Thresholding')
@@ -1288,7 +1304,7 @@ class DataSetFilters(DataObjectFilters):
         invert: bool = False,
         continuous: bool = False,
         preference: PointLiteral | CellLiteral = 'cell',
-        method: Literal['upper', 'lower'] = 'upper',
+        method: _ThresholdMethodOptions = 'upper',
         progress_bar: bool = False,
     ) -> PointSet | UnstructuredGrid:
         """Threshold the dataset by a percentage of its range on the active scalars array.
@@ -1449,7 +1465,7 @@ class DataSetFilters(DataObjectFilters):
         *,
         scalars: str | None = None,
         preference: PointLiteral | CellLiteral = 'point',
-        component_mode: Literal['component', 'all', 'any'] = 'all',
+        component_mode: _ThresholdComponentModeOptions = 'all',
         component: int = 0,
         progress_bar: bool = False,
     ) -> PointSet | UnstructuredGrid:
@@ -1839,7 +1855,7 @@ class DataSetFilters(DataObjectFilters):
         compute_scalars: bool = True,
         rng: VectorLikeFloat | None = None,
         preference: PointLiteral | CellLiteral = 'point',
-        method: Literal['contour', 'marching_cubes', 'flying_edges'] = 'contour',
+        method: _ContourMethodOptions = 'contour',
         progress_bar: bool = False,
     ) -> PolyData:
         """Contour an input self by an array.
@@ -1991,15 +2007,15 @@ class DataSetFilters(DataObjectFilters):
             PointSetNotSupported,
             'Contour and other dimension reducing filters are not supported on PointSets',
         )
+        _validation.check_contains(
+            get_args(_ContourMethodOptions), must_contain=method, name='method'
+        )
         if method == 'contour':
             alg = _vtk.vtkContourFilter()
         elif method == 'marching_cubes':
             alg = _vtk.vtkMarchingCubes()  # type: ignore[assignment]
-        elif method == 'flying_edges':
-            alg = _vtk.vtkFlyingEdges3D()  # type: ignore[assignment]
         else:
-            msg = f"Method '{method}' is not supported"  # type: ignore[unreachable]
-            raise ValueError(msg)
+            alg = _vtk.vtkFlyingEdges3D()  # type: ignore[assignment]
 
         input_mesh = self
         if isinstance(scalars, str):
@@ -2252,7 +2268,7 @@ class DataSetFilters(DataObjectFilters):
         absolute: bool = False,
         clamping: bool = False,
         rng: VectorLikeFloat | None = None,
-        color_mode: Literal['scale', 'scalar', 'vector'] = 'scale',
+        color_mode: _GlyphColorModeOptions = 'scale',
         progress_bar: bool = False,
     ) -> PolyData:
         """Copy a geometric representation (called a glyph) to the input dataset.
@@ -2502,15 +2518,15 @@ class DataSetFilters(DataObjectFilters):
             if orient or scale_by_vector:
                 source_data.set_active_vectors(dataset.active_vectors_name, preference='point')
 
+        _validation.check_contains(
+            get_args(_GlyphColorModeOptions), must_contain=color_mode, name='color_mode'
+        )
         if color_mode == 'scale':
             alg.SetColorModeToColorByScale()
         elif color_mode == 'scalar':
             alg.SetColorModeToColorByScalar()
-        elif color_mode == 'vector':
-            alg.SetColorModeToColorByVector()
         else:
-            msg = f"Invalid color mode '{color_mode}'"  # type: ignore[unreachable]
-            raise ValueError(msg)
+            alg.SetColorModeToColorByVector()
 
         if rng is not None:
             valid_range = _validation.validate_data_range(rng)
@@ -2543,14 +2559,7 @@ class DataSetFilters(DataObjectFilters):
     # fmt: on
     def connectivity(  # type: ignore[misc]
         self: _DataSetType,
-        extraction_mode: Literal[
-            'all',
-            'largest',
-            'specified',
-            'cell_seed',
-            'point_seed',
-            'closest',
-        ] = 'all',
+        extraction_mode: _ConnectivityMode = 'all',
         variable_input: float | VectorLikeFloat | None = None,
         *,
         scalar_range: VectorLikeFloat | None = None,
@@ -2797,13 +2806,9 @@ class DataSetFilters(DataObjectFilters):
             'point_seed': ('point_ids', point_ids),
             'closest': ('closest_point', closest_point),
         }
-        if extraction_mode not in ('all', 'largest', *required_input):
-            msg = (
-                f"Invalid value for `extraction_mode` '{extraction_mode}'. "
-                f"Expected one of the following: 'all', 'largest', 'specified', "
-                f"'cell_seed', 'point_seed', or 'closest'"
-            )
-            raise ValueError(msg)
+        _validation.check_contains(
+            get_args(_ConnectivityMode), must_contain=extraction_mode, name='extraction_mode'
+        )
 
         region_ids_: NDArray[np.signedinteger] = np.empty(0, dtype=int)
         seed_ids: NDArray[np.signedinteger] = np.empty(0, dtype=int)
@@ -3695,7 +3700,7 @@ class DataSetFilters(DataObjectFilters):
         *,
         sharpness: float = 2.0,
         radius: float = 1.0,
-        strategy: Literal['null_value', 'mask_points', 'closest_point'] = 'null_value',
+        strategy: _NullPointsStrategyOptions = 'null_value',
         null_value: float = 0.0,
         n_points: int | None = None,
         pass_cell_data: bool = True,
@@ -3855,15 +3860,15 @@ class DataSetFilters(DataObjectFilters):
         interpolator.SetSourceData(target_)
         interpolator.SetKernel(gaussian_kernel)
         interpolator.SetNullValue(null_value)
+        _validation.check_contains(
+            get_args(_NullPointsStrategyOptions), must_contain=strategy, name='strategy'
+        )
         if strategy == 'null_value':
             interpolator.SetNullPointsStrategyToNullValue()
         elif strategy == 'mask_points':
             interpolator.SetNullPointsStrategyToMaskPoints()
-        elif strategy == 'closest_point':
-            interpolator.SetNullPointsStrategyToClosestPoint()
         else:
-            msg = f'strategy `{strategy}` not supported.'  # type: ignore[unreachable]
-            raise ValueError(msg)
+            interpolator.SetNullPointsStrategyToClosestPoint()
         interpolator.SetPassPointArrays(pass_point_data)
         interpolator.SetPassCellArrays(pass_cell_data)
         _update_alg(interpolator, progress_bar=progress_bar, message='Interpolating')
@@ -4013,11 +4018,11 @@ class DataSetFilters(DataObjectFilters):
         source: DataSet | _vtk.vtkDataSet,
         vectors: str | None = None,
         *,
-        integrator_type: Literal[45, 2, 4] = 45,
-        integration_direction: Literal['both', 'backward', 'forward'] = 'both',
+        integrator_type: _IntegratorTypeOptions = 45,
+        integration_direction: _IntegrationDirectionOptions = 'both',
         surface_streamlines: bool = False,
         initial_step_length: float = 0.5,
-        step_unit: Literal['cl', 'l'] = 'cl',
+        step_unit: _StepUnitOptions = 'cl',
         min_step_length: float = 0.01,
         max_step_length: float = 1.0,
         max_steps: int = 2000,
@@ -4025,7 +4030,7 @@ class DataSetFilters(DataObjectFilters):
         max_error: float = 1e-6,
         compute_vorticity: bool = True,
         rotation_scale: float = 1.0,
-        interpolator_type: Literal['point', 'cell', 'p', 'c'] = 'point',
+        interpolator_type: _InterpolatorTypeOptions = 'point',
         progress_bar: bool = False,
         max_length: float | None = None,
     ) -> PolyData:
@@ -4122,26 +4127,22 @@ class DataSetFilters(DataObjectFilters):
 
         """
         _raise_if_pointset(self)
-        integration_direction_lower = str(integration_direction).strip().lower()
-        if integration_direction_lower not in ['both', 'back', 'backward', 'forward']:
-            msg = (
-                "Integration direction must be one of:\n 'backward', "
-                f"'forward', or 'both' - not '{integration_direction_lower}'."
-            )
-            raise ValueError(msg)
-        else:
-            integration_direction_ = cast(
-                'Literal["both", "back", "backward", "forward"]', integration_direction
-            )
-        if integrator_type not in [2, 4, 45]:
-            msg = 'Integrator type must be one of `2`, `4`, or `45`.'  # type: ignore[unreachable]
-            raise ValueError(msg)
-        if interpolator_type not in ['c', 'cell', 'p', 'point']:
-            msg = "Interpolator type must be either 'cell' or 'point'"  # type: ignore[unreachable]
-            raise ValueError(msg)
-        if step_unit not in ['l', 'cl']:
-            msg = "Step unit must be either 'l' or 'cl'"  # type: ignore[unreachable]
-            raise ValueError(msg)
+        integration_direction_ = _validation.check_contains(
+            get_args(_IntegrationDirectionOptions),
+            must_contain=str(integration_direction).strip().lower(),
+            name='integration_direction',
+        )
+        _validation.check_contains(
+            get_args(_IntegratorTypeOptions), must_contain=integrator_type, name='integrator_type'
+        )
+        _validation.check_contains(
+            get_args(_InterpolatorTypeOptions),
+            must_contain=interpolator_type,
+            name='interpolator_type',
+        )
+        _validation.check_contains(
+            get_args(_StepUnitOptions), must_contain=step_unit, name='step_unit'
+        )
         step_unit_val = {
             'cl': _vtk.vtkStreamTracer.CELL_LENGTH_UNIT,
             'l': _vtk.vtkStreamTracer.LENGTH_UNIT,
@@ -4224,12 +4225,12 @@ class DataSetFilters(DataObjectFilters):
         vectors: str | None = None,
         *,
         start_position: VectorLikeFloat | None = None,
-        integrator_type: Literal[2, 4] = 2,
+        integrator_type: _EvenlySpacedIntegratorTypeOptions = 2,
         step_length: float = 0.5,
-        step_unit: Literal['cl', 'l'] = 'cl',
+        step_unit: _StepUnitOptions = 'cl',
         max_steps: int = 2000,
         terminal_speed: float = 1e-12,
-        interpolator_type: Literal['point', 'cell', 'p', 'c'] = 'point',
+        interpolator_type: _InterpolatorTypeOptions = 'point',
         separating_distance: float = 10.0,
         separating_distance_ratio: float = 0.5,
         closed_loop_maximum_distance: float = 0.5,
@@ -4343,15 +4344,19 @@ class DataSetFilters(DataObjectFilters):
 
         """
         _raise_if_pointset(self)
-        if integrator_type not in [2, 4]:
-            msg = 'Integrator type must be one of `2` or `4`.'  # type: ignore[unreachable]
-            raise ValueError(msg)
-        if interpolator_type not in ['c', 'cell', 'p', 'point']:
-            msg = "Interpolator type must be either 'cell' or 'point'"  # type: ignore[unreachable]
-            raise ValueError(msg)
-        if step_unit not in ['l', 'cl']:
-            msg = "Step unit must be either 'l' or 'cl'"  # type: ignore[unreachable]
-            raise ValueError(msg)
+        _validation.check_contains(
+            get_args(_EvenlySpacedIntegratorTypeOptions),
+            must_contain=integrator_type,
+            name='integrator_type',
+        )
+        _validation.check_contains(
+            get_args(_InterpolatorTypeOptions),
+            must_contain=interpolator_type,
+            name='interpolator_type',
+        )
+        _validation.check_contains(
+            get_args(_StepUnitOptions), must_contain=step_unit, name='step_unit'
+        )
         bounds = self.bounds
         # vtkEvenlySpacedStreamlines2D compares the z bounds with this same tolerance.
         if abs(bounds.z_max - bounds.z_min) >= np.finfo(float).eps:
@@ -5524,7 +5529,7 @@ class DataSetFilters(DataObjectFilters):
     def remove_points(  # type: ignore[misc]
         self: _DataSetType,
         ind: int | VectorLikeInt | VectorLikeBool,
-        mode: Literal['any', 'all'] = 'any',
+        mode: _AdjacentCellsModeOptions = 'any',
         *,
         invert: bool = False,
         pass_point_ids: bool = True,
@@ -5615,7 +5620,9 @@ class DataSetFilters(DataObjectFilters):
         [1, 2, 3]
 
         """
-        _validation.check_contains(['any', 'all'], must_contain=mode, name='mode')
+        _validation.check_contains(
+            get_args(_AdjacentCellsModeOptions), must_contain=mode, name='mode'
+        )
         output = self.extract_points(
             ind,
             adjacent_cells=mode == 'all',
@@ -7454,7 +7461,7 @@ class DataSetFilters(DataObjectFilters):
     # fmt: on
     def oriented_bounding_box(  # type: ignore[misc]
         self: _DataSetType,
-        box_style: Literal['frame', 'outline', 'face'] = 'face',
+        box_style: _BoxStyleOptions = 'face',
         *,
         axis_0_direction: VectorLikeFloat | str | None = None,
         axis_1_direction: VectorLikeFloat | str | None = None,
@@ -7652,7 +7659,7 @@ class DataSetFilters(DataObjectFilters):
     # fmt: on
     def bounding_box(  # type: ignore[misc]
         self: _DataSetType,
-        box_style: Literal['frame', 'outline', 'face'] = 'face',
+        box_style: _BoxStyleOptions = 'face',
         *,
         oriented: bool = False,
         frame_width: float = 0.1,
@@ -7817,7 +7824,7 @@ class DataSetFilters(DataObjectFilters):
         *,
         matrix: NDArray[np.float64] | None,
         inverse_matrix: NDArray[np.float64] | None,
-        box_style: Literal['frame', 'outline', 'face'],
+        box_style: _BoxStyleOptions,
         oriented: bool,
         frame_width: float,
         return_meta: bool,
@@ -7834,7 +7841,9 @@ class DataSetFilters(DataObjectFilters):
             )
 
         # Validate style
-        _validation.check_contains(['frame', 'outline', 'face'], must_contain=box_style)
+        _validation.check_contains(
+            get_args(_BoxStyleOptions), must_contain=box_style, name='box_style'
+        )
 
         # Create box
         source = pv.CubeFacesSource(bounds=self.bounds)
@@ -8320,8 +8329,8 @@ class DataSetFilters(DataObjectFilters):
         | dict[float | str, ColorLike]
         | ColormapOptions = 'glasbey_category10',
         *,
-        coloring_mode: Literal['index', 'cycle'] | None = None,
-        color_type: Literal['int_rgb', 'float_rgb', 'int_rgba', 'float_rgba'] = 'int_rgb',
+        coloring_mode: _ColoringModeOptions | None = None,
+        color_type: _ColorTypeOptions = 'int_rgb',
         negative_indexing: bool = False,
         scalars: str | None = None,
         preference: PointLiteral | CellLiteral = 'cell',
@@ -8636,9 +8645,7 @@ class DataSetFilters(DataObjectFilters):
             return (array_ == np.floor(array_)) & (array_ >= min_value) & (array_ < n_colors_)
 
         _validation.check_contains(
-            ['int_rgb', 'float_rgb', 'int_rgba', 'float_rgba'],
-            must_contain=color_type,
-            name='color_type',
+            get_args(_ColorTypeOptions), must_contain=color_type, name='color_type'
         )
 
         if 'rgba' in color_type:
@@ -8754,7 +8761,7 @@ class DataSetFilters(DataObjectFilters):
                 coloring_mode = 'index' if index_like else 'cycle'
 
             _validation.check_contains(
-                ['index', 'cycle'], must_contain=coloring_mode, name='coloring_mode'
+                get_args(_ColoringModeOptions), must_contain=coloring_mode, name='coloring_mode'
             )
             # Optimization: color every point with one array lookup instead of scanning the
             # array once per label
@@ -9887,7 +9894,7 @@ def _set_threshold_limit(
     alg: _vtk.vtkThreshold,
     *,
     value: float | VectorLikeFloat,
-    method: str,
+    method: _ThresholdMethodOptions,
     invert: bool,
 ) -> None:
     """Set ``vtkThreshold`` limits and function.
@@ -9924,15 +9931,16 @@ def _set_threshold_limit(
         alg.SetLowerThreshold(float(value[0]))
         alg.SetUpperThreshold(float(value[1]))
     # Single value
-    elif method.lower() == 'lower':
-        alg.SetLowerThreshold(value)
-        alg.SetThresholdFunction(_vtk.vtkThreshold.THRESHOLD_LOWER)
-    elif method.lower() == 'upper':
-        alg.SetUpperThreshold(value)
-        alg.SetThresholdFunction(_vtk.vtkThreshold.THRESHOLD_UPPER)
     else:
-        msg = 'Invalid method choice. Either `lower` or `upper`'
-        raise ValueError(msg)
+        method_ = _validation.check_contains(
+            get_args(_ThresholdMethodOptions), must_contain=method.lower(), name='method'
+        )
+        if method_ == 'lower':
+            alg.SetLowerThreshold(value)
+            alg.SetThresholdFunction(_vtk.vtkThreshold.THRESHOLD_LOWER)
+        else:
+            alg.SetUpperThreshold(value)
+            alg.SetThresholdFunction(_vtk.vtkThreshold.THRESHOLD_UPPER)
 
 
 def _swap_axes(vectors: NDArray[_FloatingT], values: VectorLikeFloat) -> NDArray[_FloatingT]:

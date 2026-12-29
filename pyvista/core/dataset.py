@@ -14,6 +14,7 @@ from typing import NamedTuple
 from typing import Never
 from typing import TypeVar
 from typing import cast
+from typing import get_args
 from typing import overload
 
 import numpy as np
@@ -646,14 +647,11 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
             An array from the dataset matching ``name``.
 
         """
-        if preference not in [
-            'point',
-            'cell',
-            FieldAssociation.CELL,
-            FieldAssociation.POINT,
-        ]:
-            msg = '``preference`` must be either "point" or "cell"'
-            raise ValueError(msg)
+        _validation.check_contains(
+            (*get_args(PointLiteral), *get_args(CellLiteral)),
+            must_contain=preference,
+            name='preference',
+        )
         if name is None:
             self.GetCellData().SetActiveScalars(None)  # type: ignore[arg-type, ty:invalid-argument-type]
             self.GetPointData().SetActiveScalars(None)  # type: ignore[arg-type, ty:invalid-argument-type]

@@ -128,7 +128,7 @@ def test_wrap_by_vector_raises(mocker: MockerFixture):
     strategy=st.text().filter(lambda x: x not in ['null_value', 'mask_points', 'closest_point'])
 )
 def test_interpolate_raises(strategy):
-    with pytest.raises(ValueError, match=re.escape(f'strategy `{strategy}` not supported.')):
+    with pytest.raises(ValueError, match=re.escape(f"strategy '{strategy}' is not valid")):
         pv.Sphere().interpolate(pv.Sphere(), strategy=strategy)
 
 
@@ -1576,7 +1576,7 @@ def test_glyph_color_mode(sphere, color_mode):
 
 
 def test_glyph_raises(sphere):
-    with pytest.raises(ValueError, match="Invalid color mode 'foo'"):
+    with pytest.raises(ValueError, match="color_mode 'foo' is not valid"):
         sphere.glyph(color_mode='foo', scale=False, orient=False)
 
 
@@ -1779,7 +1779,7 @@ def test_connectivity_raises(
     with pytest.raises(ValueError, match='`scalars` is only used when `scalar_range`'):
         dataset.connectivity(scalars='data')
 
-    with pytest.raises(ValueError, match='Invalid value for `extraction_mode`'):
+    with pytest.raises(ValueError, match="extraction_mode 'foo' is not valid"):
         dataset.connectivity(extraction_mode='foo')
 
     with pytest.raises(ValueError, match='`closest_point` must be specified'):

@@ -1267,7 +1267,7 @@ def test_openfoam_case_type():
     assert reader.case_type == 'decomposed'
     reader.case_type = 'reconstructed'
     assert reader.case_type == 'reconstructed'
-    with pytest.raises(ValueError, match=r"Unknown case type 'wrong_value'."):
+    with pytest.raises(ValueError, match="case_type 'wrong_value' is not valid"):
         reader.case_type = 'wrong_value'
 
 
@@ -1664,7 +1664,7 @@ def test_particle_reader():
 
     reader.endian = 'LittleEndian'
 
-    with pytest.raises(ValueError, match='Invalid endian:'):
+    with pytest.raises(ValueError, match="endian 'InvalidEndian' is not valid"):
         reader.endian = 'InvalidEndian'
 
 

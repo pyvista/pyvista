@@ -112,6 +112,8 @@ LightingOptions = Literal['light kit', 'three lights', 'none']
 TrameModeOptions = Literal['trame', 'server', 'client']
 BorderOptions = Literal[True, False, 'interior', 'exterior']
 _TransparentBackgroundOptions = Literal[True, False, 'straight', 'premultiplied']
+_AntiAliasingOptions = Literal['ssaa', 'msaa', 'fxaa']
+_ColorbarOrientationOptions = Literal['vertical', 'horizontal']
 # Distinct, user-facing built-in theme names, for autocomplete only. Excludes
 # 'default'/'vtk' (legacy aliases for 'document'/the base Theme) and
 # 'testing'/'document_build' (internal-only, for pytest/doc builds). All four

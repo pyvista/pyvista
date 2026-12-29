@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
 from typing import Any
+from typing import Literal
+from typing import get_args
 
 import numpy as np
 import pyvista_validation as _validation
@@ -24,6 +26,8 @@ if TYPE_CHECKING:
 
     from pyvista import RectilinearGrid
     from pyvista import UnstructuredGrid
+
+_TetraPerCellOptions = Literal[5, 6, 12]
 
 
 def _validate_mixed(
@@ -51,7 +55,7 @@ class RectilinearGridFilters:
 
     def to_tetrahedra(  # type: ignore[misc]
         self: RectilinearGrid,
-        tetra_per_cell: int = 5,
+        tetra_per_cell: _TetraPerCellOptions = 5,
         *,
         mixed: str | Sequence[int] | bool = False,
         pass_cell_ids: bool = True,
@@ -151,9 +155,9 @@ class RectilinearGridFilters:
                 raise ValueError(msg)
             alg.SetTetraPerCellTo5And12()
         else:
-            if tetra_per_cell not in [5, 6, 12]:
-                msg = f'`tetra_per_cell` should be either 5, 6, or 12, not {tetra_per_cell}'
-                raise ValueError(msg)
+            _validation.check_contains(
+                get_args(_TetraPerCellOptions), must_contain=tetra_per_cell, name='tetra_per_cell'
+            )
 
             # Edge case causing a seg-fault where grid is flat in one dimension
             # See: https://gitlab.kitware.com/vtk/vtk/-/issues/18650

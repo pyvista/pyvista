@@ -10,8 +10,10 @@ import html
 from typing import TYPE_CHECKING
 from typing import Any
 from typing import ClassVar
+from typing import Literal
 from typing import TypeVar
 from typing import cast
+from typing import get_args
 from typing import overload
 import weakref
 
@@ -67,9 +69,14 @@ if TYPE_CHECKING:
     from ._typing import ColorLike
     from .charts import Charts
     from .cube_axes_actor import CubeAxesActor
+    from .cube_axes_actor import _FlyModeOptions
+    from .cube_axes_actor import _GridOptions
+    from .cube_axes_actor import _TickLocationOptions
     from .lights import Light
     from .plotter import BasePlotter
     from .texture import Texture
+
+_RendererAntiAliasingOptions = Literal['ssaa', 'fxaa']
 
 _PropT = TypeVar('_PropT', bound=_vtk.vtkProp)
 _ActorT = TypeVar('_ActorT', bound=_vtk.vtkActor)
@@ -873,7 +880,7 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
         self.SetUseDepthPeeling(False)
         self.Modified()
 
-    def enable_anti_aliasing(self, aa_type: str = 'ssaa') -> None:
+    def enable_anti_aliasing(self, aa_type: _RendererAntiAliasingOptions = 'ssaa') -> None:
         """Enable anti-aliasing.
 
         Parameters
@@ -883,7 +890,10 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
 
         """
         _validation.check_instance(aa_type, str, name='`aa_type`')
-        aa_type = aa_type.lower()
+        aa_type = cast('_RendererAntiAliasingOptions', aa_type.lower())
+        _validation.check_contains(
+            get_args(_RendererAntiAliasingOptions), must_contain=aa_type, name='aa_type'
+        )
 
         if aa_type == 'fxaa':
             if uses_egl():  # pragma: no cover
@@ -897,12 +907,8 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
                 return
             self._enable_fxaa()
 
-        elif aa_type == 'ssaa':
-            self._render_passes.enable_ssaa_pass()
-
         else:
-            msg = f'Invalid `aa_type` "{aa_type}". Should be either "fxaa" or "ssaa"'
-            raise ValueError(msg)
+            self._render_passes.enable_ssaa_pass()
 
     def disable_anti_aliasing(self) -> None:
         """Disable all anti-aliasing."""
@@ -2003,9 +2009,9 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
         n_ylabels: int = 5,
         n_zlabels: int = 5,
         use_2d: bool = False,
-        grid: bool | str | None = None,
-        location: str = 'closest',
-        ticks: str | None = None,
+        grid: bool | _GridOptions | None = None,
+        location: _FlyModeOptions = 'closest',
+        ticks: _TickLocationOptions | None = None,
         all_edges: bool = False,
         corner_factor: float = 0.5,
         fmt: str | None = None,

@@ -1256,9 +1256,7 @@ def test_show_bounds_grid_raises(grid):
 
 def test_show_bounds_grid_value_raises():
     pl = pv.Plotter()
-    with pytest.raises(
-        ValueError, match=re.escape('`grid` must be either "front", "back, or, "all", not foo')
-    ):
+    with pytest.raises(ValueError, match="grid 'foo' is not valid"):
         pl.renderer.show_bounds(grid='foo')
 
 

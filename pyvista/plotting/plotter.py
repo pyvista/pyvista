@@ -27,6 +27,7 @@ from typing import TYPE_CHECKING
 from typing import Any
 from typing import Literal
 from typing import cast
+from typing import get_args
 from typing import overload
 import uuid
 import warnings
@@ -67,6 +68,7 @@ from ._plotting import _remap_scalars_through_topology_change
 from ._plotting import _stamp_raw_numpy_scalars
 from ._plotting import process_opacity
 from ._property import Property
+from ._typing import _AntiAliasingOptions
 from .actor import Actor
 from .camera import Camera
 from .colors import Color
@@ -192,6 +194,8 @@ if TYPE_CHECKING:
 
     _DistortionState = tuple[tuple[float, ...], tuple[float, float], tuple[float, float]]
 
+
+_PointsStyleOptions = Literal['points', 'points_gaussian']
 
 SUPPORTED_FORMATS = ['.png', '.jpeg', '.jpg', '.bmp', '.tif', '.tiff']
 FPS_1_OVER_60 = 1 / 60
@@ -1545,7 +1549,7 @@ class BasePlotter(_BoundsSizeMixin):
 
     def enable_anti_aliasing(
         self,
-        aa_type: Literal['ssaa', 'msaa', 'fxaa'] = 'ssaa',
+        aa_type: _AntiAliasingOptions = 'ssaa',
         *,
         multi_samples: int | None = None,
         all_renderers: bool = True,
@@ -1610,6 +1614,9 @@ class BasePlotter(_BoundsSizeMixin):
         >>> pl.show()
 
         """
+        _validation.check_contains(
+            get_args(_AntiAliasingOptions), must_contain=aa_type, name='aa_type'
+        )
         # apply MSAA to entire render window
         if aa_type == 'msaa':
             if self.render_window is None:
@@ -1619,9 +1626,6 @@ class BasePlotter(_BoundsSizeMixin):
                 multi_samples = self._theme.multi_samples
             self.render_window.SetMultiSamples(multi_samples)
             return
-        elif aa_type not in ['ssaa', 'fxaa']:
-            msg = f'Invalid `aa_type` "{aa_type}". Should be either "fxaa", "ssaa", or "msaa"'  # type: ignore[unreachable]
-            raise ValueError(msg)
         else:
             # disable MSAA as SSAA or FXAA is being enabled
             self.render_window.SetMultiSamples(0)  # type: ignore[union-attr, ty:missing-union-attribute]
@@ -7107,7 +7111,7 @@ class BasePlotter(_BoundsSizeMixin):
     def add_points(
         self,
         points: MatrixLikeFloat | VectorLikeFloat | DataSet,
-        style: Literal['points', 'points_gaussian'] = 'points',
+        style: _PointsStyleOptions = 'points',
         **kwargs,
     ) -> Actor:
         """Add points to a mesh.
@@ -7158,12 +7162,7 @@ class BasePlotter(_BoundsSizeMixin):
         >>> pl.show()
 
         """
-        if style not in ['points', 'points_gaussian']:
-            msg = (  # type: ignore[unreachable]
-                f'Invalid style {style} for add_points. Should be either "points" or '
-                '"points_gaussian".'
-            )
-            raise ValueError(msg)
+        _validation.check_contains(get_args(_PointsStyleOptions), must_contain=style, name='style')
         return self.add_mesh(points, style=style, **kwargs)
 
     def add_arrows(
@@ -9033,7 +9032,7 @@ class Plotter(_NoNewAttrMixin, BasePlotter):
 
         # set anti_aliasing based on theme
         if self.theme.anti_aliasing:
-            self.enable_anti_aliasing(self.theme.anti_aliasing)  # type: ignore[arg-type, ty:invalid-argument-type]
+            self.enable_anti_aliasing(self.theme.anti_aliasing)
 
         if self.theme.camera.parallel_projection:
             self.enable_parallel_projection()
