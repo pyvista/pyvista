@@ -12,7 +12,6 @@ import pytest
 
 import pyvista as pv
 from pyvista import examples
-from pyvista.plotting.errors import RenderWindowUnavailable
 from pyvista.plotting.utilities import regression
 
 if TYPE_CHECKING:
@@ -112,7 +111,7 @@ def test_compare_images_two_plotters_same(sphere, tmpdir):
     # test that this fails when the plotter is closed
     pl1.close()
     with pytest.raises(
-        RenderWindowUnavailable,
+        pv.RenderWindowUnavailable,
         match=r'Render window is not available\. Unable to extract an image\.',
     ):
         pv.compare_images(pl1, pl2)

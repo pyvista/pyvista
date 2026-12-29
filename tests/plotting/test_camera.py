@@ -8,7 +8,6 @@ import pytest
 
 import pyvista as pv
 from pyvista import transformations
-from pyvista.plotting.errors import RenderWindowUnavailable
 
 # pyvista attr -- value -- vtk name triples:
 configuration = [
@@ -391,7 +390,7 @@ def test_tight_closed_plotter_raises():
     pl.add_mesh(pv.Sphere())
     camera = pl.camera
     pl.close()
-    with pytest.raises(RenderWindowUnavailable, match='Render window is not available'):
+    with pytest.raises(pv.RenderWindowUnavailable, match='Render window is not available'):
         camera.tight()
 
 
