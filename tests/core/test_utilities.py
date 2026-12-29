@@ -20,6 +20,7 @@ import shutil
 import signal
 import sys
 from types import SimpleNamespace
+from types import new_class
 from typing import TYPE_CHECKING
 from typing import Any
 from typing import Generic
@@ -4188,6 +4189,55 @@ def test_writer_raises_invalid_mesh_type_declaration(declared, invalid, tmp_path
     match = f'InvalidWriter declares {invalid}, which is not a mesh type.'
     with pytest.raises(TypeError, match=re.escape(match)):
         InvalidWriter(tmp_path / 'mesh.vtp', pv.PolyData())
+
+
+@pytest.mark.parametrize(
+    ('bases', 'namespace', 'expected'),
+    [
+        ((pv.BaseWriter['PolyData', '_vtk.vtkSTLWriter'],), {}, 'vtkSTLWriter'),
+        ((pv.BaseWriter[pv.PolyData, _vtk.vtkSTLWriter],), {}, 'vtkSTLWriter'),
+        ((pv.BaseWriter,), {'_vtk_class_name': 'vtkSTLWriter'}, 'vtkSTLWriter'),
+        ((pv.BaseWriter['PolyData'],), {'_vtk_class_name': 'vtkSTLWriter'}, 'vtkSTLWriter'),
+        (
+            (pv.BaseWriter['PolyData', '_vtk.vtkPLYWriter'],),
+            {'_vtk_class_name': 'vtkSTLWriter'},
+            'vtkSTLWriter',
+        ),
+        ((pv.STLWriter,), {}, 'vtkSTLWriter'),
+        ((pv.STLWriter,), {'_vtk_class_name': 'vtkPLYWriter'}, 'vtkPLYWriter'),
+    ],
+)
+def test_writer_subclass_vtk_class(bases, namespace, expected):
+    """A writer subclass and its own subclass wrap the declared VTK class."""
+    cls = new_class('Custom', bases, exec_body=lambda ns: ns.update(namespace))
+    child = type('Child', (cls,), {})
+    assert cls._vtk_class is getattr(_vtk, expected)
+    assert child._vtk_class is getattr(_vtk, expected)
+
+
+def test_writer_subclass_third_party_vtk_class(tmp_path):
+    """A VTK class which pyvista does not wrap is used as given."""
+
+    class CustomVTKWriter(_vtk.vtkXMLPolyDataWriter): ...
+
+    class CustomWriter(pv.BaseWriter[pv.PolyData, CustomVTKWriter]): ...
+
+    writer = CustomWriter(tmp_path / 'mesh.vtp', pv.Triangle())
+    assert type(writer.writer) is CustomVTKWriter
+    writer.write()
+    assert pv.read(writer.path).n_points == 3
+
+
+@pytest.mark.parametrize(
+    ('arg', 'match'),
+    [
+        ('_vtk.vtkPLYWritr', "Custom declares 'vtkPLYWritr', which is not a VTK class."),
+        (pv.PolyData, "Custom declares 'PolyData', which is not a VTK algorithm."),
+    ],
+)
+def test_writer_subclass_invalid_vtk_class(arg, match):
+    with pytest.raises(TypeError, match=re.escape(match)):
+        new_class('Custom', (pv.BaseWriter['PolyData', arg],))
 
 
 def test_writers_declare_mesh_type():
