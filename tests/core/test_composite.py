@@ -627,7 +627,7 @@ def test_multi_block_hdf_invalid_block_type(tmpdir):
 @pytest.mark.needs_vtk_version(at_least=(9, 4, 0), less_than=(9, 7, 0))
 def test_multi_block_hdf_grid_block_needs_vtk_9_7(tmpdir):
     multi = pv.MultiBlock([pv.ImageData()])
-    with pytest.raises(TypeError, match="has type 'ImageData' which cannot be saved"):
+    with pytest.raises(TypeError, match=re.escape('Upgrade to VTK>=9.7 for this functionality.')):
         multi.save(tmpdir / 'multi.vtkhdf')
 
 
@@ -641,6 +641,11 @@ def test_multi_block_hdf_grid_blocks(tmp_path):
     filename = tmp_path / 'multi.vtkhdf'
     multi.save(filename)
     assert pv.read(filename) == multi
+
+    multi[0].field_data['field'] = [1, 2]
+    match = "Block at index [0] with name 'Block-00' has field data which will not be saved"
+    with pytest.warns(UserWarning, match=re.escape(match)):
+        multi.save(filename)
 
 
 @pytest.mark.needs_vtk_version(at_least=(9, 5, 0))

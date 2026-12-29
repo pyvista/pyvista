@@ -21,6 +21,7 @@ import numpy as np
 import pyvista_validation as _validation
 
 import pyvista as pv
+from pyvista._warn_external import warn_external
 from pyvista.core._typing_core._dataset_types import _DataObjectType
 from pyvista.core._vtk_utilities import vtk_version_info
 from pyvista.core.filters.composite import _format_nested_index
@@ -322,7 +323,9 @@ class HDFWriter(_HDFWriterBase):
     Wraps :vtk:`vtkHDFWriter`.
 
     Writing :class:`~pyvista.ImageData`, :class:`~pyvista.RectilinearGrid` or
-    :class:`~pyvista.StructuredGrid` requires VTK 9.7 or later.
+    :class:`~pyvista.StructuredGrid` requires VTK 9.7 or later. The field data of these
+    types is not saved, and neither is a non-zero extent start of a
+    :class:`~pyvista.RectilinearGrid` or :class:`~pyvista.StructuredGrid`.
 
     .. versionadded:: 0.47.0
 
@@ -332,7 +335,15 @@ class HDFWriter(_HDFWriterBase):
     _format = _formats.VTKHDF
 
     def _execute_before_write(self) -> None:
-        if not isinstance(mesh := self.data_object, pv.MultiBlock):
+        mesh = self.data_object
+        grid_types = (pv.ImageData, pv.RectilinearGrid, pv.StructuredGrid)
+        if not isinstance(mesh, pv.MultiBlock):
+            if isinstance(mesh, grid_types) and mesh.field_data.keys():
+                msg = (
+                    f'{type(mesh).__name__} has field data which will not be saved to the '
+                    f'VTKHDF format.'
+                )
+                warn_external(msg)
             return
         # Check multiblock block types
         if pv.vtk_version_info < (9, 5, 0):
@@ -356,18 +367,26 @@ class HDFWriter(_HDFWriterBase):
             pv.MultiBlock,
             pv.PartitionedDataSet,
         ]
-        if pv.vtk_version_info >= (9, 7):
-            supported_block_types += [pv.ImageData, pv.RectilinearGrid, pv.StructuredGrid]
+        if _HDF_GRID_WRITERS:
+            supported_block_types += grid_types
         for id_, name, block in mesh.recursive_iterator('all'):
+            index_fmt = _format_nested_index(id_)
             if type(block) not in supported_block_types:
-                index_fmt = _format_nested_index(id_)
                 msg = (
                     f"Block at index {index_fmt} with name '{name}' has type "
                     f'{block.__class__.__name__!r} '
                     f'which cannot be saved to the VTKHDF format.\n'
                     f'Supported types are: {[typ.__name__ for typ in supported_block_types]}.'
                 )
+                if type(block) in grid_types:
+                    msg += '\nUpgrade to VTK>=9.7 for this functionality.'
                 raise TypeError(msg)
+            if isinstance(block, grid_types) and block.field_data.keys():
+                msg = (
+                    f"Block at index {index_fmt} with name '{name}' has field data which "
+                    f'will not be saved to the VTKHDF format.'
+                )
+                warn_external(msg)
 
 
 # HDFWriter where the installed VTK can write VTKHDF, for splatting into a _WRITERS table

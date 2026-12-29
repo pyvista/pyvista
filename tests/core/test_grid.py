@@ -2486,6 +2486,7 @@ def _hdf_grid_meshes():
     """Return an ImageData, a RectilinearGrid and a StructuredGrid with point data."""
     image = pv.ImageData(dimensions=(3, 4, 5), spacing=(1.0, 2.0, 3.0), origin=(1.0, 2.0, 3.0))
     image['data'] = np.arange(image.n_points, dtype=float)
+    image.cell_data['cell_data'] = np.arange(image.n_cells)
     rectilinear = image.cast_to_rectilinear_grid()
     structured = image.cast_to_structured_grid()
     return [image, rectilinear, structured]
@@ -2504,6 +2505,17 @@ def test_save_grid_hdf(mesh, extension, tmp_path):
     match = rf'\{extension} files can only be written in binary format'
     with pytest.raises(ValueError, match=match):
         mesh.save(filename, binary=False)
+
+
+@pytest.mark.needs_vtk_version(at_least=(9, 7, 0))
+@pytest.mark.parametrize('mesh', _hdf_grid_meshes(), ids=lambda mesh: type(mesh).__name__)
+def test_save_grid_hdf_warns_field_data(mesh, tmp_path):
+    mesh = mesh.copy()
+    mesh.field_data['field'] = [1, 2]
+    match = f'{type(mesh).__name__} has field data which will not be saved to the VTKHDF format.'
+    with pytest.warns(UserWarning, match=match):
+        mesh.save(tmp_path / 'mesh.vtkhdf')
+    assert not pv.read(tmp_path / 'mesh.vtkhdf').field_data.keys()
 
 
 @pytest.mark.needs_vtk_version(less_than=(9, 7, 0))
