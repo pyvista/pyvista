@@ -4088,6 +4088,8 @@ def test_writer_writable_mesh_types(writer_cls, tmp_path, monkeypatch):
 
 @pytest.mark.parametrize('writer_cls', _writer_params())
 def test_writer_raises_unsupported_mesh_type(writer_cls, tmp_path):
+    if writer_cls is pv.HDFWriter and pv.vtk_version_info < (9, 4):
+        pytest.skip('Needs vtk 9.4')
     declared = _writable_mesh_type_names(writer_cls)
     path = tmp_path / f'mesh{writer_cls.extensions[0]}'
     for name, mesh in _writable_test_meshes().items():
