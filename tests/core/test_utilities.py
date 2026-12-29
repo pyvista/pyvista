@@ -4099,10 +4099,19 @@ def test_writer_raises_unsupported_mesh_type(writer_cls, tmp_path):
                 writer_cls(path, mesh)
 
 
-def test_writer_accepts_subclass_and_vtk_object(tmp_path):
-    subclass = type('Custom', (pv.PolyData,), {})
-    pv.XMLPolyDataWriter(tmp_path / 'mesh.vtp', subclass())
-    pv.XMLPolyDataWriter(tmp_path / 'mesh.vtp', _vtk.vtkPolyData())
+def test_writer_accepts_subclass(tmp_path):
+    mesh = type('Custom', (pv.PolyData,), {})()
+    writer = pv.XMLPolyDataWriter(tmp_path / 'mesh.vtp', mesh)
+    assert writer.data_object is mesh
+
+
+def test_writer_wraps_vtk_object(tmp_path):
+    path = tmp_path / 'mesh.vtp'
+    writer = pv.XMLPolyDataWriter(path, _vtk.vtkPolyData())
+    assert type(writer.data_object) is pv.PolyData
+    match = 'XMLPolyDataWriter cannot write ImageData. Supported mesh types: PolyData.'
+    with pytest.raises(TypeError, match=re.escape(match)):
+        pv.XMLPolyDataWriter(path, _vtk.vtkImageData())
 
 
 def test_writer_without_declared_mesh_types(tmp_path):
