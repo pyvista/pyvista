@@ -98,6 +98,20 @@ def test_plot_normals(flip, faces):
     sphere.plot_normals(off_screen=True, flip=flip, faces=faces)
 
 
+@pytest.mark.parametrize('use_every', [1, 3])
+def test_plot_normals_faces_triangle_strips(use_every, mocker):
+    mesh = pv.Rectangle().extrude((0, 0, 1), capping=True)
+    assert mesh.n_strips
+    add_arrows = mocker.spy(pv.Plotter, 'add_arrows')
+
+    mesh.plot_normals(off_screen=True, faces=True, use_every=use_every)
+
+    centers, normals = add_arrows.call_args.args[1:3]
+    expected = mesh.compute_normals(point_normals=False)
+    assert np.allclose(centers, expected.cell_centers().points[::use_every])
+    assert np.allclose(normals, expected.cell_data['Normals'][::use_every])
+
+
 def test_get_sg_image_scraper():
     scraper = pv._get_sg_image_scraper()
     assert isinstance(scraper, pv.Scraper)
