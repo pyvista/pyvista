@@ -22,8 +22,12 @@ assert_types(XMLPolyDataWriter('mesh.vtp', MESH).writer, _vtk.vtkXMLPolyDataWrit
 assert_types(BMPWriter('image.bmp', pv.ImageData()).writer, _vtk.vtkBMPWriter)
 
 
-class _GLTFWriter(pv.BaseWriter[pv.MultiBlock, _vtk.vtkGLTFWriter]):
+class _AlgorithmWriter(pv.BaseWriter[pv.PolyData, _vtk.vtkCleanPolyData]):
     """Writer wrapping a VTK class outside the built-in writer families."""
 
+    def __init__(self) -> None:
+        """Create the VTK object only."""
+        self._writer = self._vtk_class()
 
-assert_types(_GLTFWriter('mesh.gltf', pv.MultiBlock()).writer, _vtk.vtkGLTFWriter)
+
+assert_types(_AlgorithmWriter().writer, _vtk.vtkCleanPolyData)
