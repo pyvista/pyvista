@@ -288,6 +288,11 @@ class DataSetWriter(
 
     Wraps :vtk:`vtkDataSetWriter`.
 
+    .. warning::
+        The direction matrix of an :class:`~pyvista.ImageData` cannot be saved, and
+        writing one which is not the identity raises ``ValueError``.
+        Use :class:`~pyvista.XMLImageDataWriter` (``.vti``) instead.
+
     .. versionadded:: 0.47.0
 
     """
@@ -330,11 +335,14 @@ class HDFWriter(_HDFWriterBase):
     Writing :class:`~pyvista.ImageData`, :class:`~pyvista.RectilinearGrid` or
     :class:`~pyvista.StructuredGrid` requires VTK 9.7 or later.
 
-    Field data is only saved for a :class:`~pyvista.PolyData` or
-    :class:`~pyvista.UnstructuredGrid` which is not a block of a
-    :class:`~pyvista.MultiBlock`, and the non-zero extent start of a
-    :class:`~pyvista.RectilinearGrid` or :class:`~pyvista.StructuredGrid` is not saved.
-    Saving a mesh with either warns.
+    .. warning::
+        Field data is only saved for a :class:`~pyvista.PolyData` or
+        :class:`~pyvista.UnstructuredGrid` which is not a block of a
+        :class:`~pyvista.MultiBlock`.
+
+    .. warning::
+        The non-zero extent start of a :class:`~pyvista.RectilinearGrid` or
+        :class:`~pyvista.StructuredGrid` is not saved.
 
     .. versionadded:: 0.47.0
 
@@ -767,6 +775,10 @@ class XMLMultiBlockDataWriter(_XMLWriter['MultiBlock']):
     """Writer for the VTK MultiBlock format (``.vtm``, ``.vtmb``).
 
     Wraps :vtk:`vtkXMLMultiBlockDataWriter`.
+
+    .. warning::
+        Field data of a nested :class:`~pyvista.MultiBlock` is not saved. Use
+        :meth:`~pyvista.MultiBlock.move_nested_field_data_to_root` to keep it.
 
     .. versionadded:: 0.47.0
 
