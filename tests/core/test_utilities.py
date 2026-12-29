@@ -79,6 +79,7 @@ from pyvista.core.utilities.docs import pv_html_page_context
 from pyvista.core.utilities.features import create_grid
 from pyvista.core.utilities.features import sample_function
 from pyvista.core.utilities.fileio import _CompressionOptions
+from pyvista.core.utilities.fileio import _extract_generic_arg
 from pyvista.core.utilities.fileio import _map_extensions
 from pyvista.core.utilities.fileio import get_ext
 from pyvista.core.utilities.helpers import is_inside_bounds
@@ -94,6 +95,7 @@ from pyvista.core.utilities.state_manager import _StateManager
 from pyvista.core.utilities.transform import Transform
 from pyvista.core.utilities.writer import _DataFormatMixin
 from pyvista.core.utilities.writer import _get_mesh_writers
+from pyvista.core.utilities.writer import _XMLWriter
 from pyvista.plotting.prop3d import _orientation_as_rotation_matrix
 from pyvista.plotting.widgets import _parse_interaction_event
 from tests.conftest import NUMPY_VERSION_INFO
@@ -4013,6 +4015,15 @@ def test_writer_has_mesh_type(writer_cls):
     if writer_cls is pv.HDFWriter and pv.vtk_version_info < (9, 4):
         pytest.skip('Needs vtk 9.4')
     assert writer_cls.extensions == tuple(sorted(writer_cls._format.extensions))
+
+
+def test_get_mesh_writers_without_writers():
+    assert _get_mesh_writers(pv.Table) == {}
+
+
+def test_extract_generic_arg_unresolved_type_variable():
+    assert _extract_generic_arg(_XMLWriter, pv.BaseWriter) is None
+    assert _extract_generic_arg(pv.XMLPolyDataWriter, pv.BaseWriter) == 'PolyData'
 
 
 def test_map_extensions_rejects_shared_extension():

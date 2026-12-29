@@ -47,6 +47,7 @@ from .misc import abstract_class
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+    from collections.abc import Mapping
     from collections.abc import Sequence
     import re
 
@@ -333,13 +334,13 @@ class BaseReader(_FileIOBase, Generic[_T_Output_co]):
         return f"{self.__class__.__name__}('{self.path}')"
 
     @classmethod
-    def _get_extension_mappings(cls) -> list[dict[str, type]]:
+    def _get_extension_mappings(cls) -> Sequence[Mapping[str, type]]:
         # Includes plugins, so ``extensions`` answers for a registered class.
         # Holding the class means its registration already happened, so this
         # need not force entry-point discovery.
         from pyvista.core.utilities.reader_registry import _custom_class_readers  # noqa: PLC0415
 
-        return [_CLASS_READERS, _custom_class_readers]  # type: ignore[ty:invalid-explicit-return]
+        return [_CLASS_READERS, _custom_class_readers]
 
     @classmethod
     def _get_extension_pattern_mappings(

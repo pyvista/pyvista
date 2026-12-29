@@ -15,9 +15,9 @@ from typing import get_args
 
 import numpy as np
 import pyvista_validation as _validation
-from typing_extensions import TypeVar
 
 import pyvista as pv
+from pyvista.core._typing_core._dataset_types import _DataObjectType
 from pyvista.core._vtk_utilities import vtk_version_info
 from pyvista.core.filters.composite import _format_nested_index
 from pyvista.core.utilities import _file_formats as _formats
@@ -31,6 +31,9 @@ from pyvista.core.utilities.fileio import get_ext
 from pyvista.core.utilities.misc import abstract_class
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+    from collections.abc import Sequence
+
     from numpy.typing import NDArray
 
     from pyvista import DataObject
@@ -46,8 +49,6 @@ if TYPE_CHECKING:
     from pyvista import _vtk
 
 _DataFormatOptions = Literal['binary', 'ascii']
-
-_T_Mesh = TypeVar('_T_Mesh', bound='DataObject', default=Any)
 
 
 @abstract_class
@@ -113,14 +114,14 @@ class _DataFormatMixin:
 
 
 @abstract_class
-class BaseWriter(_FileIOBase, Generic[_T_Mesh]):
+class BaseWriter(_FileIOBase, Generic[_DataObjectType]):
     """The base writer class.
 
     The base functionality includes writing data to a file,
     and allowing access to the underlying vtk writer.
 
     Subclasses parameterize ``BaseWriter`` with the mesh types they accept,
-    e.g. ``BaseWriter['PolyData']``.
+    for example ``BaseWriter['PolyData']``.
 
     Parameters
     ----------
@@ -144,8 +145,8 @@ class BaseWriter(_FileIOBase, Generic[_T_Mesh]):
         self.written_path = path
 
     @classmethod
-    def _get_extension_mappings(cls) -> list[dict[str, type]]:
-        return _get_writer_tables()  # type: ignore[ty:invalid-explicit-return]
+    def _get_extension_mappings(cls) -> Sequence[Mapping[str, type]]:
+        return _get_writer_tables()
 
     @property
     def writer(self) -> _vtk.vtkWriter:
@@ -613,7 +614,7 @@ class EnSightWriter(BaseWriter['UnstructuredGrid']):
 
 
 @abstract_class
-class _XMLWriter(BaseWriter[_T_Mesh], _DataFormatMixin):
+class _XMLWriter(BaseWriter[_DataObjectType], _DataFormatMixin):
     """Base class for the XML writers, which also support compression.
 
     .. note::
@@ -752,14 +753,14 @@ class XMLUnstructuredGridWriter(_XMLWriter['UnstructuredGrid | ExplicitStructure
     _format = _formats.VTK_UNSTRUCTURED_GRID
 
 
-def _writer_mesh_types(cls: type[BaseWriter]) -> tuple[str, ...]:
+def _writer_mesh_types(cls: type[BaseWriter[Any]]) -> tuple[str, ...]:
     """Return the names of the mesh types saved with a writer by default."""
     if cls._default_for is not None:
         return cls._default_for
     return tuple((_extract_generic_arg(cls, BaseWriter) or '').split(' | '))
 
 
-def _registered_writers() -> list[type[BaseWriter]]:
+def _registered_writers() -> list[type[BaseWriter[Any]]]:
     """Return this module's writers with a format which the installed VTK supports."""
     return [
         obj
@@ -772,14 +773,14 @@ def _registered_writers() -> list[type[BaseWriter]]:
 
 
 @functools.cache
-def _get_writers(mesh_type: str) -> dict[str, type[BaseWriter]]:
+def _get_writers(mesh_type: str) -> dict[str, type[BaseWriter[Any]]]:
     """Return the writers a mesh type is saved with by default, keyed by file extension."""
     writers = (cls for cls in _registered_writers() if mesh_type in _writer_mesh_types(cls))
     return _map_extensions(*writers)
 
 
 @functools.cache
-def _get_mesh_writers(mesh_type: type) -> dict[str, type[BaseWriter]]:
+def _get_mesh_writers(mesh_type: type) -> dict[str, type[BaseWriter[Any]]]:
     """Return the writers a mesh class or its nearest named base is saved with by default."""
     for base in mesh_type.__mro__:
         if writers := _get_writers(base.__name__):
@@ -787,7 +788,7 @@ def _get_mesh_writers(mesh_type: type) -> dict[str, type[BaseWriter]]:
     return {}
 
 
-def _get_writer_tables() -> list[dict[str, type[BaseWriter]]]:
+def _get_writer_tables() -> list[dict[str, type[BaseWriter[Any]]]]:
     """Return the extension to writer table of every mesh type with a writer."""
     writers = _registered_writers()
     mesh_types = sorted({name for cls in writers for name in _writer_mesh_types(cls)})
