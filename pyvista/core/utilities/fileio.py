@@ -85,7 +85,7 @@ _ReadReturnT = TypeVar('_ReadReturnT', bound='DataObject')
 
 
 class _GenericArg(IntEnum):
-    """Position of an argument of a ``BaseReader[X, Y]`` or ``BaseWriter[X, Y]`` base."""
+    """Position of an argument of a ``BaseReader[X]`` or ``BaseWriter[X, Y]`` base."""
 
     MESH_TYPE = 0
     VTK_CLASS = 1
@@ -103,25 +103,37 @@ def _generic_arg(cls: type, generic: type, index: _GenericArg, *, inherit: bool 
 
 
 def _declared_vtk_class(cls: Any, *, load: bool = True) -> Any:
-    """Return the VTK class declared as the second argument of a ``generic[X, Y]`` base.
+    """Return the VTK class declared as the second argument of the nearest generic base.
 
     With ``load=False`` the declaration is only validated, and a class which PyVista loads
     by name is not imported.
     """
     for klass in cls.__mro__:
         declared = _generic_arg(klass, _FileIOBase, _GenericArg.VTK_CLASS, inherit=False)
+        # A plain string is the default of the type variable, filled in for an omitted argument
         if declared is None or declared is Any or isinstance(declared, (str, TypeVar)):
             continue
         vtk_class: Any = declared
         name = declared.__name__ if isinstance(declared, type) else repr(declared)
         if isinstance(declared, ForwardRef):
             name = declared.__forward_arg__
-            *namespace, class_name = name.split('.')
-            if class_name in _vtk._VTK_CLASS_TO_MODULE:
-                return getattr(_vtk, class_name) if load else None
-            vtk_class = sys.modules.get(klass.__module__)
-            for attr in (*namespace, class_name):
-                vtk_class = getattr(vtk_class, attr, None)
+            root, *attrs = name.split('.')
+            module = sys.modules.get(klass.__module__)
+            vtk_class = getattr(module, root, None)
+            # A class of PyVista's VTK namespace is loaded by name, so that it stays lazy
+            if vtk_class is _vtk and len(attrs) == 1:
+                lazy_name = attrs[0]
+            elif vtk_class is None and not attrs:
+                lazy_name = root
+            else:
+                lazy_name = ''
+            if lazy_name in _vtk._VTK_CLASS_TO_MODULE:
+                if not load:
+                    return None
+                vtk_class = getattr(_vtk, lazy_name)
+            else:
+                for attr in attrs:
+                    vtk_class = getattr(vtk_class, attr, None)
             if vtk_class is None:
                 msg = (
                     f'{klass.__name__} declares {name!r}, which cannot be found in '

@@ -4196,7 +4196,7 @@ def test_writer_raises_invalid_mesh_type_declaration(declared, invalid, tmp_path
 )
 def test_writer_subclass_vtk_class(base, expected):
     """A writer subclass and its own subclass wrap the declared VTK class."""
-    cls = new_class('Custom', (base,))
+    cls = new_class('Custom', (base,), exec_body=_set_test_module)
     child = type('Child', (cls,), {})
     assert cls._vtk_class is expected
     assert child._vtk_class is expected
@@ -4220,8 +4220,6 @@ class _ThirdPartyNamespace:
         ('_ThirdPartyNamespace.Writer', _ThirdPartyVTKWriter),
         (_vtk.vtkXMLPolyDataWriter, _vtk.vtkXMLPolyDataWriter),
         ('vtkXMLPolyDataWriter', _vtk.vtkXMLPolyDataWriter),
-        ('vtk.vtkXMLPolyDataWriter', _vtk.vtkXMLPolyDataWriter),
-        ('vtkmodules.vtkIOXML.vtkXMLPolyDataWriter', _vtk.vtkXMLPolyDataWriter),
     ],
 )
 @pytest.mark.parametrize('mesh_type', [pv.PolyData, 'PolyData'])
@@ -4267,7 +4265,15 @@ def test_writer_subclass_invalid_vtk_class(arg, name):
         new_class('Custom', (pv.BaseWriter['PolyData', arg],), exec_body=_set_test_module)
 
 
-@pytest.mark.parametrize('name', ['_vtk.vtkPLYWritr', 'Missing'])
+@pytest.mark.parametrize(
+    'name',
+    [
+        '_vtk.vtkPLYWritr',
+        'Missing',
+        'missing.vtkSTLWriter',
+        '_vtk.vtkSTLWriter | _vtk.vtkPLYWriter',
+    ],
+)
 def test_writer_subclass_unknown_vtk_class_name(name):
     match = (
         f'Custom declares {name!r}, which cannot be found in {__name__}. '
@@ -4275,6 +4281,25 @@ def test_writer_subclass_unknown_vtk_class_name(name):
     )
     with pytest.raises(TypeError, match=re.escape(match)):
         new_class('Custom', (pv.BaseWriter['PolyData', name],), exec_body=_set_test_module)
+
+
+def test_writer_subclass_checks_vtk_class_name_when_created(tmp_path):
+    class Custom(pv.BaseWriter['PolyData', '_vtk.vtkPolyData']): ...
+
+    match = "Custom declares '_vtk.vtkPolyData', which is not a VTK algorithm class."
+    with pytest.raises(TypeError, match=re.escape(match)):
+        Custom(tmp_path / 'mesh.vtp', pv.PolyData())
+
+
+def test_writer_subclass_without_vtk_class(tmp_path):
+    class Custom(pv.BaseWriter['PolyData']): ...
+
+    match = (
+        'Custom declares no VTK class. Declare it as the second argument of its base, '
+        'such as BaseWriter[pv.PolyData, vtkSTLWriter].'
+    )
+    with pytest.raises(TypeError, match=re.escape(match)):
+        Custom(tmp_path / 'mesh.vtp', pv.PolyData())
 
 
 def test_writers_declare_mesh_type():

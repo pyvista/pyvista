@@ -182,7 +182,13 @@ class BaseWriter(_FileIOBase, Generic[_DataObjectType, _T_Writer_co]):
 
     def __init__(self, path: str | Path, data_object: _DataObjectType) -> None:
         """Initialize writer."""
-        self._writer = self._vtk_class()
+        if (vtk_class := self._vtk_class) is None:
+            msg = (
+                f'{type(self).__name__} declares no VTK class. Declare it as the second '
+                f'argument of its base, such as BaseWriter[pv.PolyData, vtkSTLWriter].'
+            )
+            raise TypeError(msg)
+        self._writer = vtk_class()
         super().__init__()
         self.path = path
         self.data_object = data_object
