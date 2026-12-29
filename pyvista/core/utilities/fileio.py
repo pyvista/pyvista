@@ -108,7 +108,7 @@ def _set_vtk_class_from_generic_arg(cls: type[_FileIOBase], generic: type) -> No
         vtk_class = sys.modules.get(cls.__module__)
         for attr in (*namespace, name):
             vtk_class = getattr(vtk_class, attr, None)
-    elif not isinstance(declared, type):
+    elif declared is Any or not isinstance(declared, type):
         return
     if not (isinstance(vtk_class, type) and issubclass(vtk_class, _vtk.vtkAlgorithm)):
         name = getattr(declared, '__forward_arg__', getattr(declared, '__name__', declared))

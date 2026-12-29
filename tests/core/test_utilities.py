@@ -4198,6 +4198,7 @@ def test_writer_raises_invalid_mesh_type_declaration(declared, invalid, tmp_path
         ((pv.BaseWriter[pv.PolyData, _vtk.vtkSTLWriter],), {}, 'vtkSTLWriter'),
         ((pv.BaseWriter,), {'_vtk_class_name': 'vtkSTLWriter'}, 'vtkSTLWriter'),
         ((pv.BaseWriter['PolyData'],), {'_vtk_class_name': 'vtkSTLWriter'}, 'vtkSTLWriter'),
+        ((pv.BaseWriter['PolyData', Any],), {'_vtk_class_name': 'vtkSTLWriter'}, 'vtkSTLWriter'),
         (
             (pv.BaseWriter['PolyData', '_vtk.vtkPLYWriter'],),
             {'_vtk_class_name': 'vtkSTLWriter'},
