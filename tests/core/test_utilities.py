@@ -4010,20 +4010,26 @@ def test_writers_snapshot(mesh_type, expected):
 
 def _writable_test_meshes():
     """Return one small mesh of every type with a writer, keyed by type name."""
-    image = pv.ImageData(dimensions=(4, 4, 1))
-    image['data'] = np.arange(image.n_points, dtype=np.uint8)
-    poly = pv.Triangle()
-    grid = pv.ImageData(dimensions=(3, 3, 3)).cast_to_structured_grid()
+    image_data = pv.ImageData(dimensions=(4, 4, 1))
+    image_data['data'] = np.arange(image_data.n_points, dtype=np.uint8)
+    rectilinear_grid = pv.RectilinearGrid([0.0, 1.0], [0.0, 1.0], [0.0, 1.0])
+    structured_grid = pv.ImageData(dimensions=(3, 3, 3)).cast_to_structured_grid()
+    poly_data = pv.Triangle()
+    point_set = pv.PointSet(poly_data.points)
+    unstructured_grid = ex.cells.Hexahedron()
+    explicit_structured_grid = structured_grid.cast_to_explicit_structured_grid()
+    multi_block = pv.MultiBlock([poly_data])
+    partitioned_data_set = pv.PartitionedDataSet([poly_data])
     meshes = [
-        image,
-        pv.RectilinearGrid([0.0, 1.0], [0.0, 1.0], [0.0, 1.0]),
-        grid,
-        pv.PointSet(poly.points),
-        poly,
-        ex.cells.Hexahedron(),
-        grid.cast_to_explicit_structured_grid(),
-        pv.MultiBlock([poly]),
-        pv.PartitionedDataSet([poly]),
+        image_data,
+        rectilinear_grid,
+        structured_grid,
+        point_set,
+        poly_data,
+        unstructured_grid,
+        explicit_structured_grid,
+        multi_block,
+        partitioned_data_set,
     ]
     return {type(mesh).__name__: mesh for mesh in meshes}
 
