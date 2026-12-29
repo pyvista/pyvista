@@ -135,6 +135,8 @@ class BaseWriter(_FileIOBase, Generic[_DataObjectType]):
 
     # Mesh types saved with this writer by default, where they differ from the types it accepts
     _default_for: ClassVar[tuple[str, ...] | None] = None
+    # Whether the installed VTK can write this format
+    _supported: ClassVar[bool] = True
 
     def __init__(self, path: str | Path, data_object: DataObject) -> None:
         """Initialize writer."""
@@ -287,6 +289,7 @@ class HDFWriter(BaseWriter['PolyData | UnstructuredGrid | MultiBlock | Partition
 
     _vtk_class_name = 'vtkHDFWriter'
     _format = _formats.VTKHDF
+    _supported = vtk_version_info >= (9, 4)
 
     def _execute_before_write(self) -> None:
         if not isinstance(mesh := self.data_object, pv.MultiBlock):
@@ -768,7 +771,7 @@ def _registered_writers() -> list[type[BaseWriter[Any]]]:
         if isinstance(obj, type)
         and issubclass(obj, BaseWriter)
         and hasattr(obj, '_format')
-        and (obj is not HDFWriter or vtk_version_info >= (9, 4))
+        and obj._supported
     ]
 
 
