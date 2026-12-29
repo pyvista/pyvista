@@ -5,7 +5,6 @@ from __future__ import annotations
 from abc import abstractmethod
 import contextlib
 from pathlib import Path
-import sys
 from types import UnionType
 from typing import TYPE_CHECKING
 from typing import Any
@@ -30,6 +29,7 @@ from pyvista.core.utilities import _file_formats as _formats
 from pyvista.core.utilities.fileio import _CompressionOptions
 from pyvista.core.utilities.fileio import _FileIOBase
 from pyvista.core.utilities.fileio import _generic_arg
+from pyvista.core.utilities.fileio import _set_vtk_class_from_generic_arg
 from pyvista.core.utilities.fileio import _strip_appended_ext
 from pyvista.core.utilities.fileio import _warn_multiblock_nested_field_data
 from pyvista.core.utilities.fileio import get_ext
@@ -171,26 +171,7 @@ class BaseWriter(_FileIOBase, Generic[_DataObjectType, _T_Writer_co]):
     def __init_subclass__(cls, **kwargs) -> None:
         """Set the VTK class from the second argument of a ``BaseWriter[X, Y]`` base."""
         super().__init_subclass__(**kwargs)
-        if '_vtk_class_name' in vars(cls):
-            return
-        arg = _generic_arg(cls, BaseWriter, index=1, inherit=False)
-        if isinstance(arg, ForwardRef):
-            *namespace, name = arg.__forward_arg__.split('.')
-            if name in _vtk._VTK_CLASS_TO_MODULE:
-                cls._vtk_class_name = name
-                return
-            arg = sys.modules.get(cls.__module__)
-            for attr in (*namespace, name):
-                arg = getattr(arg, attr, None)
-        elif not isinstance(arg, type):
-            return
-        if not (isinstance(arg, type) and issubclass(arg, _vtk.vtkAlgorithm)):
-            declared = _generic_arg(cls, BaseWriter, index=1, inherit=False)
-            name = getattr(declared, '__forward_arg__', getattr(declared, '__name__', declared))
-            msg = f'{cls.__name__} declares {name!r}, which is not a VTK algorithm class.'
-            raise TypeError(msg)
-        cls._vtk_class_name = arg.__name__
-        cls._vtk_class = arg  # type: ignore[method-assign, assignment]
+        _set_vtk_class_from_generic_arg(cls, BaseWriter)
 
     def __init__(self, path: str | Path, data_object: _DataObjectType) -> None:
         """Initialize writer."""

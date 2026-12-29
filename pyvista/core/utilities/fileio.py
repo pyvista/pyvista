@@ -8,6 +8,7 @@ from collections.abc import Sequence
 import itertools
 import json
 from pathlib import Path
+import sys
 from typing import TYPE_CHECKING
 from typing import Any
 from typing import ClassVar
@@ -93,6 +94,30 @@ def _generic_arg(cls: type, generic: type, *, index: int = 0, inherit: bool = Tr
     return None
 
 
+def _set_vtk_class_from_generic_arg(cls: type[_FileIOBase], generic: type) -> None:
+    """Set the VTK class of ``cls`` from the second argument of its ``generic[X, Y]`` base."""
+    if '_vtk_class_name' in vars(cls):
+        return
+    declared = _generic_arg(cls, generic, index=1, inherit=False)
+    vtk_class: Any = declared
+    if isinstance(declared, ForwardRef):
+        *namespace, name = declared.__forward_arg__.split('.')
+        if name in _vtk._VTK_CLASS_TO_MODULE:
+            cls._vtk_class_name = name
+            return
+        vtk_class = sys.modules.get(cls.__module__)
+        for attr in (*namespace, name):
+            vtk_class = getattr(vtk_class, attr, None)
+    elif not isinstance(declared, type):
+        return
+    if not (isinstance(vtk_class, type) and issubclass(vtk_class, _vtk.vtkAlgorithm)):
+        name = getattr(declared, '__forward_arg__', getattr(declared, '__name__', declared))
+        msg = f'{cls.__name__} declares {name!r}, which is not a VTK algorithm class.'
+        raise TypeError(msg)
+    cls._vtk_class_name = vtk_class.__name__
+    cls._declared_vtk_class = vtk_class
+
+
 def _extract_generic_arg(cls: type, generic: type) -> str | None:
     """Return the name of ``X`` from a ``generic[X]`` base of ``cls``, if it has one."""
     arg = _generic_arg(cls, generic)
@@ -115,6 +140,7 @@ class _FileIOBase(ABC, _NoNewAttrMixin):
     """
 
     _vtk_class_name: str = ''
+    _declared_vtk_class: ClassVar[Any] = None
     _format: ClassVar[_FileFormat]
 
     def __repr__(self) -> str:
@@ -132,6 +158,9 @@ class _FileIOBase(ABC, _NoNewAttrMixin):
 
     @_classproperty
     def _vtk_class(cls) -> _vtk.vtkWriter | None:  # noqa: N805
+        declared = cls._declared_vtk_class
+        if declared is not None and declared.__name__ == cls._vtk_class_name:
+            return declared
         if cls._vtk_class_name:
             return getattr(_vtk, cls._vtk_class_name)
         return None
