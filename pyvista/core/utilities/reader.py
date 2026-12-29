@@ -392,6 +392,63 @@ class BaseReader(_FileIOBase, Generic[_T_Output_co]):
         """
         self._progress_bar = False
 
+    @classmethod
+    def returned_mesh_types(cls) -> tuple[type[DataObject], ...]:
+        """Return the mesh types this reader can return from :meth:`read`.
+
+        .. versionadded:: 0.50
+
+        Returns
+        -------
+        tuple[type[DataObject], ...]
+            Mesh types the reader returns. Empty if the reader declares none.
+
+        Examples
+        --------
+        >>> import pyvista as pv
+        >>> pv.STLReader.returned_mesh_types()
+        (<class 'pyvista.core.pointset.PolyData'>,)
+
+        """
+        try:
+            names = _derive_reader_output_types(cls)
+        except TypeError:
+            return ()
+        names = (names,) if isinstance(names, str) else names
+        return tuple(getattr(pv, name) for name in names)
+
+    @classmethod
+    def can_read(cls, path: str | Path) -> bool:
+        """Return whether this reader is associated with the extension of a file.
+
+        .. versionadded:: 0.50
+
+        Parameters
+        ----------
+        path : str | Path
+            Path of the file to check. The file does not need to exist.
+
+        Returns
+        -------
+        bool
+            ``True`` if the file extension is one of this reader's
+            :attr:`extensions`.
+
+        Examples
+        --------
+        >>> import pyvista as pv
+        >>> pv.STLReader.can_read('mesh.stl')
+        True
+        >>> pv.STLReader.can_read('mesh.vtp')
+        False
+
+        """
+        ext = get_ext(path)
+        patterns = cls._get_extension_pattern_mappings()
+        return ext in cls.extensions or any(
+            reader is cls and pattern.fullmatch(ext) for pattern, reader in patterns
+        )
+
     @property
     def reader(self) -> Any:
         """Return the vtk Reader object.

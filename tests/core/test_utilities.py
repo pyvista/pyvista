@@ -4289,3 +4289,25 @@ def test_write_path_of_ensight_writer(tmp_path, hexbeam):
 
     expected_path = path.with_name(path.stem + f'.{writer.writer.GetProcessNumber()}.case')
     assert writer.written_path == expected_path
+
+
+def test_supported_mesh_types():
+    assert pv.STLWriter.supported_mesh_types() == (pv.PolyData,)
+    assert pv.DataSetWriter.supported_mesh_types() == _writable_mesh_types(pv.DataSetWriter)
+    assert pv.BaseWriter.supported_mesh_types() == ()
+
+
+def test_can_write():
+    class AnyWriter(pv.BaseWriter[Any]):
+        _vtk_class_name = 'vtkXMLPolyDataWriter'
+
+    class CustomMesh(pv.PolyData): ...
+
+    assert pv.STLWriter.can_write(pv.PolyData())
+    assert pv.STLWriter.can_write(pv.PolyData)
+    assert pv.STLWriter.can_write(CustomMesh)
+    assert not pv.STLWriter.can_write(pv.ImageData())
+    assert not pv.STLWriter.can_write(_vtk.vtkPolyData())
+    assert not pv.STLWriter.can_write(int)
+    assert AnyWriter.can_write(pv.ImageData)
+    assert not AnyWriter.can_write(_vtk.vtkPolyData)

@@ -2406,3 +2406,25 @@ def test_threeds_reader():
     )
 
     assert np.allclose(mesh.bounds, expected_bounds)
+
+
+def test_returned_mesh_types():
+    assert pv.STLReader.returned_mesh_types() == (pv.PolyData,)
+    assert pv.GaussianCubeReader.returned_mesh_types() == (pv.ImageData, pv.PolyData)
+    assert pv.BaseReader.returned_mesh_types() == ()
+    for reader_cls, names in pv.core.utilities.reader._CLASS_READER_RETURN_TYPE.items():
+        names_ = (names,) if isinstance(names, str) else names
+        assert [typ.__name__ for typ in reader_cls.returned_mesh_types()] == list(names_)
+
+
+def test_can_read():
+    assert pv.STLReader.can_read('mesh.stl')
+    assert pv.STLReader.can_read(Path('dir') / 'MESH.STL')
+    assert not pv.STLReader.can_read('mesh.vtp')
+    assert not pv.STLReader.can_read('mesh')
+    assert not pv.BaseReader.can_read('mesh.stl')
+    for pattern, reader_cls in pv.BaseReader._get_extension_pattern_mappings():
+        assert not reader_cls.can_read('mesh.stl')
+        assert pattern.pattern
+    for ext, reader_cls in pv.core.utilities.reader._CLASS_READERS.items():
+        assert reader_cls.can_read(f'mesh{ext}')

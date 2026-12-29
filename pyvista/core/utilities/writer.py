@@ -164,6 +164,56 @@ class BaseWriter(_FileIOBase, Generic[_DataObjectType]):
         )
         return [mesh_type._WRITERS for mesh_type in all_mesh_types]
 
+    @classmethod
+    def supported_mesh_types(cls) -> tuple[type[DataObject], ...]:
+        """Return the mesh types this writer can write.
+
+        .. versionadded:: 0.50
+
+        Returns
+        -------
+        tuple[type[DataObject], ...]
+            Mesh types the writer accepts. Empty if the writer declares none, in
+            which case it accepts any mesh.
+
+        Examples
+        --------
+        >>> import pyvista as pv
+        >>> pv.STLWriter.supported_mesh_types()
+        (<class 'pyvista.core.pointset.PolyData'>,)
+
+        """
+        return _writable_mesh_types(cls)
+
+    @classmethod
+    def can_write(cls, mesh: DataObject | type[DataObject]) -> bool:
+        """Return whether this writer accepts a mesh or a mesh type.
+
+        .. versionadded:: 0.50
+
+        Parameters
+        ----------
+        mesh : DataObject | type[DataObject]
+            Mesh or mesh type to check.
+
+        Returns
+        -------
+        bool
+            ``True`` if the mesh type is one of :meth:`supported_mesh_types`, or if
+            the writer declares none.
+
+        Examples
+        --------
+        >>> import pyvista as pv
+        >>> pv.STLWriter.can_write(pv.Sphere())
+        True
+        >>> pv.STLWriter.can_write(pv.ImageData)
+        False
+
+        """
+        mesh_type = mesh if isinstance(mesh, type) else type(mesh)
+        return issubclass(mesh_type, cls.supported_mesh_types() or pv.DataObject)
+
     @property
     def writer(self) -> _vtk.vtkWriter:
         """Return the vtk writer object.
@@ -206,14 +256,14 @@ class BaseWriter(_FileIOBase, Generic[_DataObjectType]):
 
     @data_object.setter
     def data_object(self, data_object: _DataObjectType) -> None:
-        mesh_types = _writable_mesh_types(type(self))
+        mesh_types = self.supported_mesh_types()
         if not isinstance(data_object, pv.DataObject):
             msg = (  # type: ignore[unreachable]
                 f'{type(self).__name__} cannot write {type(data_object).__name__}, which is not '
                 f'a PyVista mesh. Wrap a VTK object with pyvista.wrap() first.'
             )
             raise TypeError(msg)
-        if mesh_types and not isinstance(data_object, mesh_types):
+        if not self.can_write(data_object):
             supported = ', '.join(mesh_type.__name__ for mesh_type in mesh_types)
             msg = (
                 f'{type(self).__name__} cannot write {type(data_object).__name__}. '
