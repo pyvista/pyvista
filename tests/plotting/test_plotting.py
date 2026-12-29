@@ -2718,6 +2718,29 @@ def test_remove_point_labels_by_name(sphere):
 
 
 @pytest.mark.usefixtures('no_images_to_verify')
+def test_replace_multiblock_volume(uniform):
+    """Replacing a volume with fewer blocks removes the whole previous group."""
+    pl = pv.Plotter()
+    pl.add_volume(pv.MultiBlock([uniform] * 3), name='data', show_scalar_bar=False)
+    actors = pl.add_volume(pv.MultiBlock([uniform]), name='data', show_scalar_bar=False)
+    assert pl.actors == {'data-0': actors[0]}
+
+
+@pytest.mark.usefixtures('no_images_to_verify')
+def test_multiblock_volume_name_in_use(uniform):
+    """A generated block name must not overwrite an independent mesh."""
+    pl = pv.Plotter()
+    other = pl.add_mesh(uniform, name='data-1', show_scalar_bar=False)
+    group = pl.add_volume(pv.MultiBlock([uniform]), name='data-0', show_scalar_bar=False)
+    actors = pl.add_volume(pv.MultiBlock([uniform, uniform]), name='data', show_scalar_bar=False)
+    assert pl.actors['data-1'] is other
+    assert len(pl.actors) == 4
+    assert all(actor in pl.actors.values() for actor in actors)
+    pl.remove_actor('data')
+    assert pl.actors == {'data-1': other, 'data-0-0': group[0]}
+
+
+@pytest.mark.usefixtures('no_images_to_verify')
 def test_remove_multiblock_volume_by_name(uniform):
     """Numeric suffixes can belong to both volume blocks and independent actors."""
     pl = pv.Plotter()

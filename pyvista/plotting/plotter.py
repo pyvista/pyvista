@@ -5409,11 +5409,27 @@ class BasePlotter(_BoundsSizeMixin):
                 'Purples',
             ]
             cycler = itertools.cycle(cmaps)
-            # Now iteratively plot each element of the multiblock dataset
+            # Replace the entire group, even when the new volume has fewer blocks.
+            renderer = self.renderer
+            if (
+                renderer.remove_actor(name, reset_camera=False, render=False)
+                and reset_camera is None
+            ):
+                reset_camera = False
+
+            # A generated name must not replace an independent actor or another named group.
+            reserved = set(renderer.actors)
+            reserved.update(
+                parent for parent in renderer._actor_parents.values() if isinstance(parent, str)
+            )
             actors: list[Volume] = []
             for idx, block in enumerate(volume.recursive_iterator(skip_none=True)):
-                # Get a good name to use
                 next_name = f'{name}-{idx}'
+                if next_name in reserved:
+                    suffix = 1
+                    while f'{name}-{idx}-{suffix}' in reserved:
+                        suffix += 1
+                    next_name = f'{name}-{idx}-{suffix}'
                 if resolution is None and isinstance(block, pv.ImageData):
                     block_resolution: VectorLikeFloat | None = block.spacing
                 else:
