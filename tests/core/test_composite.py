@@ -631,6 +631,55 @@ def test_multi_block_hdf_grid_block_needs_vtk_9_7(tmpdir):
         multi.save(tmpdir / 'multi.vtkhdf')
 
 
+def _mesh_with_field_data(mesh):
+    """Return the mesh with a field data array added."""
+    mesh.field_data['field'] = [1, 2]
+    return mesh
+
+
+@pytest.mark.needs_vtk_version(at_least=(9, 5, 0))
+@pytest.mark.parametrize(
+    ('mesh', 'description'),
+    [
+        (_mesh_with_field_data(pv.MultiBlock([pv.Triangle()])), 'MultiBlock'),
+        (
+            pv.MultiBlock([_mesh_with_field_data(pv.Triangle())]),
+            "Block at index [0] with name 'Block-00'",
+        ),
+        (
+            pv.MultiBlock([_mesh_with_field_data(pv.Triangle().cast_to_unstructured_grid())]),
+            "Block at index [0] with name 'Block-00'",
+        ),
+        (
+            pv.MultiBlock([_mesh_with_field_data(pv.MultiBlock([pv.Triangle()]))]),
+            "Block at index [0] with name 'Block-00'",
+        ),
+        (_mesh_with_field_data(pv.PartitionedDataSet([pv.Triangle()])), 'PartitionedDataSet'),
+    ],
+)
+def test_hdf_warns_field_data(mesh, description, tmp_path):
+    filename = tmp_path / 'mesh.vtkhdf'
+    match = (
+        f'{description} has field data which will not be saved to the VTKHDF format.\n'
+        'Save to a VTK XML format instead to keep it.'
+    )
+    with pytest.warns(UserWarning, match=re.escape(match)):
+        mesh.save(filename)
+    saved = pv.read(filename)
+    assert not saved.field_data.keys()
+    if isinstance(saved, pv.MultiBlock):
+        assert not any(block.field_data.keys() for block in saved.recursive_iterator())
+
+
+@pytest.mark.needs_vtk_version(at_least=(9, 4, 0))
+@pytest.mark.parametrize('mesh', [pv.Triangle(), pv.Triangle().cast_to_unstructured_grid()])
+def test_hdf_keeps_field_data(mesh, tmp_path):
+    mesh = _mesh_with_field_data(mesh)
+    filename = tmp_path / 'mesh.vtkhdf'
+    mesh.save(filename)
+    assert pv.read(filename).field_data.keys() == ['field']
+
+
 @pytest.mark.needs_vtk_version(at_least=(9, 7, 0))
 def test_multi_block_hdf_grid_blocks(tmp_path):
     image = pv.ImageData(dimensions=(3, 3, 3))
