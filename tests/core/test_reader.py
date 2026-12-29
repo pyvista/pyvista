@@ -176,27 +176,27 @@ def test_reader_output_type_override_for_multi_output():
     )
 
 
-def test_extract_base_reader_generic_arg_returns_none_for_unparameterized():
-    """``_extract_base_reader_generic_arg`` returns ``None`` when no ``BaseReader[X]``
+def test_extract_generic_arg_returns_none_for_unparameterized():
+    """``_extract_generic_arg`` returns ``None`` when no ``BaseReader[X]``
     is present in ``__orig_bases__``.
     """
-    from pyvista.core.utilities.reader import _extract_base_reader_generic_arg
+    from pyvista.core.utilities.fileio import _extract_generic_arg
 
     class _NotAReader:
         pass
 
-    assert _extract_base_reader_generic_arg(_NotAReader) is None  # type: ignore[arg-type]
+    assert _extract_generic_arg(_NotAReader, pv.BaseReader) is None
 
 
-def test_extract_base_reader_generic_arg_handles_real_class_parameterization():
+def test_extract_generic_arg_handles_real_class_parameterization():
     """The helper resolves ``BaseReader[ActualClass]`` (not only forward refs)."""
-    from pyvista.core.utilities.reader import _extract_base_reader_generic_arg
+    from pyvista.core.utilities.fileio import _extract_generic_arg
 
     class _RealPolyReader(pv.BaseReader[pv.PolyData]):  # uses the actual class, not 'PolyData'
         _vtk_module_name = 'vtkIOXML'
         _vtk_class_name = 'vtkXMLPolyDataReader'
 
-    assert _extract_base_reader_generic_arg(_RealPolyReader) == 'PolyData'
+    assert _extract_generic_arg(_RealPolyReader, pv.BaseReader) == 'PolyData'
 
 
 def test_derive_reader_output_types_raises_for_unparameterized():
@@ -210,23 +210,23 @@ def test_derive_reader_output_types_raises_for_unparameterized():
         _derive_reader_output_types(_UnparameterizedReader)  # type: ignore[arg-type]
 
 
-def test_extract_base_reader_generic_arg_forward_ref_path():
+def test_extract_generic_arg_forward_ref_path():
     """The helper resolves the ForwardRef branch used by real reader subclasses."""
-    from pyvista.core.utilities.reader import _extract_base_reader_generic_arg
+    from pyvista.core.utilities.fileio import _extract_generic_arg
 
     # Every real *Reader subclass uses ``BaseReader['PolyData']`` (string),
     # which stores a ForwardRef; the helper returns its text.
-    assert _extract_base_reader_generic_arg(pv.XMLPolyDataReader) == 'PolyData'
-    assert _extract_base_reader_generic_arg(pv.DICOMReader) == 'ImageData'
-    assert _extract_base_reader_generic_arg(pv.XMLMultiBlockDataReader) == 'MultiBlock'
+    assert _extract_generic_arg(pv.XMLPolyDataReader, pv.BaseReader) == 'PolyData'
+    assert _extract_generic_arg(pv.DICOMReader, pv.BaseReader) == 'ImageData'
+    assert _extract_generic_arg(pv.XMLMultiBlockDataReader, pv.BaseReader) == 'MultiBlock'
 
 
-def test_extract_base_reader_generic_arg_skips_non_base_reader_generics():
+def test_extract_generic_arg_skips_non_base_reader_generics():
     """Generic bases that are not ``BaseReader`` subclasses are skipped."""
     from typing import Generic
     from typing import TypeVar
 
-    from pyvista.core.utilities.reader import _extract_base_reader_generic_arg
+    from pyvista.core.utilities.fileio import _extract_generic_arg
 
     _T = TypeVar('_T')
 
@@ -236,7 +236,7 @@ def test_extract_base_reader_generic_arg_skips_non_base_reader_generics():
     class _MixedClass(_UnrelatedGeneric[int]):  # Generic, but not a BaseReader
         pass
 
-    assert _extract_base_reader_generic_arg(_MixedClass) is None  # type: ignore[arg-type]
+    assert _extract_generic_arg(_MixedClass, pv.BaseReader) is None
 
 
 def test_derive_reader_output_types_uses_override_for_multi_output():

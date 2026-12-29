@@ -4831,11 +4831,6 @@ def __getattr__(name: str) -> Any:
     raise AttributeError(msg)
 
 
-def _extract_base_reader_generic_arg(cls: type[BaseReader[Any]]) -> str | None:
-    """Return the name of ``X`` from a ``BaseReader[X]`` base, if it has one."""
-    return _extract_generic_arg(cls, BaseReader)
-
-
 def _derive_reader_output_types(
     cls: type[BaseReader[Any]],
 ) -> _mesh_types | tuple[_mesh_types, ...]:
@@ -4849,7 +4844,7 @@ def _derive_reader_output_types(
     override = getattr(cls, '_output_types', None)
     if override is not None:
         return override
-    name = _extract_base_reader_generic_arg(cls)
+    name = _extract_generic_arg(cls, BaseReader)
     if name is None:
         msg = (
             f'Cannot derive output type for reader {cls.__name__!r}: '
