@@ -28,6 +28,7 @@ from pyvista.core.utilities.reader import _REPLACED_READERS
 from pyvista.core.utilities.reader import _mesh_types
 from pyvista.core.utilities.reader import _PVDReader
 from pyvista.core.utilities.reader import _registered_readers
+from pyvista.core.utilities.writer import _writable_mesh_types
 from pyvista.examples.downloads import download_file
 
 if TYPE_CHECKING:
@@ -183,8 +184,8 @@ def test_reader_output_type_derived_from_union():
         'StructuredGrid',
         'PolyData',
         'UnstructuredGrid',
-        'PartitionedDataSet',
         'MultiBlock',
+        'PartitionedDataSet',
     )
     assert _CLASS_READER_RETURN_TYPE[pv.GaussianCubeReader] == ('ImageData', 'PolyData')
     assert _CLASS_READER_RETURN_TYPE[pv.XdmfReader] == (
@@ -218,6 +219,12 @@ def test_reader_output_type_matches_vtk_reader(reader_class):
         assert mesh_type_name in declared
     else:
         assert declared == (mesh_type_name,)
+
+
+@pytest.mark.needs_vtk_version(at_least=(9, 7, 0))
+def test_hdf_reader_output_types_match_writer():
+    writable = tuple(mesh_type.__name__ for mesh_type in _writable_mesh_types(pv.HDFWriter))
+    assert _CLASS_READER_RETURN_TYPE[pv.HDFReader] == writable
 
 
 def test_reader_output_type_without_block_types():

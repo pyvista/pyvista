@@ -52,12 +52,7 @@ if TYPE_CHECKING:
     import re
     from typing import TypeAlias
 
-    # These are referenced as string forward references in ``BaseReader``
-    # generic parameterization on subclasses (e.g. ``BaseReader['PolyData']``)
-    # and in the ``_T_Output_co`` TypeVar bound. Static type checkers
-    # (mypy, pyright) resolve those strings against this module's namespace,
-    # so the imports are required at type-check time even though Ruff
-    # cannot see the reference inside a string literal.
+    # Named in the string arguments of ``BaseReader[...]`` on subclasses
     from pyvista import DataObject
     from pyvista import ExplicitStructuredGrid  # noqa: F401
     from pyvista import ImageData
@@ -2904,7 +2899,7 @@ class AVSucdReader(BaseReader['UnstructuredGrid', '_vtk.vtkAVSucdReader']):
 
 class HDFReader(
     BaseReader[
-        'ImageData | RectilinearGrid | StructuredGrid | PolyData | UnstructuredGrid | PartitionedDataSet | MultiBlock',  # noqa: E501
+        'ImageData | RectilinearGrid | StructuredGrid | PolyData | UnstructuredGrid | MultiBlock | PartitionedDataSet',  # noqa: E501
         '_vtk.vtkHDFReader',
     ],
     PointCellDataSelection,
