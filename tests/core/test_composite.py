@@ -642,41 +642,58 @@ def _mesh_with_field_data(mesh):
     return mesh
 
 
+def _field_data_keys(mesh):
+    """Return the field data keys of a mesh and of every block of a multiblock."""
+    keys = list(mesh.field_data.keys())
+    if isinstance(mesh, pv.MultiBlock):
+        for node_type in ('parent', 'child'):
+            for block in mesh.recursive_iterator(node_type=node_type):
+                keys.extend(block.field_data.keys())
+    return keys
+
+
 _XML_REMEDY = 'Save to a VTK XML format instead to keep it.'
 
 
 @pytest.mark.needs_vtk_version(at_least=(9, 5, 0))
 @pytest.mark.parametrize(
-    ('mesh', 'description', 'remedy'),
+    ('mesh', 'description', 'remedy', 'extension'),
     [
-        (_mesh_with_field_data(pv.MultiBlock([pv.Triangle()])), 'MultiBlock', _XML_REMEDY),
+        (
+            _mesh_with_field_data(pv.MultiBlock([pv.Triangle()])),
+            'MultiBlock',
+            _XML_REMEDY,
+            '.vtm',
+        ),
         pytest.param(
             pv.MultiBlock([_mesh_with_field_data(pv.Triangle())]),
             "Block at index [0] with name 'Block-00'",
             _XML_REMEDY,
+            '.vtm',
             marks=pytest.mark.needs_vtk_version(at_least=(9, 6, 0)),
         ),
         (
             pv.MultiBlock([_mesh_with_field_data(pv.MultiBlock([pv.Triangle()]))]),
-            "Block at index [0] with name 'Block-00'",
+            "Nested MultiBlock at index [0] with name 'Block-00'",
             'Save to the `.pv` format instead to keep it.',
+            '.pv',
         ),
         (
             _mesh_with_field_data(pv.PartitionedDataSet([pv.Triangle()])),
             'PartitionedDataSet',
             _XML_REMEDY,
+            '.vtpd',
         ),
     ],
 )
-def test_hdf_warns_field_data(mesh, description, remedy, tmp_path):
-    filename = tmp_path / 'mesh.vtkhdf'
+def test_hdf_warns_field_data(mesh, description, remedy, extension, tmp_path):
     match = f'{description} has field data which will not be saved to the VTKHDF format.\n{remedy}'
     with pytest.warns(UserWarning, match=re.escape(match)):
-        mesh.save(filename)
-    saved = pv.read(filename)
-    assert not saved.field_data.keys()
-    if isinstance(saved, pv.MultiBlock):
-        assert not any(block.field_data.keys() for block in saved.recursive_iterator())
+        mesh.save(tmp_path / 'mesh.vtkhdf')
+    assert _field_data_keys(pv.read(tmp_path / 'mesh.vtkhdf')) == []
+
+    mesh.save(tmp_path / f'mesh{extension}')
+    assert _field_data_keys(pv.read(tmp_path / f'mesh{extension}')) == ['field']
 
 
 @pytest.mark.needs_vtk_version(at_least=(9, 5, 0), less_than=(9, 6, 0))
@@ -750,11 +767,14 @@ def _meshes_vtk_cannot_write_to_hdf():
 
 
 @pytest.mark.needs_vtk_version(at_least=(9, 7, 0))
-@pytest.mark.skip_vtk_output_check(reason='VTK logs an error for each mesh it cannot write')
-@pytest.mark.parametrize('reason', _meshes_vtk_cannot_write_to_hdf())
-def test_hdf_vtk_cannot_write(reason, tmp_path):
+@pytest.mark.skip_vtk_output_check(
+    reason='VTK logs errors, which differ by version, for some of the meshes it cannot write'
+)
+@pytest.mark.parametrize(
+    'mesh', _meshes_vtk_cannot_write_to_hdf().values(), ids=_meshes_vtk_cannot_write_to_hdf()
+)
+def test_hdf_vtk_cannot_write(mesh, tmp_path):
     """Fail once VTK writes a mesh which HDFWriter refuses, so that its error can be removed."""
-    mesh = _meshes_vtk_cannot_write_to_hdf()[reason]
     writer = pv.HDFWriter(tmp_path / 'mesh.vtkhdf', mesh)
     writer.writer.Write()
     saved = None
@@ -779,7 +799,7 @@ def test_multi_block_hdf_blocks_without_name(tmp_path):
 @pytest.mark.needs_vtk_version(at_least=(9, 5, 0))
 @pytest.mark.parametrize(
     ('nested', 'description'),
-    [(False, 'MultiBlock'), (True, "Block at index [0] with name 'Block-00'")],
+    [(False, 'MultiBlock'), (True, "Nested MultiBlock at index [0] with name 'Block-00'")],
 )
 @pytest.mark.expect_vtk_output(
     "Can't write vtkDataObjectTree",

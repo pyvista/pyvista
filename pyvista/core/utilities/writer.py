@@ -267,6 +267,12 @@ class BaseWriter(_FileIOBase, Generic[_DataObjectType]):
 
 
 _PV_REMEDY = 'Save to the `.pv` format instead to keep it.'
+_XML_REMEDY = 'Save to a VTK XML format instead to keep it.'
+
+
+def _describe_block(index: tuple[int, ...], name: str | None, kind: str = 'Block') -> str:
+    """Return the words which identify a block of a multiblock in a message."""
+    return f"{kind} at index {_format_nested_index(index)} with name '{name}'"
 
 
 def _warn_unsaved_data(description: str, data: str, *, format_name: str, remedy: str) -> None:
@@ -343,7 +349,9 @@ class DataSetWriter(
         :attr:`~pyvista.core._structured_data._StructuredDataMixin.offset`
         of an :class:`~pyvista.ImageData`, :class:`~pyvista.RectilinearGrid` or
         :class:`~pyvista.StructuredGrid` is not saved. The mesh is read back at the
-        same position with an offset of zero.
+        same position with an offset of zero. Use :class:`~pyvista.XMLImageDataWriter`
+        (``.vti``), :class:`~pyvista.XMLRectilinearGridWriter` (``.vtr``) or
+        :class:`~pyvista.XMLStructuredGridWriter` (``.vts``) instead.
 
     .. versionadded:: 0.47.0
 
@@ -383,35 +391,37 @@ class HDFWriter(_HDFWriterBase):
     :class:`~pyvista.StructuredGrid` requires VTK 9.7 or later.
 
     .. warning::
-        Field data of a :class:`~pyvista.MultiBlock`, of a nested
-        :class:`~pyvista.MultiBlock`, of a :class:`~pyvista.PartitionedDataSet`, and of an
-        :class:`~pyvista.ImageData`, :class:`~pyvista.RectilinearGrid` or
-        :class:`~pyvista.StructuredGrid` is not saved. With VTK 9.6 or later, field data
-        of the other blocks of a :class:`~pyvista.MultiBlock` is not saved either.
+        The following data is not saved:
+
+        - Field data of a :class:`~pyvista.MultiBlock`, of a nested
+          :class:`~pyvista.MultiBlock`, of a :class:`~pyvista.PartitionedDataSet`, and
+          of an :class:`~pyvista.ImageData`, :class:`~pyvista.RectilinearGrid` or
+          :class:`~pyvista.StructuredGrid`. With VTK 9.6 or later, field data of the
+          other blocks of a :class:`~pyvista.MultiBlock` is not saved either.
+        - A non-zero offset of a :class:`~pyvista.RectilinearGrid` or
+          :class:`~pyvista.StructuredGrid`.
+        - All but the first of the blocks of a :class:`~pyvista.MultiBlock` which share
+          a name.
 
     .. warning::
-        A non-zero offset of a :class:`~pyvista.RectilinearGrid` or
-        :class:`~pyvista.StructuredGrid` is not saved.
+        Writing any of the following raises an error:
 
-    .. warning::
-        Of the blocks of a :class:`~pyvista.MultiBlock` which share a name, only the first
-        is saved.
-
-    .. warning::
-        A string array in point or cell data cannot be saved, and neither can a block
-        whose name is empty, is ``'.'`` or contains ``'/'``, or more than one partition of a
-        :class:`~pyvista.PartitionedDataSet` which holds an :class:`~pyvista.ImageData`,
-        :class:`~pyvista.RectilinearGrid` or :class:`~pyvista.StructuredGrid`. Writing
-        any of these raises an error.
+        - A string array in point or cell data.
+        - A block whose name is empty, is ``'.'`` or contains ``'/'``.
+        - An :class:`~pyvista.ImageData`, :class:`~pyvista.RectilinearGrid` or
+          :class:`~pyvista.StructuredGrid` among several partitions of a
+          :class:`~pyvista.PartitionedDataSet`.
 
     .. versionadded:: 0.47.0
+
+    .. versionchanged:: 0.50
+        Writing a mesh with data which is not saved warns, and writing a mesh which
+        VTK cannot write raises an error.
 
     """
 
     _vtk_class_name = 'vtkHDFWriter'
     _format = _formats.VTKHDF
-
-    _xml_remedy = 'Save to a VTK XML format instead to keep it.'
 
     @staticmethod
     def _warn_field_data(mesh: DataObject, description: str, remedy: str) -> None:
@@ -421,14 +431,14 @@ class HDFWriter(_HDFWriterBase):
 
     @classmethod
     def _check_dataset(cls, mesh: DataObject | None, description: str) -> None:
-        """Warn for an offset and raise for a string array of a mesh which is not composite."""
+        """Warn for the field data and offset of a grid, and raise for a string array."""
         if not isinstance(mesh, pv.DataSet):
             return
         if isinstance(mesh, (pv.ImageData, pv.RectilinearGrid, pv.StructuredGrid)):
-            cls._warn_field_data(mesh, description, cls._xml_remedy)
+            cls._warn_field_data(mesh, description, _XML_REMEDY)
         # See https://gitlab.kitware.com/vtk/vtk/-/issues/20093
         if isinstance(mesh, (pv.RectilinearGrid, pv.StructuredGrid)):
-            _warn_unsaved_offset(mesh, description, format_name='VTKHDF', remedy=cls._xml_remedy)
+            _warn_unsaved_offset(mesh, description, format_name='VTKHDF', remedy=_XML_REMEDY)
         arrays = (*mesh.point_data.values(), *mesh.cell_data.values())
         if any(array.dtype.kind in 'SU' for array in arrays):
             msg = (
@@ -441,7 +451,7 @@ class HDFWriter(_HDFWriterBase):
     @classmethod
     def _check_partitions(cls, mesh: PartitionedDataSet) -> None:
         """Check a partitioned dataset and each of its partitions."""
-        cls._warn_field_data(mesh, 'PartitionedDataSet', cls._xml_remedy)
+        cls._warn_field_data(mesh, 'PartitionedDataSet', _XML_REMEDY)
         grid_types = (pv.ImageData, pv.RectilinearGrid, pv.StructuredGrid)
         n_partitions = sum(partition is not None for partition in mesh)
         for index, partition in enumerate(mesh):
@@ -485,7 +495,7 @@ class HDFWriter(_HDFWriterBase):
                 )
                 raise TypeError(msg)
 
-        cls._check_multiblock(mesh, 'MultiBlock', cls._xml_remedy)
+        cls._check_multiblock(mesh, 'MultiBlock', _XML_REMEDY)
         supported_block_types: list[type] = [
             pv.PolyData,
             pv.UnstructuredGrid,
@@ -498,7 +508,7 @@ class HDFWriter(_HDFWriterBase):
             *mesh.recursive_iterator('all', node_type='parent'),
         )
         for id_, name, block in blocks:
-            description = f"Block at index {_format_nested_index(id_)} with name '{name}'"
+            description = _describe_block(id_, name)
             if type(block) not in supported_block_types:
                 msg = (
                     f'{description} has type {block.__class__.__name__!r} '
@@ -514,10 +524,11 @@ class HDFWriter(_HDFWriterBase):
                 )
                 raise ValueError(msg)
             if isinstance(block, pv.MultiBlock):
-                cls._check_multiblock(block, description, _PV_REMEDY)
+                nested = _describe_block(id_, name, 'Nested MultiBlock')
+                cls._check_multiblock(block, nested, _PV_REMEDY)
             elif block is not None:
                 if pv.vtk_version_info >= (9, 6):
-                    cls._warn_field_data(block, description, cls._xml_remedy)
+                    cls._warn_field_data(block, description, _XML_REMEDY)
                 cls._check_dataset(block, description)
 
     def _execute_before_write(self) -> None:
@@ -923,7 +934,7 @@ class XMLMultiBlockDataWriter(_XMLWriter['MultiBlock']):
         nested = self.data_object.recursive_iterator('all', node_type='parent')
         for index, name, multi in nested:
             if multi.field_data.keys():
-                description = f"Block at index {_format_nested_index(index)} with name '{name}'"
+                description = _describe_block(index, name, 'Nested MultiBlock')
                 _warn_unsaved_data(description, 'field data', format_name='VTK XML', remedy=remedy)
 
 

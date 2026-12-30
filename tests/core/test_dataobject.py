@@ -247,8 +247,8 @@ def test_save_nested_multiblock_field_data(tmp_path, file_ext):
 
     # Save the multiblock and expect a warning
     match = (
-        "Block at index [0] with name 'Block-00' has field data which will not be saved to "
-        'the VTK XML format.\n'
+        "Nested MultiBlock at index [0] with name 'Block-00' has field data which will not "
+        'be saved to the VTK XML format.\n'
         'Save to the `.pv` format instead to keep it.\n'
         'Alternatively, use `move_nested_field_data_to_root` to store it with the root '
         'MultiBlock.'

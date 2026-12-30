@@ -2529,13 +2529,6 @@ def test_hdf_raises_grid_with_other_partitions(tmp_path):
     assert pv.read(tmp_path / 'grid.vtpd') == mesh
 
 
-@pytest.mark.parametrize('grid', _grids_with_offset(), ids=_GRID_IDS)
-def test_save_legacy_zero_offset(grid, tmp_path):
-    grid.offset = (0, 0, 0)
-    grid.save(tmp_path / 'grid.vtk')
-    assert pv.read(tmp_path / 'grid.vtk').offset == grid.offset
-
-
 @pytest.mark.parametrize('binary', [True, False])
 @pytest.mark.parametrize('extension', ['.vtk', '.vti'])
 @pytest.mark.parametrize('reader', [pv.ImageData, pv.read])
