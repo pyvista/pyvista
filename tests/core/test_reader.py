@@ -14,8 +14,10 @@ import numpy as np
 import pytest
 
 import pyvista as pv
+from pyvista import _vtk
 from pyvista import examples
 from pyvista.core.utilities import reader as reader_module
+from pyvista.core.utilities.fileio import _declared_vtk_class
 from pyvista.core.utilities.fileio import _map_extensions
 from pyvista.core.utilities.fileio import _try_imageio_imread
 from pyvista.core.utilities.reader import _CLASS_READER_PATTERNS
@@ -193,11 +195,75 @@ def test_declared_mesh_type_name_handles_real_class_parameterization():
     """The helper resolves ``BaseReader[ActualClass]`` (not only forward refs)."""
     from pyvista.core.utilities.fileio import _declared_mesh_type_name
 
-    class _RealPolyReader(pv.BaseReader[pv.PolyData]):  # uses the actual class, not 'PolyData'
-        _vtk_module_name = 'vtkIOXML'
-        _vtk_class_name = 'vtkXMLPolyDataReader'
+    class _RealPolyReader(pv.BaseReader[pv.PolyData]): ...
 
     assert _declared_mesh_type_name(_RealPolyReader, pv.BaseReader) == 'PolyData'
+
+
+class _ThirdPartyVTKReader(_vtk.vtkXMLPolyDataReader):
+    """VTK reader which pyvista does not wrap."""
+
+
+@pytest.mark.parametrize(
+    ('vtk_class', 'expected'),
+    [
+        (_ThirdPartyVTKReader, _ThirdPartyVTKReader),
+        ('_ThirdPartyVTKReader', _ThirdPartyVTKReader),
+        (_vtk.vtkXMLPolyDataReader, _vtk.vtkXMLPolyDataReader),
+        ('_vtk.vtkXMLPolyDataReader', _vtk.vtkXMLPolyDataReader),
+    ],
+)
+@pytest.mark.parametrize('mesh_type', [pv.PolyData, 'PolyData'])
+def test_reader_subclass_public_declaration(vtk_class, expected, mesh_type, tmp_path):
+    """A reader is declared with public classes, given as classes or as strings."""
+
+    class CustomReader(pv.BaseReader[mesh_type, vtk_class]): ...
+
+    class Child(CustomReader): ...
+
+    pv.Triangle().save(tmp_path / 'mesh.vtp')
+    for reader_cls in (CustomReader, Child):
+        reader = reader_cls(tmp_path / 'mesh.vtp')
+        assert type(reader.reader) is expected
+        assert reader.read() == pv.Triangle()
+
+
+def test_reader_subclass_overrides_declared_vtk_class():
+    class ThirdPartyVTKReader(_vtk.vtkOpenFOAMReader): ...
+
+    class CustomReader(pv.OpenFOAMReader[ThirdPartyVTKReader]): ...
+
+    class Child(pv.POpenFOAMReader): ...
+
+    assert _declared_vtk_class(pv.OpenFOAMReader) is _vtk.vtkOpenFOAMReader
+    assert _declared_vtk_class(pv.POpenFOAMReader) is _vtk.vtkPOpenFOAMReader
+    assert _declared_vtk_class(CustomReader) is ThirdPartyVTKReader
+    assert _declared_vtk_class(Child) is _vtk.vtkPOpenFOAMReader
+
+
+def test_reader_subclass_redeclares_mesh_type_only():
+    class Child(pv.STLReader, pv.BaseReader['PolyData']): ...
+
+    assert _declared_vtk_class(Child) is _vtk.vtkSTLReader
+
+
+def test_reader_subclass_without_vtk_class(tmp_path):
+    class CustomReader(pv.BaseReader[pv.PolyData]): ...
+
+    match = (
+        'CustomReader declares no VTK class. Declare it as the second argument of its base, '
+        'such as BaseReader[pv.PolyData, vtkSTLReader].'
+    )
+    with pytest.raises(TypeError, match=re.escape(match)):
+        CustomReader(tmp_path / 'mesh.vtp')
+
+
+def test_reader_subclass_invalid_vtk_class(tmp_path):
+    class CustomReader(pv.BaseReader[pv.PolyData, int]): ...  # type: ignore[type-var]
+
+    match = "CustomReader declares 'int', which is not a VTK algorithm class."
+    with pytest.raises(TypeError, match=re.escape(match)):
+        CustomReader(tmp_path / 'mesh.vtp')
 
 
 def test_derive_reader_output_types_raises_for_unparameterized():
