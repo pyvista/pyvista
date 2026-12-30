@@ -157,12 +157,10 @@ class BaseWriter(_FileIOBase, Generic[_DataObjectType, _T_Writer_co]):
 
     .. versionchanged:: 0.50
 
-        Raise ``TypeError`` for a mesh type the writer does not declare, and for an
-        object which is not a PyVista mesh.
-
-    .. versionchanged:: 0.50
-
-        Add the VTK class as an optional second argument.
+        The class is generic: the mesh types a writer can write are its first argument,
+        and the VTK class it wraps is an optional second argument. Raise ``TypeError``
+        for a mesh type the writer does not declare, and for an object which is not a
+        PyVista mesh.
 
     Parameters
     ----------
