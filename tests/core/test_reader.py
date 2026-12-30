@@ -196,6 +196,33 @@ def test_reader_output_type_derived_from_union():
     )
 
 
+@pytest.mark.parametrize(
+    'reader_class', sorted(_CLASS_READER_RETURN_TYPE, key=lambda cls: cls.__name__)
+)
+def test_reader_output_type_matches_vtk_reader(reader_class):
+    """The declared mesh types agree with the output type of the wrapped VTK reader."""
+    try:
+        vtk_class = _declared_vtk_class(reader_class)
+    except (AttributeError, ImportError, TypeError):
+        pytest.skip('The VTK reader is not available.')
+    if vtk_class is None:
+        pytest.skip('The reader does not wrap a VTK reader.')
+    declared = _CLASS_READER_RETURN_TYPE[reader_class]
+    declared = (declared,) if isinstance(declared, str) else declared
+
+    information = vtk_class().GetOutputPortInformation(0)
+    vtk_type_name = information.Get(_vtk.vtkDataObject.DATA_TYPE_NAME())
+    if vtk_type_name in ('vtkDataObject', 'vtkDataSet'):
+        # The VTK reader chooses its output type from the file
+        assert len(declared) > 1
+        return
+    mesh_type_name = type(pv.wrap(getattr(_vtk, vtk_type_name)())).__name__
+    if 'read' in vars(reader_class):
+        assert mesh_type_name in declared
+    else:
+        assert declared == (mesh_type_name,)
+
+
 def test_declared_mesh_type_name_returns_none_for_unparameterized():
     """``_declared_mesh_type_name`` returns ``None`` when no ``BaseReader[X]``
     is present in ``__orig_bases__``.
@@ -1666,6 +1693,26 @@ def test_xmlpartitioneddatasetreader(tmpdir):
     for i, new_partition in enumerate(new_partitions):
         assert isinstance(new_partition, pv.ImageData)
         assert new_partition.n_cells == partitions[i].n_cells
+
+
+def test_fluent_reader(tmp_path):
+    path = tmp_path / 'tetra.cas'
+    path.write_text(
+        '(0 "tetra")\n(2 3)\n'
+        '(10 (0 1 4 0 3))\n(13 (0 1 4 0 0))\n(12 (0 1 1 0 0))\n'
+        '(10 (1 1 4 1 3)(\n0 0 0\n1 0 0\n0 1 0\n0 0 1\n))\n'
+        '(13 (3 1 4 3 3)(\n1 2 3 1 0\n1 4 2 1 0\n2 4 3 1 0\n1 3 4 1 0\n))\n'
+        '(12 (2 1 1 1 2))\n'
+        '(45 (2 fluid fluid)())\n(45 (3 wall wall)())\n'
+    )
+    with pv.VtkErrorCatcher():  # the case file has no data file
+        reader = pv.get_reader(path)
+        mesh = reader.read()
+    assert isinstance(reader, pv.FluentReader)
+    assert isinstance(mesh, pv.MultiBlock)
+    assert isinstance(mesh[0], pv.UnstructuredGrid)
+    assert mesh[0].n_cells == 1
+    assert_output_type(mesh, reader)
 
 
 def test_fluentcffreader():

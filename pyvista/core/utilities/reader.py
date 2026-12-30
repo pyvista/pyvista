@@ -3144,7 +3144,7 @@ class GLTFReader(BaseReader['MultiBlock', '_vtk.vtkGLTFReader']):
     _format = _formats.GLTF
 
 
-class FluentReader(BaseReader['UnstructuredGrid', '_vtk.vtkFLUENTReader']):
+class FluentReader(BaseReader['MultiBlock', '_vtk.vtkFLUENTReader']):
     """Reader for the Fluent Case format (``.cas``).
 
     Wraps :vtk:`vtkFLUENTReader`.
