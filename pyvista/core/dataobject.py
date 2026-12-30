@@ -344,6 +344,9 @@ class DataObject(
                 f'Must be one of: '
                 f'{list(writer_exts) + _list_custom_writer_exts()}'
             )
+            writers = pv.core.utilities.writer
+            if file_ext in pv.HDFWriter.extensions and type(self) in writers._hdf_grid_types():
+                msg += f'\n{writers._HDF_GRID_UPGRADE}'
             raise ValueError(msg)
 
     def _store_metadata(self: Self) -> None:

@@ -316,6 +316,7 @@ class DataSetWriter(
 
 
 _HDF_WRITES_GRIDS = vtk_version_info >= (9, 7)
+_HDF_GRID_UPGRADE = 'Upgrade to VTK>=9.7 for this functionality.'
 _HDFGridTypes: TypeAlias = 'ImageData | RectilinearGrid | StructuredGrid'
 _HDFOtherTypes: TypeAlias = 'PolyData | UnstructuredGrid | MultiBlock | PartitionedDataSet'
 
@@ -350,6 +351,10 @@ class HDFWriter(_HDFWriterBase):
 
     .. versionadded:: 0.47.0
 
+    .. versionchanged:: 0.50
+        :class:`~pyvista.ImageData`, :class:`~pyvista.RectilinearGrid` and
+        :class:`~pyvista.StructuredGrid` can be written with VTK 9.7 or later.
+
     """
 
     _vtk_class_name = 'vtkHDFWriter'
@@ -382,7 +387,14 @@ class HDFWriter(_HDFWriterBase):
         self._warn_unsaved_data(mesh, type(mesh).__name__, is_block=False)
         if isinstance(mesh, pv.PartitionedDataSet):
             for index, partition in enumerate(mesh):
-                self._warn_unsaved_data(partition, f'Partition at index {index}', is_block=False)
+                description = f'Partition at index {index}'
+                if not _HDF_WRITES_GRIDS and type(partition) in _hdf_grid_types():
+                    msg = (
+                        f'{description} has type {type(partition).__name__!r} which cannot be '
+                        f'saved to the VTKHDF format.\n{_HDF_GRID_UPGRADE}'
+                    )
+                    raise TypeError(msg)
+                self._warn_unsaved_data(partition, description, is_block=False)
         if not isinstance(mesh, pv.MultiBlock):
             return
         # Check multiblock block types
@@ -422,7 +434,7 @@ class HDFWriter(_HDFWriterBase):
                     f'Supported types are: {[typ.__name__ for typ in supported_block_types]}.'
                 )
                 if type(block) in _hdf_grid_types():
-                    msg += '\nUpgrade to VTK>=9.7 for this functionality.'
+                    msg += f'\n{_HDF_GRID_UPGRADE}'
                 raise TypeError(msg)
             self._warn_unsaved_data(block, description, is_block=True)
 
