@@ -29,6 +29,7 @@ from pyvista.core.utilities._optional_formats import _installed_extensions
 from pyvista.core.utilities._optional_formats import _missing_message
 from pyvista.core.utilities._optional_formats import _source
 from pyvista.core.utilities._registry_helpers import handler_source
+from pyvista.core.utilities.fileio import _declared_vtk_class
 from pyvista.core.utilities.reader import _CLASS_READERS
 from pyvista.core.utilities.reader import BaseReader
 
@@ -492,7 +493,7 @@ def _ext_selects_reader(filename: str | Path, ext: str, force_ext: str | None) -
     if force_ext or not Path(filename).is_dir():
         return True
     if (builtin := _CLASS_READERS.get(ext)) is not None:
-        return hasattr(builtin._vtk_class, 'SetDirectoryName')
+        return hasattr(_declared_vtk_class(builtin), 'SetDirectoryName')
     _resolve_ext(ext)
     source = _custom_ext_reader_sources.get(ext)
     if source is None:
