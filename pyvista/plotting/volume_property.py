@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 from typing import Literal
+from typing import cast
 from typing import get_args
 import weakref
 
@@ -211,7 +212,7 @@ class VolumeProperty(
         self._lookup_table_ = None
 
     @property
-    def interpolation_type(self) -> str:  # numpydoc ignore=RT01
+    def interpolation_type(self) -> _InterpolationTypeOptions:  # numpydoc ignore=RT01
         """Return or set the interpolation type.
 
         Value must be either ``'linear'`` or ``'nearest'``.
@@ -257,7 +258,8 @@ class VolumeProperty(
             >>> pl.show()
 
         """
-        return self.GetInterpolationTypeAsString().split()[0].lower()
+        interpolation = self.GetInterpolationTypeAsString().split()[0].lower()
+        return cast('_InterpolationTypeOptions', interpolation)
 
     @interpolation_type.setter
     def interpolation_type(self, value: _InterpolationTypeOptions) -> None:

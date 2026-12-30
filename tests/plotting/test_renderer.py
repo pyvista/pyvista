@@ -703,7 +703,7 @@ def test_bad_legend_origin_and_size(sphere):
     pl = pv.Plotter()
     pl.add_mesh(sphere)
     legend_labels = [['sphere', 'r']]
-    with pytest.raises(ValueError, match='Invalid loc'):
+    with pytest.raises(ValueError, match="loc 'bar' is not valid"):
         pl.add_legend(labels=legend_labels, loc='bar')
     with pytest.raises(ValueError, match='`size` must have a length equal to'):
         pl.add_legend(labels=legend_labels, size=[])

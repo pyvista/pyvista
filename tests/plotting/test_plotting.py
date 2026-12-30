@@ -856,7 +856,7 @@ def test_lighting_init_none(sphere):
 
 @pytest.mark.usefixtures('no_images_to_verify')
 def test_lighting_init_invalid():
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ValueError, match="lighting 'invalid' is not valid"):
         pv.Plotter(lighting='invalid')
 
 

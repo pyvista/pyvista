@@ -84,7 +84,7 @@ _ActorT = TypeVar('_ActorT', bound=_vtk.vtkActor)
 _VolumeT = TypeVar('_VolumeT', bound=_vtk.vtkVolume)
 _Actor2DT = TypeVar('_Actor2DT', bound=_vtk.vtkActor2D)
 
-ACTOR_LOC_MAP = [
+_ActorLocOptions = Literal[
     'upper right',
     'upper left',
     'lower left',
@@ -95,6 +95,7 @@ ACTOR_LOC_MAP = [
     'upper center',
     'center',
 ]
+ACTOR_LOC_MAP = list(get_args(_ActorLocOptions))
 
 # Floor for the diffuse irradiance map: below 32 the diffuse term degrades
 # visibly on rough surfaces for little further speed-up.
@@ -891,12 +892,11 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
 
         """
         _validation.check_instance(aa_type, str, name='`aa_type`')
-        aa_type = cast('_RendererAntiAliasingOptions', aa_type.lower())
-        _validation.check_contains(
-            get_args(_RendererAntiAliasingOptions), must_contain=aa_type, name='aa_type'
+        aa_type_ = _validation.check_contains(
+            get_args(_RendererAntiAliasingOptions), must_contain=aa_type.lower(), name='aa_type'
         )
 
-        if aa_type == 'fxaa':
+        if aa_type_ == 'fxaa':
             if uses_egl():  # pragma: no cover
                 # only display the warning when not building documentation
                 if not pv.BUILDING_GALLERY:
@@ -4285,7 +4285,7 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
         border: bool = False,
         size: Sequence[float] = (0.2, 0.2),
         name: str | None = None,
-        loc: str = 'upper right',
+        loc: _ActorLocOptions | None = 'upper right',
         face: str | PolyData | None = None,
         font_family: str | None = None,
         background_opacity: float = 1.0,
@@ -4492,10 +4492,7 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
                 self._legend.SetEntry(i, legend_face, str(text), list(Color(color).float_rgb))
 
         if loc is not None:
-            if loc not in ACTOR_LOC_MAP:
-                allowed = '\n'.join([f'\t * "{item}"' for item in ACTOR_LOC_MAP])
-                msg = f'Invalid loc "{loc}".  Expected one of the following:\n{allowed}'
-                raise ValueError(msg)
+            _validation.check_contains(get_args(_ActorLocOptions), must_contain=loc, name='loc')
             x, y, legend_size = map_loc_to_pos(loc, size, border=0.05)
             self._legend.SetPosition(x, y)
             self._legend.SetPosition2(float(legend_size[0]), float(legend_size[1]))

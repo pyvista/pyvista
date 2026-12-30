@@ -36,6 +36,9 @@ import pyvista as pv
 from pyvista.core.utilities.fileio import get_ext
 from pyvista.plotting._typing import ThemeOptions
 from pyvista.plotting._typing import _AntiAliasingOptions
+from pyvista.plotting._typing import _CameraViewOptions
+from pyvista.plotting.plot_compare import _LabelSizeOptions
+from pyvista.plotting.text import TextPositionOptions
 
 from .app import CLI_APP
 
@@ -350,24 +353,15 @@ def read_mesh(
 # The camera positions which can be named on the command line, as opposed to the fully
 # specified positions which the Python API also accepts. Mirrors the keys of
 # ``Renderer.CAMERA_STR_ATTR_MAP``
-CposView = Literal['xy', 'xz', 'yz', 'yx', 'zx', 'zy', 'iso']
+CposView = _CameraViewOptions
 
 # The ways a label size can be worked out, as opposed to the font size which may be
 # named instead. Mirrors the modes of ``pyvista.plot_compare``.
-LabelSize = Literal['best_fit', 'uniform']
+LabelSize = _LabelSizeOptions
 
 # The places a label may be drawn in. Mirrors the places `Plotter.add_text` names,
 # which is what ``pyvista.plot_compare`` draws its labels in.
-LabelPosition = Literal[
-    'lower_left',
-    'lower_right',
-    'upper_left',
-    'upper_right',
-    'lower_edge',
-    'upper_edge',
-    'left_edge',
-    'right_edge',
-]
+LabelPosition = TextPositionOptions
 
 
 class Groups(StrEnum):

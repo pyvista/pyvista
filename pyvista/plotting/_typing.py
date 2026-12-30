@@ -113,6 +113,7 @@ _TransparentBackgroundOptions = Literal[True, False, 'straight', 'premultiplied'
 _AntiAliasingOptions = Literal['ssaa', 'msaa', 'fxaa']
 _ColorbarOrientationOptions = Literal['vertical', 'horizontal']
 _VolumeMapperOptions = Literal['fixed_point', 'gpu', 'open_gl', 'smart']
+_AddVolumeMapperOptions = Literal[_VolumeMapperOptions, 'ugrid']
 # Distinct, user-facing built-in theme names, for autocomplete only. Excludes
 # 'default'/'vtk' (legacy aliases for 'document'/the base Theme) and
 # 'testing'/'document_build' (internal-only, for pytest/doc builds). All four
@@ -123,8 +124,9 @@ ThemeOptions = Literal[
     'document_pro',
     'paraview',
 ]
+_CameraViewOptions = Literal['xy', 'xz', 'yz', 'yx', 'zx', 'zy', 'iso']
 CameraPositionOptions = (
-    Literal['xy', 'xz', 'yz', 'yx', 'zx', 'zy', 'iso']
+    _CameraViewOptions
     | VectorLikeFloat
     | MatrixLikeFloat
     | Sequence[VectorLikeFloat]

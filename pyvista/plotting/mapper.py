@@ -27,6 +27,7 @@ from pyvista.core.utilities.helpers import wrap
 from pyvista.core.utilities.misc import _BoundsSizeMixin
 from pyvista.core.utilities.misc import _NoNewAttrMixin
 from pyvista.core.utilities.misc import abstract_class
+from pyvista.plotting.texture import _ColorModeOptions
 
 from ._plotting import reduce_component_scalars
 from .colors import Color
@@ -64,7 +65,6 @@ _CATEGORY_ENTRIES_PER_VALUE = 8
 # Units in the last place a data range may span and still count as constant
 _NEAR_CONSTANT_ULPS = 4
 
-_ColorModeOptions = Literal['direct', 'map']
 _ScalarMapModeOptions = Literal['default', 'point', 'cell', 'point_field', 'cell_field', 'field']
 _ResolveOptions = Literal['off', 'polygon_offset', 'shift_zbuffer']
 _BlendModeOptions = Literal['composite', 'maximum', 'minimum', 'average', 'additive']

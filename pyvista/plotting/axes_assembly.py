@@ -12,6 +12,7 @@ from typing import Literal
 from typing import NamedTuple
 from typing import TypeAlias
 from typing import TypedDict
+from typing import cast
 from typing import get_args
 
 import numpy as np
@@ -1876,7 +1877,11 @@ class PlanesAssembly(_XYZAssembly):
         self._label_mode = _validate_label_mode(label_mode)
         # Temporary values for the call to the super class, validated and set below
         self._label_offset = 0.05
-        self._label_edge = ('right', 'right', 'right')
+        self._label_edge: tuple[_LabelEdgeOptions, _LabelEdgeOptions, _LabelEdgeOptions] = (
+            'right',
+            'right',
+            'right',
+        )
         self._label_position = 0.5, 0.5, 0.5
 
         _XYZAssembly.__init__(
@@ -2133,7 +2138,9 @@ class PlanesAssembly(_XYZAssembly):
         self._update_label_positions()
 
     @property
-    def label_edge(self) -> tuple[str, str, str]:  # numpydoc ignore=RT01
+    def label_edge(
+        self,
+    ) -> tuple[_LabelEdgeOptions, _LabelEdgeOptions, _LabelEdgeOptions]:  # numpydoc ignore=RT01
         """Edge on which to position each plane's label.
 
         Edge can be ``'top'``, ``'bottom'``, ``'right'``, or ``'left'``, and can be
@@ -2188,7 +2195,9 @@ class PlanesAssembly(_XYZAssembly):
             _validation.check_contains(
                 get_args(_LabelEdgeOptions), must_contain=edge_, name='label_edge'
             )
-        self._label_edge = (valid_edge[0], valid_edge[1], valid_edge[2])
+        self._label_edge = cast(
+            'tuple[_LabelEdgeOptions, _LabelEdgeOptions, _LabelEdgeOptions]', tuple(valid_edge)
+        )
         self._update_label_positions()
 
     @property
