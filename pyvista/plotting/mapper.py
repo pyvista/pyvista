@@ -151,7 +151,7 @@ def _validate_clim(clim: float | VectorLikeFloat) -> tuple[float, float]:
     """Return a scalar range as a validated ``(min, max)`` tuple."""
     if isinstance(clim, (int, float)):
         clim = (-clim, clim)
-    return _validation.validate_data_range(clim, dtype_out=float, name='clim')
+    return _validation.validate_data_range(clim, must_be_finite=True, dtype_out=float, name='clim')
 
 
 def _clim_has_no_bounds(clim: float | VectorLikeFloat | None) -> bool:

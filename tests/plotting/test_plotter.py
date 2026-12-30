@@ -554,7 +554,13 @@ def test_add_volume_scalar_raises(mocker: MockerFixture):
 
 @pytest.mark.parametrize(
     ('clim', 'match'),
-    [([2, 1], 'clim with 2 elements must be sorted'), ([1, 2, 3], 'clim has shape')],
+    [
+        ([2, 1], 'clim with 2 elements must be sorted'),
+        ([1, 2, 3], 'clim has shape'),
+        ([np.nan, 1], 'clim must have finite values'),
+        ([0, np.inf], 'clim must have finite values'),
+        ([-np.inf, 0], 'clim must have finite values'),
+    ],
 )
 def test_clim_raises(clim, match):
     mesh = pv.Sphere()
@@ -581,6 +587,10 @@ def test_update_scalar_bar_range_raises():
 
     with pytest.raises(ValueError, match='clim with 2 elements must be sorted'):
         pl.update_scalar_bar_range(clim=[2, 1])
+
+    for clim in ([np.nan, 1], [0, np.inf], [-np.inf, 0]):
+        with pytest.raises(ValueError, match='clim must have finite values'):
+            pl.update_scalar_bar_range(clim=clim)
 
     with pytest.raises(AttributeError, match=r'This plotter does not have an active mapper.'):
         pl.update_scalar_bar_range(clim=[1, 2], name=None)
