@@ -5,6 +5,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 from typing import cast
 
+import pyvista_validation as _validation
+
 from pyvista import _vtk
 from pyvista.core._vtk_utilities import DisableVtkSnakeCase
 from pyvista.core.utilities.misc import _NoNewAttrMixin
@@ -17,6 +19,13 @@ if TYPE_CHECKING:
     from pyvista import ImageData
     from pyvista.core._typing_core import VectorLikeFloat
     from pyvista.core._typing_core import VectorLikeInt
+
+
+def _validate_extent(extent: VectorLikeInt, *, name: str) -> tuple[int, ...]:
+    """Return an extent as a tuple of six integers."""
+    return _validation.validate_arrayN(
+        extent, must_have_length=6, must_be_integer=True, dtype_out=int, to_tuple=True, name=name
+    )
 
 
 class ImageEllipsoidSource(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkImageEllipsoidSource):
@@ -85,7 +94,7 @@ class ImageEllipsoidSource(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkImageEl
             The extent of the whole output image.
 
         """
-        self.SetWholeExtent(whole_extent)  # type: ignore[call-overload, ty:invalid-argument-type]
+        self.SetWholeExtent(*_validate_extent(whole_extent, name='whole_extent'))
 
     @property
     def center(self) -> tuple[float, float, float]:
@@ -109,7 +118,10 @@ class ImageEllipsoidSource(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkImageEl
             The center of the ellipsoid.
 
         """
-        self.SetCenter(center)  # type: ignore[arg-type, ty:invalid-argument-type]
+        valid_center = _validation.validate_array3(
+            center, dtype_out=float, to_tuple=True, name='center'
+        )
+        self.SetCenter(*valid_center)
 
     @property
     def radius(self) -> tuple[float, float, float]:
@@ -133,7 +145,10 @@ class ImageEllipsoidSource(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkImageEl
             The radius of the ellipsoid.
 
         """
-        self.SetRadius(radius)  # type: ignore[arg-type, ty:invalid-argument-type]
+        valid_radius = _validation.validate_array3(
+            radius, dtype_out=float, to_tuple=True, name='radius'
+        )
+        self.SetRadius(*valid_radius)
 
     @property
     def output(self) -> ImageData:  # type: ignore[ty:incompatible-property-override]
@@ -206,7 +221,7 @@ class ImageMandelbrotSource(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkImageM
             The extent of the whole output image.
 
         """
-        self.SetWholeExtent(whole_extent)  # type: ignore[call-overload, ty:invalid-argument-type]
+        self.SetWholeExtent(*_validate_extent(whole_extent, name='whole_extent'))
 
     @property
     def maxiter(self) -> int:
@@ -323,7 +338,7 @@ class ImageNoiseSource(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkImageNoiseS
           The extent of the whole output image.
 
         """
-        self.SetWholeExtent(whole_extent)  # type: ignore[arg-type, ty:invalid-argument-type]
+        self.SetWholeExtent(*_validate_extent(whole_extent, name='whole_extent'))
 
     @property
     def minimum(self) -> float:
@@ -482,14 +497,7 @@ class ImageSinusoidSource(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkImageSin
             The extent of the whole output image.
 
         """
-        self.SetWholeExtent(
-            whole_extent[0],  # type: ignore[arg-type, ty:invalid-argument-type]
-            whole_extent[1],  # type: ignore[arg-type, ty:invalid-argument-type]
-            whole_extent[2],  # type: ignore[arg-type, ty:invalid-argument-type]
-            whole_extent[3],  # type: ignore[arg-type, ty:invalid-argument-type]
-            whole_extent[4],  # type: ignore[arg-type, ty:invalid-argument-type]
-            whole_extent[5],  # type: ignore[arg-type, ty:invalid-argument-type]
-        )
+        self.SetWholeExtent(*_validate_extent(whole_extent, name='whole_extent'))
 
     @property
     def direction(self) -> tuple[float, float, float]:
@@ -513,7 +521,10 @@ class ImageSinusoidSource(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkImageSin
             The direction of the sinusoid.
 
         """
-        self.SetDirection(direction)  # type: ignore[call-overload, ty:invalid-argument-type]
+        valid_direction = _validation.validate_array3(
+            direction, dtype_out=float, to_tuple=True, name='direction'
+        )
+        self.SetDirection(*valid_direction)
 
     @property
     def period(self) -> float:
@@ -675,7 +686,10 @@ class ImageGaussianSource(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkImageGau
           The center of the Gaussian.
 
         """
-        self.SetCenter(center)  # type: ignore[arg-type, ty:invalid-argument-type]
+        valid_center = _validation.validate_array3(
+            center, dtype_out=float, to_tuple=True, name='center'
+        )
+        self.SetCenter(*valid_center)
 
     @property
     def whole_extent(self) -> tuple[int, int, int, int, int, int]:
@@ -702,14 +716,7 @@ class ImageGaussianSource(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkImageGau
           The extent of the whole output image.
 
         """
-        self.SetWholeExtent(
-            whole_extent[0],  # type: ignore[arg-type, ty:invalid-argument-type]
-            whole_extent[1],  # type: ignore[arg-type, ty:invalid-argument-type]
-            whole_extent[2],  # type: ignore[arg-type, ty:invalid-argument-type]
-            whole_extent[3],  # type: ignore[arg-type, ty:invalid-argument-type]
-            whole_extent[4],  # type: ignore[arg-type, ty:invalid-argument-type]
-            whole_extent[5],  # type: ignore[arg-type, ty:invalid-argument-type]
-        )
+        self.SetWholeExtent(*_validate_extent(whole_extent, name='whole_extent'))
 
     @property
     def maximum(self) -> float:
@@ -862,7 +869,7 @@ class ImageGridSource(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkImageGridSou
             The extent of the whole output image.
 
         """
-        self.SetDataExtent(extent)  # type: ignore[arg-type, ty:invalid-argument-type]
+        self.SetDataExtent(*_validate_extent(extent, name='extent'))
 
     @property
     def spacing(self) -> tuple[float, float, float]:
@@ -886,7 +893,10 @@ class ImageGridSource(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkImageGridSou
             The pixel spacing.
 
         """
-        self.SetDataSpacing(spacing)  # type: ignore[arg-type, ty:invalid-argument-type]
+        valid_spacing = _validation.validate_array3(
+            spacing, dtype_out=float, to_tuple=True, name='spacing'
+        )
+        self.SetDataSpacing(*valid_spacing)
 
     @property
     def output(self) -> ImageData:  # type: ignore[ty:incompatible-property-override]

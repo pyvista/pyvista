@@ -254,7 +254,10 @@ class ConeSource(_AlgorithmSource, _vtk.vtkConeSource):
             point.
 
         """
-        self.SetCenter(*center)  # type: ignore[ty:no-matching-overload]
+        valid_center = _validation.validate_array3(
+            center, dtype_out=float, to_tuple=True, name='center'
+        )
+        self.SetCenter(*valid_center)
 
     @property
     def direction(self: ConeSource) -> tuple[float, float, float]:
@@ -280,7 +283,10 @@ class ConeSource(_AlgorithmSource, _vtk.vtkConeSource):
             cone.
 
         """
-        self.SetDirection(*direction)  # type: ignore[ty:no-matching-overload]
+        valid_direction = _validation.validate_array3(
+            direction, dtype_out=float, to_tuple=True, name='direction'
+        )
+        self.SetDirection(*valid_direction)
 
     @property
     def height(self: ConeSource) -> float:
@@ -1129,7 +1135,10 @@ class CubeSource(_AlgorithmSource, _vtk.vtkCubeSource):
                 '(x_min, x_max, y_min, y_max, z_min, z_max)'
             )
             raise TypeError(msg)
-        self.SetBounds(bounds)  # type: ignore[arg-type, ty:invalid-argument-type]
+        valid_bounds = _validation.validate_arrayN(
+            bounds, must_have_length=6, dtype_out=float, to_tuple=True, name='bounds'
+        )
+        self.SetBounds(*valid_bounds)
 
     @property
     def center(self: CubeSource) -> tuple[float, float, float]:
@@ -1153,7 +1162,10 @@ class CubeSource(_AlgorithmSource, _vtk.vtkCubeSource):
             Center in ``[x, y, z]``.
 
         """
-        self.SetCenter(*center)  # type: ignore[ty:no-matching-overload]
+        valid_center = _validation.validate_array3(
+            center, dtype_out=float, to_tuple=True, name='center'
+        )
+        self.SetCenter(*valid_center)
 
     @property
     def x_length(self: CubeSource) -> float:
@@ -1364,7 +1376,10 @@ class DiscSource(_AlgorithmSource, _vtk.vtkDiskSource):
             Center in ``[x, y, z]``.
 
         """
-        self.SetCenter(*center)  # type: ignore[ty:no-matching-overload]
+        valid_center = _validation.validate_array3(
+            center, dtype_out=float, to_tuple=True, name='center'
+        )
+        self.SetCenter(*valid_center)
 
     @property
     def inner(self: DiscSource) -> float:
@@ -1527,7 +1542,10 @@ class LineSource(_AlgorithmSource, _vtk.vtkLineSource):
             Location in ``[x, y, z]``.
 
         """
-        self.SetPoint1(*pointa)  # type: ignore[ty:no-matching-overload]
+        valid_pointa = _validation.validate_array3(
+            pointa, dtype_out=float, to_tuple=True, name='pointa'
+        )
+        self.SetPoint1(*valid_pointa)
 
     @property
     def pointb(self: LineSource) -> tuple[float, float, float]:
@@ -1551,7 +1569,10 @@ class LineSource(_AlgorithmSource, _vtk.vtkLineSource):
             Location in ``[x, y, z]``.
 
         """
-        self.SetPoint2(*pointb)  # type: ignore[ty:no-matching-overload]
+        valid_pointb = _validation.validate_array3(
+            pointb, dtype_out=float, to_tuple=True, name='pointb'
+        )
+        self.SetPoint2(*valid_pointb)
 
     @property
     def resolution(self: LineSource) -> int:
@@ -1720,7 +1741,10 @@ class SphereSource(_AlgorithmSource, _vtk.vtkSphereSource):
             Center in ``[x, y, z]``.
 
         """
-        self.SetCenter(*center)  # type: ignore[ty:no-matching-overload]
+        valid_center = _validation.validate_array3(
+            center, dtype_out=float, to_tuple=True, name='center'
+        )
+        self.SetCenter(*valid_center)
 
     @property
     def radius(self: SphereSource) -> float:
@@ -2063,7 +2087,10 @@ class PolygonSource(_AlgorithmSource, _vtk.vtkRegularPolygonSource):
             Center in ``[x, y, z]``.
 
         """
-        self.SetCenter(*center)  # type: ignore[ty:no-matching-overload]
+        valid_center = _validation.validate_array3(
+            center, dtype_out=float, to_tuple=True, name='center'
+        )
+        self.SetCenter(*valid_center)
 
     @property
     def radius(self: PolygonSource) -> float:
@@ -2111,7 +2138,10 @@ class PolygonSource(_AlgorithmSource, _vtk.vtkRegularPolygonSource):
             Normal in ``[x, y, z]``.
 
         """
-        self.SetNormal(*normal)  # type: ignore[ty:no-matching-overload]
+        valid_normal = _validation.validate_array3(
+            normal, dtype_out=float, to_tuple=True, name='normal'
+        )
+        self.SetNormal(*valid_normal)
 
     @property
     def n_sides(self: PolygonSource) -> int:
@@ -2398,7 +2428,10 @@ class PlaneSource(_AlgorithmSource, _vtk.vtkPlaneSource):
             Center in ``[x, y, z]``.
 
         """
-        self.SetCenter(*center)  # type: ignore[ty:no-matching-overload]
+        valid_center = _validation.validate_array3(
+            center, dtype_out=float, to_tuple=True, name='center'
+        )
+        self.SetCenter(*valid_center)
 
     @property
     def origin(self: PlaneSource) -> tuple[float, float, float]:
@@ -2422,7 +2455,10 @@ class PlaneSource(_AlgorithmSource, _vtk.vtkPlaneSource):
             Origin in ``[x, y, z]``.
 
         """
-        self.SetOrigin(*origin)  # type: ignore[ty:no-matching-overload]
+        valid_origin = _validation.validate_array3(
+            origin, dtype_out=float, to_tuple=True, name='origin'
+        )
+        self.SetOrigin(*valid_origin)
 
     @property
     def point_a(self: PlaneSource) -> tuple[float, float, float]:
@@ -2446,7 +2482,10 @@ class PlaneSource(_AlgorithmSource, _vtk.vtkPlaneSource):
             Location in ``[x, y, z]``.
 
         """
-        self.SetPoint1(*point_a)  # type: ignore[ty:no-matching-overload]
+        valid_point_a = _validation.validate_array3(
+            point_a, dtype_out=float, to_tuple=True, name='point_a'
+        )
+        self.SetPoint1(*valid_point_a)
 
     @property
     def point_b(self: PlaneSource) -> tuple[float, float, float]:
@@ -2470,7 +2509,10 @@ class PlaneSource(_AlgorithmSource, _vtk.vtkPlaneSource):
             Location in ``[x, y, z]``.
 
         """
-        self.SetPoint2(point_b)  # type: ignore[call-overload, ty:invalid-argument-type]
+        valid_point_b = _validation.validate_array3(
+            point_b, dtype_out=float, to_tuple=True, name='point_b'
+        )
+        self.SetPoint2(*valid_point_b)
 
     @property
     def output(self: PlaneSource) -> PolyData:  # type: ignore[ty:incompatible-property-override]
@@ -2732,7 +2774,10 @@ class BoxSource(_AlgorithmSource, _vtk.vtkTessellatedBoxSource):
                 '(x_min, x_max, y_min, y_max, z_min, z_max)'
             )
             raise TypeError(msg)
-        self.SetBounds(bounds)  # type: ignore[arg-type, ty:invalid-argument-type]
+        valid_bounds = _validation.validate_arrayN(
+            bounds, must_have_length=6, dtype_out=float, to_tuple=True, name='bounds'
+        )
+        self.SetBounds(*valid_bounds)
 
     @property
     def level(self: BoxSource) -> int:
@@ -2886,7 +2931,10 @@ class SuperquadricSource(_AlgorithmSource, _vtk.vtkSuperquadricSource):
             Center of the superquadric in ``[x, y, z]``.
 
         """
-        self.SetCenter(*center)  # type: ignore[ty:no-matching-overload]
+        valid_center = _validation.validate_array3(
+            center, dtype_out=float, to_tuple=True, name='center'
+        )
+        self.SetCenter(*valid_center)
 
     @property
     def scale(self: SuperquadricSource) -> tuple[float, float, float]:
@@ -2910,7 +2958,10 @@ class SuperquadricSource(_AlgorithmSource, _vtk.vtkSuperquadricSource):
            Scale factors of the superquadric in ``[x, y, z]``.
 
         """
-        self.SetScale(*scale)  # type: ignore[ty:no-matching-overload]
+        valid_scale = _validation.validate_array3(
+            scale, dtype_out=float, to_tuple=True, name='scale'
+        )
+        self.SetScale(*valid_scale)
 
     @property
     def size(self: SuperquadricSource) -> float:
