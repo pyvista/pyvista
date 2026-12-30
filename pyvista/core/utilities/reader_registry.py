@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+__lazy_modules__ = ['pooch']
+
 import atexit
 from importlib.metadata import EntryPoint
 from importlib.metadata import entry_points

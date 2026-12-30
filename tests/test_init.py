@@ -141,6 +141,26 @@ def test_large_dependencies_not_imported(module: str):
     assert not _module_is_loaded(module), error_msg
 
 
+def test_pyplot_not_imported_with_plotting():
+    assert not _module_is_loaded('matplotlib.pyplot', 'pyvista.plotting')
+
+
+@pytest.mark.parametrize(
+    ('module', 'module_to_import'),
+    [
+        ('pooch', 'pyvista'),
+        ('matplotlib.pyplot', 'pyvista.plotting.charts'),
+        ('matplotlib.backends.backend_agg', 'pyvista.plotting.charts'),
+    ],
+)
+def test_lazy_modules_deferred(module: str, module_to_import: str):
+    # ``__lazy_modules__`` only takes effect on Python 3.15 and later
+    expected = 'not in' if sys.version_info >= (3, 15) else 'in'
+    assert exec_success(
+        f"import {module_to_import}, sys; assert '{module}' {expected} sys.modules"
+    )
+
+
 def test_plotting_import_has_no_direct_pillow_imports():
     """Pillow must stay behind a local import in every plotting module.
 

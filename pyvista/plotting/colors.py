@@ -21,8 +21,8 @@ from typing import overload
 
 from cycler import Cycler
 from cycler import cycler
+import matplotlib as mpl
 from matplotlib.colors import ListedColormap
-import matplotlib.pyplot as plt
 import numpy as np
 import pyvista_validation as _validation
 
@@ -2482,7 +2482,7 @@ def get_matplotlib_theme_cycler() -> Cycler[str, Any]:
         Color cycler of the current matplotlib theme.
 
     """
-    return plt.rcParams['axes.prop_cycle']
+    return mpl.rcParams['axes.prop_cycle']
 
 
 def color_scheme_to_cycler(scheme: str | int | _vtk.vtkColorSeries) -> Cycler[str, Any]:

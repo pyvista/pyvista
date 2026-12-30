@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+__lazy_modules__ = ['matplotlib.backends.backend_agg', 'matplotlib.pyplot']
+
 from collections.abc import Sequence
 import functools
 import inspect
