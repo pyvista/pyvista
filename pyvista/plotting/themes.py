@@ -50,10 +50,7 @@ from pyvista.core.config import _ConfigBase
 from pyvista.jupyter import _validate_jupyter_backend
 
 from . import _property
-from ._typing import _AntiAliasingOptions
-from ._typing import _ColorbarOrientationOptions
 from ._typing import _TransparentBackgroundOptions
-from ._typing import _VolumeMapperOptions
 from .colors import Color
 from .colors import get_cmap_safe
 from .colors import get_cycler
@@ -1970,7 +1967,7 @@ class Theme(_ConfigBase):
         self._border_color = Color('gray')
         self._border_width = 1.0
         self._floor_color = Color('gray')
-        self._colorbar_orientation: _ColorbarOrientationOptions = 'horizontal'
+        self._colorbar_orientation = 'horizontal'
 
         self._colorbar_horizontal = _ColorbarConfig()
         self._colorbar_vertical = _VerticalColorbarConfig()
@@ -2006,14 +2003,14 @@ class Theme(_ConfigBase):
         self._trame = _TrameConfig()
 
         self._multi_rendering_splitting_position: float | None = None
-        self._volume_mapper: _VolumeMapperOptions = 'smart'
+        self._volume_mapper = 'smart'
         self._smooth_shading = False
         self._depth_peeling = _DepthPeelingConfig()
         self._silhouette = _SilhouetteConfig()
         self._slider_styles = _SliderConfig()
         self._return_cpos = True
         self._hidden_line_removal = False
-        self._anti_aliasing: _AntiAliasingOptions | None = 'msaa'
+        self._anti_aliasing: str | None = 'msaa'
         self._enable_camera_orientation_widget = False
 
         self._lighting_params = _LightingConfig()
@@ -2742,7 +2739,7 @@ class Theme(_ConfigBase):
         self._floor_color = Color(floor_color)
 
     @property
-    def colorbar_orientation(self) -> _ColorbarOrientationOptions:  # numpydoc ignore=RT01
+    def colorbar_orientation(self) -> str:  # numpydoc ignore=RT01
         """Return or set the default colorbar orientation.
 
         Must be either ``'vertical'`` or ``'horizontal'``.
@@ -2756,12 +2753,10 @@ class Theme(_ConfigBase):
         return self._colorbar_orientation
 
     @colorbar_orientation.setter
-    def colorbar_orientation(self, colorbar_orientation: _ColorbarOrientationOptions) -> None:
-        _validation.check_contains(
-            get_args(_ColorbarOrientationOptions),
-            must_contain=colorbar_orientation,
-            name='colorbar_orientation',
-        )
+    def colorbar_orientation(self, colorbar_orientation: str) -> None:
+        if colorbar_orientation not in ['vertical', 'horizontal']:
+            msg = 'Colorbar orientation must be either "vertical" or "horizontal"'
+            raise ValueError(msg)
         self._colorbar_orientation = colorbar_orientation
 
     @property
@@ -3039,7 +3034,7 @@ class Theme(_ConfigBase):
         self._title = title
 
     @property
-    def anti_aliasing(self) -> _AntiAliasingOptions | None:  # numpydoc ignore=RT01
+    def anti_aliasing(self) -> str | None:  # numpydoc ignore=RT01
         """Enable or disable anti-aliasing.
 
         Should be either ``"ssaa"``, ``"msaa"``, ``"fxaa"``, or ``None``.
@@ -3065,11 +3060,11 @@ class Theme(_ConfigBase):
         return self._anti_aliasing
 
     @anti_aliasing.setter
-    def anti_aliasing(self, anti_aliasing: _AntiAliasingOptions | None) -> None:
+    def anti_aliasing(self, anti_aliasing: str | None) -> None:
         if isinstance(anti_aliasing, str):
-            _validation.check_contains(
-                get_args(_AntiAliasingOptions), must_contain=anti_aliasing, name='anti_aliasing'
-            )
+            if anti_aliasing not in ['ssaa', 'msaa', 'fxaa']:
+                msg = 'anti_aliasing must be either "ssaa", "msaa", or "fxaa"'
+                raise ValueError(msg)
         elif anti_aliasing is not None:
             msg = 'anti_aliasing must be either "ssaa", "msaa", "fxaa", or None'  # type: ignore[unreachable]
             raise TypeError(msg)
@@ -3125,7 +3120,7 @@ class Theme(_ConfigBase):
         self._multi_rendering_splitting_position = multi_rendering_splitting_position
 
     @property
-    def volume_mapper(self) -> _VolumeMapperOptions:  # numpydoc ignore=RT01
+    def volume_mapper(self) -> str:  # numpydoc ignore=RT01
         """Return or set the default volume mapper.
 
         Must be one of the following strings, which are mapped to the
@@ -3147,10 +3142,15 @@ class Theme(_ConfigBase):
         return self._volume_mapper
 
     @volume_mapper.setter
-    def volume_mapper(self, mapper: _VolumeMapperOptions) -> None:
-        _validation.check_contains(
-            get_args(_VolumeMapperOptions), must_contain=mapper, name='volume_mapper'
-        )
+    def volume_mapper(self, mapper: str) -> None:
+        mappers = ['fixed_point', 'gpu', 'open_gl', 'smart']
+        if mapper not in mappers:
+            msg = (
+                f'Mapper ({mapper}) unknown. Available volume mappers '
+                f'include:\n {", ".join(mappers)}'
+            )
+            raise ValueError(msg)
+
         self._volume_mapper = mapper
 
     @property

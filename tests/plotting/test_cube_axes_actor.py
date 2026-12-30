@@ -185,7 +185,7 @@ def test_grid_none(camera):
 def test_grid_raises(camera):
     with pytest.raises(TypeError, match='`grid` must be a str'):
         pv.CubeAxesActor(camera, grid=1.0)
-    with pytest.raises(ValueError, match="grid 'sideways' is not valid"):
+    with pytest.raises(ValueError, match='`grid` must be either'):
         pv.CubeAxesActor(camera, grid='sideways')
 
 
@@ -213,7 +213,7 @@ def test_location_default(camera):
 def test_location_raises(camera):
     with pytest.raises(TypeError, match='location must be a string'):
         pv.CubeAxesActor(camera, location=1)
-    with pytest.raises(ValueError, match="location 'sideways' is not valid"):
+    with pytest.raises(ValueError, match='Value of location'):
         pv.CubeAxesActor(camera, location='sideways')
 
 

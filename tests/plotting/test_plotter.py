@@ -300,7 +300,7 @@ def test_plotter_anti_aliasing_raises():
     pl.close()
     with pytest.raises(
         ValueError,
-        match="aa_type 'foo' is not valid",
+        match=re.escape('Invalid `aa_type` "foo". Should be either "fxaa", "ssaa", or "msaa"'),
     ):
         pl.enable_anti_aliasing(aa_type='foo')
 
@@ -926,7 +926,7 @@ def test_remove_blurring():
 
 def test_add_points_invalid_style(sphere):
     pl = pv.Plotter()
-    with pytest.raises(ValueError, match="style 'wireframe' is not valid"):
+    with pytest.raises(ValueError, match='Should be either "points"'):
         pl.add_points(sphere, style='wireframe')
 
 
@@ -986,11 +986,10 @@ def test_anti_aliasing_multiplot():
     assert 'vtkSSAAPass' not in pl.renderers[1]._render_passes._passes
 
 
-@pytest.mark.parametrize('aa_type', ['invalid', 'msaa'])
-def test_anti_aliasing_invalid(aa_type):
+def test_anti_aliasing_invalid():
     pl = pv.Plotter()
-    with pytest.raises(ValueError, match=f"aa_type '{aa_type}' is not valid"):
-        pl.renderer.enable_anti_aliasing(aa_type)
+    with pytest.raises(ValueError, match='Should be either "fxaa" or "ssaa"'):
+        pl.renderer.enable_anti_aliasing('invalid')
 
 
 def test_plot_return_img_without_cpos(sphere: pv.PolyData):

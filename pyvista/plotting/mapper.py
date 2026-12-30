@@ -68,18 +68,6 @@ _ColorModeOptions = Literal['direct', 'map']
 _ScalarMapModeOptions = Literal['default', 'point', 'cell', 'point_field', 'cell_field', 'field']
 _ResolveOptions = Literal['off', 'polygon_offset', 'shift_zbuffer']
 _BlendModeOptions = Literal['composite', 'maximum', 'minimum', 'average', 'additive']
-_BlendModeInputOptions = Literal[
-    _BlendModeOptions,
-    'comp',
-    'max',
-    'maximum_intensity',
-    'min',
-    'minimum_intensity',
-    'avg',
-    'average_intensity',
-    'add',
-    'sum',
-]
 
 
 def _category_step(values: NDArray[np.floating]) -> float | None:
@@ -1772,24 +1760,29 @@ class _BaseVolumeMapper(_BaseMapper):
         return mode
 
     @blend_mode.setter
-    def blend_mode(self, value: _BlendModeInputOptions | int) -> None:
+    def blend_mode(self, value: str | int) -> None:
         _validation.check_instance(value, (str, int), name='blend_mode')
         if isinstance(value, int):
             self.SetBlendMode(value)
-        else:
-            mode = _validation.check_contains(
-                get_args(_BlendModeInputOptions), must_contain=value.lower(), name='blend_mode'
-            )
-            if mode in ['additive', 'add', 'sum']:
+        elif isinstance(value, str):
+            value = value.lower()
+            if value in ['additive', 'add', 'sum']:
                 self.SetBlendModeToAdditive()
-            elif mode in ['average', 'avg', 'average_intensity']:
+            elif value in ['average', 'avg', 'average_intensity']:
                 self.SetBlendModeToAverageIntensity()
-            elif mode in ['composite', 'comp']:
+            elif value in ['composite', 'comp']:
                 self.SetBlendModeToComposite()
-            elif mode in ['maximum', 'max', 'maximum_intensity']:
+            elif value in ['maximum', 'max', 'maximum_intensity']:
                 self.SetBlendModeToMaximumIntensity()
-            else:
+            elif value in ['minimum', 'min', 'minimum_intensity']:
                 self.SetBlendModeToMinimumIntensity()
+            else:
+                msg = (
+                    f'Blending mode {value!r} invalid. '
+                    'Please choose either "additive", '
+                    '"composite", "minimum" or "maximum".'
+                )
+                raise ValueError(msg)
 
     def __del__(self) -> None:
         if hasattr(self, '_lut'):

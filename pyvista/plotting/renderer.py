@@ -10,10 +10,8 @@ import html
 from typing import TYPE_CHECKING
 from typing import Any
 from typing import ClassVar
-from typing import Literal
 from typing import TypeVar
 from typing import cast
-from typing import get_args
 from typing import overload
 import weakref
 
@@ -36,7 +34,6 @@ from pyvista.core.utilities.misc import _BoundsSizeMixin
 from pyvista.core.utilities.misc import _NoNewAttrMixin
 from pyvista.core.utilities.misc import try_callback
 
-from ._property import CullingOptions
 from .actor import Actor
 from .camera import Camera
 from .colors import Color
@@ -70,14 +67,9 @@ if TYPE_CHECKING:
     from ._typing import ColorLike
     from .charts import Charts
     from .cube_axes_actor import CubeAxesActor
-    from .cube_axes_actor import _FlyModeOptions
-    from .cube_axes_actor import _GridOptions
-    from .cube_axes_actor import _TickLocationOptions
     from .lights import Light
     from .plotter import BasePlotter
     from .texture import Texture
-
-_RendererAntiAliasingOptions = Literal['ssaa', 'fxaa']
 
 _PropT = TypeVar('_PropT', bound=_vtk.vtkProp)
 _ActorT = TypeVar('_ActorT', bound=_vtk.vtkActor)
@@ -881,7 +873,7 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
         self.SetUseDepthPeeling(False)
         self.Modified()
 
-    def enable_anti_aliasing(self, aa_type: _RendererAntiAliasingOptions = 'ssaa') -> None:
+    def enable_anti_aliasing(self, aa_type: str = 'ssaa') -> None:
         """Enable anti-aliasing.
 
         Parameters
@@ -891,10 +883,7 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
 
         """
         _validation.check_instance(aa_type, str, name='`aa_type`')
-        aa_type = cast('_RendererAntiAliasingOptions', aa_type.lower())
-        _validation.check_contains(
-            get_args(_RendererAntiAliasingOptions), must_contain=aa_type, name='aa_type'
-        )
+        aa_type = aa_type.lower()
 
         if aa_type == 'fxaa':
             if uses_egl():  # pragma: no cover
@@ -908,8 +897,12 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
                 return
             self._enable_fxaa()
 
-        else:
+        elif aa_type == 'ssaa':
             self._render_passes.enable_ssaa_pass()
+
+        else:
+            msg = f'Invalid `aa_type` "{aa_type}". Should be either "fxaa" or "ssaa"'
+            raise ValueError(msg)
 
     def disable_anti_aliasing(self) -> None:
         """Disable all anti-aliasing."""
@@ -1206,15 +1199,15 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
     # fmt: off
     # ruff: disable[E501]
     @overload
-    def add_actor(self: Any, actor: _vtk.vtkMapper, *, reset_camera: bool | None = ..., name: str | None = ..., culling: CullingOptions = ..., pickable: bool = ..., render: bool = ..., remove_existing_actor: bool = ...) -> tuple[Actor, Property]: ...
+    def add_actor(self: Any, actor: _vtk.vtkMapper, *, reset_camera: bool | None = ..., name: str | None = ..., culling: str | bool = ..., pickable: bool = ..., render: bool = ..., remove_existing_actor: bool = ...) -> tuple[Actor, Property]: ...
     @overload
-    def add_actor(self: Any, actor: _ActorT, *, reset_camera: bool | None = ..., name: str | None = ..., culling: CullingOptions = ..., pickable: bool = ..., render: bool = ..., remove_existing_actor: bool = ...) -> tuple[_ActorT, _vtk.vtkProperty]: ...
+    def add_actor(self: Any, actor: _ActorT, *, reset_camera: bool | None = ..., name: str | None = ..., culling: str | bool = ..., pickable: bool = ..., render: bool = ..., remove_existing_actor: bool = ...) -> tuple[_ActorT, _vtk.vtkProperty]: ...
     @overload
-    def add_actor(self: Any, actor: _VolumeT, *, reset_camera: bool | None = ..., name: str | None = ..., culling: CullingOptions = ..., pickable: bool = ..., render: bool = ..., remove_existing_actor: bool = ...) -> tuple[_VolumeT, _vtk.vtkVolumeProperty]: ...
+    def add_actor(self: Any, actor: _VolumeT, *, reset_camera: bool | None = ..., name: str | None = ..., culling: str | bool = ..., pickable: bool = ..., render: bool = ..., remove_existing_actor: bool = ...) -> tuple[_VolumeT, _vtk.vtkVolumeProperty]: ...
     @overload
-    def add_actor(self: Any, actor: _Actor2DT, *, reset_camera: bool | None = ..., name: str | None = ..., culling: CullingOptions = ..., pickable: bool = ..., render: bool = ..., remove_existing_actor: bool = ...) -> tuple[_Actor2DT, _vtk.vtkProperty2D]: ...
+    def add_actor(self: Any, actor: _Actor2DT, *, reset_camera: bool | None = ..., name: str | None = ..., culling: str | bool = ..., pickable: bool = ..., render: bool = ..., remove_existing_actor: bool = ...) -> tuple[_Actor2DT, _vtk.vtkProperty2D]: ...
     @overload
-    def add_actor(self: Any, actor: _PropT, *, reset_camera: bool | None = ..., name: str | None = ..., culling: CullingOptions = ..., pickable: bool = ..., render: bool = ..., remove_existing_actor: bool = ...) -> tuple[_PropT, _vtk.vtkProperty | _vtk.vtkVolumeProperty | _vtk.vtkProperty2D | None]: ...
+    def add_actor(self: Any, actor: _PropT, *, reset_camera: bool | None = ..., name: str | None = ..., culling: str | bool = ..., pickable: bool = ..., render: bool = ..., remove_existing_actor: bool = ...) -> tuple[_PropT, _vtk.vtkProperty | _vtk.vtkVolumeProperty | _vtk.vtkProperty2D | None]: ...
     # ruff: enable[E501]
     # fmt: on
     def add_actor(
@@ -1223,7 +1216,7 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
         *,
         reset_camera: bool | None = False,
         name: str | None = None,
-        culling: CullingOptions = False,
+        culling: str | bool = False,
         pickable: bool = True,
         render: bool = True,
         remove_existing_actor: bool = True,
@@ -1305,18 +1298,19 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
 
         self.update_bounds_axes()
 
-        culling_ = culling.lower() if isinstance(culling, str) else culling
+        if isinstance(culling, str):
+            culling = culling.lower()
 
         prop = actor.GetProperty() if hasattr(actor, 'GetProperty') else None  # type: ignore[ty:not-callable]
 
-        if culling_ and culling_ != 'none':
-            _validation.check_contains(
-                get_args(CullingOptions), must_contain=culling_, name='culling'
-            )
-            if culling_ in [True, 'back', 'backface', 'b']:
+        if culling and culling != 'none':
+            if culling in [True, 'back', 'backface', 'b']:
                 enable_culling = getattr(prop, 'BackfaceCullingOn', None)
-            else:
+            elif culling in ['front', 'frontface', 'f']:
                 enable_culling = getattr(prop, 'FrontfaceCullingOn', None)
+            else:
+                msg = f'Culling option ({culling}) not understood.'
+                raise ValueError(msg)
             if enable_culling is not None:
                 enable_culling()
 
@@ -2009,9 +2003,9 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
         n_ylabels: int = 5,
         n_zlabels: int = 5,
         use_2d: bool = False,
-        grid: bool | _GridOptions | None = None,
-        location: _FlyModeOptions = 'closest',
-        ticks: _TickLocationOptions | None = None,
+        grid: bool | str | None = None,
+        location: str = 'closest',
+        ticks: str | None = None,
         all_edges: bool = False,
         corner_factor: float = 0.5,
         fmt: str | None = None,
@@ -2379,7 +2373,7 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
         lighting: bool | None = None,
         reset_camera: bool | None = None,
         outline: bool = True,
-        culling: CullingOptions = 'front',
+        culling: str | bool = 'front',
     ) -> Actor:
         """Add an unlabeled and unticked box at the boundaries of plot.
 

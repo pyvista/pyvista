@@ -27,7 +27,6 @@ from typing import TYPE_CHECKING
 from typing import Any
 from typing import Literal
 from typing import cast
-from typing import get_args
 from typing import overload
 import uuid
 import warnings
@@ -68,7 +67,6 @@ from ._plotting import _remap_scalars_through_topology_change
 from ._plotting import _stamp_raw_numpy_scalars
 from ._plotting import process_opacity
 from ._property import Property
-from ._typing import _AntiAliasingOptions
 from .actor import Actor
 from .camera import Camera
 from .colors import Color
@@ -87,7 +85,6 @@ from .mapper import SmartVolumeMapper
 from .mapper import UnstructuredGridVolumeRayCastMapper
 from .mapper import _apply_categories
 from .mapper import _BaseMapper
-from .mapper import _BlendModeOptions
 from .mapper import _category_range
 from .mapper import _default_scalar_range
 from .mapper import _mapper_get_data_set_input
@@ -195,8 +192,6 @@ if TYPE_CHECKING:
 
     _DistortionState = tuple[tuple[float, ...], tuple[float, float], tuple[float, float]]
 
-
-_PointsStyleOptions = Literal['points', 'points_gaussian']
 
 SUPPORTED_FORMATS = ['.png', '.jpeg', '.jpg', '.bmp', '.tif', '.tiff']
 FPS_1_OVER_60 = 1 / 60
@@ -1554,7 +1549,7 @@ class BasePlotter(_BoundsSizeMixin):
 
     def enable_anti_aliasing(
         self,
-        aa_type: _AntiAliasingOptions = 'ssaa',
+        aa_type: Literal['ssaa', 'msaa', 'fxaa'] = 'ssaa',
         *,
         multi_samples: int | None = None,
         all_renderers: bool = True,
@@ -1623,9 +1618,6 @@ class BasePlotter(_BoundsSizeMixin):
         >>> pl.show()
 
         """
-        _validation.check_contains(
-            get_args(_AntiAliasingOptions), must_contain=aa_type, name='aa_type'
-        )
         # apply MSAA to entire render window
         if aa_type == 'msaa':
             render_window = self._get_render_window_not_none()
@@ -1633,6 +1625,9 @@ class BasePlotter(_BoundsSizeMixin):
                 multi_samples = self._theme.multi_samples
             render_window.SetMultiSamples(multi_samples)
             return
+        elif aa_type not in ['ssaa', 'fxaa']:
+            msg = f'Invalid `aa_type` "{aa_type}". Should be either "fxaa", "ssaa", or "msaa"'  # type: ignore[unreachable]
+            raise ValueError(msg)
         else:
             # disable MSAA as SSAA or FXAA is being enabled
             self._get_render_window_not_none().SetMultiSamples(0)
@@ -3236,7 +3231,7 @@ class BasePlotter(_BoundsSizeMixin):
         specular_power: float | None = None,
         nan_color: ColorLike | None = None,
         nan_opacity: float = 1.0,
-        culling: CullingOptions | None = None,
+        culling: CullingOptions | bool | None = None,
         rgb: bool | None = None,
         below_color: ColorLike | None = None,
         above_color: ColorLike | None = None,
@@ -3812,7 +3807,7 @@ class BasePlotter(_BoundsSizeMixin):
         specular_power: float | None = None,
         nan_color: ColorLike | None = None,
         nan_opacity: float = 1.0,
-        culling: CullingOptions | None = None,
+        culling: CullingOptions | bool | None = None,
         rgb: bool | None = None,
         categories: bool | int = False,
         silhouette: SilhouetteArgs | bool | None = None,
@@ -4974,11 +4969,11 @@ class BasePlotter(_BoundsSizeMixin):
     # fmt: off
     # ruff: disable[E501]
     @overload
-    def add_volume(self, volume: MultiBlock[Any], *, scalars: str | NDArray[np.floating] | None = ..., clim: float | tuple[float, float] | None = ..., resolution: VectorLikeFloat | None = ..., opacity: float | OpacityOptions | VectorLikeFloat = ..., n_colors: int = ..., cmap: ColormapOptions | LookupTable | None = ..., flip_scalars: bool = ..., reset_camera: bool | None = ..., name: str | None = ..., ambient: float | None = ..., categories: bool | int = ..., culling: CullingOptions | bool = ..., multi_colors: bool = ..., blending: _BlendModeOptions = ..., mapper: Literal['fixed_point', 'gpu', 'open_gl', 'smart', 'ugrid'] | None = ..., scalar_bar_args: ScalarBarArgs | None = ..., show_scalar_bar: bool | None = ..., annotations: dict[float, str] | None = ..., pickable: bool = ..., preference: PointLiteral | CellLiteral = ..., opacity_unit_distance: float | None = ..., shade: bool = ..., diffuse: float = ..., specular: float = ..., specular_power: float = ..., render: bool | None = ..., user_matrix: TransformLike | None = ..., log_scale: bool = ..., **kwargs) -> list[Volume]: ...
+    def add_volume(self, volume: MultiBlock[Any], *, scalars: str | NDArray[np.floating] | None = ..., clim: float | tuple[float, float] | None = ..., resolution: VectorLikeFloat | None = ..., opacity: float | OpacityOptions | VectorLikeFloat = ..., n_colors: int = ..., cmap: ColormapOptions | LookupTable | None = ..., flip_scalars: bool = ..., reset_camera: bool | None = ..., name: str | None = ..., ambient: float | None = ..., categories: bool | int = ..., culling: CullingOptions | bool = ..., multi_colors: bool = ..., blending: Literal['additive', 'maximum', 'minimum', 'composite', 'average'] = ..., mapper: Literal['fixed_point', 'gpu', 'open_gl', 'smart', 'ugrid'] | None = ..., scalar_bar_args: ScalarBarArgs | None = ..., show_scalar_bar: bool | None = ..., annotations: dict[float, str] | None = ..., pickable: bool = ..., preference: PointLiteral | CellLiteral = ..., opacity_unit_distance: float | None = ..., shade: bool = ..., diffuse: float = ..., specular: float = ..., specular_power: float = ..., render: bool | None = ..., user_matrix: TransformLike | None = ..., log_scale: bool = ..., **kwargs) -> list[Volume]: ...
     @overload
-    def add_volume(self, volume: DataSet | NDArray[_Real], *, scalars: str | NDArray[np.floating] | None = ..., clim: float | tuple[float, float] | None = ..., resolution: VectorLikeFloat | None = ..., opacity: float | OpacityOptions | VectorLikeFloat = ..., n_colors: int = ..., cmap: ColormapOptions | LookupTable | None = ..., flip_scalars: bool = ..., reset_camera: bool | None = ..., name: str | None = ..., ambient: float | None = ..., categories: bool | int = ..., culling: CullingOptions | bool = ..., multi_colors: bool = ..., blending: _BlendModeOptions = ..., mapper: Literal['fixed_point', 'gpu', 'open_gl', 'smart', 'ugrid'] | None = ..., scalar_bar_args: ScalarBarArgs | None = ..., show_scalar_bar: bool | None = ..., annotations: dict[float, str] | None = ..., pickable: bool = ..., preference: PointLiteral | CellLiteral = ..., opacity_unit_distance: float | None = ..., shade: bool = ..., diffuse: float = ..., specular: float = ..., specular_power: float = ..., render: bool | None = ..., user_matrix: TransformLike | None = ..., log_scale: bool = ..., **kwargs) -> Volume: ...
+    def add_volume(self, volume: DataSet | NDArray[_Real], *, scalars: str | NDArray[np.floating] | None = ..., clim: float | tuple[float, float] | None = ..., resolution: VectorLikeFloat | None = ..., opacity: float | OpacityOptions | VectorLikeFloat = ..., n_colors: int = ..., cmap: ColormapOptions | LookupTable | None = ..., flip_scalars: bool = ..., reset_camera: bool | None = ..., name: str | None = ..., ambient: float | None = ..., categories: bool | int = ..., culling: CullingOptions | bool = ..., multi_colors: bool = ..., blending: Literal['additive', 'maximum', 'minimum', 'composite', 'average'] = ..., mapper: Literal['fixed_point', 'gpu', 'open_gl', 'smart', 'ugrid'] | None = ..., scalar_bar_args: ScalarBarArgs | None = ..., show_scalar_bar: bool | None = ..., annotations: dict[float, str] | None = ..., pickable: bool = ..., preference: PointLiteral | CellLiteral = ..., opacity_unit_distance: float | None = ..., shade: bool = ..., diffuse: float = ..., specular: float = ..., specular_power: float = ..., render: bool | None = ..., user_matrix: TransformLike | None = ..., log_scale: bool = ..., **kwargs) -> Volume: ...
     @overload
-    def add_volume(self, volume: DataSet | MultiBlock[Any] | NDArray[_Real], *, scalars: str | NDArray[np.floating] | None = ..., clim: float | tuple[float, float] | None = ..., resolution: VectorLikeFloat | None = ..., opacity: float | OpacityOptions | VectorLikeFloat = ..., n_colors: int = ..., cmap: ColormapOptions | LookupTable | None = ..., flip_scalars: bool = ..., reset_camera: bool | None = ..., name: str | None = ..., ambient: float | None = ..., categories: bool | int = ..., culling: CullingOptions | bool = ..., multi_colors: bool = ..., blending: _BlendModeOptions = ..., mapper: Literal['fixed_point', 'gpu', 'open_gl', 'smart', 'ugrid'] | None = ..., scalar_bar_args: ScalarBarArgs | None = ..., show_scalar_bar: bool | None = ..., annotations: dict[float, str] | None = ..., pickable: bool = ..., preference: PointLiteral | CellLiteral = ..., opacity_unit_distance: float | None = ..., shade: bool = ..., diffuse: float = ..., specular: float = ..., specular_power: float = ..., render: bool | None = ..., user_matrix: TransformLike | None = ..., log_scale: bool = ..., **kwargs) -> Volume | list[Volume]: ...
+    def add_volume(self, volume: DataSet | MultiBlock[Any] | NDArray[_Real], *, scalars: str | NDArray[np.floating] | None = ..., clim: float | tuple[float, float] | None = ..., resolution: VectorLikeFloat | None = ..., opacity: float | OpacityOptions | VectorLikeFloat = ..., n_colors: int = ..., cmap: ColormapOptions | LookupTable | None = ..., flip_scalars: bool = ..., reset_camera: bool | None = ..., name: str | None = ..., ambient: float | None = ..., categories: bool | int = ..., culling: CullingOptions | bool = ..., multi_colors: bool = ..., blending: Literal['additive', 'maximum', 'minimum', 'composite', 'average'] = ..., mapper: Literal['fixed_point', 'gpu', 'open_gl', 'smart', 'ugrid'] | None = ..., scalar_bar_args: ScalarBarArgs | None = ..., show_scalar_bar: bool | None = ..., annotations: dict[float, str] | None = ..., pickable: bool = ..., preference: PointLiteral | CellLiteral = ..., opacity_unit_distance: float | None = ..., shade: bool = ..., diffuse: float = ..., specular: float = ..., specular_power: float = ..., render: bool | None = ..., user_matrix: TransformLike | None = ..., log_scale: bool = ..., **kwargs) -> Volume | list[Volume]: ...
     # ruff: enable[E501]
     # fmt: on
     def add_volume(
@@ -4996,9 +4991,9 @@ class BasePlotter(_BoundsSizeMixin):
         name: str | None = None,
         ambient: float | None = None,
         categories: bool | int = False,
-        culling: CullingOptions = False,
+        culling: CullingOptions | bool = False,
         multi_colors: bool = False,
-        blending: _BlendModeOptions = 'composite',
+        blending: Literal['additive', 'maximum', 'minimum', 'composite', 'average'] = 'composite',
         mapper: Literal['fixed_point', 'gpu', 'open_gl', 'smart', 'ugrid'] | None = None,
         scalar_bar_args: ScalarBarArgs | None = None,
         show_scalar_bar: bool | None = None,
@@ -5334,7 +5329,7 @@ class BasePlotter(_BoundsSizeMixin):
 
         if mapper is None:
             # Default mapper choice. Overridden later if UnstructuredGrid
-            mapper = self._theme.volume_mapper
+            mapper = self._theme.volume_mapper  # type: ignore[assignment, ty:invalid-assignment]
 
         # only render when the plotter has already been shown
         if render is None:
@@ -5493,7 +5488,7 @@ class BasePlotter(_BoundsSizeMixin):
             'smart': SmartVolumeMapper,
             'ugrid': UnstructuredGridVolumeRayCastMapper,
         }
-        if not isinstance(mapper, str) or mapper not in mappers_lookup.keys():  # type: ignore[redundant-expr]
+        if not isinstance(mapper, str) or mapper not in mappers_lookup.keys():
             msg = (
                 f'Mapper ({mapper}) unknown. Available volume mappers include: '
                 f'{", ".join(mappers_lookup.keys())}'
@@ -7110,7 +7105,7 @@ class BasePlotter(_BoundsSizeMixin):
     def add_points(
         self,
         points: MatrixLikeFloat | VectorLikeFloat | DataSet,
-        style: _PointsStyleOptions = 'points',
+        style: Literal['points', 'points_gaussian'] = 'points',
         **kwargs,
     ) -> Actor:
         """Add points to a mesh.
@@ -7161,7 +7156,12 @@ class BasePlotter(_BoundsSizeMixin):
         >>> pl.show()
 
         """
-        _validation.check_contains(get_args(_PointsStyleOptions), must_contain=style, name='style')
+        if style not in ['points', 'points_gaussian']:
+            msg = (  # type: ignore[unreachable]
+                f'Invalid style {style} for add_points. Should be either "points" or '
+                '"points_gaussian".'
+            )
+            raise ValueError(msg)
         return self.add_mesh(points, style=style, **kwargs)
 
     def add_arrows(
@@ -9034,7 +9034,7 @@ class Plotter(_NoNewAttrMixin, BasePlotter):
 
         # set anti_aliasing based on theme
         if self.theme.anti_aliasing:
-            self.enable_anti_aliasing(self.theme.anti_aliasing)
+            self.enable_anti_aliasing(self.theme.anti_aliasing)  # type: ignore[arg-type, ty:invalid-argument-type]
 
         if self.theme.camera.parallel_projection:
             self.enable_parallel_projection()

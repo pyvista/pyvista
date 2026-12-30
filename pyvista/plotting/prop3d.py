@@ -6,7 +6,7 @@ from abc import ABC
 from abc import abstractmethod
 import functools
 from typing import TYPE_CHECKING
-from typing import get_args
+from typing import Literal
 
 import numpy as np
 import pyvista_validation as _validation
@@ -20,7 +20,6 @@ from pyvista.core.utilities.misc import _BoundsSizeMixin
 from pyvista.core.utilities.misc import _NameMixin
 from pyvista.core.utilities.misc import _NoNewAttrMixin
 from pyvista.core.utilities.transform import Transform
-from pyvista.core.utilities.transform import _MultiplyModeOptions
 
 if TYPE_CHECKING:
     from typing import Self
@@ -394,7 +393,7 @@ class Prop3D(_NoNewAttrMixin, _NameMixin, _BoundsSizeMixin, DisableVtkSnakeCase,
     def transform(
         self,
         trans: TransformLike,
-        multiply_mode: _MultiplyModeOptions = 'post',
+        multiply_mode: Literal['pre', 'post'] = 'post',
         *,
         inplace: bool = False,
     ) -> Self:
@@ -445,7 +444,7 @@ class Prop3D(_NoNewAttrMixin, _NameMixin, _BoundsSizeMixin, DisableVtkSnakeCase,
         """
         # Validate input
         _validation.check_contains(
-            get_args(_MultiplyModeOptions), must_contain=multiply_mode, name='multiply_mode'
+            ['pre', 'post'], must_contain=multiply_mode, name='multiply_mode'
         )
         matrix = _validation.validate_transform4x4(trans)
 

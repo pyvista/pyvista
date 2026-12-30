@@ -4,9 +4,7 @@ from __future__ import annotations
 
 import math
 from typing import TYPE_CHECKING
-from typing import Literal
 from typing import cast
-from typing import get_args
 
 import numpy as np
 import pyvista_validation as _validation
@@ -30,12 +28,6 @@ if TYPE_CHECKING:
     from pyvista.core._typing_core import VectorLikeFloat
     from pyvista.plotting._typing import ColorLike
     from pyvista.plotting.camera import Camera
-
-_TickLocationOptions = Literal['inside', 'outside', 'both']
-_GridOptions = Literal['front', 'frontface', 'both', 'all', 'back', 'backface']
-_FlyModeOptions = Literal[
-    'all', 'origin', 'outer', 'default', 'closest', 'front', 'furthest', 'back'
-]
 
 
 def _pad_bounds(bounds: VectorLikeFloat, *, padding: float) -> NDArray[np.float64]:
@@ -315,7 +307,7 @@ class CubeAxesActor(
         camera: Camera,
         *,
         minor_ticks: bool = False,
-        tick_location: _TickLocationOptions | None = None,
+        tick_location: str | None = None,
         x_title: str = 'X Axis',
         y_title: str = 'Y Axis',
         z_title: str = 'Z Axis',
@@ -332,8 +324,8 @@ class CubeAxesActor(
         n_ylabels: int = 5,
         n_zlabels: int = 5,
         color: ColorLike | None = None,
-        grid: bool | _GridOptions | None = None,
-        location: _FlyModeOptions | None = 'closest',
+        grid: bool | str | None = None,
+        location: str | None = 'closest',
         font_size: float | None = None,
         font_family: str | None = None,
         bold: bool = True,
@@ -417,11 +409,7 @@ class CubeAxesActor(
         self._configure_text(**self._text_config, use_3d_text=use_3d_text)  # type: ignore[arg-type, ty:invalid-argument-type]
 
     def _configure_grid_lines(
-        self,
-        *,
-        grid: bool | _GridOptions | None,
-        color: Color,
-        visibility: tuple[bool, bool, bool],
+        self, *, grid: bool | str | None, color: Color, visibility: tuple[bool, bool, bool]
     ) -> None:
         """Set the grid line location, visibility, and color."""
         if not grid:
@@ -430,15 +418,16 @@ class CubeAxesActor(
         if not isinstance(grid, str):
             msg = f'`grid` must be a str, not {type(grid)}'  # type: ignore[unreachable]
             raise TypeError(msg)
-        grid_ = _validation.check_contains(
-            get_args(_GridOptions), must_contain=grid.lower(), name='grid'
-        )
-        if grid_ in ('front', 'frontface'):
+        grid = grid.lower()
+        if grid in ('front', 'frontface'):
             self.SetGridLineLocation(self.VTK_GRID_LINES_CLOSEST)
-        elif grid_ in ('both', 'all'):
+        elif grid in ('both', 'all'):
             self.SetGridLineLocation(self.VTK_GRID_LINES_ALL)
-        else:
+        elif grid in ('back', 'backface'):
             self.SetGridLineLocation(self.VTK_GRID_LINES_FURTHEST)
+        else:
+            msg = f'`grid` must be either "front", "back, or, "all", not {grid}'
+            raise ValueError(msg)
 
         self.SetDrawXGridlines(visibility[0])
         self.SetDrawYGridlines(visibility[1])
@@ -497,29 +486,33 @@ class CubeAxesActor(
         elif vtk_less_than_96:
             self.SetScreenSize(font_size / default_font_size * default_screen_size)
 
-    def _configure_fly_mode(self, *, location: _FlyModeOptions | None) -> None:
+    def _configure_fly_mode(self, *, location: str | None) -> None:
         """Set how the axes are drawn in relation to the camera position."""
         if location is None:
             return
         if not isinstance(location, str):
             msg = 'location must be a string'  # type: ignore[unreachable]
             raise TypeError(msg)
-        location_ = _validation.check_contains(
-            get_args(_FlyModeOptions), must_contain=location.lower(), name='location'
-        )
-        if location_ == 'all':
+        location = location.lower()
+        if location == 'all':
             self.SetFlyModeToStaticEdges()
-        elif location_ == 'origin':
+        elif location == 'origin':
             self.SetFlyModeToStaticTriad()
-        elif location_ == 'outer':
+        elif location == 'outer':
             self.SetFlyModeToOuterEdges()
-        elif location_ in ('default', 'closest', 'front'):
+        elif location in ('default', 'closest', 'front'):
             self.SetFlyModeToClosestTriad()
-        else:
+        elif location in ('furthest', 'back'):
             self.SetFlyModeToFurthestTriad()
+        else:
+            msg = (
+                f'Value of location ("{location}") should be either "all", "origin",'
+                ' "outer", "default", "closest", "front", "furthest", or "back".'
+            )
+            raise ValueError(msg)
 
     @property
-    def tick_location(self) -> _TickLocationOptions:  # numpydoc ignore=RT01
+    def tick_location(self) -> str:  # numpydoc ignore=RT01
         """Return or set how the ticks are drawn on the axes grid.
 
         Options include: ``'inside', 'outside', 'both'``.
@@ -532,11 +525,11 @@ class CubeAxesActor(
         return 'both'
 
     @tick_location.setter
-    def tick_location(self, value: _TickLocationOptions) -> None:
+    def tick_location(self, value: str) -> None:
         _validation.check_instance(value, str, name='`tick_location`')
         location = value.lower()
         _validation.check_contains(
-            get_args(_TickLocationOptions), must_contain=location, name='tick_location'
+            ['inside', 'outside', 'both'], must_contain=location, name='tick_location'
         )
         if location == 'inside':
             self.SetTickLocationToInside()
