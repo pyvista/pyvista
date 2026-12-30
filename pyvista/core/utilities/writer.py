@@ -12,6 +12,7 @@ from typing import ClassVar
 from typing import ForwardRef
 from typing import Generic
 from typing import Literal
+from typing import TypeAlias
 from typing import TypeVar
 from typing import Union
 from typing import get_args
@@ -42,14 +43,14 @@ if TYPE_CHECKING:
 
     from pyvista import DataObject
     from pyvista import ExplicitStructuredGrid  # noqa: F401
-    from pyvista import ImageData  # noqa: F401
-    from pyvista import MultiBlock  # noqa: F401
-    from pyvista import PartitionedDataSet  # noqa: F401
+    from pyvista import ImageData
+    from pyvista import MultiBlock
+    from pyvista import PartitionedDataSet
     from pyvista import PointSet  # noqa: F401
-    from pyvista import PolyData  # noqa: F401
-    from pyvista import RectilinearGrid  # noqa: F401
-    from pyvista import StructuredGrid  # noqa: F401
-    from pyvista import UnstructuredGrid  # noqa: F401
+    from pyvista import PolyData
+    from pyvista import RectilinearGrid
+    from pyvista import StructuredGrid
+    from pyvista import UnstructuredGrid
     from pyvista import _vtk
 
 _DataFormatOptions = Literal['binary', 'ascii']
@@ -314,17 +315,19 @@ class DataSetWriter(
             raise ValueError(msg)
 
 
-if TYPE_CHECKING or vtk_version_info >= (9, 7):
-    _HDFWriterBase = BaseWriter[
-        'ImageData | RectilinearGrid | StructuredGrid | PolyData | UnstructuredGrid | MultiBlock | PartitionedDataSet'  # noqa: E501
-    ]
+_HDF_WRITES_GRIDS = vtk_version_info >= (9, 7)
+_HDFGridTypes: TypeAlias = 'ImageData | RectilinearGrid | StructuredGrid'
+_HDFOtherTypes: TypeAlias = 'PolyData | UnstructuredGrid | MultiBlock | PartitionedDataSet'
+
+if TYPE_CHECKING or _HDF_WRITES_GRIDS:
+    _HDFWriterBase = BaseWriter[Union[_HDFGridTypes, _HDFOtherTypes]]  # noqa: UP007
 else:
-    _HDFWriterBase = BaseWriter['PolyData | UnstructuredGrid | MultiBlock | PartitionedDataSet']
+    _HDFWriterBase = BaseWriter[_HDFOtherTypes]
 
 
 def _hdf_grid_types() -> tuple[type[DataObject], ...]:
     """Return the grid types which VTK 9.7 or later writes to the VTKHDF format."""
-    return (pv.ImageData, pv.RectilinearGrid, pv.StructuredGrid)
+    return tuple(getattr(pv, name) for name in str(_HDFGridTypes).split(' | '))
 
 
 class HDFWriter(_HDFWriterBase):
@@ -404,7 +407,7 @@ class HDFWriter(_HDFWriterBase):
             pv.MultiBlock,
             pv.PartitionedDataSet,
         ]
-        if _HDF_GRID_WRITERS:
+        if _HDF_WRITES_GRIDS:
             supported_block_types += _hdf_grid_types()
         blocks = (
             *mesh.recursive_iterator('all'),
@@ -428,7 +431,7 @@ class HDFWriter(_HDFWriterBase):
 _HDF_WRITERS: tuple[type[HDFWriter], ...] = (HDFWriter,) if vtk_version_info >= (9, 4) else ()
 
 # HDFWriter where the installed VTK can write ImageData, RectilinearGrid and StructuredGrid
-_HDF_GRID_WRITERS: tuple[type[HDFWriter], ...] = (HDFWriter,) if vtk_version_info >= (9, 7) else ()
+_HDF_GRID_WRITERS: tuple[type[HDFWriter], ...] = (HDFWriter,) if _HDF_WRITES_GRIDS else ()
 
 
 class HoudiniPolyDataWriter(BaseWriter['PolyData']):
