@@ -38,8 +38,11 @@ assert_types(pv.XMLMultiBlockDataReader(a_file(multiblock(), '.vtm')).read(), pv
 # A non-XML reader binds it the same way
 assert_types(pv.PLYReader(examples.spherefile).read(), pv.PolyData)
 
-# A format that allows several outputs binds the common supertype
-assert_types(pv.VTKDataSetReader(examples.hexbeamfile).read(), pv.DataSet)
+# A format that allows several outputs binds each of them
+assert_types(
+    pv.VTKDataSetReader(examples.hexbeamfile).read(),
+    pv.UnstructuredGrid | pv.ImageData | pv.PolyData | pv.RectilinearGrid | pv.StructuredGrid,
+)
 
 # The `validate` keyword does not widen the result
 assert_types(pv.XMLPolyDataReader(a_file(poly(), '.vtp')).read(validate=True), pv.PolyData)
