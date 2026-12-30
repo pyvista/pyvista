@@ -30,7 +30,6 @@ from pyvista.core.utilities.fileio import _CompressionOptions
 from pyvista.core.utilities.fileio import _FileIOBase
 from pyvista.core.utilities.fileio import _generic_arg
 from pyvista.core.utilities.fileio import _strip_appended_ext
-from pyvista.core.utilities.fileio import _warn_multiblock_nested_field_data
 from pyvista.core.utilities.fileio import get_ext
 from pyvista.core.utilities.misc import abstract_class
 
@@ -265,6 +264,9 @@ class BaseWriter(_FileIOBase, Generic[_DataObjectType]):
         for name, value in kwargs.items():
             with contextlib.suppress(AttributeError):
                 setattr(self, name, value)
+
+
+_PV_REMEDY = 'Save to the `.pv` format instead to keep it.'
 
 
 def _warn_unsaved_data(description: str, data: str, *, format_name: str, remedy: str) -> None:
@@ -512,8 +514,7 @@ class HDFWriter(_HDFWriterBase):
                 )
                 raise ValueError(msg)
             if isinstance(block, pv.MultiBlock):
-                pv_remedy = 'Save to the `.pv` format instead to keep it.'
-                cls._check_multiblock(block, description, pv_remedy)
+                cls._check_multiblock(block, description, _PV_REMEDY)
             elif block is not None:
                 if pv.vtk_version_info >= (9, 6):
                     cls._warn_field_data(block, description, cls._xml_remedy)
@@ -914,7 +915,16 @@ class XMLMultiBlockDataWriter(_XMLWriter['MultiBlock']):
     _format = _formats.VTK_MULTIBLOCK
 
     def _execute_before_write(self) -> None:
-        _warn_multiblock_nested_field_data(self.data_object)
+        remedy = (
+            f'{_PV_REMEDY}\nAlternatively, use `move_nested_field_data_to_root` to store it '
+            f'with the root MultiBlock.'
+        )
+        # See https://gitlab.kitware.com/vtk/vtk/-/issues/19414
+        nested = self.data_object.recursive_iterator('all', node_type='parent')
+        for index, name, multi in nested:
+            if multi.field_data.keys():
+                description = f"Block at index {_format_nested_index(index)} with name '{name}'"
+                _warn_unsaved_data(description, 'field data', format_name='VTK XML', remedy=remedy)
 
 
 class XMLPartitionedDataSetWriter(_XMLWriter['PartitionedDataSet']):

@@ -244,26 +244,6 @@ def _map_extensions(*classes: _FileIOT) -> dict[str, _FileIOT]:
     return mapping
 
 
-def _warn_multiblock_nested_field_data(mesh: DataObject) -> None:
-    if not isinstance(mesh, pv.MultiBlock):
-        return
-    iterator = mesh.recursive_iterator('all', node_type='parent')
-    for index, name, nested_multiblock in iterator:
-        if len(nested_multiblock.field_data.keys()) > 0:
-            # Avoid circular import
-            from pyvista.core.filters.composite import _format_nested_index  # noqa: PLC0415
-
-            index_fmt = _format_nested_index(index)
-            msg = (
-                f"Nested MultiBlock at index {index_fmt} with name '{name}' "
-                f'has field data which will not be saved.\n'
-                'See https://gitlab.kitware.com/vtk/vtk/-/issues/19414 \n'
-                'Use `move_nested_field_data_to_root` to store the field data '
-                'with the root MultiBlock before saving.'
-            )
-            warn_external(msg)
-
-
 def _validate_pickle_format(format: str) -> Literal['vtk', 'xml', 'legacy']:  # noqa: A002
     """Normalize a pickle format name and raise for unsupported values."""
     supported = {'vtk', 'xml', 'legacy'}
