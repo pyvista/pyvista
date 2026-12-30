@@ -3406,10 +3406,10 @@ def test_explicit_structured_grid_raise_init():
     with pytest.raises(ValueError, match='Too many args'):
         pv.ExplicitStructuredGrid(1, 2, 3, True)
 
-    with pytest.raises(ValueError, match='Expected dimensions to be length 3'):
+    with pytest.raises(ValueError, match='dims must have a length equal to any of: 3'):
         pv.ExplicitStructuredGrid((1, 2), np.random.default_rng().random((4, 3)))
 
-    with pytest.raises(ValueError, match='Expected dimensions to be length 3'):
+    with pytest.raises(ValueError, match='dims must have a length equal to any of: 3'):
         pv.ExplicitStructuredGrid(
             (1, 2),
             np.random.default_rng().integers(10, size=9),

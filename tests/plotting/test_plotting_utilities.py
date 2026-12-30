@@ -123,7 +123,7 @@ def test_skybox(tmpdir):
     skybox = pv.cubemap_from_filenames(filenames)
     assert isinstance(skybox, pv.Texture)
 
-    with pytest.raises(ValueError, match='must contain 6 paths'):
+    with pytest.raises(ValueError, match='image_paths must have a length equal to any of: 6'):
         pv.cubemap_from_filenames(image_paths=['/path'])
 
 

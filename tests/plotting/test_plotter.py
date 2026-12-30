@@ -410,10 +410,7 @@ def test_plotter_add_volume_resolution_raises(mocker: MockerFixture):
     pl = pv.Plotter()
     mocker.patch.object(plotter, 'wrap')
 
-    with pytest.raises(
-        ValueError,
-        match=re.escape('Invalid resolution dimensions.'),
-    ):
+    with pytest.raises(ValueError, match='resolution must have a length equal to any of: 3'):
         pl.add_volume(np.zeros(4), resolution=[1, 2])
 
 
@@ -554,9 +551,9 @@ def test_add_volume_scalar_raises(mocker: MockerFixture):
 
 def test_update_scalar_bar_range_raises():
     pl = pv.Plotter()
-    match = re.escape('clim argument must be a length 2 iterable of values: (min, max).')
+    match = 'clim must have a length equal to any of: 2'
 
-    with pytest.raises(TypeError, match=match):
+    with pytest.raises(ValueError, match=match):
         pl.update_scalar_bar_range(clim=[1, 2, 3])
 
     with pytest.raises(AttributeError, match=r'This plotter does not have an active mapper.'):

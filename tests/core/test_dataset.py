@@ -1159,10 +1159,10 @@ def test_find_cells_along_line():
 
 def test_find_cells_along_line_raises():
     mesh = pv.Cube()
-    with pytest.raises(TypeError, match=r'Point A must be a length three tuple of floats.'):
+    with pytest.raises(ValueError, match='pointa has shape'):
         mesh.find_cells_along_line([0, 0], [0, 0, 1])
 
-    with pytest.raises(TypeError, match=r'Point B must be a length three tuple of floats.'):
+    with pytest.raises(ValueError, match='pointb has shape'):
         mesh.find_cells_along_line([0, 0, -1], [0, 0])
 
 
@@ -1178,10 +1178,10 @@ def test_find_cells_intersecting_line():
     indices = mesh.find_cells_intersecting_line(linea, lineb, tolerance=0.01)
     assert len(indices) == 2
 
-    with pytest.raises(TypeError):
+    with pytest.raises(ValueError, match='pointa has shape'):
         mesh.find_cells_intersecting_line([0, 0], [1.0, 0, 0.0])
 
-    with pytest.raises(TypeError):
+    with pytest.raises(ValueError, match='pointb has shape'):
         mesh.find_cells_intersecting_line([0, 0, 0.0], [1.0, 0])
 
 
@@ -1313,10 +1313,7 @@ def test_find_cells_within_bounds():
 
 def test_find_cells_within_bounds_raises():
     mesh = pv.Cube()
-    with pytest.raises(
-        TypeError,
-        match=r'Bounds must be a length six tuple of floats.',
-    ):
+    with pytest.raises(ValueError, match='bounds must have a length equal to any of: 6'):
         mesh.find_cells_within_bounds([0, 0])
 
 

@@ -21,6 +21,7 @@ import weakref
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 import matplotlib.pyplot as plt
 import numpy as np
+import pyvista_validation as _validation
 
 import pyvista as pv
 from pyvista import _vtk
@@ -5064,9 +5065,7 @@ class ChartMPL(_NoNewAttrMixin, DisableVtkSnakeCase, _Chart, _vtk.vtkImageItem):
 
     @position.setter
     def position(self, val: VectorLikeFloat) -> None:
-        if len(val) != 2:
-            msg = f'Invalid position {val}, must be length 2.'
-            raise ValueError(msg)
+        _validation.check_length(val, exact_length=2, name='position')
         self.SetPosition(*val)  # type: ignore[ty:no-matching-overload]
 
     @property

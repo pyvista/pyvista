@@ -4371,9 +4371,7 @@ class ExplicitStructuredGrid(_StructuredDataMixin, PointGrid, _vtk.vtkExplicitSt
             containing the coordinates of the corner points.
 
         """
-        if len(dims) != 3:
-            msg = 'Expected dimensions to be length 3.'
-            raise ValueError(msg)
+        _validation.check_length(dims, exact_length=3, name='dims')
 
         ni, nj, nk = np.asanyarray(dims) - 1
         corners = np.reshape(corners, (2 * ni, 2 * nj, 2 * nk, 3), order='F')  # type: ignore[ty:invalid-assignment]
@@ -4419,12 +4417,8 @@ class ExplicitStructuredGrid(_StructuredDataMixin, PointGrid, _vtk.vtkExplicitSt
             NumPy array containing point locations.
 
         """
-        if len(dims) != 3:
-            msg = 'Expected dimensions to be length 3.'
-            raise ValueError(msg)
-
-        else:
-            n_cells = np.prod([n - 1 for n in dims])
+        _validation.check_length(dims, exact_length=3, name='dims')
+        n_cells = np.prod([n - 1 for n in dims])
 
         if isinstance(cells, dict):
             celltypes = list(cells)

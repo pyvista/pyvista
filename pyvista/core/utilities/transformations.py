@@ -260,15 +260,9 @@ def reflection(
     True
 
     """
-    normal = np.asarray(normal, dtype='float64')
-    if normal.shape != (3,):
-        msg = 'Normal must be a 3-length array-like.'
-        raise ValueError(msg)
+    normal = _validation.validate_array3(normal, dtype_out=float, name='normal')
     if point is not None:
-        point = np.asarray(point)
-        if point.shape != (3,):
-            msg = 'Plane reference point must be a 3-length array-like.'
-            raise ValueError(msg)
+        point = _validation.validate_array3(point, name='point')
 
     # check and normalize
     normal_norm = np.linalg.norm(normal)
@@ -349,9 +343,7 @@ def apply_transformation_to_points(
         msg = '`transformation` must be of shape (3, 3) or (4, 4).'
         raise ValueError(msg)
 
-    if points.shape[1] != 3:
-        msg = '`points` must be of shape (N, 3).'
-        raise ValueError(msg)
+    _validation.check_shape(points, (-1, 3), name='points')
 
     if transformation_shape[0] == 4:  # type: ignore[comparison-overlap]
         # Divide by scale factor when homogeneous

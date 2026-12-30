@@ -623,12 +623,8 @@ def make_tri_mesh(points: NDArray[_Real], faces: NDArray[_Integer]) -> PolyData:
     >>> tri_mesh.plot(show_edges=True, line_width=5)
 
     """
-    if points.shape[1] != 3:
-        msg = 'Points array should have shape (N, 3).'
-        raise ValueError(msg)
-    if faces.ndim != 2 or faces.shape[1] != 3:
-        msg = 'Face array should have shape (M, 3).'
-        raise ValueError(msg)
+    _validation.check_shape(points, (-1, 3), name='points')
+    _validation.check_shape(faces, (-1, 3), name='faces')
     return pv.PolyData.from_regular_faces(points, faces)
 
 

@@ -5355,9 +5355,8 @@ class BasePlotter(_BoundsSizeMixin):
                 volume = cast('ImageData', wrap(volume))
                 if resolution is None:
                     resolution = [1, 1, 1]
-                elif len(resolution) != 3:
-                    msg = 'Invalid resolution dimensions.'
-                    raise ValueError(msg)
+                else:
+                    _validation.check_length(resolution, exact_length=3, name='resolution')
                 volume.spacing = resolution
             _validation.check_instance(volume, (pv.DataSet, pv.MultiBlock), name='volume')
         else:
@@ -5741,9 +5740,7 @@ class BasePlotter(_BoundsSizeMixin):
         """
         if isinstance(clim, (float, int)):
             clim = (-clim, clim)
-        if len(clim) != 2:
-            msg = 'clim argument must be a length 2 iterable of values: (min, max).'
-            raise TypeError(msg)
+        _validation.check_length(clim, exact_length=2, name='clim')
         if name is None:
             if self.mapper is None:
                 msg = 'This plotter does not have an active mapper.'

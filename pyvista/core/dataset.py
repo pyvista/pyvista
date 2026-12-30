@@ -2417,12 +2417,8 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
 
         """
         _raise_if_pointset(self)
-        if np.array(pointa).size != 3:
-            msg = 'Point A must be a length three tuple of floats.'
-            raise TypeError(msg)
-        if np.array(pointb).size != 3:
-            msg = 'Point B must be a length three tuple of floats.'
-            raise TypeError(msg)
+        _validation.validate_array3(pointa, name='pointa')
+        _validation.validate_array3(pointb, name='pointb')
         if tolerance is None:
             tolerance = float(np.finfo(np.float32).eps)
 
@@ -2607,12 +2603,8 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
                [0., 0., 0.]], dtype=float32), array([0, 1, 2, 3]))
 
         """
-        if (pointa := np.asarray(pointa)).size != 3:
-            msg = 'Point A must be a length three tuple of floats.'
-            raise TypeError(msg)
-        if (pointb := np.asarray(pointb)).size != 3:
-            msg = 'Point B must be a length three tuple of floats.'
-            raise TypeError(msg)
+        pointa = _validation.validate_array3(pointa, name='pointa')
+        pointb = _validation.validate_array3(pointb, name='pointb')
         if tolerance is None:
             tolerance = float(np.finfo(np.float32).eps)
 
@@ -2674,9 +2666,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
         >>> index = mesh.find_cells_within_bounds([-2.0, 2.0, -2.0, 2.0, -2.0, 2.0])
 
         """
-        if np.array(bounds).size != 6:
-            msg = 'Bounds must be a length six tuple of floats.'
-            raise TypeError(msg)
+        _validation.validate_arrayN(bounds, must_have_length=6, name='bounds')
         id_list = _vtk.vtkIdList()
         self._cell_tree_locator.FindCellsWithinBounds(
             np.asarray(bounds, dtype=float).tolist(), id_list

@@ -1067,7 +1067,7 @@ def test_chart_mpl(pl):
     assert np.allclose(chart._canvas.get_width_height(), (size[0] * r_w / 2, size[1] * r_h / 2))
 
     # test set position throw
-    with pytest.raises(ValueError, match='must be length 2'):
+    with pytest.raises(ValueError, match='position must have a length equal to any of: 2'):
         chart.position = (1, 2, 3)
 
 
