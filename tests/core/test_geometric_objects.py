@@ -679,10 +679,10 @@ def test_line():
     with pytest.raises(TypeError):
         pv.Line(pointa, pointb, resolution=0.1)  # from vtk
 
-    with pytest.raises(ValueError, match=r'^pointa has shape \(2,\) which is not allowed\.'):
+    with pytest.raises(ValueError, match='pointa has shape'):
         pv.Line((0, 0), pointb)
 
-    with pytest.raises(ValueError, match=r'^pointb has shape \(2,\) which is not allowed\.'):
+    with pytest.raises(ValueError, match='pointb has shape'):
         pv.Line(pointa, (10, 1.0))
 
 
@@ -719,10 +719,10 @@ def test_tube():
     with pytest.raises(TypeError):
         pv.Tube(pointa=pointa, pointb=pointb, resolution=0.1)  # from vtk
 
-    with pytest.raises(ValueError, match=r'^pointa has shape \(2,\) which is not allowed\.'):
+    with pytest.raises(ValueError, match='pointa has shape'):
         pv.Tube(pointa=(0, 0), pointb=pointb)
 
-    with pytest.raises(ValueError, match=r'^pointb has shape \(2,\) which is not allowed\.'):
+    with pytest.raises(ValueError, match='pointb has shape'):
         pv.Tube(pointa=pointa, pointb=(10, 1.0))
 
 

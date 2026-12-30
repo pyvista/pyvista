@@ -14,8 +14,6 @@ from pyvista.core.utilities.misc import _NoNewAttrMixin
 from .helpers import wrap
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
-
     from pyvista import ImageData
     from pyvista.core._typing_core import VectorLikeFloat
     from pyvista.core._typing_core import VectorLikeInt
@@ -811,7 +809,7 @@ class ImageGridSource(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkImageGridSou
 
     def __init__(
         self,
-        origin: Sequence[int] | None = None,
+        origin: VectorLikeInt | None = None,
         extent: VectorLikeInt | None = None,
         spacing: VectorLikeFloat | None = None,
     ) -> None:
@@ -836,16 +834,19 @@ class ImageGridSource(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkImageGridSou
         return self.GetGridOrigin()
 
     @origin.setter
-    def origin(self, origin: Sequence[int]) -> None:
+    def origin(self, origin: VectorLikeInt) -> None:
         """Set the origin of the grid lines.
 
         Parameters
         ----------
-        origin : sequence[int]
+        origin : VectorLikeInt
             The origin of the grid lines in pixels.
 
         """
-        self.SetGridOrigin(origin)
+        valid_origin = _validation.validate_array3(
+            origin, must_be_integer=True, dtype_out=int, to_tuple=True, name='origin'
+        )
+        self.SetGridOrigin(*valid_origin)
 
     @property
     def extent(self) -> tuple[int, int, int, int, int, int]:

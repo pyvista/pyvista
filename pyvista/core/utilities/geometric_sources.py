@@ -1129,12 +1129,6 @@ class CubeSource(_AlgorithmSource, _vtk.vtkCubeSource):
 
     @bounds.setter
     def bounds(self: CubeSource, bounds: VectorLikeFloat) -> None:
-        if np.array(bounds).size != 6:
-            msg = (
-                'Bounds must be given as length 6 tuple: '
-                '(x_min, x_max, y_min, y_max, z_min, z_max)'
-            )
-            raise TypeError(msg)
         valid_bounds = _validation.validate_arrayN(
             bounds, must_have_length=6, dtype_out=float, to_tuple=True, name='bounds'
         )
@@ -2768,12 +2762,6 @@ class BoxSource(_AlgorithmSource, _vtk.vtkTessellatedBoxSource):
 
     @bounds.setter
     def bounds(self: BoxSource, bounds: VectorLikeFloat) -> None:
-        if np.array(bounds).size != 6:
-            msg = (
-                'Bounds must be given as length 6 tuple: '
-                '(x_min, x_max, y_min, y_max, z_min, z_max)'
-            )
-            raise TypeError(msg)
         valid_bounds = _validation.validate_arrayN(
             bounds, must_have_length=6, dtype_out=float, to_tuple=True, name='bounds'
         )

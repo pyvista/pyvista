@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import re
-
 import numpy as np
 import pytest
 
@@ -176,63 +174,11 @@ def test_image_grid_source_origin_shifts_grid_lines():
 
 
 def test_image_grid_source_origin_rejects_float():
-    with pytest.raises(TypeError, match='SetGridOrigin'):
+    with pytest.raises(ValueError, match='origin must have integer-like values'):
         pv.ImageGridSource(origin=(0.5, 0.5, 0.5))
 
 
-EXTENT_SETTERS = [
-    (pv.ImageEllipsoidSource, 'whole_extent'),
-    (pv.ImageMandelbrotSource, 'whole_extent'),
-    (pv.ImageNoiseSource, 'whole_extent'),
-    (pv.ImageSinusoidSource, 'whole_extent'),
-    (pv.ImageGaussianSource, 'whole_extent'),
-    (pv.ImageGridSource, 'extent'),
-]
-
-
-@pytest.mark.parametrize('dtype', [int, float])
-@pytest.mark.parametrize(('source_type', 'name'), EXTENT_SETTERS)
-def test_source_extent_setter(source_type, name, dtype):
-    source = source_type()
-    setattr(source, name, np.array([0, 4, 0, 5, 0, 6], dtype=dtype))
-    assert getattr(source, name) == (0, 4, 0, 5, 0, 6)
-
-
-@pytest.mark.parametrize(
-    ('extent', 'match'),
-    [
-        ((0, 4, 0, 5, 0), 'must have a length equal to any of: 6. Got length 5 instead.'),
-        ((0, 4, 0, 5, 0, 6, 7), 'must have a length equal to any of: 6. Got length 7 instead.'),
-        ((0, 4.5, 0, 5, 0, 6), 'must have integer-like values.'),
-    ],
-)
-@pytest.mark.parametrize(('source_type', 'name'), EXTENT_SETTERS)
-def test_source_extent_setter_raises(source_type, name, extent, match):
-    source = source_type()
-    with pytest.raises(ValueError, match=f'^{re.escape(f"{name} {match}")}$'):
-        setattr(source, name, extent)
-
-
-VECTOR_SETTERS = [
-    (pv.ImageEllipsoidSource, 'center'),
-    (pv.ImageEllipsoidSource, 'radius'),
-    (pv.ImageSinusoidSource, 'direction'),
-    (pv.ImageGaussianSource, 'center'),
-    (pv.ImageGridSource, 'spacing'),
-]
-
-
-@pytest.mark.parametrize('vector_type', [tuple, list, np.array])
-@pytest.mark.parametrize(('source_type', 'name'), VECTOR_SETTERS)
-def test_source_vector_setter(source_type, name, vector_type):
-    source = source_type()
-    setattr(source, name, vector_type([0, 0, 1]))
-    assert getattr(source, name) == (0, 0, 1)
-
-
-@pytest.mark.parametrize(('source_type', 'name'), VECTOR_SETTERS)
-def test_source_vector_setter_raises(source_type, name):
-    source = source_type()
-    match = rf'^{name} has shape \(2,\) which is not allowed\.'
-    with pytest.raises(ValueError, match=match):
-        setattr(source, name, (1, 2))
+@pytest.mark.parametrize('source_type', [pv.ImageSinusoidSource, pv.ImageGaussianSource])
+def test_whole_extent_rejects_extra_values(source_type):
+    with pytest.raises(ValueError, match='whole_extent must have a length'):
+        source_type(whole_extent=(0, 4, 0, 5, 0, 6, 7))

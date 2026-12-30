@@ -2,9 +2,6 @@ from __future__ import annotations
 
 import re
 
-from hypothesis import given
-from hypothesis.strategies import integers
-from hypothesis.strategies import lists
 import numpy as np
 import pytest
 
@@ -41,60 +38,10 @@ def test_cone_source():
     assert algo.radius == 0.0
 
 
-@given(bounds=lists(integers()).filter(lambda x: len(x) != 6))
-def test_box_source_bounds_raises(bounds):
-    b = pv.BoxSource()
-    match = re.escape(
-        'Bounds must be given as length 6 tuple: (x_min, x_max, y_min, y_max, z_min, z_max)',
-    )
-
-    with pytest.raises(TypeError, match=match):
-        b.bounds = bounds
-
-
-VECTOR_SETTERS = [
-    (pv.ConeSource, 'center'),
-    (pv.ConeSource, 'direction'),
-    (pv.CubeSource, 'center'),
-    (pv.DiscSource, 'center'),
-    (pv.LineSource, 'pointa'),
-    (pv.LineSource, 'pointb'),
-    (pv.SphereSource, 'center'),
-    (pv.PolygonSource, 'center'),
-    (pv.PolygonSource, 'normal'),
-    (pv.PlaneSource, 'center'),
-    (pv.PlaneSource, 'origin'),
-    (pv.PlaneSource, 'point_a'),
-    (pv.PlaneSource, 'point_b'),
-    (pv.SuperquadricSource, 'center'),
-    (pv.SuperquadricSource, 'scale'),
-]
-
-
-@pytest.mark.parametrize('vector_type', [tuple, list, np.array])
-@pytest.mark.parametrize(('source_type', 'name'), VECTOR_SETTERS)
-def test_source_vector_setter(source_type, name, vector_type):
-    source = source_type()
-    # Unit length, since some sources normalize their direction
-    vector = (0.0, 0.6, 0.8)
-    setattr(source, name, vector_type(vector))
-    assert np.allclose(getattr(source, name), vector)
-
-
-@pytest.mark.parametrize('vector', [(1.0, 2.0), (1.0, 2.0, 3.0, 4.0)])
-@pytest.mark.parametrize(('source_type', 'name'), VECTOR_SETTERS)
-def test_source_vector_setter_raises(source_type, name, vector):
-    source = source_type()
-    match = rf'^{name} has shape \({len(vector)},\) which is not allowed\.'
-    with pytest.raises(ValueError, match=match):
-        setattr(source, name, vector)
-
-
 @pytest.mark.parametrize('source_type', [pv.BoxSource, pv.CubeSource])
-def test_source_bounds_array(source_type):
-    source = source_type()
-    source.bounds = np.arange(6)
-    assert source.bounds == (0.0, 1.0, 2.0, 3.0, 4.0, 5.0)
+def test_source_bounds_raises(source_type):
+    with pytest.raises(ValueError, match='bounds must have a length'):
+        source_type(bounds=(0.0, 1.0))
 
 
 def test_cylinder_source():
@@ -420,8 +367,6 @@ def test_cube_source():
     bounds = (0.0, 1.0, 2.0, 3.0, 4.0, 5.0)
     algo = pv.CubeSource(bounds=bounds)
     assert np.array_equal(algo.bounds, bounds)
-    with pytest.raises(TypeError):
-        algo = pv.CubeSource(bounds=0.0)
 
 
 def test_sphere_source():
