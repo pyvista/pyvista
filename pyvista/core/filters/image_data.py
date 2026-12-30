@@ -33,6 +33,7 @@ from pyvista.core.filters.data_object import _AxisOptions
 from pyvista.core.filters.data_object import _round_dimensions
 from pyvista.core.filters.data_object import _validate_spacing
 from pyvista.core.filters.data_set import DataSetFilters
+from pyvista.core.filters.data_set import _ExtractComponentModeOptions
 from pyvista.core.filters.data_set import _ExtractValuesInputs
 from pyvista.core.utilities.arrays import FieldAssociation
 from pyvista.core.utilities.arrays import _default_active_scalars_info
@@ -3471,7 +3472,7 @@ class ImageDataFilters(DataSetFilters):
         scalars : str
             If set, only these scalars are passed through.
 
-        dimensionality : VectorLikeBool, _DimensionalityOptions
+        dimensionality : VectorLikeBool, Literal[0, 1, 2, 3, '0D', '1D', '2D', '3D', 'preserve']
             Control which dimensions will be modified by the filter.
 
             - Can be specified as a sequence of 3 boolean to allow modification on a per
@@ -5540,11 +5541,11 @@ class ImageDataFilters(DataSetFilters):
     # fmt: off
     # ruff: disable[E501]
     @overload  # split=False
-    def select_values(self: ImageData, values: float | VectorLikeFloat | MatrixLikeFloat | dict[str, float] | dict[float, str] | None = ..., *, ranges: VectorLikeFloat | MatrixLikeFloat | dict[str, VectorLikeFloat] | dict[tuple[float, float], str] | None = ..., fill_value: float | VectorLikeFloat | None = ..., replacement_value: float | VectorLikeFloat | None = ..., scalars: str | None = ..., preference: PointLiteral | CellLiteral = ..., component_mode: Literal['any', 'all', 'multi'] | int = ..., invert: bool = ..., split: Literal[False] = ...) -> ImageData: ...  # type: ignore[misc]
+    def select_values(self: ImageData, values: float | VectorLikeFloat | MatrixLikeFloat | dict[str, float] | dict[float, str] | None = ..., *, ranges: VectorLikeFloat | MatrixLikeFloat | dict[str, VectorLikeFloat] | dict[tuple[float, float], str] | None = ..., fill_value: float | VectorLikeFloat | None = ..., replacement_value: float | VectorLikeFloat | None = ..., scalars: str | None = ..., preference: PointLiteral | CellLiteral = ..., component_mode: _ExtractComponentModeOptions | int = ..., invert: bool = ..., split: Literal[False] = ...) -> ImageData: ...  # type: ignore[misc]
     @overload  # split=True
-    def select_values(self: ImageData, values: float | VectorLikeFloat | MatrixLikeFloat | dict[str, float] | dict[float, str] | None = ..., *, ranges: VectorLikeFloat | MatrixLikeFloat | dict[str, VectorLikeFloat] | dict[tuple[float, float], str] | None = ..., fill_value: float | VectorLikeFloat | None = ..., replacement_value: float | VectorLikeFloat | None = ..., scalars: str | None = ..., preference: PointLiteral | CellLiteral = ..., component_mode: Literal['any', 'all', 'multi'] | int = ..., invert: bool = ..., split: Literal[True] = ...) -> MultiBlock: ...  # type: ignore[misc]
+    def select_values(self: ImageData, values: float | VectorLikeFloat | MatrixLikeFloat | dict[str, float] | dict[float, str] | None = ..., *, ranges: VectorLikeFloat | MatrixLikeFloat | dict[str, VectorLikeFloat] | dict[tuple[float, float], str] | None = ..., fill_value: float | VectorLikeFloat | None = ..., replacement_value: float | VectorLikeFloat | None = ..., scalars: str | None = ..., preference: PointLiteral | CellLiteral = ..., component_mode: _ExtractComponentModeOptions | int = ..., invert: bool = ..., split: Literal[True] = ...) -> MultiBlock: ...  # type: ignore[misc]
     @overload  # split not known
-    def select_values(self: ImageData, values: float | VectorLikeFloat | MatrixLikeFloat | dict[str, float] | dict[float, str] | None = ..., *, ranges: VectorLikeFloat | MatrixLikeFloat | dict[str, VectorLikeFloat] | dict[tuple[float, float], str] | None = ..., fill_value: float | VectorLikeFloat | None = ..., replacement_value: float | VectorLikeFloat | None = ..., scalars: str | None = ..., preference: PointLiteral | CellLiteral = ..., component_mode: Literal['any', 'all', 'multi'] | int = ..., invert: bool = ..., split: bool = ...) -> ImageData | MultiBlock: ...  # type: ignore[misc]
+    def select_values(self: ImageData, values: float | VectorLikeFloat | MatrixLikeFloat | dict[str, float] | dict[float, str] | None = ..., *, ranges: VectorLikeFloat | MatrixLikeFloat | dict[str, VectorLikeFloat] | dict[tuple[float, float], str] | None = ..., fill_value: float | VectorLikeFloat | None = ..., replacement_value: float | VectorLikeFloat | None = ..., scalars: str | None = ..., preference: PointLiteral | CellLiteral = ..., component_mode: _ExtractComponentModeOptions | int = ..., invert: bool = ..., split: bool = ...) -> ImageData | MultiBlock: ...  # type: ignore[misc]
     # ruff: enable[E501]
     # fmt: on
     def select_values(  # type: ignore[misc]
@@ -5563,7 +5564,7 @@ class ImageDataFilters(DataSetFilters):
         replacement_value: float | VectorLikeFloat | None = None,
         scalars: str | None = None,
         preference: PointLiteral | CellLiteral = 'point',
-        component_mode: Literal['any', 'all', 'multi'] | int = 'all',
+        component_mode: _ExtractComponentModeOptions | int = 'all',
         invert: bool = False,
         split: bool = False,
     ) -> ImageData | MultiBlock:

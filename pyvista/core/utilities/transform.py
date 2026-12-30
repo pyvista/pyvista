@@ -51,13 +51,10 @@ if TYPE_CHECKING:  # pragma: no cover
 
 _MultiplyModeOptions = Literal['pre', 'post']
 _ArrayApplyModeOptions = Literal['points', 'vectors']
+_DataSetApplyModeOptions = Literal['active_vectors', 'all_vectors']
+_PropApplyModeOptions = Literal['replace', 'pre-multiply', 'post-multiply']
 _ApplyModeOptions = Literal[
-    _ArrayApplyModeOptions,
-    'active_vectors',
-    'all_vectors',
-    'replace',
-    'pre-multiply',
-    'post-multiply',
+    _ArrayApplyModeOptions, _DataSetApplyModeOptions, _PropApplyModeOptions
 ]
 _RotationRepresentationOptions = Literal['quat', 'matrix', 'rotvec', 'mrp', 'euler', 'davenport']
 
@@ -1626,7 +1623,7 @@ class Transform(
     # fmt: off
     # ruff: disable[E501]
     @overload
-    def apply(self: Transform, obj: _DataSetOrMultiBlockType, /, mode: Literal['active_vectors', 'all_vectors'] = ..., *, inverse: bool = ..., copy: bool = ...) -> _DataSetOrMultiBlockType: ...
+    def apply(self: Transform, obj: _DataSetOrMultiBlockType, /, mode: _DataSetApplyModeOptions = ..., *, inverse: bool = ..., copy: bool = ...) -> _DataSetOrMultiBlockType: ...
     @overload
     def apply(self: Transform, obj: NDArray[_ScalarT], /, mode: _ArrayApplyModeOptions | None = ..., *, inverse: bool = ..., copy: Literal[True] = ...) -> NDArray[np.float64]: ...
     @overload
@@ -1646,7 +1643,7 @@ class Transform(
     @overload
     def apply(self: Transform, obj: _VectorSequence | _MatrixSequence, /, mode: _ArrayApplyModeOptions | None = ..., *, inverse: bool = ..., copy: bool = ...) -> NDArray[np.floating]: ...
     @overload
-    def apply(self: Transform, obj: Prop3D, /, mode: Literal['replace', 'pre-multiply', 'post-multiply'] = ..., *, inverse: bool = ..., copy: bool = ...) -> Prop3D: ...
+    def apply(self: Transform, obj: Prop3D, /, mode: _PropApplyModeOptions = ..., *, inverse: bool = ..., copy: bool = ...) -> Prop3D: ...
     # ruff: enable[E501]
     # fmt: on
     def apply(
@@ -1824,7 +1821,7 @@ class Transform(
         inplace = not copy
         # Transform dataset
         if isinstance(obj, (pv.DataSet, pv.MultiBlock)):
-            allowed = ['active_vectors', 'all_vectors', None]
+            allowed = [*get_args(_DataSetApplyModeOptions), None]
             _check_mode('datasets', mode, allowed)
             if mode in ['active_vectors', None]:
                 mode = None
@@ -1839,7 +1836,7 @@ class Transform(
 
         # Transform actor
         if isinstance(obj, pv.Prop3D):
-            allowed = ['replace', 'pre-multiply', 'post-multiply', None]
+            allowed = [*get_args(_PropApplyModeOptions), None]
             _check_mode('actors', mode, allowed)
             if mode in ['post-multiply', None]:
                 return obj.transform(matrix, 'post', inplace=inplace)
@@ -2021,7 +2018,7 @@ class Transform(
         self,
         dataset: _DataSetOrMultiBlockType,
         /,
-        mode: Literal['active_vectors', 'all_vectors'] = 'active_vectors',
+        mode: _DataSetApplyModeOptions = 'active_vectors',
         *,
         copy: bool = True,
         inverse: bool = False,

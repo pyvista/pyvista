@@ -957,7 +957,7 @@ def test_set_cell_vectors(hexbeam):
 
 
 def test_axis_rotation_invalid():
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ValueError, match="axis 'not' is not valid"):
         pv.axis_rotation(np.empty((3, 3)), 0, inplace=False, axis='not')
 
 
