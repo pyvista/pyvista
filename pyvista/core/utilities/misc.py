@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from abc import ABCMeta
+from collections.abc import Sequence
 from enum import Enum
 import functools
 import importlib
@@ -25,9 +26,11 @@ import numpy as np
 import pyvista_validation as _validation
 
 from pyvista import _vtk
+from pyvista._version import _is_deprecation_due
 from pyvista._warn_external import warn_external
 from pyvista.core._typing_core._aliases import LineStyle
 from pyvista.core.errors import PyVistaAttributeError
+from pyvista.core.errors import PyVistaDeprecationWarning
 from pyvista.core.utilities.accessor_registry import _resolve_pending_accessor
 
 if TYPE_CHECKING:
@@ -36,6 +39,7 @@ if TYPE_CHECKING:
     from numpy.typing import NDArray
 
     from pyvista._typing_core import ArrayLikeFloat  # type: ignore[ty:import-not-found]
+    from pyvista._typing_core import VectorLikeFloat  # type: ignore[ty:import-not-found]
 
     _T = TypeVar('_T')
 
@@ -90,6 +94,46 @@ def assert_empty_kwargs(**kwargs) -> bool:
     grammar = 'is an invalid keyword argument' if n == 1 else 'are invalid keyword arguments'
     message = f'{bad_arguments} {grammar} for `{caller}`'
     raise TypeError(message)
+
+
+def check_valid_vector(point: VectorLikeFloat, name: str = '') -> None:
+    """Check if a vector contains three components.
+
+    .. deprecated:: 0.50
+        Use ``pyvista_validation.validate_array3`` instead.
+
+    Parameters
+    ----------
+    point : VectorLikeFloat
+        Input vector to check. Must be an iterable with exactly three components.
+    name : str, optional
+        Name to use in the error messages. If not provided, "Vector" will be used.
+
+    Raises
+    ------
+    TypeError
+        If the input is not an iterable.
+    ValueError
+        If the input does not have exactly three components.
+
+    """
+    # deprecated 0.50.0, convert to error in 0.53.0, remove 0.54.0
+    if _is_deprecation_due((0, 53)):  # pragma: no cover
+        msg = 'Convert this deprecation warning into an error.'
+        raise RuntimeError(msg)
+    if _is_deprecation_due((0, 54)):  # pragma: no cover
+        msg = 'Remove `check_valid_vector`.'
+        raise RuntimeError(msg)
+    msg = '`check_valid_vector` is deprecated. Use `pyvista_validation.validate_array3` instead.'
+    warn_external(msg, PyVistaDeprecationWarning)
+    if not isinstance(point, (Sequence, np.ndarray)):
+        msg = f'{name} must be a length three iterable of floats.'
+        raise TypeError(msg)
+    if len(point) != 3:
+        if name == '':
+            name = 'Vector'
+        msg = f'{name} must be a length three iterable of floats.'
+        raise ValueError(msg)
 
 
 _LINE_STYLE_PATTERNS: dict[LineStyle, int] = {

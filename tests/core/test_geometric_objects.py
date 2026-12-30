@@ -61,21 +61,27 @@ def test_geometric_objects_points_dtype(geometric_obj_test_case, dtype):
     assert obj.points.dtype == np.dtype(dtype)
 
 
-@given(points=st.lists(elements=st.integers(-100, 100)).filter(lambda x: len(x) != 5))
+@given(points=st.lists(elements=st.integers()).filter(lambda x: len(x) != 5))
 def test_pyramid_raises(points):
-    with pytest.raises(ValueError, match='points '):
+    with pytest.raises(
+        TypeError, match=re.escape('Points must be given as length 5 np.ndarray or list.')
+    ):
         pv.Pyramid(points=points)
 
 
-@given(points=st.lists(elements=st.integers(-100, 100)).filter(lambda x: len(x) != 3))
+@given(points=st.lists(elements=st.integers()).filter(lambda x: len(x) != 3))
 def test_triangle_raises(points):
-    with pytest.raises(ValueError, match='points '):
+    with pytest.raises(
+        TypeError, match=re.escape('Points must be given as length 3 np.ndarray or list')
+    ):
         pv.Triangle(points=points)
 
 
-@given(points=st.lists(elements=st.integers(-100, 100)).filter(lambda x: len(x) != 4))
+@given(points=st.lists(elements=st.integers()).filter(lambda x: len(x) != 4))
 def test_quadrilateral_raises(points):
-    with pytest.raises(ValueError, match='points '):
+    with pytest.raises(
+        TypeError, match=re.escape('Points must be given as length 4 np.ndarray or list')
+    ):
         pv.Quadrilateral(points=points)
 
 
@@ -933,6 +939,23 @@ def test_circular_arc_from_normal():
     assert np.allclose(mesh['Distance'], distance)
 
 
+def test_pyramid_copies_points():
+    points = np.array(
+        [[1.0, 1.0, 1.0], [-1.0, 1.0, 1.0], [-1.0, -1.0, 1.0], [1.0, -1.0, 1.0], [0.0, 0.0, 0.0]]
+    )
+    mesh = pv.Pyramid(points)
+    assert not np.shares_memory(mesh.points, points)
+
+
+def test_circular_arc_nested_points():
+    expected = pv.CircularArc(pointa=[-1, 0, 0], pointb=[0, 1, 0], center=[0, 0, 0])
+    actual = pv.CircularArc(pointa=[[-1, 0, 0]], pointb=[[0, 1, 0]], center=[[0, 0, 0]])
+    assert actual == expected
+    expected = pv.CircularArcFromNormal(center=[1, 2, 3], normal=[0, 0, 1], polar=[1, 0, 0])
+    actual = pv.CircularArcFromNormal(center=[[1, 2, 3]], normal=[[0, 0, 1]], polar=[[1, 0, 0]])
+    assert actual == expected
+
+
 def test_pyramid():
     pointa = [1.0, 1.0, 1.0]
     pointb = [-1.0, 1.0, 1.0]
@@ -1041,7 +1064,7 @@ def test_rectangle_not_enough_points():
     pointa = [3.0, 1.0, 1.0]
     pointb = [4.0, 3.0, 1.0]
 
-    with pytest.raises(ValueError, match='points must have a length equal to any of: 3'):
+    with pytest.raises(TypeError, match=r'Points must be given as length 3 np.ndarray or list'):
         pv.Rectangle([pointa, pointb])
 
 

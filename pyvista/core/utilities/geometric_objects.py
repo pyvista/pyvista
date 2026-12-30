@@ -2119,9 +2119,9 @@ def CircularArc(
     >>> pl.show()
 
     """
-    _validation.validate_array3(pointa, name='pointa')
-    _validation.validate_array3(pointb, name='pointb')
-    _validation.validate_array3(center, name='center')
+    pointa = _validation.validate_array3(pointa, name='pointa')
+    pointb = _validation.validate_array3(pointb, name='pointb')
+    center = _validation.validate_array3(center, name='center')
     if not np.isclose(
         np.linalg.norm(np.array(pointa) - np.array(center)),
         np.linalg.norm(np.array(pointb) - np.array(center)),
@@ -2217,7 +2217,7 @@ def CircularArcFromNormal(
     >>> pl.show()
 
     """
-    _validation.validate_array3(center, name='center')
+    center = _validation.validate_array3(center, name='center')
     if normal is None:
         normal = [0, 0, 1]
     if polar is None:
@@ -2228,9 +2228,9 @@ def CircularArcFromNormal(
     alg.SetCenter(*center)  # type: ignore[ty:no-matching-overload]
     alg.SetResolution(resolution)
     alg.UseNormalAndAngleOn()
-    _validation.validate_array3(normal, name='normal')
+    normal = _validation.validate_array3(normal, name='normal')
     alg.SetNormal(*normal)  # type: ignore[ty:no-matching-overload]
-    _validation.validate_array3(polar, name='polar')
+    polar = _validation.validate_array3(polar, name='polar')
     alg.SetPolarVector(*polar)  # type: ignore[ty:no-matching-overload]
     alg.SetAngle(angle_)
     _update_alg(alg)
@@ -2282,6 +2282,10 @@ def Pyramid(points: MatrixLikeFloat | None = None) -> UnstructuredGrid:
             [0.0, 0.0, (4 - 2**0.5) ** 0.5],
         ]
 
+    if len(points) != 5:
+        msg = 'Points must be given as length 5 np.ndarray or list.'
+        raise TypeError(msg)
+
     points = _validation.validate_arrayNx3(points, must_have_length=5, name='points')
 
     pyramid = _vtk.vtkPyramid()
@@ -2292,7 +2296,7 @@ def Pyramid(points: MatrixLikeFloat | None = None) -> UnstructuredGrid:
     pyramid.GetPointIds().SetId(4, 4)
 
     ug = _vtk.vtkUnstructuredGrid()
-    ug.SetPoints(pv.vtk_points(points, deep=False))
+    ug.SetPoints(pv.vtk_points(np.array(points), deep=False))
     ug.InsertNextCell(pyramid.GetCellType(), pyramid.GetPointIds())
 
     return _apply_points_dtype(wrap(ug))
@@ -2324,6 +2328,10 @@ def Triangle(points: MatrixLikeFloat | None = None) -> PolyData:
     """
     if points is None:
         points = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.5, 0.5**0.5, 0.0]]
+
+    if len(points) != 3:
+        msg = 'Points must be given as length 3 np.ndarray or list'
+        raise TypeError(msg)
 
     points = _validation.validate_arrayNx3(points, must_have_length=3, name='points')
 
@@ -2358,6 +2366,10 @@ def Rectangle(points: MatrixLikeFloat | None = None) -> PolyData:
     """
     if points is None:
         points = [[1.0, 0.0, 0.0], [1.0, 1.0, 0.0], [0.0, 1.0, 0.0]]
+    if len(points) != 3:
+        msg = 'Points must be given as length 3 np.ndarray or list'
+        raise TypeError(msg)
+
     points = _validation.validate_arrayNx3(points, must_have_length=3, name='points')
 
     point_0 = points[0]
@@ -2429,6 +2441,10 @@ def Quadrilateral(points: MatrixLikeFloat | None = None) -> PolyData:
     """
     if points is None:
         points = [[1.0, 0.0, 0.0], [1.0, 1.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 0.0]]
+    if len(points) != 4:
+        msg = 'Points must be given as length 4 np.ndarray or list'
+        raise TypeError(msg)
+
     points = _validation.validate_arrayNx3(points, must_have_length=4, name='points')
 
     cells = np.array([[4, 0, 1, 2, 3]])
@@ -2640,7 +2656,7 @@ def PlatonicSolid(
     >>> dodeca.plot(categories=True)
 
     """
-    _validation.validate_array3(center, name='center')
+    center = _validation.validate_array3(center, name='center')
 
     source = PlatonicSolidSource()
     source.kind = kind

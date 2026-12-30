@@ -218,7 +218,7 @@ class AffineWidget3D(_NoNewAttrMixin):
         if axes is not None:
             try:
                 _validation.validate_axes(axes, name='axes')
-            except ValueError:
+            except (TypeError, ValueError):
                 for actor_ in self._arrows + self._circles:
                     self._pl.remove_actor(actor_)
                 raise

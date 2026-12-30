@@ -69,7 +69,9 @@ from pyvista.core.utilities.arrays import convert_string_array
 from pyvista.core.utilities.arrays import copy_vtk_array
 from pyvista.core.utilities.arrays import get_array
 from pyvista.core.utilities.arrays import get_array_association
+from pyvista.core.utilities.arrays import has_duplicates
 from pyvista.core.utilities.arrays import parse_field_choice
+from pyvista.core.utilities.arrays import raise_has_duplicates
 from pyvista.core.utilities.arrays import raise_not_matching
 from pyvista.core.utilities.arrays import vtk_id_list_to_array
 from pyvista.core.utilities.cell_quality import _CELL_QUALITY_INFO
@@ -89,6 +91,7 @@ from pyvista.core.utilities.misc import AnnotatedIntEnum
 from pyvista.core.utilities.misc import _classproperty
 from pyvista.core.utilities.misc import _NoNewAttrMixin
 from pyvista.core.utilities.misc import assert_empty_kwargs
+from pyvista.core.utilities.misc import check_valid_vector
 from pyvista.core.utilities.misc import has_module
 from pyvista.core.utilities.observers import Observer
 from pyvista.core.utilities.observers import ProgressMonitor
@@ -1384,6 +1387,31 @@ def test_convert_array_str_deprecated():
     with pytest.warns(PyVistaDeprecationWarning, match=CONVERT_SCALAR_MATCH):
         vtk_arr = pv.core.utilities.arrays.convert_array('abc')
     assert vtk_arr.GetNumberOfValues() == 1
+
+
+def test_check_valid_vector_deprecated():
+    match = '`check_valid_vector` is deprecated'
+    with pytest.warns(pv.PyVistaDeprecationWarning, match=match):
+        check_valid_vector([0, 1, 2])
+    with (
+        pytest.warns(pv.PyVistaDeprecationWarning, match=match),
+        pytest.raises(ValueError, match='length three'),
+    ):
+        check_valid_vector([0, 1])
+    with (
+        pytest.warns(pv.PyVistaDeprecationWarning, match=match),
+        pytest.raises(TypeError, match='foo must be a length three iterable of floats'),
+    ):
+        check_valid_vector(1, name='foo')
+
+
+def test_has_duplicates():
+    assert not has_duplicates(np.arange(100))
+    assert has_duplicates(np.array([0, 1, 2, 2]))
+    assert has_duplicates(np.array([[0, 1, 2], [0, 1, 2]]))
+
+    with pytest.raises(ValueError):  # noqa: PT011
+        raise_has_duplicates(np.array([0, 1, 2, 2]))
 
 
 def test_copy_vtk_array():

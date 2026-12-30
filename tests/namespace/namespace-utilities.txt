@@ -127,6 +127,7 @@ cartesian_to_spherical, <function cartesian_to_spherical at 0x7f72f5d21310>
 cell_array, <function cell_array at 0x7f72f5e05940>
 cells, <module 'pyvista.utilities.cells' from 'pyvista/utilities/cells.py'>
 check_depth_peeling, <function check_depth_peeling at 0x7f72f5e075e0>
+check_valid_vector, <function check_valid_vector at 0x7f72f5d1fe50>
 compare_images, <function compare_images at 0x7f72f5cb4790>
 conditional_decorator, <class 'pyvista.utilities.helpers.conditional_decorator'>
 convert_array, <function convert_array at 0x7f72f5e05670>

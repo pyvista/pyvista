@@ -1038,6 +1038,11 @@ def test_affine_widget(sphere, style):
     with pytest.raises(ValueError, match='right-handed'):
         pl.add_affine_transform_widget(actor, axes=axes)
 
+    n_actors = len(pl.actors)
+    with pytest.raises(TypeError, match='axes must have real numbers'):
+        pl.add_affine_transform_widget(actor, axes='abc')
+    assert len(pl.actors) == n_actors
+
     widget = pl.add_affine_transform_widget(
         actor,
         interact_callback=interact_callback,

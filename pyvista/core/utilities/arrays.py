@@ -170,6 +170,43 @@ def copy_vtk_array(array: _vtk.vtkAbstractArray, *, deep: bool = True) -> _vtk.v
     return new_array
 
 
+def has_duplicates(arr: NDArray[Any]) -> bool:
+    """Return if an array has any duplicates.
+
+    Parameters
+    ----------
+    arr : numpy.ndarray
+        Array to be checked for duplicates.
+
+    Returns
+    -------
+    bool
+        ``True`` if the array has any duplicates, otherwise ``False``.
+
+    """
+    s = np.sort(arr, axis=None)
+    return (s[1:] == s[:-1]).any()
+
+
+def raise_has_duplicates(arr: NDArray[Any]) -> None:
+    """Raise a ValueError if an array is not unique.
+
+    Parameters
+    ----------
+    arr : numpy.ndarray
+        Array to be checked for duplicates.
+
+    Raises
+    ------
+    ValueError
+        If the array contains duplicate values.
+
+    """
+    if has_duplicates(arr):
+        msg = 'Array contains duplicate values.'
+        raise ValueError(msg)
+
+
 # fmt: off
 # ruff: disable[E501]
 @overload

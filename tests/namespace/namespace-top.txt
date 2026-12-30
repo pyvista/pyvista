@@ -214,6 +214,7 @@ charts, <module 'pyvista.plotting.charts' from 'pyvista/pyvista/plotting/charts.
 check_depth_peeling, <function check_depth_peeling at 0x163f40d30>
 check_math_text_support, <function check_math_text_support at 0x1641af9d0>
 check_matplotlib_vtk_compatibility, <function check_matplotlib_vtk_compatibility at 0x1641af940>
+check_valid_vector, <function check_valid_vector at 0x1641b35e0>
 close_all, <function close_all at 0x164297d30>
 color_char_to_word, {'b': 'blue', 'g': 'green', 'r': 'red', 'c': 'cyan', 'm': 'magenta', 'y': 'yellow', 'k': 'black', 'w': 'white'}
 colors, <module 'pyvista.plotting.colors' from 'pyvista/pyvista/plotting/colors.py'>
