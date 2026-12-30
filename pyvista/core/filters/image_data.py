@@ -28,6 +28,7 @@ from pyvista.core.errors import PyVistaDeprecationWarning
 from pyvista.core.filters import _get_output
 from pyvista.core.filters import _update_alg
 from pyvista.core.filters._axis_aligned import convert_axis_aligned_cells
+from pyvista.core.filters.data_object import _AxisOptions
 from pyvista.core.filters.data_object import _round_dimensions
 from pyvista.core.filters.data_object import _validate_spacing
 from pyvista.core.filters.data_set import DataSetFilters
@@ -83,7 +84,7 @@ _InterpolationOptions = Literal[
     'bspline9',
 ]
 _BorderModeOptions = Literal['clamp', 'wrap', 'mirror']
-_AxisOptions = Literal[0, 1, 2, 'x', 'y', 'z']
+_DimensionalityOptions = Literal[0, 1, 2, 3, '0D', '1D', '2D', '3D', 'preserve']
 _IndexModeOptions = Literal['extent', 'dimensions']
 _OutputMeshTypeOptions = Literal['quads', 'triangles']
 _BoundaryStyleOptions = Literal['external', 'internal', 'all', 'strict_external']
@@ -3084,8 +3085,7 @@ class ImageDataFilters(DataSetFilters):
         self: ImageData,
         scalars: str | None = None,
         *,
-        dimensionality: VectorLikeBool
-        | Literal[0, 1, 2, 3, '0D', '1D', '2D', '3D', 'preserve'] = 'preserve',
+        dimensionality: VectorLikeBool | _DimensionalityOptions = 'preserve',
         copy: bool = True,
     ) -> ImageData:
         """Re-mesh image data from a point-based to a cell-based representation.
@@ -3290,8 +3290,7 @@ class ImageDataFilters(DataSetFilters):
         self: ImageData,
         scalars: str | None = None,
         *,
-        dimensionality: VectorLikeBool
-        | Literal[0, 1, 2, 3, '0D', '1D', '2D', '3D', 'preserve'] = 'preserve',
+        dimensionality: VectorLikeBool | _DimensionalityOptions = 'preserve',
         copy: bool = True,
     ) -> ImageData:
         """Re-mesh image data from a cell-based to a point-based representation.
@@ -3454,7 +3453,7 @@ class ImageDataFilters(DataSetFilters):
         *,
         points_to_cells: bool,
         scalars: str | None,
-        dimensionality: VectorLikeBool | Literal[0, 1, 2, 3, '0D', '1D', '2D', '3D', 'preserve'],
+        dimensionality: VectorLikeBool | _DimensionalityOptions,
         copy: bool,
     ) -> ImageData:
         """Re-mesh points to cells or vice-versa.
@@ -3471,7 +3470,7 @@ class ImageDataFilters(DataSetFilters):
         scalars : str
             If set, only these scalars are passed through.
 
-        dimensionality : VectorLikeBool, Literal[0, 1, 2, 3, '0D', '1D', '2D', '3D', 'preserve']
+        dimensionality : VectorLikeBool, _DimensionalityOptions
             Control which dimensions will be modified by the filter.
 
             - Can be specified as a sequence of 3 boolean to allow modification on a per
@@ -3603,8 +3602,7 @@ class ImageDataFilters(DataSetFilters):
         pad_value: float | VectorLikeFloat | Literal['wrap', 'mirror'] = 0.0,
         *,
         pad_size: int | VectorLikeInt = 1,
-        dimensionality: VectorLikeBool
-        | Literal[0, 1, 2, 3, '0D', '1D', '2D', '3D', 'preserve'] = 'preserve',
+        dimensionality: VectorLikeBool | _DimensionalityOptions = 'preserve',
         scalars: str | None = None,
         pad_all_scalars: bool = False,
         progress_bar: bool = False,
@@ -4216,7 +4214,7 @@ class ImageDataFilters(DataSetFilters):
 
     def _validate_dimensional_operation(  # type: ignore[misc]
         self: ImageData,
-        operation_mask: VectorLikeBool | Literal[0, 1, 2, 3, '0D', '1D', '2D', '3D', 'preserve'],
+        operation_mask: VectorLikeBool | _DimensionalityOptions,
         operator: Callable,  # type: ignore[type-arg, ty:missing-type-argument]
         operation_size: int | VectorLikeInt,
     ) -> tuple[NDArray[np.bool_], NDArray[np.int64]]:

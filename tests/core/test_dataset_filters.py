@@ -5345,6 +5345,12 @@ def test_oriented_bounding_box():
     np.testing.assert_allclose(obb.bounds, box_mesh.bounds)
 
 
+@pytest.mark.parametrize('method', ['bounding_box', 'oriented_bounding_box'])
+def test_bounding_box_invalid_box_style(sphere, method):
+    with pytest.raises(ValueError, match="box_style 'invalid' is not valid"):
+        getattr(sphere, method)('invalid')
+
+
 @pytest.mark.parametrize('oriented', [True, False])
 @pytest.mark.parametrize('as_composite', [True, False])
 def test_bounding_box_return_meta(oriented, as_composite):

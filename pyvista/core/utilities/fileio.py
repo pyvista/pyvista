@@ -313,11 +313,10 @@ def _warn_multiblock_nested_field_data(mesh: DataObject) -> None:
 
 def _validate_pickle_format(format: str) -> _PickleFormatOptions:  # noqa: A002
     """Normalize a pickle format name and raise for unsupported values."""
-    return _validation.check_contains(
-        get_args(_PickleFormatOptions),
-        must_contain=cast('_PickleFormatOptions', format.lower()),
-        name='pickle format',
+    valid = _validation.check_contains(
+        get_args(_PickleFormatOptions), must_contain=format.lower(), name='pickle format'
     )
+    return cast('_PickleFormatOptions', valid)
 
 
 def set_pickle_format(format: _PickleFormatOptions) -> None:  # noqa: A002

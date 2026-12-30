@@ -29,6 +29,7 @@ from .geometric_sources import PolygonSource
 from .geometric_sources import SphereSource
 from .geometric_sources import SuperquadricSource
 from .geometric_sources import Text3DSource
+from .geometric_sources import _TessellationOptions
 from .geometric_sources import _translate_and_orient
 from .helpers import wrap
 from .misc import check_valid_vector
@@ -395,7 +396,7 @@ def Sphere(
     end_theta: float = 360.0,
     start_phi: float = 0.0,
     end_phi: float = 180.0,
-    tessellation: Literal['triangle', 'phi_theta'] = 'triangle',
+    tessellation: _TessellationOptions = 'triangle',
     texture_coordinates: bool = False,
 ) -> PolyData:
     """Create a sphere.

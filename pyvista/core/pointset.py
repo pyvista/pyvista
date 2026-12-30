@@ -14,6 +14,7 @@ from typing import ClassVar
 from typing import Literal
 from typing import Never
 from typing import cast
+from typing import get_args
 from typing import overload
 
 import numpy as np
@@ -75,6 +76,8 @@ from .utilities.writer import XMLStructuredGridWriter
 from .utilities.writer import XMLUnstructuredGridWriter
 from .utilities.writer_registry import _get_ext_handler as _get_writer_ext_handler
 
+_NeighborRelOptions = Literal['connectivity', 'geometric', 'topological']
+
 if TYPE_CHECKING:
     from typing import Any
     from typing import Self
@@ -82,6 +85,8 @@ if TYPE_CHECKING:
     from numpy.typing import NDArray
 
     from pyvista.core._typing_core import _Real
+    from pyvista.core.filters.poly_data import _CurvatureOptions
+    from pyvista.core.utilities.fileio import _PointCellField
 
     from ._typing_core import ArrayLikeFloat
     from ._typing_core import ArrayLikeInt
@@ -2503,9 +2508,7 @@ class PointGrid(_PointSetBase):
             )
         super().__init__()
 
-    def plot_curvature(
-        self: Self, curv_type: Literal['mean', 'gaussian', 'maximum', 'minimum'] = 'mean', **kwargs
-    ) -> Any:
+    def plot_curvature(self: Self, curv_type: _CurvatureOptions = 'mean', **kwargs) -> Any:
         """Plot the curvature of the external surface of the grid.
 
         Parameters
@@ -4056,14 +4059,12 @@ class StructuredGrid(  # type: ignore[ty:incompatible-property-override]
         return self.points.reshape((*self.dimensions, 3), order='F')
 
     @overload
-    def __getitem__(
-        self, key: str | tuple[str, Literal['cell', 'point', 'field']]
-    ) -> pyvista_ndarray: ...
+    def __getitem__(self, key: str | tuple[str, _PointCellField]) -> pyvista_ndarray: ...
     @overload
     def __getitem__(self, key: tuple[int | slice, int | slice, int | slice]) -> StructuredGrid: ...
     def __getitem__(  # type: ignore[ty:lost-keyword-for-regular-parameter]
         self,
-        key: str | tuple[str, Literal['cell', 'point', 'field']] | tuple[int | slice, ...],
+        key: str | tuple[str, _PointCellField] | tuple[int | slice, ...],
     ) -> pyvista_ndarray | StructuredGrid:
         """Slice subsets of the StructuredGrid, or extract an array field."""
         # legacy behavior which looks for a point or cell array
@@ -4902,7 +4903,9 @@ class ExplicitStructuredGrid(_StructuredDataMixin, PointGrid, _vtk.vtkExplicitSt
                 return np.stack(coords, axis=1)
             return np.asanyarray(coords)  # type: ignore[unreachable]
 
-    def neighbors(self, ind: int | VectorLikeInt, rel: str = 'connectivity') -> list[int]:
+    def neighbors(
+        self, ind: int | VectorLikeInt, rel: _NeighborRelOptions = 'connectivity'
+    ) -> list[int]:
         """Return the indices of neighboring cells.
 
         Parameters
@@ -5031,12 +5034,7 @@ class ExplicitStructuredGrid(_StructuredDataMixin, PointGrid, _vtk.vtkExplicitSt
             'topological': topological,
         }
 
-        if rel not in rel_map:
-            msg = (
-                f'Invalid value for `rel` of {rel}. Should be one of the '
-                f'following\n{rel_map.keys()}'
-            )
-            raise ValueError(msg)
+        _validation.check_contains(get_args(_NeighborRelOptions), must_contain=rel, name='rel')
         rel_func = rel_map[rel]
 
         indices = set()

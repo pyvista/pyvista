@@ -67,6 +67,7 @@ if TYPE_CHECKING:
 
 _IteratorContentsOptions = Literal['ids', 'names', 'blocks', 'items', 'all']
 _OrderLiteral = Literal['nested_first', 'nested_last']
+_NodeTypeOptions = Literal['parent', 'child']
 _NameModeOptions = Literal['preserve', 'prepend', 'reset']
 _FieldDataModeOptions = Literal['preserve', 'prepend']
 _UserDictModeOptions = Literal['preserve', 'prepend', 'flat', 'nested']
@@ -272,11 +273,11 @@ class MultiBlock(  # type: ignore[ty:incompatible-property-override]
     # fmt: off
     # ruff: disable[E501]
     @overload  # 'ids', nested_ids=True
-    def recursive_iterator(self, contents: Literal['ids'], order: _OrderLiteral | None = ..., *, node_type: Literal['parent', 'child'] = ..., skip_none: bool = ..., nested_ids: Literal[True] | None = ..., **kwargs: Unpack[_RecursiveIteratorBasicKwargs]) -> Iterator[tuple[int, ...]]: ...
+    def recursive_iterator(self, contents: Literal['ids'], order: _OrderLiteral | None = ..., *, node_type: _NodeTypeOptions = ..., skip_none: bool = ..., nested_ids: Literal[True] | None = ..., **kwargs: Unpack[_RecursiveIteratorBasicKwargs]) -> Iterator[tuple[int, ...]]: ...
     @overload  # 'ids', nested_ids=False
-    def recursive_iterator(self, contents: Literal['ids'], order: _OrderLiteral | None = ..., *, node_type: Literal['parent', 'child'] = ..., skip_none: bool = ..., nested_ids: Literal[False], **kwargs: Unpack[_RecursiveIteratorBasicKwargs]) -> Iterator[int]: ...
+    def recursive_iterator(self, contents: Literal['ids'], order: _OrderLiteral | None = ..., *, node_type: _NodeTypeOptions = ..., skip_none: bool = ..., nested_ids: Literal[False], **kwargs: Unpack[_RecursiveIteratorBasicKwargs]) -> Iterator[int]: ...
     @overload  # 'names'
-    def recursive_iterator(self, contents: Literal['names'], order: _OrderLiteral | None = ..., *, node_type: Literal['parent', 'child'] = ..., skip_none: bool = ..., nested_ids: bool | None = ..., **kwargs: Unpack[_RecursiveIteratorNamedKwargs]) -> Iterator[str]: ...
+    def recursive_iterator(self, contents: Literal['names'], order: _OrderLiteral | None = ..., *, node_type: _NodeTypeOptions = ..., skip_none: bool = ..., nested_ids: bool | None = ..., **kwargs: Unpack[_RecursiveIteratorNamedKwargs]) -> Iterator[str]: ...
     @overload  # 'items', node_type='child', skip_none=False
     def recursive_iterator(self, contents: Literal['items'], order: _OrderLiteral | None = ..., *, node_type: Literal['child'] = ..., skip_none: Literal[False] = ..., nested_ids: bool | None = ..., **kwargs: Unpack[_RecursiveIteratorNamedKwargs]) -> Iterator[tuple[str, DataSet | None]]: ...
     @overload  # 'items', node_type='child', skip_none=True
@@ -310,7 +311,7 @@ class MultiBlock(  # type: ignore[ty:incompatible-property-override]
     @overload  # 'all', skip_none or nested_ids not known
     def recursive_iterator(self, contents: Literal['all'], order: _OrderLiteral | None = ..., *, node_type: Literal['child'] = ..., skip_none: bool = ..., nested_ids: bool | None = ..., **kwargs: Unpack[_RecursiveIteratorNamedKwargs]) -> Iterator[tuple[int | tuple[int, ...], str, DataSet | None]]: ...
     @overload  # general case
-    def recursive_iterator(self, contents: _IteratorContentsOptions = ..., order: _OrderLiteral | None = ..., *, node_type: Literal['parent', 'child'] = ..., skip_none: bool = ..., skip_empty: bool = ..., nested_ids: bool | None = ..., prepend_names: bool = ..., separator: str = ...) -> Iterator[int | tuple[int, ...] | str | _TypeMultiBlockLeaf] | Iterator[tuple[str, _TypeMultiBlockLeaf]] | Iterator[tuple[int | tuple[int, ...], str, _TypeMultiBlockLeaf]]: ...
+    def recursive_iterator(self, contents: _IteratorContentsOptions = ..., order: _OrderLiteral | None = ..., *, node_type: _NodeTypeOptions = ..., skip_none: bool = ..., skip_empty: bool = ..., nested_ids: bool | None = ..., prepend_names: bool = ..., separator: str = ...) -> Iterator[int | tuple[int, ...] | str | _TypeMultiBlockLeaf] | Iterator[tuple[str, _TypeMultiBlockLeaf]] | Iterator[tuple[int | tuple[int, ...], str, _TypeMultiBlockLeaf]]: ...
     # ruff: enable[E501]
     # fmt: on
     def recursive_iterator(
@@ -318,7 +319,7 @@ class MultiBlock(  # type: ignore[ty:incompatible-property-override]
         contents: _IteratorContentsOptions = 'blocks',
         order: _OrderLiteral | None = None,
         *,
-        node_type: Literal['parent', 'child'] = 'child',
+        node_type: _NodeTypeOptions = 'child',
         skip_none: bool = False,
         skip_empty: bool = False,
         nested_ids: bool | None = None,
@@ -555,7 +556,7 @@ class MultiBlock(  # type: ignore[ty:incompatible-property-override]
         names: Iterable[str],
         contents: _IteratorContentsOptions,
         order: _OrderLiteral | None = None,
-        node_type: Literal['parent', 'child'] = 'child',
+        node_type: _NodeTypeOptions = 'child',
         skip_none: bool,
         skip_empty: bool,
         nested_ids: bool,

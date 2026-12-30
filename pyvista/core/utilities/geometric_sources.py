@@ -50,6 +50,7 @@ if TYPE_CHECKING:
 
 _SourcePointsDtypeOptions = Literal['float32', 'float64']
 _NormalSignOptions = Literal['+', '-']
+_TessellationOptions = Literal['triangle', 'phi_theta']
 
 
 def _warn_point_dtype_deprecated() -> None:
@@ -1687,7 +1688,7 @@ class SphereSource(_AlgorithmSource, _vtk.vtkSphereSource):
         end_theta: float = 360.0,
         start_phi: float = 0.0,
         end_phi: float = 180.0,
-        tessellation: Literal['triangle', 'phi_theta'] = 'triangle',
+        tessellation: _TessellationOptions = 'triangle',
         texture_coordinates: bool = False,
     ) -> None:
         """Initialize the sphere source class."""
@@ -1899,12 +1900,12 @@ class SphereSource(_AlgorithmSource, _vtk.vtkSphereSource):
     @property
     def tessellation(
         self: SphereSource,
-    ) -> Literal['triangle', 'phi_theta']:  # numpydoc ignore: RT01
+    ) -> _TessellationOptions:  # numpydoc ignore: RT01
         """Configure the tessellation of the sphere."""
         return 'phi_theta' if self.GetLatLongTessellation() else 'triangle'
 
     @tessellation.setter
-    def tessellation(self: SphereSource, tessellation: Literal['triangle', 'phi_theta']) -> None:
+    def tessellation(self: SphereSource, tessellation: _TessellationOptions) -> None:
         self.SetLatLongTessellation(tessellation == 'phi_theta')
 
     @property

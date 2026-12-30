@@ -76,6 +76,8 @@ if TYPE_CHECKING:
     from pyvista import PointSet
     from pyvista import PolyData
     from pyvista import UnstructuredGrid
+    from pyvista.core.celltype import _Dimension
+    from pyvista.core.utilities.fileio import _PointCellField
 
     from ._typing_core import MatrixLikeFloat
     from ._typing_core import VectorLikeFloat
@@ -84,7 +86,6 @@ if TYPE_CHECKING:
     from ._typing_core import _NumericScalar
     from ._typing_core import _VectorSequence
 
-    _Dimensionality = Literal[0, 1, 2, 3]
 
 _CellConnectionsOptions = Literal['points', 'edges', 'faces']
 
@@ -1557,7 +1558,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
 
     def __getitem__(
         self: Self,
-        index: tuple[str, Literal['cell', 'point', 'field']] | str,
+        index: tuple[str, _PointCellField] | str,
     ) -> pyvista_ndarray:
         """Search both point, cell, and field data for an array."""
         if isinstance(index, tuple):
@@ -3405,7 +3406,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
         return self.n_points == 0 and self.n_cells == 0
 
     @property
-    def dimensionality(self) -> _Dimensionality:
+    def dimensionality(self) -> _Dimension:
         """Return the number of spatial dimensions spanned by this dataset's points.
 
         This is equivalent to computing the matrix rank of the points.
@@ -3479,7 +3480,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
         return int(np.linalg.matrix_rank(aligned_points))  # type: ignore[return-value, ty:invalid-explicit-return]
 
     @property
-    def max_cell_dimensionality(self: Self) -> _Dimensionality:
+    def max_cell_dimensionality(self: Self) -> _Dimension:
         """Return the maximum spatial dimensionality of all cells in this mesh.
 
         .. versionadded:: 0.47
@@ -3587,7 +3588,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
         return self.GetMaxSpatialDimension()  # type: ignore[return-value, ty:invalid-explicit-return]
 
     @property
-    def min_cell_dimensionality(self) -> _Dimensionality:
+    def min_cell_dimensionality(self) -> _Dimension:
         """Get the minimum spatial dimensionality of all cells in this mesh.
 
         .. versionadded:: 0.47
@@ -3655,7 +3656,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
         return bool(np.any(self.cell_data[name] == _vtk.vtkDataSetAttributes.HIDDENCELL))
 
     @property
-    def _distinct_cell_dimensions(self) -> set[_Dimensionality]:
+    def _distinct_cell_dimensions(self) -> set[_Dimension]:
         """Compute distinct dimensions of cells. Only needed for legacy vtk < 9.5."""
         if self.n_cells == 0:
             return {0}

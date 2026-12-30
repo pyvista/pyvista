@@ -3805,9 +3805,9 @@ class ParticleReader(BaseReader['PolyData']):
     _format = _formats.PARTICLE
 
     @property
-    def endian(self) -> str:
+    def endian(self) -> _EndianOptions:
         """Return or set the byte order of the data, ``'BigEndian'`` or ``'LittleEndian'``."""
-        return self.reader.GetDataByteOrderAsString()
+        return cast('_EndianOptions', self.reader.GetDataByteOrderAsString())
 
     @endian.setter
     def endian(self, endian: _EndianOptions) -> None:
