@@ -2449,8 +2449,8 @@ def test_save_rectilinear(extension, binary, tmpdir):
     assert grid.dimensions == ogrid.dimensions
 
 
-def _grids_with_extent_start():
-    """Return an ImageData, a RectilinearGrid and a StructuredGrid with a non-zero extent start."""
+def _grids_with_offset():
+    """Return an ImageData, a RectilinearGrid and a StructuredGrid with a non-zero offset."""
     image = pv.ImageData(dimensions=(3, 4, 5), spacing=(1.0, 2.0, 3.0), origin=(1.0, 2.0, 3.0))
     image['data'] = np.arange(image.n_points, dtype=float)
     grids = [image, image.cast_to_rectilinear_grid(), image.cast_to_structured_grid()]
@@ -2464,39 +2464,39 @@ _GRID_IDS = ['ImageData', 'RectilinearGrid', 'StructuredGrid']
 
 @pytest.mark.parametrize(
     ('grid', 'extension'),
-    zip(_grids_with_extent_start(), ['.vti', '.vtr', '.vts'], strict=True),
+    zip(_grids_with_offset(), ['.vti', '.vtr', '.vts'], strict=True),
     ids=_GRID_IDS,
 )
-def test_save_legacy_warns_extent_start(grid, extension, tmp_path):
+def test_save_legacy_warns_offset(grid, extension, tmp_path):
     match = (
-        f'{type(grid).__name__} has a non-zero extent start which will not be saved to the '
+        f'{type(grid).__name__} has a non-zero offset which will not be saved to the '
         f'Legacy VTK format.\nUse the `{extension}` extension instead to keep it.'
     )
     with pytest.warns(UserWarning, match=re.escape(match)):
         grid.save(tmp_path / 'grid.vtk')
     saved = pv.read(tmp_path / 'grid.vtk')
-    assert grid.extent == (1, 3, 2, 5, 3, 7)
-    assert saved.extent == (0, 2, 0, 3, 0, 4)
+    assert grid.offset == (1, 2, 3)
+    assert saved.offset == (0, 0, 0)
     assert saved.bounds == grid.bounds
     assert np.array_equal(saved['data'], grid['data'])
 
     grid.save(tmp_path / f'grid{extension}')
-    assert pv.read(tmp_path / f'grid{extension}').extent == grid.extent
+    assert pv.read(tmp_path / f'grid{extension}').offset == grid.offset
 
 
-def test_save_legacy_warns_extent_start_subclass(tmp_path):
+def test_save_legacy_warns_offset_subclass(tmp_path):
     class CustomImage(pv.ImageData): ...
 
     grid = CustomImage(dimensions=(2, 2, 2), offset=(0, 0, -3))
     match = (
-        'CustomImage has a non-zero extent start which will not be saved to the '
+        'CustomImage has a non-zero offset which will not be saved to the '
         'Legacy VTK format.\nUse the `.vti` extension instead to keep it.'
     )
     with pytest.warns(UserWarning, match=re.escape(match)):
         grid.save(tmp_path / 'grid.vtk')
 
 
-def test_save_legacy_direction_matrix_and_extent_start(tmp_path):
+def test_save_legacy_direction_matrix_and_offset(tmp_path):
     grid = pv.ImageData(dimensions=(2, 2, 2), offset=(1, 2, 3))
     grid.direction_matrix = np.diag((-1, 1, -1))
     with pytest.raises(ValueError, match='The direction matrix for ImageData cannot be saved'):
@@ -2504,29 +2504,29 @@ def test_save_legacy_direction_matrix_and_extent_start(tmp_path):
 
 
 @pytest.mark.needs_vtk_version(at_least=(9, 7, 0))
-@pytest.mark.parametrize('grid', _grids_with_extent_start()[1:], ids=_GRID_IDS[1:])
+@pytest.mark.parametrize('grid', _grids_with_offset()[1:], ids=_GRID_IDS[1:])
 @pytest.mark.parametrize('partition', [True, False])
-def test_hdf_warns_extent_start(grid, partition, tmp_path):
+def test_hdf_warns_offset(grid, partition, tmp_path):
     description = 'Partition at index 0' if partition else type(grid).__name__
     match = (
-        f'{description} has a non-zero extent start which will not be saved to the '
+        f'{description} has a non-zero offset which will not be saved to the '
         'VTKHDF format.\nSave to a VTK XML format instead to keep it.'
     )
     mesh = pv.PartitionedDataSet([grid]) if partition else grid
     with pytest.warns(UserWarning, match=re.escape(match)):
         pv.HDFWriter(tmp_path / 'grid.vtkhdf', mesh).write()
-    assert pv.read(tmp_path / 'grid.vtkhdf').extent == (0, 2, 0, 3, 0, 4)
+    assert pv.read(tmp_path / 'grid.vtkhdf').offset == (0, 0, 0)
 
 
 @pytest.mark.needs_vtk_version(at_least=(9, 7, 0))
-def test_hdf_keeps_image_extent_start(tmp_path):
-    grid = _grids_with_extent_start()[0]
+def test_hdf_keeps_image_offset(tmp_path):
+    grid = _grids_with_offset()[0]
     pv.HDFWriter(tmp_path / 'grid.vtkhdf', grid).write()
-    assert pv.read(tmp_path / 'grid.vtkhdf').extent == grid.extent
+    assert pv.read(tmp_path / 'grid.vtkhdf').offset == (1, 2, 3)
 
 
 @pytest.mark.needs_vtk_version(at_least=(9, 7, 0))
-@pytest.mark.parametrize('grid', _grids_with_extent_start(), ids=_GRID_IDS)
+@pytest.mark.parametrize('grid', _grids_with_offset(), ids=_GRID_IDS)
 def test_hdf_raises_grid_with_other_partitions(grid, tmp_path):
     match = (
         f'Partition at index 1 has type {type(grid).__name__!r}, which cannot be saved to the '
@@ -2539,11 +2539,11 @@ def test_hdf_raises_grid_with_other_partitions(grid, tmp_path):
     assert pv.read(tmp_path / 'grid.vtpd') == mesh
 
 
-@pytest.mark.parametrize('grid', _grids_with_extent_start(), ids=_GRID_IDS)
-def test_save_legacy_zero_extent_start(grid, tmp_path):
+@pytest.mark.parametrize('grid', _grids_with_offset(), ids=_GRID_IDS)
+def test_save_legacy_zero_offset(grid, tmp_path):
     grid.offset = (0, 0, 0)
     grid.save(tmp_path / 'grid.vtk')
-    assert pv.read(tmp_path / 'grid.vtk').extent == grid.extent
+    assert pv.read(tmp_path / 'grid.vtk').offset == grid.offset
 
 
 @pytest.mark.parametrize('binary', [True, False])

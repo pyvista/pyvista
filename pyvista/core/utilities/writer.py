@@ -275,17 +275,17 @@ def _warn_unsaved_data(description: str, data: str, *, format_name: str, remedy:
     warn_external(msg)
 
 
-def _warn_unsaved_extent_start(
+def _warn_unsaved_offset(
     grid: ImageData | RectilinearGrid | StructuredGrid,
     description: str,
     *,
     format_name: str,
     remedy: str,
 ) -> None:
-    """Warn if a grid has a non-zero extent start, for a format which does not save it."""
-    if any(grid.extent[::2]):
+    """Warn if a grid has a non-zero offset, for a format which does not save it."""
+    if any(grid.offset):
         _warn_unsaved_data(
-            description, 'a non-zero extent start', format_name=format_name, remedy=remedy
+            description, 'a non-zero offset', format_name=format_name, remedy=remedy
         )
 
 
@@ -304,7 +304,7 @@ class _LegacyGridWriterMixin:
         for grid_type, extension in xml_extensions.items():
             if isinstance(mesh, grid_type):
                 remedy = f'Use the `{extension}` extension instead to keep it.'
-                _warn_unsaved_extent_start(
+                _warn_unsaved_offset(
                     mesh, type(mesh).__name__, format_name='Legacy VTK', remedy=remedy
                 )
 
@@ -337,9 +337,9 @@ class DataSetWriter(
         Use :class:`~pyvista.XMLImageDataWriter` (``.vti``) instead.
 
     .. warning::
-        A non-zero extent start of an :class:`~pyvista.ImageData`,
+        A non-zero :attr:`~pyvista.ImageData.offset` of an :class:`~pyvista.ImageData`,
         :class:`~pyvista.RectilinearGrid` or :class:`~pyvista.StructuredGrid` is not
-        saved. The mesh is read back at the same position with an extent starting at zero.
+        saved. The mesh is read back at the same position with an offset of zero.
 
     .. versionadded:: 0.47.0
 
@@ -383,7 +383,7 @@ class HDFWriter(_HDFWriterBase):
         :class:`~pyvista.PartitionedDataSet` is not saved.
 
     .. warning::
-        A non-zero extent start of a :class:`~pyvista.RectilinearGrid` or
+        A non-zero offset of a :class:`~pyvista.RectilinearGrid` or
         :class:`~pyvista.StructuredGrid` is not saved.
 
     .. warning::
@@ -419,7 +419,7 @@ class HDFWriter(_HDFWriterBase):
             _warn_unsaved_data(description, 'field data', format_name='VTKHDF', remedy=remedy)
         # See https://gitlab.kitware.com/vtk/vtk/-/issues/20093
         if isinstance(mesh, (pv.RectilinearGrid, pv.StructuredGrid)):
-            _warn_unsaved_extent_start(mesh, description, format_name='VTKHDF', remedy=xml_remedy)
+            _warn_unsaved_offset(mesh, description, format_name='VTKHDF', remedy=xml_remedy)
         if not is_composite and any(
             array.dtype.kind in 'SU'
             for data in (mesh.point_data, mesh.cell_data)
@@ -670,8 +670,8 @@ class RectilinearGridWriter(
     Wraps :vtk:`vtkRectilinearGridWriter`.
 
     .. warning::
-        A non-zero extent start is not saved. The mesh is read back at the same position
-        with an extent starting at zero. Use :class:`~pyvista.XMLRectilinearGridWriter`
+        A non-zero :attr:`~pyvista.RectilinearGrid.offset` is not saved. The mesh is read back
+        at the same position with an offset of zero. Use :class:`~pyvista.XMLRectilinearGridWriter`
         (``.vtr``) instead.
 
     .. versionadded:: 0.47.0
@@ -717,8 +717,8 @@ class StructuredGridWriter(_LegacyGridWriterMixin, BaseWriter['StructuredGrid'],
     Wraps :vtk:`vtkStructuredGridWriter`.
 
     .. warning::
-        A non-zero extent start is not saved. The mesh is read back at the same position
-        with an extent starting at zero. Use :class:`~pyvista.XMLStructuredGridWriter`
+        A non-zero :attr:`~pyvista.StructuredGrid.offset` is not saved. The mesh is read back
+        at the same position with an offset of zero. Use :class:`~pyvista.XMLStructuredGridWriter`
         (``.vts``) instead.
 
     .. versionadded:: 0.47.0
