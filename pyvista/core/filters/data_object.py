@@ -56,6 +56,7 @@ from pyvista.core.utilities._reflection import _mirror_cells
 from pyvista.core.utilities._reflection import _mirror_structured
 from pyvista.core.utilities._reflection import _reorder_structured_arrays
 from pyvista.core.utilities._reflection import _warn_reflected_strips
+from pyvista.core.utilities.helpers import _AxisIndexOptions
 from pyvista.core.utilities.helpers import _AxisNameOptions
 from pyvista.core.utilities.helpers import _NormalsLiteral
 from pyvista.core.utilities.helpers import _validate_plane_origin_and_normal
@@ -340,7 +341,7 @@ _NestedStrings = str | Sequence['_NestedStrings']
 _ActionOptions = Literal['warn', 'error']
 _ResampleMethodOptions = Literal['sample', 'interpolate']
 _ReportBodyOptions = Literal['fields', 'message']
-_AxisOptions = Literal[0, 1, 2, 'x', 'y', 'z']
+_AxisOptions = Literal[_AxisIndexOptions, _AxisNameOptions]
 _AllQualityOptions = Literal['all', 'all_valid']
 _DataFields = Literal[
     'cell_data_wrong_length',
@@ -4615,7 +4616,7 @@ class DataObjectFilters:
         _raise_if_pointset(self, PointSetDimensionReductionError)
         # parse axis input
         labels: tuple[_AxisNameOptions, ...] = get_args(_AxisNameOptions)
-        label_to_index: dict[_AxisNameOptions, Literal[0, 1, 2]] = {
+        label_to_index: dict[_AxisNameOptions, _AxisIndexOptions] = {
             'x': 0,
             'y': 1,
             'z': 2,

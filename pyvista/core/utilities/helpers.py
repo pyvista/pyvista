@@ -57,8 +57,9 @@ _NORMALS = {
     '-y': [0, -1, 0],
     '-z': [0, 0, -1],
 }
-_NormalsLiteral = Literal['x', 'y', 'z', '-x', '-y', '-z']
 _AxisNameOptions = Literal['x', 'y', 'z']
+_AxisIndexOptions = Literal[0, 1, 2]
+_NormalsLiteral = Literal[_AxisNameOptions, '-x', '-y', '-z']
 
 
 def _dataset_array_lengths_match(obj: DataSet) -> bool:

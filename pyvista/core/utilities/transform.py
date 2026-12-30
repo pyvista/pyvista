@@ -52,8 +52,7 @@ if TYPE_CHECKING:  # pragma: no cover
 _MultiplyModeOptions = Literal['pre', 'post']
 _ArrayApplyModeOptions = Literal['points', 'vectors']
 _ApplyModeOptions = Literal[
-    'points',
-    'vectors',
+    _ArrayApplyModeOptions,
     'active_vectors',
     'all_vectors',
     'replace',

@@ -21,6 +21,7 @@ import pyvista as pv
 from pyvista import _vtk
 from pyvista._version import _is_deprecation_due
 from pyvista._warn_external import warn_external
+from pyvista.core.celltype import _Dimension
 from pyvista.core.errors import AmbiguousDataError
 from pyvista.core.errors import DeprecationError
 from pyvista.core.errors import MissingDataError
@@ -84,7 +85,7 @@ _InterpolationOptions = Literal[
     'bspline9',
 ]
 _BorderModeOptions = Literal['clamp', 'wrap', 'mirror']
-_DimensionalityOptions = Literal[0, 1, 2, 3, '0D', '1D', '2D', '3D', 'preserve']
+_DimensionalityOptions = Literal[_Dimension, '0D', '1D', '2D', '3D', 'preserve']
 _IndexModeOptions = Literal['extent', 'dimensions']
 _OutputMeshTypeOptions = Literal['quads', 'triangles']
 _BoundaryStyleOptions = Literal['external', 'internal', 'all', 'strict_external']
