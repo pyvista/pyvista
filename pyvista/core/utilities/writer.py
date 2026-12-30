@@ -930,9 +930,10 @@ class XMLMultiBlockDataWriter(_XMLWriter['MultiBlock']):
             f'{_PV_REMEDY}\nAlternatively, use `move_nested_field_data_to_root` to store it '
             f'with the root MultiBlock.'
         )
+        if not isinstance(mesh := self.data_object, pv.MultiBlock):
+            return
         # See https://gitlab.kitware.com/vtk/vtk/-/issues/19414
-        nested = self.data_object.recursive_iterator('all', node_type='parent')
-        for index, name, multi in nested:
+        for index, name, multi in mesh.recursive_iterator('all', node_type='parent'):
             if multi.field_data.keys():
                 description = _describe_block(index, name, 'Nested MultiBlock')
                 _warn_unsaved_data(description, 'field data', format_name='VTK XML', remedy=remedy)
