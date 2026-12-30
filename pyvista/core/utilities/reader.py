@@ -1510,7 +1510,9 @@ class STLReader(BaseReader['PolyData', '_vtk.vtkSTLReader']):
     _format = _formats.STL
 
 
-class TecplotReader(BaseReader['MultiBlock', '_vtk.vtkTecplotReader']):
+class TecplotReader(
+    BaseReader['MultiBlock[StructuredGrid | UnstructuredGrid | None]', '_vtk.vtkTecplotReader']
+):
     """Reader for the Tecplot format (``.dat``).
 
     Reads ASCII Tecplot files. Wraps :vtk:`vtkTecplotReader`.
@@ -1621,7 +1623,9 @@ class FacetReader(BaseReader['PolyData', '_vtk.vtkFacetReader']):
     _format = _formats.FACET
 
 
-class Plot3DMetaReader(BaseReader['MultiBlock', '_vtk.vtkPlot3DMetaReader']):
+class Plot3DMetaReader(
+    BaseReader['MultiBlock[StructuredGrid | None]', '_vtk.vtkPlot3DMetaReader']
+):
     """Reader for the PLOT3D Meta format (``.p3d``).
 
     Wraps :vtk:`vtkPlot3DMetaReader`.
@@ -1655,7 +1659,9 @@ class Plot3DFunctionEnum(IntEnum):
     VORTICITY_MAGNITUDE = 211
 
 
-class MultiBlockPlot3DReader(BaseReader['MultiBlock', '_vtk.vtkMultiBlockPLOT3DReader']):
+class MultiBlockPlot3DReader(
+    BaseReader['MultiBlock[StructuredGrid | None]', '_vtk.vtkMultiBlockPLOT3DReader']
+):
     """Reader for the PLOT3D format (``.xyz``).
 
     Wraps :vtk:`vtkMultiBlockPLOT3DReader`.
@@ -3144,7 +3150,7 @@ class GLTFReader(BaseReader['MultiBlock', '_vtk.vtkGLTFReader']):
     _format = _formats.GLTF
 
 
-class FluentReader(BaseReader['MultiBlock', '_vtk.vtkFLUENTReader']):
+class FluentReader(BaseReader['MultiBlock[UnstructuredGrid | None]', '_vtk.vtkFLUENTReader']):
     """Reader for the Fluent Case format (``.cas``).
 
     Wraps :vtk:`vtkFLUENTReader`.
@@ -3353,7 +3359,7 @@ class _VRMLReader(BaseVTKReader):
         """Update Information from file."""
 
 
-class VRMLReader(BaseReader['MultiBlock']):  # numpydoc ignore=PR02
+class VRMLReader(BaseReader['MultiBlock[PolyData]']):  # numpydoc ignore=PR02
     """Reader for the VRML 2.0 format (``.vrml``, ``.wrl``).
 
     .. note::
@@ -3401,7 +3407,7 @@ class _ThreeDSReader(BaseVTKReader):
         """Update Information from file."""
 
 
-class ThreeDSReader(BaseReader['MultiBlock']):  # numpydoc ignore=PR02
+class ThreeDSReader(BaseReader['MultiBlock[PolyData]']):  # numpydoc ignore=PR02
     """Reader for the 3D Studio format (``.3ds``).
 
     .. note::
@@ -3570,7 +3576,9 @@ class XMLPartitionedDataSetReader(
     _format = _formats.VTK_PARTITIONED_DATASET
 
 
-class FLUENTCFFReader(BaseReader['MultiBlock', '_vtk.vtkFLUENTCFFReader']):
+class FLUENTCFFReader(
+    BaseReader['MultiBlock[UnstructuredGrid | None]', '_vtk.vtkFLUENTCFFReader']
+):
     """Reader for the Fluent CFF Case format (``.h5``).
 
     Wraps :vtk:`vtkFLUENTCFFReader`.
@@ -3837,7 +3845,9 @@ class ProStarReader(BaseReader['UnstructuredGrid', '_vtk.vtkProStarReader']):
 
 
 class ExodusIIReader(
-    BaseReader['MultiBlock', _T_ExodusIIReader_co], PointCellDataSelection, TimeReader
+    BaseReader['MultiBlock[MultiBlock[UnstructuredGrid | None]]', _T_ExodusIIReader_co],
+    PointCellDataSelection,
+    TimeReader,
 ):
     """Reader for the Exodus II format (``.e``, ``.ex2``, ``.exii``, ``.exo``).
 
@@ -4830,6 +4840,18 @@ def __getattr__(name: str) -> Any:
     raise AttributeError(msg)
 
 
+def _without_block_types(declared: str) -> str:
+    """Remove the block types of each ``MultiBlock[...]`` from declared mesh types."""
+    depth = 0
+    kept = []
+    for character in declared:
+        depth += character == '['
+        if depth == 0:
+            kept.append(character)
+        depth -= character == ']'
+    return ''.join(kept)
+
+
 def _derive_reader_output_types(
     cls: type[BaseReader[Any]],
 ) -> _mesh_types | tuple[_mesh_types, ...]:
@@ -4843,7 +4865,7 @@ def _derive_reader_output_types(
         raise TypeError(msg)
     if declared == 'DataObject':
         return get_args(_mesh_types)
-    names = tuple(name.strip() for name in declared.split('|'))
+    names = tuple(name.strip() for name in _without_block_types(declared).split('|'))
     return cast('_mesh_types | tuple[_mesh_types, ...]', names[0] if len(names) == 1 else names)
 
 

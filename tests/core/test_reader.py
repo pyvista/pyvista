@@ -223,6 +223,14 @@ def test_reader_output_type_matches_vtk_reader(reader_class):
         assert declared == (mesh_type_name,)
 
 
+def test_reader_output_type_without_block_types():
+    assert reader_module._declared_mesh_type_name(pv.ExodusIIReader, pv.BaseReader) == (
+        'MultiBlock[MultiBlock[UnstructuredGrid | None]]'
+    )
+    assert _CLASS_READER_RETURN_TYPE[pv.ExodusIIReader] == 'MultiBlock'
+    assert _CLASS_READER_RETURN_TYPE[pv.TecplotReader] == 'MultiBlock'
+
+
 def test_declared_mesh_type_name_returns_none_for_unparameterized():
     """``_declared_mesh_type_name`` returns ``None`` when no ``BaseReader[X]``
     is present in ``__orig_bases__``.
