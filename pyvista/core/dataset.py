@@ -49,7 +49,6 @@ from .utilities.arrays import CellLiteral
 from .utilities.arrays import FieldAssociation
 from .utilities.arrays import FieldLiteral
 from .utilities.arrays import PointLiteral
-from .utilities.arrays import _coerce_pointslike_arg
 from .utilities.arrays import _warn_scalar_array
 from .utilities.arrays import get_array
 from .utilities.arrays import get_array_association
@@ -553,7 +552,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
             self.Modified()
             return
         # otherwise, wrap and use the array
-        points, _ = _coerce_pointslike_arg(points, copy=False)
+        points = _validation.validate_arrayNx3(points, name='points')
         vtkpts = vtk_points(points, deep=False)
         if not pdata:
             self.SetPoints(vtkpts)
@@ -2244,7 +2243,8 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
         array([1., 1., 0.])
 
         """
-        point, singular = _coerce_pointslike_arg(point, copy=False)
+        singular = np.ndim(point) == 1
+        point = _validation.validate_arrayNx3(point, name='point')
         locator = self._static_cell_locator
         cell = _vtk.vtkGenericCell()
 
@@ -2342,10 +2342,11 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
         (1000,)
 
         """
-        points, singular = _coerce_pointslike_arg(point, copy=False)
+        singular = np.ndim(point) == 1
+        points = _validation.validate_arrayNx3(point, name='point')
 
         locator = self._static_cell_locator
-        containing_cells = [locator.FindCell(node) for node in points]
+        containing_cells = [locator.FindCell(node) for node in points.tolist()]
         return containing_cells[0] if singular else np.array(containing_cells)
 
     # fmt: off
@@ -3320,7 +3321,8 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
             msg = f'ind must be >= 0 and < {self.n_cells}, got {ind}'
             raise ValueError(msg)
 
-        co_point, singular = _coerce_pointslike_arg(point, copy=False)
+        singular = np.ndim(point) == 1
+        co_point = _validation.validate_arrayNx3(point, name='point')
 
         cell = self.GetCell(ind)
         npoints = cell.GetPoints().GetNumberOfPoints()

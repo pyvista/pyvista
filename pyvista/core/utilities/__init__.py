@@ -18,7 +18,6 @@ from .arrays import get_array_association as get_array_association
 from .arrays import get_vtk_type as get_vtk_type
 from .arrays import parse_field_choice as parse_field_choice
 from .arrays import point_array as point_array
-from .arrays import raise_has_duplicates as raise_has_duplicates
 from .arrays import raise_not_matching as raise_not_matching
 from .arrays import row_array as row_array
 from .arrays import set_default_active_scalars as set_default_active_scalars
@@ -120,7 +119,6 @@ from .image_sources import ImageSinusoidSource as ImageSinusoidSource
 from .misc import AnnotatedIntEnum as AnnotatedIntEnum
 from .misc import abstract_class as abstract_class
 from .misc import assert_empty_kwargs as assert_empty_kwargs
-from .misc import check_valid_vector as check_valid_vector
 from .misc import conditional_decorator as conditional_decorator
 from .misc import enable_smp_tools as enable_smp_tools
 from .misc import has_module as has_module

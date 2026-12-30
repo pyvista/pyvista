@@ -1035,7 +1035,7 @@ def test_affine_widget(sphere, style):
         pl.add_affine_transform_widget(actor, axes=np.eye(5))
 
     axes = [[1, 0, 0], [0, 1, 0], [0, 0, -1]]
-    with pytest.raises(ValueError, match='right hand'):
+    with pytest.raises(ValueError, match='right-handed'):
         pl.add_affine_transform_widget(actor, axes=axes)
 
     widget = pl.add_affine_transform_widget(

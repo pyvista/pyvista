@@ -47,7 +47,6 @@ from .utilities._reflection import _reorder_block
 from .utilities._reflection import _reorder_structured_arrays
 from .utilities.arrays import array_from_vtkmatrix
 from .utilities.arrays import convert_array
-from .utilities.arrays import raise_has_duplicates
 from .utilities.arrays import vtkmatrix_from_array
 from .utilities.misc import _wraps
 from .utilities.misc import abstract_class
@@ -83,6 +82,13 @@ def _deprecate_grid_conversion(name: str) -> None:
         raise RuntimeError(msg)
     msg = f'`{name}` is deprecated. Use `convert_axis_aligned_cells` instead.'
     warn_external(msg, PyVistaDeprecationWarning)
+
+
+def _check_no_duplicates(arr: NDArray[Any]) -> None:
+    """Raise a ValueError if an array has duplicate values."""
+    if np.unique(arr).size != arr.size:
+        msg = 'Array contains duplicate values.'
+        raise ValueError(msg)
 
 
 @abstract_class
@@ -367,7 +373,7 @@ class RectilinearGrid(Grid, RectilinearGridFilters, _vtk.vtkRectilinearGrid):  #
         # Set the coordinates along each axial direction
         # Must at least be an x array
         if check_duplicates:
-            raise_has_duplicates(x)
+            _check_no_duplicates(x)
 
         # edges are shown as triangles if x is not floating point
         if not np.issubdtype(x.dtype, np.floating):
@@ -375,13 +381,13 @@ class RectilinearGrid(Grid, RectilinearGridFilters, _vtk.vtkRectilinearGrid):  #
         self.SetXCoordinates(convert_array(x.ravel()))
         if y is not None:
             if check_duplicates:
-                raise_has_duplicates(y)
+                _check_no_duplicates(y)
             if not np.issubdtype(y.dtype, np.floating):
                 y = y.astype(float)
             self.SetYCoordinates(convert_array(y.ravel()))
         if z is not None:
             if check_duplicates:
-                raise_has_duplicates(z)
+                _check_no_duplicates(z)
             if not np.issubdtype(z.dtype, np.floating):
                 z = z.astype(float)
             self.SetZCoordinates(convert_array(z.ravel()))

@@ -14,7 +14,6 @@ from pyvista import _vtk
 from pyvista.core.filters import _apply_points_dtype
 from pyvista.core.filters import _update_alg
 
-from .arrays import _coerce_pointslike_arg
 from .geometric_sources import ArrowSource
 from .geometric_sources import BoxSource
 from .geometric_sources import ConeSource
@@ -32,7 +31,6 @@ from .geometric_sources import Text3DSource
 from .geometric_sources import _TessellationOptions
 from .geometric_sources import _translate_and_orient
 from .helpers import wrap
-from .misc import check_valid_vector
 
 if TYPE_CHECKING:
     from numpy.typing import NDArray
@@ -2121,9 +2119,9 @@ def CircularArc(
     >>> pl.show()
 
     """
-    check_valid_vector(pointa, 'pointa')
-    check_valid_vector(pointb, 'pointb')
-    check_valid_vector(center, 'center')
+    _validation.validate_array3(pointa, name='pointa')
+    _validation.validate_array3(pointb, name='pointb')
+    _validation.validate_array3(center, name='center')
     if not np.isclose(
         np.linalg.norm(np.array(pointa) - np.array(center)),
         np.linalg.norm(np.array(pointb) - np.array(center)),
@@ -2219,7 +2217,7 @@ def CircularArcFromNormal(
     >>> pl.show()
 
     """
-    check_valid_vector(center, 'center')
+    _validation.validate_array3(center, name='center')
     if normal is None:
         normal = [0, 0, 1]
     if polar is None:
@@ -2230,9 +2228,9 @@ def CircularArcFromNormal(
     alg.SetCenter(*center)  # type: ignore[ty:no-matching-overload]
     alg.SetResolution(resolution)
     alg.UseNormalAndAngleOn()
-    check_valid_vector(normal, 'normal')
+    _validation.validate_array3(normal, name='normal')
     alg.SetNormal(*normal)  # type: ignore[ty:no-matching-overload]
-    check_valid_vector(polar, 'polar')
+    _validation.validate_array3(polar, name='polar')
     alg.SetPolarVector(*polar)  # type: ignore[ty:no-matching-overload]
     alg.SetAngle(angle_)
     _update_alg(alg)
@@ -2288,11 +2286,11 @@ def Pyramid(points: MatrixLikeFloat | None = None) -> UnstructuredGrid:
         msg = 'Points must be given as length 5 np.ndarray or list.'
         raise TypeError(msg)
 
-    check_valid_vector(points[0], 'points[0]')
-    check_valid_vector(points[1], 'points[1]')
-    check_valid_vector(points[2], 'points[2]')
-    check_valid_vector(points[3], 'points[3]')
-    check_valid_vector(points[4], 'points[4]')
+    _validation.validate_array3(points[0], name='points[0]')
+    _validation.validate_array3(points[1], name='points[1]')
+    _validation.validate_array3(points[2], name='points[2]')
+    _validation.validate_array3(points[3], name='points[3]')
+    _validation.validate_array3(points[4], name='points[4]')
 
     pyramid = _vtk.vtkPyramid()
     pyramid.GetPointIds().SetId(0, 0)
@@ -2339,9 +2337,9 @@ def Triangle(points: MatrixLikeFloat | None = None) -> PolyData:
         msg = 'Points must be given as length 3 np.ndarray or list'
         raise TypeError(msg)
 
-    check_valid_vector(points[0], 'points[0]')
-    check_valid_vector(points[1], 'points[1]')
-    check_valid_vector(points[2], 'points[2]')
+    _validation.validate_array3(points[0], name='points[0]')
+    _validation.validate_array3(points[1], name='points[1]')
+    _validation.validate_array3(points[2], name='points[2]')
 
     cells = np.array([[3, 0, 1, 2]])
     return _apply_points_dtype(wrap(pv.PolyData(points, cells)))
@@ -2378,7 +2376,7 @@ def Rectangle(points: MatrixLikeFloat | None = None) -> PolyData:
         msg = 'Points must be given as length 3 np.ndarray or list'
         raise TypeError(msg)
 
-    points, _ = _coerce_pointslike_arg(points)
+    points = _validation.validate_arrayNx3(points, name='points')
 
     point_0 = points[0]
     point_1 = points[1]
@@ -2453,7 +2451,7 @@ def Quadrilateral(points: MatrixLikeFloat | None = None) -> PolyData:
         msg = 'Points must be given as length 4 np.ndarray or list'
         raise TypeError(msg)
 
-    points, _ = _coerce_pointslike_arg(points)
+    points = _validation.validate_arrayNx3(points, name='points')
 
     cells = np.array([[4, 0, 1, 2, 3]])
     return _apply_points_dtype(wrap(pv.PolyData(points, cells)))
@@ -2664,7 +2662,7 @@ def PlatonicSolid(
     >>> dodeca.plot(categories=True)
 
     """
-    check_valid_vector(center, 'center')
+    _validation.validate_array3(center, name='center')
 
     source = PlatonicSolidSource()
     source.kind = kind

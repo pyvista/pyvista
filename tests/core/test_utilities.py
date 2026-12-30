@@ -63,16 +63,13 @@ from pyvista.core.utilities import misc
 from pyvista.core.utilities import principal_axes
 from pyvista.core.utilities import transformations
 from pyvista.core.utilities import vector_poly_data
-from pyvista.core.utilities.arrays import _coerce_pointslike_arg
 from pyvista.core.utilities.arrays import _SerializedDictArray
 from pyvista.core.utilities.arrays import convert_array
 from pyvista.core.utilities.arrays import convert_string_array
 from pyvista.core.utilities.arrays import copy_vtk_array
 from pyvista.core.utilities.arrays import get_array
 from pyvista.core.utilities.arrays import get_array_association
-from pyvista.core.utilities.arrays import has_duplicates
 from pyvista.core.utilities.arrays import parse_field_choice
-from pyvista.core.utilities.arrays import raise_has_duplicates
 from pyvista.core.utilities.arrays import raise_not_matching
 from pyvista.core.utilities.arrays import vtk_id_list_to_array
 from pyvista.core.utilities.cell_quality import _CELL_QUALITY_INFO
@@ -92,7 +89,6 @@ from pyvista.core.utilities.misc import AnnotatedIntEnum
 from pyvista.core.utilities.misc import _classproperty
 from pyvista.core.utilities.misc import _NoNewAttrMixin
 from pyvista.core.utilities.misc import assert_empty_kwargs
-from pyvista.core.utilities.misc import check_valid_vector
 from pyvista.core.utilities.misc import has_module
 from pyvista.core.utilities.observers import Observer
 from pyvista.core.utilities.observers import ProgressMonitor
@@ -1039,19 +1035,6 @@ def test_observer_called_without_message():
     assert obs.event_history[-1].alert == ''
 
 
-@pytest.mark.parametrize('point', [1, object(), None])
-def test_valid_vector_raises(point):
-    with pytest.raises(TypeError, match=r'foo must be a length three iterable of floats.'):
-        check_valid_vector(point=point, name='foo')
-
-
-def test_check_valid_vector():
-    with pytest.raises(ValueError, match='length three'):
-        check_valid_vector([0, 1])
-
-    check_valid_vector([0, 1, 2])
-
-
 @pytest.mark.parametrize('value', [object(), None, [], ()])
 def test_annotated_int_enum_from_any_raises(value):
     class Foo(AnnotatedIntEnum):
@@ -1403,15 +1386,6 @@ def test_convert_array_str_deprecated():
     assert vtk_arr.GetNumberOfValues() == 1
 
 
-def test_has_duplicates():
-    assert not has_duplicates(np.arange(100))
-    assert has_duplicates(np.array([0, 1, 2, 2]))
-    assert has_duplicates(np.array([[0, 1, 2], [0, 1, 2]]))
-
-    with pytest.raises(ValueError):  # noqa: PT011
-        raise_has_duplicates(np.array([0, 1, 2, 2]))
-
-
 def test_copy_vtk_array():
     with pytest.raises(TypeError, match='Invalid type'):
         copy_vtk_array([1, 2, 3])
@@ -1648,104 +1622,6 @@ def test_pv_html_page_context_drops_download_button():
 
     labels = [button['label'] for button in context['header_buttons']]
     assert labels == ['source-edit-button', 'fullscreen-button']
-
-
-def test_coerce_point_like_arg():
-    # Test with Sequence
-    point = [1.0, 2.0, 3.0]
-    coerced_arg, singular = _coerce_pointslike_arg(point)
-    assert isinstance(coerced_arg, np.ndarray)
-    assert coerced_arg.shape == (1, 3)
-    assert np.array_equal(coerced_arg, np.array([[1.0, 2.0, 3.0]]))
-    assert singular
-
-    # Test with 1D np.ndarray
-    point = np.array([1.0, 2.0, 3.0])
-    coerced_arg, singular = _coerce_pointslike_arg(point)
-    assert isinstance(coerced_arg, np.ndarray)
-    assert coerced_arg.shape == (1, 3)
-    assert np.array_equal(coerced_arg, np.array([[1.0, 2.0, 3.0]]))
-    assert singular
-
-    # Test with (1, 3) np.ndarray
-    point = np.array([[1.0, 2.0, 3.0]])
-    coerced_arg, singular = _coerce_pointslike_arg(point)
-    assert isinstance(coerced_arg, np.ndarray)
-    assert coerced_arg.shape == (1, 3)
-    assert np.array_equal(coerced_arg, np.array([[1.0, 2.0, 3.0]]))
-    assert not singular
-
-    # Test with 2D ndarray
-    point = np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]])
-    coerced_arg, singular = _coerce_pointslike_arg(point)
-    assert isinstance(coerced_arg, np.ndarray)
-    assert coerced_arg.shape == (2, 3)
-    assert np.array_equal(coerced_arg, np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]))
-    assert not singular
-
-
-def test_coerce_point_like_arg_copy():
-    # Sequence is always copied
-    point = [1.0, 2.0, 3.0]
-    coerced_arg, _ = _coerce_pointslike_arg(point, copy=True)
-    point[0] = 10.0
-    assert np.array_equal(coerced_arg, np.array([[1.0, 2.0, 3.0]]))
-
-    point = [1.0, 2.0, 3.0]
-    coerced_arg, _ = _coerce_pointslike_arg(point, copy=False)
-    point[0] = 10.0
-    assert np.array_equal(coerced_arg, np.array([[1.0, 2.0, 3.0]]))
-
-    # 1D np.ndarray can be copied or not
-    point = np.array([1.0, 2.0, 3.0])
-    coerced_arg, _ = _coerce_pointslike_arg(point, copy=True)
-    point[0] = 10.0
-    assert np.array_equal(coerced_arg, np.array([[1.0, 2.0, 3.0]]))
-
-    point = np.array([1.0, 2.0, 3.0])
-    coerced_arg, _ = _coerce_pointslike_arg(point, copy=False)
-    point[0] = 10.0
-    assert np.array_equal(coerced_arg, np.array([[10.0, 2.0, 3.0]]))
-
-    # 2D np.ndarray can be copied or not
-    point = np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]])
-    coerced_arg, _ = _coerce_pointslike_arg(point, copy=True)
-    point[0, 0] = 10.0
-    assert np.array_equal(coerced_arg, np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]))
-
-    point = np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]])
-    coerced_arg, _ = _coerce_pointslike_arg(point, copy=False)
-    point[0, 0] = 10.0
-    assert np.array_equal(coerced_arg, np.array([[10.0, 2.0, 3.0], [4.0, 5.0, 6.0]]))
-
-
-def test_coerce_point_like_arg_errors():
-    # wrong length sequence
-    with pytest.raises(ValueError):  # noqa: PT011
-        _coerce_pointslike_arg([1, 2])
-
-    # wrong type
-    with pytest.raises(TypeError):
-        # allow Sequence but not Iterable
-        _coerce_pointslike_arg({1, 2, 3})
-
-    # wrong length ndarray
-    with pytest.raises(ValueError):  # noqa: PT011
-        _coerce_pointslike_arg(np.empty(4))
-    with pytest.raises(ValueError):  # noqa: PT011
-        _coerce_pointslike_arg(np.empty([2, 4]))
-
-    # wrong ndim ndarray
-    with pytest.raises(ValueError):  # noqa: PT011
-        _coerce_pointslike_arg(np.empty([1, 3, 3]))
-
-
-def test_coerce_points_like_args_does_not_copy():
-    source = np.random.default_rng().random((100, 3))
-    output, _ = _coerce_pointslike_arg(source)  # test that copy=False is default
-    output /= 2
-    assert np.array_equal(output, source)
-    assert np.may_share_memory(output, source)
 
 
 def test_has_module():

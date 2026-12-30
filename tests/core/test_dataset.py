@@ -1441,7 +1441,7 @@ def test_point_is_inside_cell():
         grid.point_is_inside_cell(0.1, [0.5, 0.5, 0.5])
 
     # point not well formed
-    with pytest.raises(TypeError):
+    with pytest.raises(ValueError, match='point has shape'):
         grid.point_is_inside_cell(0, 0.5)
     with pytest.raises(ValueError):  # noqa: PT011
         grid.point_is_inside_cell(0, [0.5, 0.5])
@@ -2019,3 +2019,10 @@ def test_bounding_sphere():
     r, c = mesh.bounding_sphere
     assert np.isnan(r)
     assert all(np.isnan(x) for x in c)
+
+
+def test_points_setter_does_not_copy():
+    points = np.random.default_rng(0).random((10, 3))
+    mesh = pv.PolyData()
+    mesh.points = points
+    assert np.shares_memory(mesh.points, points)

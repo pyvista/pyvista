@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from abc import ABCMeta
-from collections.abc import Sequence
 from enum import Enum
 import functools
 import importlib
@@ -37,7 +36,6 @@ if TYPE_CHECKING:
     from numpy.typing import NDArray
 
     from pyvista._typing_core import ArrayLikeFloat  # type: ignore[ty:import-not-found]
-    from pyvista._typing_core import VectorLikeFloat  # type: ignore[ty:import-not-found]
 
     _T = TypeVar('_T')
 
@@ -92,34 +90,6 @@ def assert_empty_kwargs(**kwargs) -> bool:
     grammar = 'is an invalid keyword argument' if n == 1 else 'are invalid keyword arguments'
     message = f'{bad_arguments} {grammar} for `{caller}`'
     raise TypeError(message)
-
-
-def check_valid_vector(point: VectorLikeFloat, name: str = '') -> None:
-    """Check if a vector contains three components.
-
-    Parameters
-    ----------
-    point : VectorLikeFloat
-        Input vector to check. Must be an iterable with exactly three components.
-    name : str, optional
-        Name to use in the error messages. If not provided, "Vector" will be used.
-
-    Raises
-    ------
-    TypeError
-        If the input is not an iterable.
-    ValueError
-        If the input does not have exactly three components.
-
-    """
-    if not isinstance(point, (Sequence, np.ndarray)):
-        msg = f'{name} must be a length three iterable of floats.'
-        raise TypeError(msg)
-    if len(point) != 3:
-        if name == '':
-            name = 'Vector'
-        msg = f'{name} must be a length three iterable of floats.'
-        raise ValueError(msg)
 
 
 _LINE_STYLE_PATTERNS: dict[LineStyle, int] = {
