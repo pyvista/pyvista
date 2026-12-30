@@ -37,8 +37,6 @@ from pyvista.core.utilities.fileio import get_ext
 from pyvista.plotting._typing import ThemeOptions
 from pyvista.plotting._typing import _AntiAliasingOptions
 from pyvista.plotting._typing import _CameraViewOptions
-from pyvista.plotting.plot_compare import _LabelSizeOptions
-from pyvista.plotting.text import TextPositionOptions
 
 from .app import CLI_APP
 
@@ -350,20 +348,6 @@ def read_mesh(
             print_error_and_exit(message=msg)
 
 
-# The camera positions which can be named on the command line, as opposed to the fully
-# specified positions which the Python API also accepts. Mirrors the keys of
-# ``Renderer.CAMERA_STR_ATTR_MAP``
-CposView = _CameraViewOptions
-
-# The ways a label size can be worked out, as opposed to the font size which may be
-# named instead. Mirrors the modes of ``pyvista.plot_compare``.
-LabelSize = _LabelSizeOptions
-
-# The places a label may be drawn in. Mirrors the places `Plotter.add_text` names,
-# which is what ``pyvista.plot_compare`` draws its labels in.
-LabelPosition = TextPositionOptions
-
-
 class Groups(StrEnum):
     """Groups for the arguments of the plotting CLI commands."""
 
@@ -393,7 +377,7 @@ window_size = Annotated[
     list[int] | None,
     Parameter(consume_multiple=True, validator=_validator_window_size, group=Groups.PLOTTER),
 ]
-cpos = Annotated[CposView | None, Parameter(group=Groups.RENDERING)]
+cpos = Annotated[_CameraViewOptions | None, Parameter(group=Groups.RENDERING)]
 show_bounds = Annotated[bool, Parameter(group=Groups.RENDERING)]
 show_axes = Annotated[bool | None, Parameter(group=Groups.RENDERING)]
 zoom = Annotated[float | str | None, Parameter(group=Groups.RENDERING)]

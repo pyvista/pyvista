@@ -2322,10 +2322,10 @@ def test_compare_called_outline_partitioned(tmp_example_dir: Path, mock_plot_com
 
 def test_compare_label_positions_are_the_ones_which_can_be_drawn():
     """Test that the positions offered are the ones a label can be drawn in."""
-    from pyvista._cli.utils import LabelPosition
     from pyvista.plotting.text import _TEXT_POSITIONS
+    from pyvista.plotting.text import TextPositionOptions
 
-    assert set(get_args(LabelPosition)) == set(_TEXT_POSITIONS)
+    assert set(get_args(TextPositionOptions)) == set(_TEXT_POSITIONS)
 
 
 @pytest.mark.usefixtures('patch_app_console')
