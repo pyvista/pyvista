@@ -5511,6 +5511,9 @@ class BasePlotter(_BoundsSizeMixin):
             raise TypeError(msg)
         self.mapper = mappers_lookup[mapper](theme=self._theme)
 
+        if clim is not None:
+            clim = _validate_clim(clim)
+
         category_values = None
         if categories is True and scalars.ndim == 1 and not isinstance(cmap, pv.LookupTable):
             category_values = np.unique(scalars[~np.isnan(scalars)]).astype(float)
@@ -5524,8 +5527,6 @@ class BasePlotter(_BoundsSizeMixin):
         # Set scalars range
         if clim is None:
             clim = _default_scalar_range(np.nanmin(scalars), np.nanmax(scalars), scalars.dtype)
-        else:
-            clim = _validate_clim(clim)
 
         if log_scale and clim[0] <= 0:
             clim = (sys.float_info.min, clim[1])
@@ -5716,8 +5717,9 @@ class BasePlotter(_BoundsSizeMixin):
 
         Parameters
         ----------
-        clim : sequence[float]
-            The new range of scalar bar. For example ``[-1, 2]``.
+        clim : float | sequence[float]
+            The new range of scalar bar. For example ``[-1, 2]``. A single
+            value ``c`` is the range ``(-c, c)``.
 
         name : str, optional
             The title of the scalar bar to update.

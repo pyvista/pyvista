@@ -970,7 +970,7 @@ class Actor(_TextReprHTMLMixin, Prop3D, _vtk.vtkActor):  # type: ignore[ty:incom
 
     def enable_maximum_intensity_projection(
         self,
-        clim: Sequence[float] | None = None,
+        clim: float | Sequence[float] | None = None,
     ) -> None:
         """Enable maximum intensity projection.
 
@@ -987,9 +987,10 @@ class Actor(_TextReprHTMLMixin, Prop3D, _vtk.vtkActor):  # type: ignore[ty:incom
 
         Parameters
         ----------
-        clim : sequence[float], optional
+        clim : float | sequence[float], optional
             Two-element sequence ``(min, max)`` specifying the scalar range
-            for normalization. If not provided, the range is computed from
+            for normalization. A single value ``c`` is the range ``(-c, c)``.
+            If not provided, the range is computed from
             the active scalars on the actor's dataset.
 
         Raises

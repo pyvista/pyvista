@@ -72,6 +72,14 @@ _SliderStyleOptions = Literal['classic', 'modern']
 _SphereStyleOptions = Literal['surface', 'wireframe']
 
 
+def _set_default_clim(kwargs: dict[str, Any], rng: tuple[float, float]) -> None:
+    """Set ``clim`` from the ``rng`` alias, or from the data range made finite."""
+    clim = kwargs.pop('rng', None)
+    if clim is None:
+        clim = tuple(np.nan_to_num(rng).tolist())
+    kwargs.setdefault('clim', clim)
+
+
 def _float_list(values: VectorLikeFloat) -> list[float]:
     """Return the values as a plain list of floats."""
     return [float(value) for value in values]
@@ -450,7 +458,7 @@ class WidgetComponent(_NoNewAttrMixin):
 
         name = kwargs.get('name', mesh.memory_address)
         rng = mesh.get_data_range(kwargs.get('scalars'))
-        kwargs.setdefault('clim', kwargs.pop('rng', rng))
+        _set_default_clim(kwargs, rng)
         mesh.set_active_scalars(kwargs.get('scalars', mesh.active_scalars_name))
 
         self._plotter.add_mesh(outline_algorithm(algo), name=f'{name}-outline', opacity=0.0)
@@ -896,7 +904,7 @@ class WidgetComponent(_NoNewAttrMixin):
 
         name = kwargs.get('name', mesh.memory_address)
         rng = mesh.get_data_range(kwargs.get('scalars'))
-        kwargs.setdefault('clim', kwargs.pop('rng', rng))
+        _set_default_clim(kwargs, rng)
         mesh.set_active_scalars(kwargs.get('scalars', mesh.active_scalars_name))
         if origin is None:
             origin = mesh.center
@@ -1222,7 +1230,7 @@ class WidgetComponent(_NoNewAttrMixin):
 
         name = kwargs.get('name', mesh.memory_address)
         rng = mesh.get_data_range(kwargs.get('scalars'))
-        kwargs.setdefault('clim', kwargs.pop('rng', rng))
+        _set_default_clim(kwargs, rng)
         mesh.set_active_scalars(kwargs.get('scalars', mesh.active_scalars_name))
         if origin is None:
             origin = mesh.center
@@ -1947,7 +1955,7 @@ class WidgetComponent(_NoNewAttrMixin):
         field = get_array_association(mesh, scalars, preference=preference)
 
         rng = mesh.get_data_range(scalars)
-        kwargs.setdefault('clim', kwargs.pop('rng', rng))
+        _set_default_clim(kwargs, rng)
         if title is None:
             title = scalars
         mesh.set_active_scalars(scalars)
@@ -2122,7 +2130,7 @@ class WidgetComponent(_NoNewAttrMixin):
             raise TypeError(msg)
 
         rng = mesh.get_data_range(scalars)
-        kwargs.setdefault('clim', kwargs.pop('rng', rng))
+        _set_default_clim(kwargs, rng)
         if title is None:
             title = scalars
         mesh.set_active_scalars(scalars)
@@ -2400,7 +2408,7 @@ class WidgetComponent(_NoNewAttrMixin):
         if name is None:
             name = mesh.memory_address
         rng = mesh.get_data_range(kwargs.get('scalars'))
-        kwargs.setdefault('clim', kwargs.pop('rng', rng))
+        _set_default_clim(kwargs, rng)
         mesh.set_active_scalars(kwargs.get('scalars', mesh.active_scalars_name))
 
         self._plotter.add_mesh(

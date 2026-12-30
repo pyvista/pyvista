@@ -18,6 +18,7 @@ from pyvista.core.utilities.arrays import convert_array
 from pyvista.core.utilities.misc import _NoNewAttrMixin
 
 from .colors import Color
+from .mapper import _validate_clim
 from .tools import parse_font_family
 
 if TYPE_CHECKING:
@@ -1542,7 +1543,9 @@ class ScalarBars(_NoNewAttrMixin):
             raise ValueError(msg)
 
         if cmap is not None:
-            lookup_table = pv.LookupTable(cmap=cmap, scalar_range=clim)  # type: ignore[arg-type, ty:invalid-argument-type]
+            if clim is not None:
+                clim = _validate_clim(clim)
+            lookup_table = pv.LookupTable(cmap=cmap, scalar_range=clim)
 
         if mapper is None:
             mapper = pv.DataSetMapper(theme=theme)
