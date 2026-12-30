@@ -2449,6 +2449,48 @@ def test_save_rectilinear(extension, binary, tmpdir):
     assert grid.dimensions == ogrid.dimensions
 
 
+def _grids_with_extent_start():
+    """Return an ImageData, a RectilinearGrid and a StructuredGrid with a non-zero extent start."""
+    image = pv.ImageData(dimensions=(3, 4, 5), spacing=(1.0, 2.0, 3.0), origin=(1.0, 2.0, 3.0))
+    image['data'] = np.arange(image.n_points, dtype=float)
+    grids = [image, image.cast_to_rectilinear_grid(), image.cast_to_structured_grid()]
+    for grid in grids:
+        grid.offset = (1, 2, 3)
+    return grids
+
+
+_GRID_IDS = ['ImageData', 'RectilinearGrid', 'StructuredGrid']
+
+
+@pytest.mark.parametrize(
+    ('grid', 'extension'),
+    zip(_grids_with_extent_start(), ['.vti', '.vtr', '.vts'], strict=True),
+    ids=_GRID_IDS,
+)
+def test_save_legacy_warns_extent_start(grid, extension, tmp_path):
+    match = (
+        f'{type(grid).__name__} has a non-zero extent start which will not be saved to the '
+        f'Legacy VTK format.\nUse the `{extension}` extension instead to keep it.'
+    )
+    with pytest.warns(UserWarning, match=re.escape(match)):
+        grid.save(tmp_path / 'grid.vtk')
+    saved = pv.read(tmp_path / 'grid.vtk')
+    assert grid.extent == (1, 3, 2, 5, 3, 7)
+    assert saved.extent == (0, 2, 0, 3, 0, 4)
+    assert saved.bounds == grid.bounds
+    assert np.array_equal(saved['data'], grid['data'])
+
+    grid.save(tmp_path / f'grid{extension}')
+    assert pv.read(tmp_path / f'grid{extension}').extent == grid.extent
+
+
+@pytest.mark.parametrize('grid', _grids_with_extent_start(), ids=_GRID_IDS)
+def test_save_legacy_zero_extent_start(grid, tmp_path):
+    grid.offset = (0, 0, 0)
+    grid.save(tmp_path / 'grid.vtk')
+    assert pv.read(tmp_path / 'grid.vtk').extent == grid.extent
+
+
 @pytest.mark.parametrize('binary', [True, False])
 @pytest.mark.parametrize('extension', ['.vtk', '.vti'])
 @pytest.mark.parametrize('reader', [pv.ImageData, pv.read])

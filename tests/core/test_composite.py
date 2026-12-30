@@ -635,6 +635,98 @@ def test_multi_block_hdf_invalid_nested_block(tmpdir):
         multi.save(filename)
 
 
+def _mesh_with_field_data(mesh):
+    """Return the mesh with a field data array added."""
+    mesh.field_data['field'] = [1, 2]
+    return mesh
+
+
+_XML_REMEDY = 'Save to a VTK XML format instead to keep it.'
+
+
+@pytest.mark.needs_vtk_version(at_least=(9, 5, 0))
+@pytest.mark.parametrize(
+    ('mesh', 'description', 'remedy'),
+    [
+        (_mesh_with_field_data(pv.MultiBlock([pv.Triangle()])), 'MultiBlock', _XML_REMEDY),
+        (
+            pv.MultiBlock([_mesh_with_field_data(pv.Triangle())]),
+            "Block at index [0] with name 'Block-00'",
+            _XML_REMEDY,
+        ),
+        (
+            pv.MultiBlock([_mesh_with_field_data(pv.Triangle().cast_to_unstructured_grid())]),
+            "Block at index [0] with name 'Block-00'",
+            _XML_REMEDY,
+        ),
+        (
+            pv.MultiBlock([_mesh_with_field_data(pv.MultiBlock([pv.Triangle()]))]),
+            "Block at index [0] with name 'Block-00'",
+            'Save to the `.pv` format instead to keep it.',
+        ),
+        (
+            _mesh_with_field_data(pv.PartitionedDataSet([pv.Triangle()])),
+            'PartitionedDataSet',
+            _XML_REMEDY,
+        ),
+    ],
+)
+def test_hdf_warns_field_data(mesh, description, remedy, tmp_path):
+    filename = tmp_path / 'mesh.vtkhdf'
+    match = f'{description} has field data which will not be saved to the VTKHDF format.\n{remedy}'
+    with pytest.warns(UserWarning, match=re.escape(match)):
+        mesh.save(filename)
+    saved = pv.read(filename)
+    assert not saved.field_data.keys()
+    if isinstance(saved, pv.MultiBlock):
+        assert not any(block.field_data.keys() for block in saved.recursive_iterator())
+
+
+@pytest.mark.needs_vtk_version(at_least=(9, 4, 0))
+@pytest.mark.parametrize('mesh', [pv.Triangle(), pv.Triangle().cast_to_unstructured_grid()])
+@pytest.mark.parametrize('container', [None, pv.PartitionedDataSet])
+def test_hdf_keeps_field_data(mesh, container, tmp_path):
+    mesh = _mesh_with_field_data(mesh.copy())
+    filename = tmp_path / 'mesh.vtkhdf'
+    (mesh if container is None else container([mesh])).save(filename)
+    assert pv.read(filename).field_data.keys() == ['field']
+
+
+@pytest.mark.needs_vtk_version(at_least=(9, 5, 0))
+@pytest.mark.parametrize(
+    ('container', 'description'),
+    [
+        (None, 'PolyData'),
+        (pv.MultiBlock, "Block at index [0] with name 'Block-00'"),
+        (pv.PartitionedDataSet, 'Partition at index 0'),
+    ],
+)
+@pytest.mark.parametrize('association', ['point_data', 'cell_data'])
+def test_hdf_raises_string_array(container, description, association, tmp_path):
+    mesh = pv.Triangle()
+    n_values = mesh.n_points if association == 'point_data' else mesh.n_cells
+    getattr(mesh, association)['names'] = np.array(['a'] * n_values)
+    match = (
+        f'{description} has a string array in its point or cell data, which cannot be '
+        'saved to the VTKHDF format.\n'
+        'Remove the array or save to a VTK XML format instead.'
+    )
+    with pytest.raises(TypeError, match=re.escape(match)):
+        (mesh if container is None else container([mesh])).save(tmp_path / 'mesh.vtkhdf')
+    mesh.save(tmp_path / 'mesh.vtp')
+    assert (
+        getattr(pv.read(tmp_path / 'mesh.vtp'), association)['names'].tolist() == ['a'] * n_values
+    )
+
+
+@pytest.mark.needs_vtk_version(at_least=(9, 4, 0))
+def test_hdf_keeps_string_field_data(tmp_path):
+    mesh = pv.Triangle()
+    mesh.field_data['names'] = ['a', 'bc']
+    mesh.save(tmp_path / 'mesh.vtkhdf')
+    assert pv.read(tmp_path / 'mesh.vtkhdf').field_data['names'].tolist() == ['a', 'bc']
+
+
 @pytest.mark.parametrize('binary', [True, False])
 @pytest.mark.parametrize('extension', ['vtm', 'vtmb'])
 def test_ensight_multi_block_io(extension, binary, tmpdir):

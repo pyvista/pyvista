@@ -21,6 +21,7 @@ import numpy as np
 import pyvista_validation as _validation
 
 import pyvista as pv
+from pyvista._warn_external import warn_external
 from pyvista.core._typing_core._dataset_types import _DataObjectType
 from pyvista.core._vtk_utilities import vtk_version_info
 from pyvista.core.filters.composite import _format_nested_index
@@ -266,6 +267,42 @@ class BaseWriter(_FileIOBase, Generic[_DataObjectType]):
                 setattr(self, name, value)
 
 
+def _warn_unsaved_data(description: str, data: str, *, format_name: str, remedy: str) -> None:
+    """Warn that data of a mesh will not be saved to a file format."""
+    msg = (
+        f'{description} has {data} which will not be saved to the {format_name} format.\n{remedy}'
+    )
+    warn_external(msg)
+
+
+def _warn_unsaved_extent_start(
+    mesh: DataObject | None, description: str, *, format_name: str, remedy: str
+) -> None:
+    """Warn if a mesh has a non-zero extent start, for a format which does not save it."""
+    grid_types = (pv.ImageData, pv.RectilinearGrid, pv.StructuredGrid)
+    if isinstance(mesh, grid_types) and any(mesh.extent[::2]):
+        _warn_unsaved_data(
+            description, 'a non-zero extent start', format_name=format_name, remedy=remedy
+        )
+
+
+class _LegacyGridWriterMixin:
+    """Warn about the data of a grid which the Legacy VTK format does not save."""
+
+    data_object: Any
+    _xml_extension: ClassVar[dict[str, str]] = {
+        'ImageData': '.vti',
+        'RectilinearGrid': '.vtr',
+        'StructuredGrid': '.vts',
+    }
+
+    def _execute_before_write(self) -> None:
+        mesh = self.data_object
+        name = type(mesh).__name__
+        remedy = f'Use the `{self._xml_extension.get(name)}` extension instead to keep it.'
+        _warn_unsaved_extent_start(mesh, name, format_name='Legacy VTK', remedy=remedy)
+
+
 class BMPWriter(BaseWriter['ImageData']):
     """Writer for the BMP Image format (``.bmp``).
 
@@ -280,12 +317,23 @@ class BMPWriter(BaseWriter['ImageData']):
 
 
 class DataSetWriter(
+    _LegacyGridWriterMixin,
     BaseWriter['ImageData | RectilinearGrid | StructuredGrid | PolyData | UnstructuredGrid'],
     _DataFormatMixin,
 ):
     """Writer for the Legacy VTK format (``.vtk``), for any dataset.
 
     Wraps :vtk:`vtkDataSetWriter`.
+
+    .. warning::
+        The direction matrix of an :class:`~pyvista.ImageData` cannot be saved, and
+        writing one which is not the identity raises ``ValueError``.
+        Use :class:`~pyvista.XMLImageDataWriter` (``.vti``) instead.
+
+    .. warning::
+        A non-zero extent start of an :class:`~pyvista.ImageData`,
+        :class:`~pyvista.RectilinearGrid` or :class:`~pyvista.StructuredGrid` is not
+        saved. The mesh is read back at the same position with an extent starting at zero.
 
     .. versionadded:: 0.47.0
 
@@ -295,7 +343,7 @@ class DataSetWriter(
     _format = _formats.LEGACY_VTK
 
     def _execute_before_write(self) -> None:
-        # Warn if data will be lost
+        super()._execute_before_write()
         if isinstance(mesh := self.data_object, pv.ImageData) and not np.allclose(
             mesh.direction_matrix, np.eye(3)
         ):
@@ -324,6 +372,14 @@ class HDFWriter(_HDFWriterBase):
     Writing :class:`~pyvista.ImageData`, :class:`~pyvista.RectilinearGrid` or
     :class:`~pyvista.StructuredGrid` requires VTK 9.7 or later.
 
+    .. warning::
+        Field data of a :class:`~pyvista.MultiBlock`, of any of its blocks, and of a
+        :class:`~pyvista.PartitionedDataSet` is not saved.
+
+    .. warning::
+        A string array in point or cell data cannot be saved, and writing a mesh which
+        has one raises ``TypeError``.
+
     .. versionadded:: 0.47.0
 
     """
@@ -331,8 +387,37 @@ class HDFWriter(_HDFWriterBase):
     _vtk_class_name = 'vtkHDFWriter'
     _format = _formats.VTKHDF
 
+    @staticmethod
+    def _check_unsaved_data(mesh: DataObject | None, description: str, *, is_block: bool) -> None:
+        """Warn or raise for data of a mesh which VTK does not write to the VTKHDF format."""
+        if mesh is None:
+            return
+        is_composite = isinstance(mesh, (pv.MultiBlock, pv.PartitionedDataSet))
+        if (is_block or is_composite) and mesh.field_data.keys():
+            if is_block and isinstance(mesh, pv.MultiBlock):
+                remedy = 'Save to the `.pv` format instead to keep it.'
+            else:
+                remedy = 'Save to a VTK XML format instead to keep it.'
+            _warn_unsaved_data(description, 'field data', format_name='VTKHDF', remedy=remedy)
+        if not is_composite and any(
+            array.dtype.kind in 'SU'
+            for data in (mesh.point_data, mesh.cell_data)
+            for array in data.values()
+        ):
+            msg = (
+                f'{description} has a string array in its point or cell data, which cannot be '
+                f'saved to the VTKHDF format.\n'
+                f'Remove the array or save to a VTK XML format instead.'
+            )
+            raise TypeError(msg)
+
     def _execute_before_write(self) -> None:
-        if not isinstance(mesh := self.data_object, pv.MultiBlock):
+        mesh = self.data_object
+        self._check_unsaved_data(mesh, type(mesh).__name__, is_block=False)
+        if isinstance(mesh, pv.PartitionedDataSet):
+            for index, partition in enumerate(mesh):
+                self._check_unsaved_data(partition, f'Partition at index {index}', is_block=False)
+        if not isinstance(mesh, pv.MultiBlock):
             return
         # Check multiblock block types
         if pv.vtk_version_info < (9, 5, 0):
@@ -356,16 +441,20 @@ class HDFWriter(_HDFWriterBase):
             pv.MultiBlock,
             pv.PartitionedDataSet,
         ]
-        for id_, name, block in mesh.recursive_iterator('all'):
+        blocks = (
+            *mesh.recursive_iterator('all'),
+            *mesh.recursive_iterator('all', node_type='parent'),
+        )
+        for id_, name, block in blocks:
+            description = f"Block at index {_format_nested_index(id_)} with name '{name}'"
             if type(block) not in supported_block_types:
-                index_fmt = _format_nested_index(id_)
                 msg = (
-                    f"Block at index {index_fmt} with name '{name}' has type "
-                    f'{block.__class__.__name__!r} '
+                    f'{description} has type {block.__class__.__name__!r} '
                     f'which cannot be saved to the VTKHDF format.\n'
                     f'Supported types are: {[typ.__name__ for typ in supported_block_types]}.'
                 )
                 raise TypeError(msg)
+            self._check_unsaved_data(block, description, is_block=True)
 
 
 # HDFWriter where the installed VTK can write VTKHDF, for splatting into a _WRITERS table
@@ -523,10 +612,17 @@ class PolyDataWriter(BaseWriter['PolyData'], _DataFormatMixin):
     _format = _formats.LEGACY_VTK
 
 
-class RectilinearGridWriter(BaseWriter['RectilinearGrid'], _DataFormatMixin):
+class RectilinearGridWriter(
+    _LegacyGridWriterMixin, BaseWriter['RectilinearGrid'], _DataFormatMixin
+):
     """Writer for the Legacy VTK format (``.vtk``), for :class:`~pyvista.RectilinearGrid`.
 
     Wraps :vtk:`vtkRectilinearGridWriter`.
+
+    .. warning::
+        A non-zero extent start is not saved. The mesh is read back at the same position
+        with an extent starting at zero. Use :class:`~pyvista.XMLRectilinearGridWriter`
+        (``.vtr``) instead.
 
     .. versionadded:: 0.47.0
 
@@ -565,10 +661,15 @@ class SimplePointsWriter(
     _format = _formats.XYZ_POINTS
 
 
-class StructuredGridWriter(BaseWriter['StructuredGrid'], _DataFormatMixin):
+class StructuredGridWriter(_LegacyGridWriterMixin, BaseWriter['StructuredGrid'], _DataFormatMixin):
     """Writer for the Legacy VTK format (``.vtk``), for :class:`~pyvista.StructuredGrid`.
 
     Wraps :vtk:`vtkStructuredGridWriter`.
+
+    .. warning::
+        A non-zero extent start is not saved. The mesh is read back at the same position
+        with an extent starting at zero. Use :class:`~pyvista.XMLStructuredGridWriter`
+        (``.vts``) instead.
 
     .. versionadded:: 0.47.0
 
@@ -722,6 +823,10 @@ class XMLMultiBlockDataWriter(_XMLWriter['MultiBlock']):
     """Writer for the VTK MultiBlock format (``.vtm``, ``.vtmb``).
 
     Wraps :vtk:`vtkXMLMultiBlockDataWriter`.
+
+    .. warning::
+        Field data of a nested :class:`~pyvista.MultiBlock` is not saved. Use
+        :meth:`~pyvista.MultiBlock.move_nested_field_data_to_root` to keep it.
 
     .. versionadded:: 0.47.0
 
