@@ -83,7 +83,7 @@ from pyvista.core.utilities.docs import pv_html_page_context
 from pyvista.core.utilities.features import create_grid
 from pyvista.core.utilities.features import sample_function
 from pyvista.core.utilities.fileio import _CompressionOptions
-from pyvista.core.utilities.fileio import _extract_generic_arg
+from pyvista.core.utilities.fileio import _declared_mesh_type_name
 from pyvista.core.utilities.fileio import _map_extensions
 from pyvista.core.utilities.fileio import get_ext
 from pyvista.core.utilities.helpers import is_inside_bounds
@@ -4219,7 +4219,7 @@ class _ThirdPartyNamespace:
         ('_ThirdPartyVTKWriter', _ThirdPartyVTKWriter),
         ('_ThirdPartyNamespace.Writer', _ThirdPartyVTKWriter),
         (_vtk.vtkXMLPolyDataWriter, _vtk.vtkXMLPolyDataWriter),
-        ('vtkXMLPolyDataWriter', _vtk.vtkXMLPolyDataWriter),
+        ('_vtk.vtkXMLPolyDataWriter', _vtk.vtkXMLPolyDataWriter),
     ],
 )
 @pytest.mark.parametrize('mesh_type', [pv.PolyData, 'PolyData'])
@@ -4255,14 +4255,16 @@ def test_writer_subclass_overrides_declared_vtk_class():
     [
         (pv.PolyData, 'PolyData'),
         ('sys.path', 'sys.path'),
+        ('_vtk.vtkPolyData', '_vtk.vtkPolyData'),
         (_vtk.vtkSTLWriter | _vtk.vtkPLYWriter, repr(_vtk.vtkSTLWriter | _vtk.vtkPLYWriter)),
         (42, '42'),
     ],
 )
-def test_writer_subclass_invalid_vtk_class(arg, name):
+def test_writer_subclass_invalid_vtk_class(arg, name, tmp_path):
     match = f'Custom declares {name!r}, which is not a VTK algorithm class.'
+    cls = new_class('Custom', (pv.BaseWriter['PolyData', arg],), exec_body=_set_test_module)
     with pytest.raises(TypeError, match=re.escape(match)):
-        new_class('Custom', (pv.BaseWriter['PolyData', arg],), exec_body=_set_test_module)
+        cls(tmp_path / 'mesh.vtp', pv.PolyData())
 
 
 @pytest.mark.parametrize(
@@ -4274,21 +4276,14 @@ def test_writer_subclass_invalid_vtk_class(arg, name):
         '_vtk.vtkSTLWriter | _vtk.vtkPLYWriter',
     ],
 )
-def test_writer_subclass_unknown_vtk_class_name(name):
+def test_writer_subclass_unknown_vtk_class_name(name, tmp_path):
     match = (
         f'Custom declares {name!r}, which cannot be found in {__name__}. '
         f'Declare the class itself instead of its name.'
     )
+    cls = new_class('Custom', (pv.BaseWriter['PolyData', name],), exec_body=_set_test_module)
     with pytest.raises(TypeError, match=re.escape(match)):
-        new_class('Custom', (pv.BaseWriter['PolyData', name],), exec_body=_set_test_module)
-
-
-def test_writer_subclass_checks_vtk_class_name_when_created(tmp_path):
-    class Custom(pv.BaseWriter['PolyData', '_vtk.vtkPolyData']): ...
-
-    match = "Custom declares '_vtk.vtkPolyData', which is not a VTK algorithm class."
-    with pytest.raises(TypeError, match=re.escape(match)):
-        Custom(tmp_path / 'mesh.vtp', pv.PolyData())
+        cls(tmp_path / 'mesh.vtp', pv.PolyData())
 
 
 def test_writer_subclass_without_vtk_class(tmp_path):
@@ -4311,9 +4306,9 @@ def test_writers_declare_mesh_type():
             assert declared in _writable_mesh_type_names(writer_cls)
 
 
-def test_extract_generic_arg_unresolved_type_variable():
-    assert _extract_generic_arg(_XMLWriter, pv.BaseWriter) is None
-    assert _extract_generic_arg(pv.XMLPolyDataWriter, pv.BaseWriter) == 'PolyData'
+def test_declared_mesh_type_name_unresolved_type_variable():
+    assert _declared_mesh_type_name(_XMLWriter, pv.BaseWriter) is None
+    assert _declared_mesh_type_name(pv.XMLPolyDataWriter, pv.BaseWriter) == 'PolyData'
 
 
 def test_map_extensions_rejects_shared_extension():

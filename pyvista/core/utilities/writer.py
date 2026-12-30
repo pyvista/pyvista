@@ -27,7 +27,6 @@ from pyvista.core._vtk_utilities import vtk_version_info
 from pyvista.core.filters.composite import _format_nested_index
 from pyvista.core.utilities import _file_formats as _formats
 from pyvista.core.utilities.fileio import _CompressionOptions
-from pyvista.core.utilities.fileio import _declared_vtk_class
 from pyvista.core.utilities.fileio import _FileIOBase
 from pyvista.core.utilities.fileio import _generic_arg
 from pyvista.core.utilities.fileio import _GenericArg
@@ -174,11 +173,6 @@ class BaseWriter(_FileIOBase, Generic[_DataObjectType, _T_Writer_co]):
         Data object to write.
 
     """
-
-    def __init_subclass__(cls, **kwargs) -> None:
-        """Validate the VTK class declared as the second ``BaseWriter[X, Y]`` argument."""
-        super().__init_subclass__(**kwargs)
-        _declared_vtk_class(cls, load=False)
 
     def __init__(self, path: str | Path, data_object: _DataObjectType) -> None:
         """Initialize writer."""

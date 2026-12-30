@@ -102,44 +102,29 @@ def _generic_arg(cls: type, generic: type, index: _GenericArg, *, inherit: bool 
     return None
 
 
-def _declared_vtk_class(cls: Any, *, load: bool = True) -> Any:
-    """Return the VTK class declared as the second argument of the nearest generic base.
+def _declared_mesh_type_name(cls: type, generic: type) -> str | None:
+    """Return the name of the mesh type declared as the first argument of a ``generic`` base."""
+    arg = _generic_arg(cls, generic, _GenericArg.MESH_TYPE)
+    if isinstance(arg, ForwardRef):
+        return arg.__forward_arg__
+    if isinstance(arg, type):
+        return arg.__name__
+    return None
 
-    With ``load=False`` the declaration is only validated, and a class which PyVista loads
-    by name is not imported.
-    """
+
+def _declared_vtk_class(cls: Any) -> Any:
+    """Return the VTK class declared as the second argument of the nearest generic base."""
     for klass in cls.__mro__:
         declared = _generic_arg(klass, _FileIOBase, _GenericArg.VTK_CLASS, inherit=False)
         # A plain string is the default of the type variable, filled in for an omitted argument
         if declared is None or declared is Any or isinstance(declared, (str, TypeVar)):
             continue
-        vtk_class: Any = declared
-        name = declared.__name__ if isinstance(declared, type) else repr(declared)
         if isinstance(declared, ForwardRef):
             name = declared.__forward_arg__
-            root, *attrs = name.split('.')
-            module = sys.modules.get(klass.__module__)
-            vtk_class = getattr(module, root, None)
-            # A class of PyVista's VTK namespace is loaded by name, so that it stays lazy
-            if vtk_class is _vtk and len(attrs) == 1:
-                lazy_name = attrs[0]
-            elif vtk_class is None and not attrs:
-                lazy_name = root
-            else:
-                lazy_name = ''
-            if lazy_name in _vtk._VTK_CLASS_TO_MODULE:
-                if not load:
-                    return None
-                vtk_class = getattr(_vtk, lazy_name)
-            else:
-                for attr in attrs:
-                    vtk_class = getattr(vtk_class, attr, None)
-            if vtk_class is None:
-                msg = (
-                    f'{klass.__name__} declares {name!r}, which cannot be found in '
-                    f'{klass.__module__}. Declare the class itself instead of its name.'
-                )
-                raise TypeError(msg)
+            vtk_class = _find_in_module(name, klass)
+        else:
+            name = declared.__name__ if isinstance(declared, type) else repr(declared)
+            vtk_class = declared
         if not (isinstance(vtk_class, type) and issubclass(vtk_class, _vtk.vtkAlgorithm)):
             msg = f'{klass.__name__} declares {name!r}, which is not a VTK algorithm class.'
             raise TypeError(msg)
@@ -147,14 +132,18 @@ def _declared_vtk_class(cls: Any, *, load: bool = True) -> Any:
     return None
 
 
-def _extract_generic_arg(cls: type, generic: type) -> str | None:
-    """Return the name of ``X`` from a ``generic[X]`` base of ``cls``, if it has one."""
-    arg = _generic_arg(cls, generic, _GenericArg.MESH_TYPE)
-    if isinstance(arg, ForwardRef):
-        return arg.__forward_arg__
-    if isinstance(arg, type):
-        return arg.__name__
-    return None
+def _find_in_module(name: str, klass: type) -> Any:
+    """Return the object with a dotted ``name`` in the module which defines ``klass``."""
+    found: Any = sys.modules.get(klass.__module__)
+    for attr in name.split('.'):
+        found = getattr(found, attr, None)
+    if found is None:
+        msg = (
+            f'{klass.__name__} declares {name!r}, which cannot be found in '
+            f'{klass.__module__}. Declare the class itself instead of its name.'
+        )
+        raise TypeError(msg)
+    return found
 
 
 class _FileIOBase(ABC, _NoNewAttrMixin):
