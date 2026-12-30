@@ -4101,12 +4101,14 @@ class BasePlotter(_BoundsSizeMixin):
             Opacity of ``NaN`` values. Should be between 0 and 1.
             Default 1.0.
 
-        culling : str, optional
-            Does not render faces that are culled. Options are
-            ``'front'``, ``'back'`` or ``'none'``. This can be helpful for
-            dense surface meshes, especially when edges are visible, but
-            can cause flat meshes to be partially displayed. Defaults to
-            ``False``.
+        culling : str | bool, default: False
+            Does not render faces that are culled. This can be helpful for
+            dense surface meshes, especially when edges are visible, but can
+            cause flat meshes to be partially displayed. One of the following:
+
+            * ``True``, ``'b'``, ``'back'``, ``'backface'`` - Enable backface culling
+            * ``'f'``, ``'front'``, ``'frontface'`` - Enable frontface culling
+            * ``False``, ``'none'`` - Disable both backface and frontface culling
 
         rgb : bool, optional
             If an 2 dimensional array is passed as the scalars, plot
@@ -5145,11 +5147,14 @@ class BasePlotter(_BoundsSizeMixin):
                 ``True`` gives every unique value its own color instead of
                 spreading the colormap evenly over the scalar range.
 
-        culling : str, optional
-            Does not render faces that are culled. Options are ``'front'``,
-            ``'back'`` or ``'none'``. This can be helpful for dense surface
-            meshes, especially when edges are visible, but can cause flat
-            meshes to be partially displayed. Defaults ``False``.
+        culling : str | bool, default: False
+            Does not render faces that are culled. This can be helpful for
+            dense surface meshes, especially when edges are visible, but can
+            cause flat meshes to be partially displayed. One of the following:
+
+            * ``True``, ``'b'``, ``'back'``, ``'backface'`` - Enable backface culling
+            * ``'f'``, ``'front'``, ``'frontface'`` - Enable frontface culling
+            * ``False``, ``'none'`` - Disable both backface and frontface culling
 
         multi_colors : bool, optional
             Whether or not to use multiple colors when plotting MultiBlock

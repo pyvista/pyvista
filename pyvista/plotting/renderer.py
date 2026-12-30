@@ -4346,7 +4346,8 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
             rendering window, it will be replaced by the new actor.
 
         loc : str, default: "upper right"
-            Location string. One of the following:
+            Location string, or ``None`` to leave the legend's position
+            unset. One of the following:
 
             * ``'upper right'``
             * ``'upper left'``

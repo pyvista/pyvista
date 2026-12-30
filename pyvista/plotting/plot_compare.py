@@ -407,7 +407,7 @@ def _validate_label_size(label_size: Any) -> float | _LabelSizeOptions | None:
     modes = ', '.join(repr(mode) for mode in _LABEL_SIZE_MODES)
     if isinstance(label_size, str):
         if label_size in _LABEL_SIZE_MODES:
-            return cast('Literal["best_fit", "uniform"]', label_size)
+            return cast('_LabelSizeOptions', label_size)
         msg = f'Label size {label_size!r} is not a font size, {modes} or None.'
         raise ValueError(msg)
     if isinstance(label_size, bool) or not isinstance(label_size, (int, float, np.number)):
