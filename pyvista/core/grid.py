@@ -40,6 +40,7 @@ from .filters import RectilinearGridFilters
 from .filters import _get_output
 from .filters import _points_dtype
 from .filters.data_object import _copy_active_attributes
+from .filters.image_data import _IndexModeOptions
 from .filters.rectilinear_grid import _validate_mixed
 from .utilities._reflection import _orient_structured_cells
 from .utilities._reflection import _reorder_block
@@ -68,8 +69,6 @@ if TYPE_CHECKING:
     from pyvista.core._typing_core import _Scalar
 
     from .filters.data_object import _NestedMeshValidationFields
-
-_IndexModeOptions = Literal['extent', 'dimensions']
 
 
 def _deprecate_grid_conversion(name: str) -> None:

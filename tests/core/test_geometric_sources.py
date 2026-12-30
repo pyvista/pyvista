@@ -884,11 +884,11 @@ def test_orthogonal_planes_source_normal_sign():
     planes_source.normal_sign = ['+', '+', '+']
     assert planes_source.normal_sign == ('+', '+', '+')
 
-    match = "must be one of: \n\t['+', '-']"
+    match = "must be one of: \n\t('+', '-')"
     with pytest.raises(ValueError, match=re.escape(match)):
         planes_source.normal_sign = 'a'
 
-    match = "must be one of: \n\t['+', '-']"
+    match = "must be one of: \n\t('+', '-')"
     with pytest.raises(ValueError, match=re.escape(match)):
         planes_source.normal_sign = ['a', 'b', 'c']
 

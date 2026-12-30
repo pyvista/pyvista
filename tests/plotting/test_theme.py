@@ -581,7 +581,7 @@ def test_theme_colorbar_orientation(default_theme):
     default_theme.colorbar_orientation = orient
     assert default_theme.colorbar_orientation == orient
 
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ValueError, match="colorbar_orientation 'invalid' is not valid"):
         default_theme.colorbar_orientation = 'invalid'
 
 

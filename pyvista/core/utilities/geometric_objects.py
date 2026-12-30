@@ -45,6 +45,7 @@ if TYPE_CHECKING:
     from pyvista.core._typing_core import VectorLikeFloat
     from pyvista.core._typing_core import VectorLikeInt
     from pyvista.core._typing_core import _NumericArray
+    from pyvista.core.utilities.geometric_sources import _SourcePointsDtypeOptions
 
 
 def Capsule(
@@ -1486,8 +1487,8 @@ def Cube(
     z_length: float = 1.0,
     bounds: VectorLikeFloat | None = None,
     clean: bool = True,
-    point_dtype: str | None = None,
-    points_dtype: str | None = None,
+    point_dtype: _SourcePointsDtypeOptions | None = None,
+    points_dtype: _SourcePointsDtypeOptions | None = None,
 ) -> PolyData:
     """Create a cube.
 

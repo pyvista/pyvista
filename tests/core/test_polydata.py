@@ -932,7 +932,7 @@ def test_subdivision_32bit_faces(sphere, subfilter):
 
 
 def test_invalid_subdivision(sphere):
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ValueError, match="subfilter 'not valid' is not valid"):
         sphere.subdivide(1, 'not valid')
 
     # check non-triangulated

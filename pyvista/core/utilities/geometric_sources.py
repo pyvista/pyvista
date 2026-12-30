@@ -49,6 +49,7 @@ if TYPE_CHECKING:
     from pyvista.core.pointset import PolyData
 
 _SourcePointsDtypeOptions = Literal['float32', 'float64']
+_NormalSignOptions = Literal['+', '-']
 
 
 def _warn_point_dtype_deprecated() -> None:
@@ -65,7 +66,9 @@ def _warn_point_dtype_deprecated() -> None:
     warn_external(msg, PyVistaDeprecationWarning)
 
 
-def _resolve_points_dtype_kwarg(point_dtype: str | None, points_dtype: str | None) -> str | None:
+def _resolve_points_dtype_kwarg(
+    point_dtype: _SourcePointsDtypeOptions | None, points_dtype: _SourcePointsDtypeOptions | None
+) -> _SourcePointsDtypeOptions | None:
     """Fold the deprecated ``point_dtype`` spelling into ``points_dtype``."""
     if point_dtype is None:
         return points_dtype
@@ -1101,8 +1104,8 @@ class CubeSource(_AlgorithmSource, _vtk.vtkCubeSource):
         y_length: float = 1.0,
         z_length: float = 1.0,
         bounds: VectorLikeFloat | None = None,
-        point_dtype: str | None = None,
-        points_dtype: str | None = None,
+        point_dtype: _SourcePointsDtypeOptions | None = None,
+        points_dtype: _SourcePointsDtypeOptions | None = None,
     ) -> None:
         """Initialize the cube source class."""
         super().__init__()
@@ -1242,7 +1245,7 @@ class CubeSource(_AlgorithmSource, _vtk.vtkCubeSource):
         return self._update_and_wrap_output()
 
     @property
-    def points_dtype(self: CubeSource) -> str:
+    def points_dtype(self: CubeSource) -> _SourcePointsDtypeOptions:
         """Return or set the dtype of the points this source generates.
 
         It must be either ``'float32'`` or ``'float64'``. Setting
@@ -1258,15 +1261,16 @@ class CubeSource(_AlgorithmSource, _vtk.vtkCubeSource):
 
         """
         precision = self.GetOutputPointsPrecision()
-        return {  # type: ignore[ty:invalid-argument-type]
+        dtypes: dict[int, _SourcePointsDtypeOptions] = {
             # A source has no input to match, so VTK's default is single precision
             DEFAULT_PRECISION: 'float32',
             SINGLE_PRECISION: 'float32',
             DOUBLE_PRECISION: 'float64',
-        }[precision]  # type: ignore[index]
+        }
+        return dtypes[precision]
 
     @points_dtype.setter
-    def points_dtype(self: CubeSource, points_dtype: str) -> None:
+    def points_dtype(self: CubeSource, points_dtype: _SourcePointsDtypeOptions) -> None:
         _validation.check_contains(
             get_args(_SourcePointsDtypeOptions), must_contain=points_dtype, name='points_dtype'
         )
@@ -1277,7 +1281,7 @@ class CubeSource(_AlgorithmSource, _vtk.vtkCubeSource):
         self.SetOutputPointsPrecision(precision)
 
     @property
-    def point_dtype(self: CubeSource) -> str:  # numpydoc ignore=RT01
+    def point_dtype(self: CubeSource) -> _SourcePointsDtypeOptions:  # numpydoc ignore=RT01
         """Return or set the dtype of the points this source generates.
 
         .. deprecated:: 0.49
@@ -1289,7 +1293,7 @@ class CubeSource(_AlgorithmSource, _vtk.vtkCubeSource):
         return self.points_dtype
 
     @point_dtype.setter
-    def point_dtype(self: CubeSource, point_dtype: str) -> None:
+    def point_dtype(self: CubeSource, point_dtype: _SourcePointsDtypeOptions) -> None:
         _warn_point_dtype_deprecated()
         self.points_dtype = point_dtype
 
@@ -3851,7 +3855,7 @@ class OrthogonalPlanesSource(_NoNewAttrMixin):
         bounds: VectorLikeFloat = (-1.0, 1.0, -1.0, 1.0, -1.0, 1.0),
         *,
         resolution: int | VectorLikeInt = 2,
-        normal_sign: Literal['+', '-'] | Sequence[str] = '+',
+        normal_sign: _NormalSignOptions | Sequence[str] = '+',
         names: Sequence[str] = ('yz', 'zx', 'xy'),
     ) -> None:
         # Init sources and the output dataset
@@ -3873,11 +3877,12 @@ class OrthogonalPlanesSource(_NoNewAttrMixin):
 
     @normal_sign.setter
     def normal_sign(
-        self: OrthogonalPlanesSource, sign: Literal['+', '-'] | Sequence[str] = '+'
+        self: OrthogonalPlanesSource, sign: _NormalSignOptions | Sequence[str] = '+'
     ) -> None:
         def _check_sign(sign_: str) -> None:
-            allowed = ['+', '-']
-            _validation.check_contains(allowed, must_contain=sign_, name='normal sign')
+            _validation.check_contains(
+                get_args(_NormalSignOptions), must_contain=sign_, name='normal sign'
+            )
 
         valid_sign: Sequence[str]
         _validation.check_instance(sign, (tuple, list, str), name='normal sign')
@@ -4209,8 +4214,8 @@ class CubeFacesSource(CubeSource):
         shrink_factor: float | None = None,
         explode_factor: float | None = None,
         names: Sequence[str] = ('+X', '-X', '+Y', '-Y', '+Z', '-Z'),
-        point_dtype: str | None = None,
-        points_dtype: str | None = None,
+        point_dtype: _SourcePointsDtypeOptions | None = None,
+        points_dtype: _SourcePointsDtypeOptions | None = None,
     ) -> None:
         # Init CubeSource
         super().__init__(

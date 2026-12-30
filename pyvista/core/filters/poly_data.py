@@ -25,6 +25,7 @@ from pyvista.core.filters import _get_output
 from pyvista.core.filters import _update_alg
 from pyvista.core.filters.data_object import _copy_active_attributes
 from pyvista.core.filters.data_set import DataSetFilters
+from pyvista.core.filters.data_set import _AdjacentCellsModeOptions
 from pyvista.core.utilities._strip import _StripTrace
 from pyvista.core.utilities.arrays import CellLiteral
 from pyvista.core.utilities.arrays import FieldAssociation
@@ -3443,7 +3444,7 @@ class PolyDataFilters(DataSetFilters):
     def remove_points(  # type: ignore[misc, override]
         self: PolyData,
         remove: VectorLikeBool | VectorLikeInt | None = None,
-        mode: Literal['any', 'all'] = 'any',
+        mode: _AdjacentCellsModeOptions = 'any',
         *,
         keep_scalars: bool | None = None,
         inplace: bool = False,

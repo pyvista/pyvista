@@ -593,7 +593,7 @@ def test_threshold_multicomponent():
     thresh = mesh.threshold(value=0.5, scalars='data', component_mode='any')
     assert thresh.n_cells == 4
 
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ValueError, match="component_mode 'not a mode' is not valid"):
         mesh.threshold(value=0.5, scalars='data', component_mode='not a mode')
 
     with pytest.raises(ValueError):  # noqa: PT011
@@ -1131,7 +1131,7 @@ def test_contour_errors(uniform, airplane):
 
     with pytest.raises(ValueError):  # noqa: PT011
         airplane.contour()
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ValueError, match="method 'invalid method' is not valid"):
         airplane.contour(method='invalid method')
     with pytest.raises(TypeError, match='Invalid type for `scalars`'):
         airplane.contour(scalars=1)
@@ -2413,6 +2413,27 @@ def test_streamlines_dir(uniform_vec, integration_direction):
     assert all([stream.n_points, stream.n_cells])
 
 
+@pytest.mark.parametrize(
+    ('integration_direction', 'expected'),
+    [('FORWARD', 'forward'), ('BACK', 'backward'), (' Both ', 'both')],
+)
+def test_streamlines_dir_normalized(integration_direction, expected):
+    mesh = pv.ImageData(dimensions=(10, 10, 10))
+    vectors = np.zeros((mesh.n_points, 3))
+    vectors[:, 0] = 1
+    mesh['vectors'] = vectors
+    source = pv.PolyData([[4.5, 4.5, 4.5]])
+
+    def x_bounds(direction):
+        stream = mesh.streamlines_from_source(source, 'vectors', integration_direction=direction)
+        return stream.bounds.x_min, stream.bounds.x_max
+
+    forward, backward, both = x_bounds('forward'), x_bounds('backward'), x_bounds('both')
+    assert len({forward, backward, both}) == 3
+    expected_bounds = {'forward': forward, 'backward': backward, 'both': both}[expected]
+    assert x_bounds(integration_direction) == expected_bounds
+
+
 @pytest.mark.parametrize('integrator_type', [2, 4, 45])
 def test_streamlines_type(uniform_vec, integrator_type):
     stream = uniform_vec.streamlines('vectors', integrator_type=integrator_type, progress_bar=True)
@@ -2481,16 +2502,16 @@ def test_streamlines_max_length():
 
 
 def test_streamlines_errors(uniform_vec):
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ValueError, match="integration_direction 'not valid' is not valid"):
         uniform_vec.streamlines('vectors', integration_direction='not valid')
 
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ValueError, match="integrator_type '42' is not valid"):
         uniform_vec.streamlines('vectors', integrator_type=42)
 
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ValueError, match="interpolator_type 'not valid' is not valid"):
         uniform_vec.streamlines('vectors', interpolator_type='not valid')
 
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ValueError, match="step_unit 'not valid' is not valid"):
         uniform_vec.streamlines('vectors', step_unit='not valid')
 
     with pytest.raises(ValueError):  # noqa: PT011
@@ -2611,13 +2632,13 @@ def test_streamlines_evenly_spaced_2d_interpolator_type():
 def test_streamlines_evenly_spaced_2d_errors():
     mesh = mesh_2d_velocity()
 
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ValueError, match="integrator_type '45' is not valid"):
         mesh.streamlines_evenly_spaced_2D(integrator_type=45)
 
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ValueError, match="interpolator_type 'not valid' is not valid"):
         mesh.streamlines_evenly_spaced_2D(interpolator_type='not valid')
 
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ValueError, match="step_unit 'not valid' is not valid"):
         mesh.streamlines_evenly_spaced_2D(step_unit='not valid')
 
     with pytest.raises(ValueError, match='requires a 2D dataset in the XY plane'):

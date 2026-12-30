@@ -84,8 +84,10 @@ _InterpolationOptions = Literal[
 ]
 _BorderModeOptions = Literal['clamp', 'wrap', 'mirror']
 _AxisOptions = Literal[0, 1, 2, 'x', 'y', 'z']
+_IndexModeOptions = Literal['extent', 'dimensions']
+_OutputMeshTypeOptions = Literal['quads', 'triangles']
 _BoundaryStyleOptions = Literal['external', 'internal', 'all', 'strict_external']
-_LabelModeOptions = Literal['size', 'constant', 'seeds']
+_RegionLabelModeOptions = Literal['size', 'constant', 'seeds']
 _RegionExtractionModeOptions = Literal['all', 'largest', 'seeded']
 _ConcatenateModeOptions = Literal[
     'strict',
@@ -285,7 +287,7 @@ class ImageDataFilters(DataSetFilters):
         j: int | VectorLikeInt | slice | None = None,
         k: int | VectorLikeInt | slice | None = None,
         *,
-        index_mode: Literal['extent', 'dimensions'] = 'dimensions',
+        index_mode: _IndexModeOptions = 'dimensions',
         strict_index: bool = False,
         rebase_coordinates: bool = False,
         progress_bar: bool = False,
@@ -2435,7 +2437,7 @@ class ImageDataFilters(DataSetFilters):
         select_inputs: int | VectorLikeInt | None = None,
         select_outputs: int | VectorLikeInt | None = None,
         pad_background: bool = True,
-        output_mesh_type: Literal['quads', 'triangles'] | None = None,
+        output_mesh_type: _OutputMeshTypeOptions | None = None,
         scalars: str | None = None,
         orient_faces: bool | None = None,
         simplify_output: bool | None = None,
@@ -2957,7 +2959,7 @@ class ImageDataFilters(DataSetFilters):
             get_args(_BoundaryStyleOptions), must_contain=boundary_style, name='boundary_style'
         )
         _validation.check_contains(
-            [None, 'quads', 'triangles'],
+            (*get_args(_OutputMeshTypeOptions), None),
             must_contain=output_mesh_type,
             name='output_mesh_type',
         )
@@ -3922,7 +3924,7 @@ class ImageDataFilters(DataSetFilters):
         scalar_range: (Literal['auto', 'foreground', 'vtk_default'] | VectorLikeFloat) = 'auto',
         extraction_mode: _RegionExtractionModeOptions = 'all',
         point_seeds: (MatrixLikeFloat | VectorLikeFloat | DataSet | _vtk.vtkDataSet | None) = None,
-        label_mode: _LabelModeOptions = 'size',
+        label_mode: _RegionLabelModeOptions = 'size',
         constant_value: int | None = None,
         inplace: bool = False,
         progress_bar: bool = False,
@@ -4167,7 +4169,7 @@ class ImageDataFilters(DataSetFilters):
             alg.SetSeedData(point_seeds)
 
         _validation.check_contains(
-            get_args(_LabelModeOptions), must_contain=label_mode, name='label_mode'
+            get_args(_RegionLabelModeOptions), must_contain=label_mode, name='label_mode'
         )
         if label_mode == 'size':
             alg.SetLabelModeToSizeRank()

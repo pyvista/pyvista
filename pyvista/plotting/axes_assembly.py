@@ -25,6 +25,7 @@ from pyvista.core.formatting_html import _TextReprHTMLMixin
 from pyvista.core.utilities.geometric_sources import AxesGeometrySource
 from pyvista.core.utilities.geometric_sources import OrthogonalPlanesSource
 from pyvista.core.utilities.geometric_sources import _AxisEnum
+from pyvista.core.utilities.geometric_sources import _NormalSignOptions
 from pyvista.core.utilities.geometric_sources import _PartEnum
 from pyvista.core.utilities.misc import _NameMixin
 from pyvista.core.utilities.misc import _NoNewAttrMixin
@@ -79,7 +80,7 @@ class _OrthogonalPlanesKwargs(TypedDict):
 
     bounds: VectorLikeFloat
     resolution: int | VectorLikeInt
-    normal_sign: Literal['+', '-'] | Sequence[str]
+    normal_sign: _NormalSignOptions | Sequence[str]
 
 
 class _XYZTuple(NamedTuple):
