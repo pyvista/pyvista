@@ -132,11 +132,9 @@ def test_theme_trame_raises(default_theme: pv.themes.Theme, trame):
 
 
 @settings(suppress_health_check=[HealthCheck.function_scoped_fixture])
-@given(image_scale=st.integers(min_value=-(2**31), max_value=0))
+@given(image_scale=st.integers().filter(lambda x: x < 1))
 def test_theme_image_scale_raises(default_theme: pv.themes.Theme, image_scale):
-    with pytest.raises(
-        ValueError, match='image_scale values must all be greater than or equal to 1'
-    ):
+    with pytest.raises(ValueError, match=r'Scale factor must be a positive integer.'):
         default_theme.image_scale = image_scale
 
 

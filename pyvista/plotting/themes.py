@@ -2435,7 +2435,9 @@ class Theme(_ConfigBase):
     @image_scale.setter
     def image_scale(self, value: int) -> None:
         value = int(value)
-        _validation.check_greater_than(value, 1, strict=False, name='image_scale')
+        if value < 1:
+            msg = 'Scale factor must be a positive integer.'
+            raise ValueError(msg)
         self._image_scale = int(value)
 
     @property
