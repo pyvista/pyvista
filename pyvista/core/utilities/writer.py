@@ -901,8 +901,10 @@ class XMLMultiBlockDataWriter(_XMLWriter['MultiBlock']):
     Wraps :vtk:`vtkXMLMultiBlockDataWriter`.
 
     .. warning::
-        Field data of a nested :class:`~pyvista.MultiBlock` is not saved. Use
-        :meth:`~pyvista.MultiBlock.move_nested_field_data_to_root` to keep it.
+        Field data of a nested :class:`~pyvista.MultiBlock` is not saved. Save to the
+        ``.pv`` format from `pyvista-zstd <https://github.com/pyvista/pyvista-zstd>`_
+        to keep it, or use :meth:`~pyvista.MultiBlock.move_nested_field_data_to_root`
+        to store it with the root :class:`~pyvista.MultiBlock`.
 
     .. versionadded:: 0.47.0
 
