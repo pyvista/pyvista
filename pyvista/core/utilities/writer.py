@@ -341,8 +341,8 @@ class HDFWriter(_HDFWriterBase):
 
     .. warning::
         Field data is only saved for a :class:`~pyvista.PolyData` or
-        :class:`~pyvista.UnstructuredGrid` which is not a block of a
-        :class:`~pyvista.MultiBlock`. Field data of a :class:`~pyvista.MultiBlock`
+        :class:`~pyvista.UnstructuredGrid` which, with VTK 9.6 or later, is not a
+        block of a :class:`~pyvista.MultiBlock`. Field data of a :class:`~pyvista.MultiBlock`
         or :class:`~pyvista.PartitionedDataSet` itself is not saved either.
 
     .. warning::
@@ -366,8 +366,11 @@ class HDFWriter(_HDFWriterBase):
         if mesh is None:
             return
         unsaved = []
-        # Field data is only written for a PolyData or UnstructuredGrid which is not a block
-        keeps_field_data = not is_block and isinstance(mesh, (pv.PolyData, pv.UnstructuredGrid))
+        # Field data is only written for a PolyData or UnstructuredGrid, and from VTK 9.6
+        # not for one which is a block
+        keeps_field_data = isinstance(mesh, (pv.PolyData, pv.UnstructuredGrid)) and (
+            not is_block or vtk_version_info < (9, 6)
+        )
         if not keeps_field_data and mesh.field_data.keys():
             unsaved.append('field data')
         # See https://gitlab.kitware.com/vtk/vtk/-/issues/20093

@@ -645,15 +645,17 @@ _XML_REMEDY = 'Save to a VTK XML format instead to keep it.'
     ('mesh', 'description', 'remedy'),
     [
         (_mesh_with_field_data(pv.MultiBlock([pv.Triangle()])), 'MultiBlock', _XML_REMEDY),
-        (
+        pytest.param(
             pv.MultiBlock([_mesh_with_field_data(pv.Triangle())]),
             "Block at index [0] with name 'Block-00'",
             _XML_REMEDY,
+            marks=pytest.mark.needs_vtk_version(at_least=(9, 6, 0)),
         ),
-        (
+        pytest.param(
             pv.MultiBlock([_mesh_with_field_data(pv.Triangle().cast_to_unstructured_grid())]),
             "Block at index [0] with name 'Block-00'",
             _XML_REMEDY,
+            marks=pytest.mark.needs_vtk_version(at_least=(9, 6, 0)),
         ),
         (
             pv.MultiBlock([_mesh_with_field_data(pv.MultiBlock([pv.Triangle()]))]),
@@ -676,6 +678,13 @@ def test_hdf_warns_field_data(mesh, description, remedy, tmp_path):
     assert not saved.field_data.keys()
     if isinstance(saved, pv.MultiBlock):
         assert not any(block.field_data.keys() for block in saved.recursive_iterator())
+
+
+@pytest.mark.needs_vtk_version(at_least=(9, 5, 0), less_than=(9, 6, 0))
+def test_multi_block_hdf_keeps_block_field_data(tmp_path):
+    multi = pv.MultiBlock([_mesh_with_field_data(pv.Triangle())])
+    multi.save(tmp_path / 'mesh.vtkhdf')
+    assert pv.read(tmp_path / 'mesh.vtkhdf')[0].field_data.keys() == ['field']
 
 
 @pytest.mark.needs_vtk_version(at_least=(9, 4, 0))

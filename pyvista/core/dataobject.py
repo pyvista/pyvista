@@ -345,7 +345,9 @@ class DataObject(
                 f'{list(writer_exts) + _list_custom_writer_exts()}'
             )
             writers = pv.core.utilities.writer
-            if file_ext in pv.HDFWriter.extensions and type(self) in writers._hdf_grid_types():
+            if file_ext in writers.HDFWriter._format.extensions and type(self) in (
+                writers._hdf_grid_types()
+            ):
                 msg += f'\n{writers._HDF_GRID_UPGRADE}'
             raise ValueError(msg)
 
