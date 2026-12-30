@@ -61,7 +61,7 @@ _ALLOWED_UNDOCUMENTED = frozenset(
         'check_depth_peeling',  # internal helper
         'check_math_text_support',  # internal matplotlib/vtk compatibility check
         'check_matplotlib_vtk_compatibility',  # internal compatibility check
-        'check_valid_vector',  # internal assertion
+        'check_valid_vector',  # deprecated in favor of pyvista_validation.validate_array3
         'conditional_decorator',  # internal decorator factory
         'convert_string_array',  # low-level VTK string conversion
         'create_mixed_cells',  # low-level cell-array builder
