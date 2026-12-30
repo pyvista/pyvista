@@ -439,6 +439,14 @@ def test_window_size(default_theme):
     ):
         default_theme.window_size = [-1, -2]
 
+    with pytest.raises(
+        ValueError, match='window_size values must all be greater than or equal to 0'
+    ):
+        default_theme.window_size = [np.nan, 1]
+
+    with pytest.raises(TypeError, match='window_size must have real numbers'):
+        default_theme.window_size = [True, False]
+
     window_size = [1, 1]
     default_theme.window_size = window_size
     assert default_theme.window_size == window_size

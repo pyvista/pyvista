@@ -596,10 +596,10 @@ def test_threshold_multicomponent():
     with pytest.raises(ValueError, match="component_mode 'not a mode' is not valid"):
         mesh.threshold(value=0.5, scalars='data', component_mode='not a mode')
 
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ValueError, match='component values must all be greater than or equal'):
         mesh.threshold(value=0.5, scalars='data', component_mode='component', component=-1)
 
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ValueError, match='component values must all be less than or equal'):
         mesh.threshold(value=0.5, scalars='data', component_mode='component', component=3)
 
     with pytest.raises(TypeError):

@@ -346,6 +346,9 @@ def test_custom_opacity(lut):
     with pytest.raises(ValueError, match='opacity values must all be greater than or equal to 0'):
         lut.apply_opacity(-0.1)
 
+    with pytest.raises(ValueError, match='opacity values must all be less than or equal to 1'):
+        lut.apply_opacity(1.1)
+
 
 @pytest.mark.parametrize('clamping', [True, False])
 def test_to_opacity_tf(lut, clamping):

@@ -1057,7 +1057,7 @@ def test_clip_slab_crinkle():
     assert 'cell_ids' in slab.cell_data
 
 
-@pytest.mark.parametrize('thickness', [0.0, -1.0])
+@pytest.mark.parametrize('thickness', [0.0, -1.0, np.nan])
 def test_clip_slab_invalid_thickness(thickness):
     mesh = pv.Sphere()
     with pytest.raises(ValueError, match='thickness values must all be greater than 0'):
