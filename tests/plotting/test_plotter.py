@@ -410,8 +410,9 @@ def test_plotter_add_volume_resolution_raises(mocker: MockerFixture):
     pl = pv.Plotter()
     mocker.patch.object(plotter, 'wrap')
 
-    with pytest.raises(ValueError, match='resolution must have a length equal to any of: 3'):
-        pl.add_volume(np.zeros(4), resolution=[1, 2])
+    for resolution in ([1, 2], np.ones((3, 3))):
+        with pytest.raises(ValueError, match='resolution has shape'):
+            pl.add_volume(np.zeros(4), resolution=resolution)
 
 
 def test_plotter_add_volume_mapper_raises():
@@ -551,10 +552,12 @@ def test_add_volume_scalar_raises(mocker: MockerFixture):
 
 def test_update_scalar_bar_range_raises():
     pl = pv.Plotter()
-    match = 'clim must have a length equal to any of: 2'
+    for clim in ([1, 2, 3], np.zeros((2, 2))):
+        with pytest.raises(ValueError, match='clim has shape'):
+            pl.update_scalar_bar_range(clim=clim)
 
-    with pytest.raises(ValueError, match=match):
-        pl.update_scalar_bar_range(clim=[1, 2, 3])
+    with pytest.raises(ValueError, match='clim with 2 elements must be sorted'):
+        pl.update_scalar_bar_range(clim=[2, 1])
 
     with pytest.raises(AttributeError, match=r'This plotter does not have an active mapper.'):
         pl.update_scalar_bar_range(clim=[1, 2], name=None)

@@ -5065,8 +5065,8 @@ class ChartMPL(_NoNewAttrMixin, DisableVtkSnakeCase, _Chart, _vtk.vtkImageItem):
 
     @position.setter
     def position(self, val: VectorLikeFloat) -> None:
-        _validation.check_length(val, exact_length=2, name='position')
-        self.SetPosition(*val)  # type: ignore[ty:no-matching-overload]
+        val = _validation.validate_arrayN(val, must_have_length=2, to_tuple=True, name='position')
+        self.SetPosition(*val)
 
     @property
     def title(self) -> str:  # numpydoc ignore=RT01

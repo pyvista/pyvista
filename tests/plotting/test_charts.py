@@ -1081,6 +1081,8 @@ def test_chart_mpl(pl):
     # test set position throw
     with pytest.raises(ValueError, match='position must have a length equal to any of: 2'):
         chart.position = (1, 2, 3)
+    with pytest.raises(ValueError, match='position has shape'):
+        chart.position = np.zeros((2, 2))
 
 
 @pytest.mark.skip_plotting

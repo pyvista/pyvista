@@ -5356,7 +5356,7 @@ class BasePlotter(_BoundsSizeMixin):
                 if resolution is None:
                     resolution = [1, 1, 1]
                 else:
-                    _validation.check_length(resolution, exact_length=3, name='resolution')
+                    resolution = _validation.validate_array3(resolution, name='resolution')
                 volume.spacing = resolution
             _validation.check_instance(volume, (pv.DataSet, pv.MultiBlock), name='volume')
         else:
@@ -5740,7 +5740,7 @@ class BasePlotter(_BoundsSizeMixin):
         """
         if isinstance(clim, (float, int)):
             clim = (-clim, clim)
-        _validation.check_length(clim, exact_length=2, name='clim')
+        clim = _validation.validate_data_range(clim, name='clim')
         if name is None:
             if self.mapper is None:
                 msg = 'This plotter does not have an active mapper.'

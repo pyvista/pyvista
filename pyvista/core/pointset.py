@@ -4427,8 +4427,11 @@ class ExplicitStructuredGrid(_StructuredDataMixin, PointGrid, _vtk.vtkExplicitSt
                 msg = f'Expected cells to be a single cell of type {CellType.HEXAHEDRON}.'
                 raise ValueError(msg)
 
-            regular_cells = np.asarray(cells[celltypes[0]])  # type: ignore[ty:invalid-argument-type]
-            _validation.check_shape(regular_cells, (max(int(n_cells), 0), 8), name='cells')
+            regular_cells = _validation.validate_array(
+                cells[celltypes[0]],  # type: ignore[ty:invalid-argument-type]
+                must_have_shape=(max(int(n_cells), 0), 8),
+                name='cells',
+            )
 
             cell_array = CellArray.from_regular_cells(regular_cells)
 

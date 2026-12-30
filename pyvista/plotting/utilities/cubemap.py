@@ -104,13 +104,12 @@ def cubemap_from_filenames(image_paths: Sequence[str | Path]) -> Texture:
     >>> skybox = pv.cubemap_from_filenames(image_paths)  # doctest:+SKIP
 
     """
-    _validation.check_length(image_paths, exact_length=6, name='image_paths')
-
     return _cubemap_from_paths(image_paths)
 
 
 def _cubemap_from_paths(image_paths: Sequence[str | Path]) -> Texture:
     """Construct a cubemap from image paths."""
+    _validation.check_length(image_paths, exact_length=6, name='image_paths')
     for image_path in image_paths:
         if not Path(image_path).is_file():
             file_str = '\n'.join(str(path) for path in image_paths)
