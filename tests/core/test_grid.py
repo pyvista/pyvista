@@ -1382,7 +1382,7 @@ def test_invalid_init_structured():
 
 
 @pytest.mark.parametrize('binary', [True, False])
-@pytest.mark.parametrize('extension', pv.StructuredGrid._WRITERS)
+@pytest.mark.parametrize('extension', ['.vtk', '.vts'])
 def test_save_structured(extension, binary, tmpdir, struct_grid):
     filename = str(tmpdir.mkdir('tmpdir').join(f'tmp.{extension}'))
     struct_grid.save(filename, binary=binary)
@@ -2515,7 +2515,7 @@ def test_hdf_warns_grid_field_data(grid, tmp_path):
     assert pv.read(tmp_path / 'grid.vtkhdf').field_data.keys() == []
 
 
-@pytest.mark.needs_vtk_version(at_least=(9, 7, 0))
+@pytest.mark.needs_vtk_version(at_least=(9, 4, 0))
 def test_hdf_raises_grid_with_other_partitions(tmp_path):
     match = (
         "Partition at index 1 has type 'ImageData', which cannot be saved to the "
@@ -2560,6 +2560,55 @@ def test_save_uniform(extension, binary, tmpdir, uniform, reader, direction_matr
         grid.direction_matrix = uniform.direction_matrix
 
     assert grid == uniform
+
+
+def _hdf_grid_meshes():
+    """Return an ImageData, a RectilinearGrid and a StructuredGrid with point data."""
+    image = pv.ImageData(dimensions=(3, 4, 5), spacing=(1.0, 2.0, 3.0), origin=(1.0, 2.0, 3.0))
+    image['data'] = np.arange(image.n_points, dtype=float)
+    image.cell_data['cell_data'] = np.arange(image.n_cells)
+    rectilinear = image.cast_to_rectilinear_grid()
+    structured = image.cast_to_structured_grid()
+    return [image, rectilinear, structured]
+
+
+@pytest.mark.needs_vtk_version(at_least=(9, 7, 0))
+@pytest.mark.parametrize('extension', pv.HDFWriter.extensions)
+@pytest.mark.parametrize('mesh', _hdf_grid_meshes(), ids=lambda mesh: type(mesh).__name__)
+def test_save_grid_hdf(mesh, extension, tmp_path):
+    filename = tmp_path / f'mesh{extension}'
+    mesh.save(filename)
+    saved = pv.read(filename)
+    assert type(saved) is type(mesh)
+    assert saved == mesh
+
+    match = rf'\{extension} files can only be written in binary format'
+    with pytest.raises(ValueError, match=match):
+        mesh.save(filename, binary=False)
+
+
+@pytest.mark.needs_vtk_version(less_than=(9, 7, 0))
+@pytest.mark.parametrize('mesh', _hdf_grid_meshes(), ids=lambda mesh: type(mesh).__name__)
+def test_save_grid_hdf_needs_vtk_9_7(mesh, tmp_path):
+    with pytest.raises(ValueError, match='Invalid file extension') as error:
+        mesh.save(tmp_path / 'mesh.vtkhdf')
+    assert str(error.value).endswith('\nUpgrade to VTK>=9.7 for this functionality.')
+    for other_mesh, filename in [(mesh, 'mesh.foo'), (pv.PointSet(), 'mesh.vtkhdf')]:
+        with pytest.raises(ValueError, match='Invalid file extension') as error:
+            other_mesh.save(tmp_path / filename)
+        assert 'Upgrade' not in str(error.value)
+
+
+@pytest.mark.needs_vtk_version(at_least=(9, 4, 0), less_than=(9, 7, 0))
+def test_save_grid_partition_hdf_needs_vtk_9_7(tmp_path):
+    match = (
+        "Partition at index 0 has type 'ImageData' which cannot be saved to the VTKHDF format.\n"
+        'Upgrade to VTK>=9.7 for this functionality.'
+    )
+    partitions = pv.PartitionedDataSet([pv.ImageData()])
+    with pytest.raises(TypeError, match=re.escape(match)):
+        partitions.save(tmp_path / 'mesh.vtkhdf')
+    assert not (tmp_path / 'mesh.vtkhdf').exists()
 
 
 def test_grid_points():

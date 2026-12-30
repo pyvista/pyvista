@@ -58,6 +58,7 @@ from .utilities.fileio import get_ext
 from .utilities.misc import _wraps
 from .utilities.misc import abstract_class
 from .utilities.points import vtk_points
+from .utilities.writer import _HDF_GRID_WRITERS
 from .utilities.writer import _HDF_WRITERS
 from .utilities.writer import BaseWriter
 from .utilities.writer import EnSightWriter
@@ -3897,8 +3898,8 @@ class StructuredGrid(  # type: ignore[ty:incompatible-property-override]
 
     """
 
-    _WRITERS: ClassVar[dict[str, type[StructuredGridWriter | XMLStructuredGridWriter]]] = (  # type: ignore[ty:incompatible-attribute-override]
-        _map_extensions(StructuredGridWriter, XMLStructuredGridWriter)  # type: ignore[assignment]
+    _WRITERS: ClassVar[dict[str, type[BaseWriter[Any]]]] = _map_extensions(
+        StructuredGridWriter, XMLStructuredGridWriter, *_HDF_GRID_WRITERS
     )
 
     def __init__(

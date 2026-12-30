@@ -3933,6 +3933,12 @@ def test_file_formats_unique_and_used():
     assert {cls._format for cls in [*READER_CLASSES, *WRITER_CLASSES]} == set(FILE_FORMATS)
 
 
+# VTK writes ImageData, RectilinearGrid and StructuredGrid to VTKHDF from version 9.7
+_HDF_GRID_EXTENSIONS = (
+    {'.hdf': pv.HDFWriter, '.vtkhdf': pv.HDFWriter} if pv.vtk_version_info >= (9, 7) else {}
+)
+
+
 # Every extension save dispatches on, per mesh type, so dropping or moving one is deliberate
 @pytest.mark.parametrize(
     ('mesh_type', 'expected'),
@@ -3951,11 +3957,24 @@ def test_file_formats_unique_and_used():
                 '.tiff': pv.TIFFWriter,
                 '.vti': pv.XMLImageDataWriter,
                 '.vtk': pv.DataSetWriter,
+                **_HDF_GRID_EXTENSIONS,
             },
         ),
         (
             pv.RectilinearGrid,
-            {'.vtk': pv.RectilinearGridWriter, '.vtr': pv.XMLRectilinearGridWriter},
+            {
+                '.vtk': pv.RectilinearGridWriter,
+                '.vtr': pv.XMLRectilinearGridWriter,
+                **_HDF_GRID_EXTENSIONS,
+            },
+        ),
+        (
+            pv.StructuredGrid,
+            {
+                '.vtk': pv.StructuredGridWriter,
+                '.vts': pv.XMLStructuredGridWriter,
+                **_HDF_GRID_EXTENSIONS,
+            },
         ),
         (
             pv.PolyData,
@@ -3971,7 +3990,6 @@ def test_file_formats_unique_and_used():
                 '.vtp': pv.XMLPolyDataWriter,
             },
         ),
-        (pv.StructuredGrid, {'.vtk': pv.StructuredGridWriter, '.vts': pv.XMLStructuredGridWriter}),
         (
             pv.UnstructuredGrid,
             {
