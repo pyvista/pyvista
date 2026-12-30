@@ -167,7 +167,6 @@ def test_wrapping():
     assert pen.GetWidth() == width
 
 
-@pytest.mark.skip_mac('MacOS CI fails when downloading examples')
 def test_brush():
     c_red, c_blue = (1.0, 0.0, 0.0, 1.0), (0.0, 0.0, 1.0, 1.0)
     t_masonry = examples.download_masonry_texture()
@@ -1267,7 +1266,6 @@ def test_chart_interaction():
     assert pl.iren._context_style.GetScene() is None
 
 
-@pytest.mark.skip_mac('MacOS CI fails when downloading examples')
 def test_get_background_texture(chart_2d):
     t_puppy = examples.download_puppy_texture()
     chart_2d.background_texture = t_puppy
