@@ -4428,7 +4428,7 @@ class ExplicitStructuredGrid(_StructuredDataMixin, PointGrid, _vtk.vtkExplicitSt
                 raise ValueError(msg)
 
             regular_cells = np.asarray(cells[celltypes[0]])  # type: ignore[ty:invalid-argument-type]
-            _validation.check_shape(regular_cells, (int(n_cells), 8), name='cells')
+            _validation.check_shape(regular_cells, (max(int(n_cells), 0), 8), name='cells')
 
             cell_array = CellArray.from_regular_cells(regular_cells)
 

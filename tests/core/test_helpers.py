@@ -996,6 +996,10 @@ def test_make_tri_mesh(sphere):
     if _SUPPORTS_FIXED_SIZE_STORAGE:
         assert mesh.GetPolys().IsStorageFixedSize()
 
+    from_lists = make_tri_mesh(sphere.points.tolist(), faces.tolist())
+    assert np.allclose(from_lists.points, mesh.points)
+    assert np.array_equal(from_lists.faces, mesh.faces)
+
 
 def test_wrappers():
     vtk_data = _vtk.vtkPolyData()

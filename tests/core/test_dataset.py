@@ -1167,6 +1167,9 @@ def test_find_cells_along_line_raises():
     with pytest.raises(ValueError, match='pointb has shape'):
         mesh.find_cells_along_line([0, 0, -1], [0, 0])
 
+    with pytest.raises(TypeError, match='pointa must have real numbers'):
+        mesh.find_cells_along_line([True, False, True], [0, 0, 1])
+
 
 def test_find_cells_intersecting_line():
     mesh = pv.Plane(center=(0.01, 0.5, 1), i_resolution=2, j_resolution=2)

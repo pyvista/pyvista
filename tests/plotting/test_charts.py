@@ -426,6 +426,8 @@ def test_chart_common(pl, chart_f, request):
         chart.size = (0.5, 1.5)
     with pytest.raises(ValueError, match='size must have a length'):
         chart.size = (0.5, 0.5, 0.5)
+    with pytest.raises(TypeError, match='size must have real numbers'):
+        chart.size = (True, False)
     with pytest.raises(ValueError, match='loc values must all be greater than or equal to 0'):
         chart.loc = (-1, 1)
     with pytest.raises(ValueError, match='loc must have a length'):

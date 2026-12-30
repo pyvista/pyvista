@@ -3423,6 +3423,12 @@ def test_explicit_structured_grid_raise_init():
             np.random.default_rng().random((8, 3)),
         )
 
+    for dims in [(0, 2, 2), (0, 3, 2)]:
+        with pytest.raises(ValueError, match='cells has shape'):
+            pv.ExplicitStructuredGrid(
+                dims, {CellType.HEXAHEDRON: np.arange(40).reshape(5, 8)}, np.zeros((40, 3))
+            )
+
     with pytest.raises(ValueError, match='Expected cells to be a single cell of type 12'):
         pv.ExplicitStructuredGrid(
             (2, 3, 4),

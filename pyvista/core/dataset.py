@@ -2666,11 +2666,11 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
         >>> index = mesh.find_cells_within_bounds([-2.0, 2.0, -2.0, 2.0, -2.0, 2.0])
 
         """
-        bounds = _validation.validate_arrayN(bounds, must_have_length=6, name='bounds')
-        id_list = _vtk.vtkIdList()
-        self._cell_tree_locator.FindCellsWithinBounds(
-            np.asarray(bounds, dtype=float).tolist(), id_list
+        bounds = _validation.validate_arrayN(
+            bounds, must_have_length=6, dtype_out=float, name='bounds'
         )
+        id_list = _vtk.vtkIdList()
+        self._cell_tree_locator.FindCellsWithinBounds(bounds.tolist(), id_list)
         return vtk_id_list_to_array(id_list)
 
     def get_cell(self: Self, index: int) -> Cell:
