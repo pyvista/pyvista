@@ -1085,6 +1085,15 @@ def test_find_closest_point():
     with pytest.raises(TypeError, match='n has incorrect dtype'):
         sphere.find_closest_point([0, 0, 0], n=3.0)
 
+    with pytest.raises(TypeError, match='n must have real numbers'):
+        sphere.find_closest_point([0, 0, 0], n=True)
+
+    assert sphere.find_closest_point([[0, 0, 1]]) == sphere.find_closest_point([0, 0, 1])
+    assert np.array_equal(
+        sphere.find_closest_point([0, 0, 1], n=np.int64(2)),
+        sphere.find_closest_point([0, 0, 1], n=2),
+    )
+
     with pytest.raises(TypeError):
         # allow Sequence but not Iterable
         sphere.find_closest_point({1, 2, 3})

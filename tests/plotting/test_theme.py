@@ -428,8 +428,11 @@ def test_invalid_load_theme(default_theme):
 
 
 def test_window_size(default_theme):
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ValueError, match='window_size has shape'):
         default_theme.window_size = [1, 2, 3]
+
+    with pytest.raises(ValueError, match='window_size has shape'):
+        default_theme.window_size = [[1, 2], [3, 4]]
 
     with pytest.raises(
         ValueError, match='window_size values must all be greater than or equal to 0'

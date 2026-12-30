@@ -605,6 +605,9 @@ def test_threshold_multicomponent():
     with pytest.raises(TypeError):
         mesh.threshold(value=0.5, scalars='data', component_mode='component', component=0.5)
 
+    with pytest.raises(TypeError, match='component must have real numbers'):
+        mesh.threshold(value=0.5, scalars='data', component_mode='component', component=True)
+
 
 @pytest.fixture
 def same_name_point_and_cell_scalars():
@@ -2783,10 +2786,10 @@ def test_plot_over_line_component_errors():
     with pytest.raises(TypeError, match='component must be None or an integer'):
         mesh.plot_over_line(a, b, scalars='foo', component=1.0, show=False)
 
-    match = 'component values must all be'
-    for component in [-1, 3]:
-        with pytest.raises(ValueError, match=match):
-            mesh.plot_over_line(a, b, scalars='foo', component=component, show=False)
+    with pytest.raises(ValueError, match='component values must all be greater than or equal'):
+        mesh.plot_over_line(a, b, scalars='foo', component=-1, show=False)
+    with pytest.raises(ValueError, match='component values must all be less than or equal'):
+        mesh.plot_over_line(a, b, scalars='foo', component=3, show=False)
 
 
 def test_sample_over_multiple_lines():

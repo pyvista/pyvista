@@ -1273,7 +1273,7 @@ class DataSetFilters(DataObjectFilters):
         if component_mode == 'component':
             alg.SetComponentModeToUseSelected()
             dim = arr.shape[1]
-            _validation.validate_number(
+            component = _validation.validate_number(
                 component,
                 must_have_dtype=np.integer,
                 must_be_in_range=[0, dim - 1],

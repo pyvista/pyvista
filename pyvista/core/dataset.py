@@ -2098,8 +2098,8 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
         pyvista_ndarray([-0.05218758,  0.49653167,  0.02706946], dtype=float32)
 
         """
-        _validation.validate_array3(point, name='point')
-        _validation.validate_number(
+        point = _validation.validate_array3(point, name='point')
+        n = _validation.validate_number(
             n, must_have_dtype=np.integer, must_be_in_range=[1, np.inf], name='n'
         )
 
@@ -2108,7 +2108,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
             id_list = _vtk.vtkIdList()
             locator.FindClosestNPoints(n, point, id_list)  # type: ignore[arg-type, ty:invalid-argument-type]
             return vtk_id_list_to_array(id_list)
-        return locator.FindClosestPoint(point)  # type: ignore[arg-type, ty:invalid-argument-type]
+        return locator.FindClosestPoint(point)  # type: ignore[call-overload, ty:invalid-argument-type]
 
     # fmt: off
     # ruff: disable[E501]

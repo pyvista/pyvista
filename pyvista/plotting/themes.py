@@ -2423,8 +2423,9 @@ class Theme(_ConfigBase):
 
     @window_size.setter
     def window_size(self, window_size: list[int]) -> None:
-        _validation.check_length(window_size, exact_length=2, name='window_size')
-        _validation.check_nonnegative(window_size, name='window_size')
+        _validation.validate_array(
+            window_size, must_have_shape=2, must_be_nonnegative=True, name='window_size'
+        )
         self._window_size = window_size
 
     @property

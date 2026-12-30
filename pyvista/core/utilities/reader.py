@@ -2456,7 +2456,9 @@ class Nek5000Reader(
             Time or iteration point index for setting active time.
 
         """
-        _validation.check_range(time_point, [0, self.number_time_points - 1], name='time_point')
+        if time_point < 0 or time_point >= self.number_time_points:
+            msg = f'Time point ({time_point}) out of range [0, {self.number_time_points - 1}]'
+            raise ValueError(msg)
 
         self.set_active_time_value(self.time_values[time_point])
 
@@ -3094,7 +3096,9 @@ class HDFReader(
             Physical time value.
 
         """
-        _validation.check_range(time_point, [0, self.number_time_points - 1], name='time_point')
+        if time_point < 0 or time_point >= self.number_time_points:
+            msg = f'Time point ({time_point}) out of range [0, {self.number_time_points - 1}]'
+            raise ValueError(msg)
         return self.time_values[time_point]
 
     @property
