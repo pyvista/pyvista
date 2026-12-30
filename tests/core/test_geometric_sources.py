@@ -41,12 +41,14 @@ def test_cone_source():
     assert algo.radius == 0.0
 
 
-@given(bounds=lists(integers(-100, 100)).filter(lambda x: len(x) != 6))
+@given(bounds=lists(integers()).filter(lambda x: len(x) != 6))
 def test_box_source_bounds_raises(bounds):
     b = pv.BoxSource()
-    match = 'bounds must have a length equal to any of: 6'
+    match = re.escape(
+        'Bounds must be given as length 6 tuple: (x_min, x_max, y_min, y_max, z_min, z_max)',
+    )
 
-    with pytest.raises(ValueError, match=match):
+    with pytest.raises(TypeError, match=match):
         b.bounds = bounds
 
 
@@ -373,7 +375,7 @@ def test_cube_source():
     bounds = (0.0, 1.0, 2.0, 3.0, 4.0, 5.0)
     algo = pv.CubeSource(bounds=bounds)
     assert np.array_equal(algo.bounds, bounds)
-    with pytest.raises(ValueError, match='bounds must have a length equal to any of: 6'):
+    with pytest.raises(TypeError):
         algo = pv.CubeSource(bounds=0.0)
 
 

@@ -1155,6 +1155,8 @@ def test_find_cells_along_line():
     mesh = pv.Cube()
     indices = mesh.find_cells_along_line([0, 0, -1], [0, 0, 1])
     assert len(indices) == 2
+    nested = mesh.find_cells_along_line([[0, 0, -1]], [[0, 0, 1]])
+    assert np.array_equal(nested, indices)
 
 
 def test_find_cells_along_line_raises():
@@ -1298,6 +1300,7 @@ def test_find_cells_within_bounds():
     ]
     indices = mesh.find_cells_within_bounds(bounds)
     assert len(indices) == mesh.n_cells
+    assert np.array_equal(mesh.find_cells_within_bounds([bounds]), indices)
 
     bounds = [
         mesh.bounds.x_min * 0.5,
@@ -1315,6 +1318,8 @@ def test_find_cells_within_bounds_raises():
     mesh = pv.Cube()
     with pytest.raises(ValueError, match='bounds must have a length equal to any of: 6'):
         mesh.find_cells_within_bounds([0, 0])
+    with pytest.raises(ValueError, match='bounds has shape'):
+        mesh.find_cells_within_bounds(np.zeros((3, 2)))
 
 
 def test_setting_points_by_different_types(hexbeam):

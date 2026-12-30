@@ -2417,8 +2417,8 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
 
         """
         _raise_if_pointset(self)
-        _validation.validate_array3(pointa, name='pointa')
-        _validation.validate_array3(pointb, name='pointb')
+        pointa = _validation.validate_array3(pointa, name='pointa')
+        pointb = _validation.validate_array3(pointb, name='pointb')
         if tolerance is None:
             tolerance = float(np.finfo(np.float32).eps)
 
@@ -2666,7 +2666,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
         >>> index = mesh.find_cells_within_bounds([-2.0, 2.0, -2.0, 2.0, -2.0, 2.0])
 
         """
-        _validation.validate_arrayN(bounds, must_have_length=6, name='bounds')
+        bounds = _validation.validate_arrayN(bounds, must_have_length=6, name='bounds')
         id_list = _vtk.vtkIdList()
         self._cell_tree_locator.FindCellsWithinBounds(
             np.asarray(bounds, dtype=float).tolist(), id_list
