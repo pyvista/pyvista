@@ -1060,7 +1060,7 @@ def test_clip_slab_crinkle():
 @pytest.mark.parametrize('thickness', [0.0, -1.0])
 def test_clip_slab_invalid_thickness(thickness):
     mesh = pv.Sphere()
-    with pytest.raises(ValueError, match='strictly positive'):
+    with pytest.raises(ValueError, match='thickness values must all be greater than 0'):
         mesh.clip_slab(thickness=thickness, normal='x')
 
 

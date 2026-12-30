@@ -269,9 +269,14 @@ def test_parametric_klein_seams(u_res, v_res):
         assert frozenset((index(inside), index(across))) in edges
 
 
-@pytest.mark.parametrize(('u_res', 'v_res'), [(2, 8), (8, 3)])
-def test_parametric_klein_requires_minimum_resolution(u_res, v_res):
-    match = '`u_res` must be at least 3 and `v_res` at least 4.'
+@pytest.mark.parametrize(
+    ('u_res', 'v_res', 'match'),
+    [
+        (2, 8, 'u_res values must all be greater than or equal to 3.'),
+        (8, 3, 'v_res values must all be greater than or equal to 4.'),
+    ],
+)
+def test_parametric_klein_requires_minimum_resolution(u_res, v_res, match):
     with pytest.raises(ValueError, match=match):
         pv.ParametricKlein(u_res=u_res, v_res=v_res)
 

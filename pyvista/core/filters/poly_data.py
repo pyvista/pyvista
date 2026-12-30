@@ -4395,9 +4395,7 @@ class PolyDataFilters(DataSetFilters):
 
         axis = _validation.validate_array3(rotation_axis, name='rotation_axis')
 
-        if resolution <= 0:
-            msg = '`resolution` should be positive'
-            raise ValueError(msg)
+        _validation.check_greater_than(resolution, 0, name='resolution')
         alg = _vtk.vtkRotationalExtrusionFilter()
         alg.SetInputData(self)
         alg.SetResolution(resolution)

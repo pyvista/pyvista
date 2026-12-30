@@ -10,6 +10,7 @@ from typing import overload
 
 import matplotlib as mpl
 import numpy as np
+import pyvista_validation as _validation
 
 import pyvista as pv
 from pyvista import _vtk
@@ -910,9 +911,7 @@ class LookupTable(_TextReprHTMLMixin, _NoNewAttrMixin, DisableVtkSnakeCase, _vtk
 
         """
         if isinstance(opacity, (float, int)):
-            if not 0 <= opacity <= 1:
-                msg = f'Opacity must be between 0 and 1, got {opacity}'
-                raise ValueError(msg)
+            _validation.check_range(opacity, [0, 1], name='opacity')
             self.values[:, -1] = opacity * 255
         elif not isinstance(opacity, str) and len(opacity) == self.n_values:
             # no interpolation is necessary

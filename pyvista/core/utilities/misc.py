@@ -401,9 +401,7 @@ def enable_smp_tools(
         if isinstance(n_threads, bool) or not isinstance(n_threads, (int, np.integer)):
             msg = '`n_threads` must be an integer.'
             raise TypeError(msg)
-        if n_threads < 1:
-            msg = '`n_threads` must be greater than or equal to 1.'
-            raise ValueError(msg)
+        _validation.check_greater_than(n_threads, 1, strict=False, name='n_threads')
         n_threads_ = int(n_threads)
     else:
         n_threads_ = None

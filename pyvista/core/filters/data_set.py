@@ -1276,9 +1276,7 @@ class DataSetFilters(DataObjectFilters):
             if not isinstance(component, (int, np.integer)):
                 msg = 'component must be int'  # type: ignore[unreachable]
                 raise TypeError(msg)
-            if component > (dim - 1) or component < 0:
-                msg = f'scalars has {dim} components: supplied component {component} not in range'
-                raise ValueError(msg)
+            _validation.check_range(component, [0, dim - 1], name='component')
             alg.SetSelectedComponent(component)
         elif component_mode == 'all':
             alg.SetComponentModeToUseAll()
@@ -4634,12 +4632,7 @@ class DataSetFilters(DataObjectFilters):
                 msg = 'component must be None or an integer.'
                 raise TypeError(msg) from None
             n_components = values.shape[1] if values.ndim > 1 else 1
-            if not 0 <= component_index < n_components:
-                msg = (
-                    'component must be nonnegative and less than the '
-                    f'dimensionality of the scalars array: {n_components}'
-                )
-                raise ValueError(msg)
+            _validation.check_range(component_index, [0, n_components - 1], name='component')
             if values.ndim > 1:
                 values = values[:, component_index]
 

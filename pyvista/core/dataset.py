@@ -2104,9 +2104,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
         if not isinstance(n, int):
             msg = '`n` must be a positive integer.'  # type: ignore[unreachable]
             raise TypeError(msg)
-        if n < 1:
-            msg = '`n` must be a positive integer.'
-            raise ValueError(msg)
+        _validation.check_greater_than(n, 1, strict=False, name='n')
 
         locator = self._point_locator
         if n > 1:

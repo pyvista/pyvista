@@ -343,7 +343,7 @@ def test_custom_opacity(lut):
     lut.apply_opacity(1)
     assert np.array_equiv(lut.values[:, -1], 255)
 
-    with pytest.raises(ValueError, match='between 0 and 1'):
+    with pytest.raises(ValueError, match='opacity values must all be greater than or equal to 0'):
         lut.apply_opacity(-0.1)
 
 

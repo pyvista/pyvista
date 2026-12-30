@@ -845,9 +845,8 @@ def ParametricKlein(**kwargs) -> PolyData:
     clean = kwargs.pop('clean', False)
     u_res = kwargs.get('u_res', 100)
     v_res = kwargs.get('v_res', 100)
-    if u_res < 3 or v_res < 4:
-        msg = '`u_res` must be at least 3 and `v_res` at least 4.'
-        raise ValueError(msg)
+    _validation.check_greater_than(u_res, 3, strict=False, name='u_res')
+    _validation.check_greater_than(v_res, 4, strict=False, name='v_res')
     # The u seam maps v to pi - v, which lands on a sample only for even v_res.
     v_res += v_res % 2
     kwargs['v_res'] = v_res
