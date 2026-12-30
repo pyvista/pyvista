@@ -138,18 +138,6 @@ def _resolve_mesh_types(arg: Any, klass: type, generic: type) -> tuple[type[Data
     return tuple(mesh_types)
 
 
-def _declared_mesh_type_name(cls: type, generic: type) -> str | None:
-    """Return the name of the mesh type declared as the first argument of a ``generic`` base."""
-    if not issubclass(cls, generic):
-        return None
-    arg = _base_arg(cls, _GenericArg.MESH_TYPE)[0]
-    if isinstance(arg, ForwardRef):
-        return arg.__forward_arg__
-    if isinstance(arg, type):
-        return arg.__name__
-    return None
-
-
 def _declared_vtk_class(cls: Any) -> Any:
     """Return the VTK class declared as the second argument of a generic base of ``cls``."""
     declared, owner, explicit = _base_arg(cls, _GenericArg.VTK_CLASS)

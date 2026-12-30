@@ -15,7 +15,6 @@ from typing import Generic
 from typing import Literal
 from typing import Never
 from typing import cast
-from typing import get_args
 import warnings
 import weakref
 from xml.etree import ElementTree as ET
@@ -33,7 +32,6 @@ from pyvista.core.errors import PyVistaDeprecationWarning
 from pyvista.core.filters import _update_alg
 
 from . import _file_formats as _formats
-from .fileio import _declared_mesh_type_name
 from .fileio import _declared_mesh_types
 from .fileio import _declared_vtk_class
 from .fileio import _FileIOBase
@@ -41,7 +39,6 @@ from .fileio import _get_ext_force
 from .fileio import _map_extensions
 from .fileio import _process_filename
 from .fileio import _read_grdecl
-from .fileio import _without_block_types
 from .fileio import get_ext
 from .helpers import wrap
 from .misc import _NoNewAttrMixin
@@ -4913,30 +4910,3 @@ def __getattr__(name: str) -> Any:
         return _CLASS_READERS
     msg = f'module {__name__!r} has no attribute {name!r}'
     raise AttributeError(msg)
-
-
-def _derive_reader_output_types(
-    cls: type[BaseReader[Any]],
-) -> _mesh_types | tuple[_mesh_types, ...]:
-    """Return the mesh types a reader class declares as the first argument of its base."""
-    declared = _declared_mesh_type_name(cls, BaseReader)
-    if declared is None:
-        msg = (
-            f'Cannot derive output type for reader {cls.__name__!r}: '
-            f'it does not parameterize BaseReader[X].'
-        )
-        raise TypeError(msg)
-    if declared == 'DataObject':
-        return get_args(_mesh_types)
-    names = tuple(name.strip() for name in _without_block_types(declared).split('|'))
-    return cast('_mesh_types | tuple[_mesh_types, ...]', names[0] if len(names) == 1 else names)
-
-
-# Define reader output types. Primarily used for testing and documentation.
-# The mapping is derived from each reader's ``BaseReader[X]`` parameterization, so
-# adding a new reader automatically produces the right entry here. We seed the
-# iteration from :data:`_CLASS_READERS` and :data:`_CLASS_READER_PATTERNS`.
-_CLASS_READER_RETURN_TYPE: dict[type[BaseReader[Any]], _mesh_types | tuple[_mesh_types, ...]] = {
-    cls: _derive_reader_output_types(cls)
-    for cls in {*_CLASS_READERS.values(), *(reader for *_, reader in _CLASS_READER_PATTERNS)}
-}

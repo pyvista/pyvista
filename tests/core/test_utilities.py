@@ -83,7 +83,6 @@ from pyvista.core.utilities.docs import pv_html_page_context
 from pyvista.core.utilities.features import create_grid
 from pyvista.core.utilities.features import sample_function
 from pyvista.core.utilities.fileio import _CompressionOptions
-from pyvista.core.utilities.fileio import _declared_mesh_type_name
 from pyvista.core.utilities.fileio import _declared_vtk_class
 from pyvista.core.utilities.fileio import _map_extensions
 from pyvista.core.utilities.fileio import get_ext
@@ -4333,9 +4332,10 @@ def test_writers_declare_mesh_type():
             assert declared in _writable_mesh_type_names(writer_cls)
 
 
-def test_declared_mesh_type_name_unresolved_type_variable():
-    assert _declared_mesh_type_name(_XMLWriter, pv.BaseWriter) is None
-    assert _declared_mesh_type_name(pv.XMLPolyDataWriter, pv.BaseWriter) == 'PolyData'
+def test_supported_mesh_types_unresolved_type_variable():
+    with pytest.warns(UserWarning, match='_XMLWriter declares no mesh types'):
+        assert _XMLWriter.supported_mesh_types() == ()
+    assert pv.XMLPolyDataWriter.supported_mesh_types() == (pv.PolyData,)
 
 
 def test_map_extensions_rejects_shared_extension():
