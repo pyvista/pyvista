@@ -554,10 +554,13 @@ def test_add_volume_scalar_raises(mocker: MockerFixture):
 
 def test_update_scalar_bar_range_raises():
     pl = pv.Plotter()
-    match = re.escape('clim argument must be a length 2 iterable of values: (min, max).')
+    for clim in ([1, 2, 3], np.zeros((2, 2))):
+        with pytest.raises(ValueError, match='clim has shape'):
+            pl.update_scalar_bar_range(clim=clim)
 
-    with pytest.raises(TypeError, match=match):
-        pl.update_scalar_bar_range(clim=[1, 2, 3])
+    for clim in ([2, 1], [np.nan, 1]):
+        with pytest.raises(ValueError, match='clim with 2 elements must be sorted'):
+            pl.update_scalar_bar_range(clim=clim)
 
     with pytest.raises(AttributeError, match=r'This plotter does not have an active mapper.'):
         pl.update_scalar_bar_range(clim=[1, 2], name=None)
