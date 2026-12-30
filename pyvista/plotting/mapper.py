@@ -32,6 +32,7 @@ from ._plotting import reduce_component_scalars
 from .colors import Color
 from .colors import get_cmap_safe
 from .lookup_table import LookupTable
+from .texture import _ColorModeOptions
 from .tools import normalize
 from .utilities.algorithms import ActiveScalarsAlgorithm
 from .utilities.algorithms import set_algorithm_input
@@ -64,10 +65,21 @@ _CATEGORY_ENTRIES_PER_VALUE = 8
 # Units in the last place a data range may span and still count as constant
 _NEAR_CONSTANT_ULPS = 4
 
-_ColorModeOptions = Literal['direct', 'map']
 _ScalarMapModeOptions = Literal['default', 'point', 'cell', 'point_field', 'cell_field', 'field']
 _ResolveOptions = Literal['off', 'polygon_offset', 'shift_zbuffer']
 _BlendModeOptions = Literal['composite', 'maximum', 'minimum', 'average', 'additive']
+_BlendModeInputOptions = Literal[
+    _BlendModeOptions,
+    'comp',
+    'max',
+    'maximum_intensity',
+    'min',
+    'minimum_intensity',
+    'avg',
+    'average_intensity',
+    'add',
+    'sum',
+]
 
 
 def _category_step(values: NDArray[np.floating]) -> float | None:
@@ -1732,13 +1744,14 @@ class _BaseVolumeMapper(_BaseMapper):
     def blend_mode(self) -> _BlendModeOptions:  # numpydoc ignore=RT01
         """Return or set the blend mode.
 
-        One of the following:
+        One of the following. The getter returns the first name of each line, and
+        the setter also accepts the shorthands after it:
 
-        * ``"composite"``
-        * ``"maximum"``
-        * ``"minimum"``
-        * ``"average"``
-        * ``"additive"``
+        * ``"composite"`` or ``"comp"``
+        * ``"maximum"``, ``"max"`` or ``"maximum_intensity"``
+        * ``"minimum"``, ``"min"`` or ``"minimum_intensity"``
+        * ``"average"``, ``"avg"`` or ``"average_intensity"``
+        * ``"additive"``, ``"add"`` or ``"sum"``
 
         Also accepts integer values corresponding to
         :vtk:`vtkVolumeMapper.BlendModes`. For example
@@ -1760,29 +1773,24 @@ class _BaseVolumeMapper(_BaseMapper):
         return mode
 
     @blend_mode.setter
-    def blend_mode(self, value: str | int) -> None:
+    def blend_mode(self, value: _BlendModeInputOptions | int) -> None:
         _validation.check_instance(value, (str, int), name='blend_mode')
         if isinstance(value, int):
             self.SetBlendMode(value)
-        elif isinstance(value, str):
-            value = value.lower()
-            if value in ['additive', 'add', 'sum']:
+        else:
+            mode = _validation.check_contains(
+                get_args(_BlendModeInputOptions), must_contain=value.lower(), name='blend_mode'
+            )
+            if mode in ['additive', 'add', 'sum']:
                 self.SetBlendModeToAdditive()
-            elif value in ['average', 'avg', 'average_intensity']:
+            elif mode in ['average', 'avg', 'average_intensity']:
                 self.SetBlendModeToAverageIntensity()
-            elif value in ['composite', 'comp']:
+            elif mode in ['composite', 'comp']:
                 self.SetBlendModeToComposite()
-            elif value in ['maximum', 'max', 'maximum_intensity']:
+            elif mode in ['maximum', 'max', 'maximum_intensity']:
                 self.SetBlendModeToMaximumIntensity()
-            elif value in ['minimum', 'min', 'minimum_intensity']:
-                self.SetBlendModeToMinimumIntensity()
             else:
-                msg = (
-                    f'Blending mode {value!r} invalid. '
-                    'Please choose either "additive", '
-                    '"composite", "minimum" or "maximum".'
-                )
-                raise ValueError(msg)
+                self.SetBlendModeToMinimumIntensity()
 
     def __del__(self) -> None:
         if hasattr(self, '_lut'):

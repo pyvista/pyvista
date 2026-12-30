@@ -27,6 +27,8 @@ from pyvista.core.utilities.helpers import is_pyvista_dataset
 from pyvista.plotting.colors import _validate_color_sequence
 from pyvista.plotting.text import _TEXT_POSITIONS
 
+_LabelSizeOptions = Literal['best_fit', 'uniform']
+
 if TYPE_CHECKING:
     from collections.abc import Callable
 
@@ -41,6 +43,7 @@ if TYPE_CHECKING:
     from pyvista.plotting._typing import ColorLike
     from pyvista.plotting._typing import PlottableType
     from pyvista.plotting._typing import ThemeOptions
+    from pyvista.plotting._typing import _AntiAliasingOptions
     from pyvista.plotting.text import TextPositionOptions
     from pyvista.plotting.themes import Theme
 
@@ -397,14 +400,14 @@ _LABEL_NAME = 'plot_compare_label'
 _POINTS_PER_FONT_SIZE = 2
 
 
-def _validate_label_size(label_size: Any) -> float | Literal['best_fit', 'uniform'] | None:
+def _validate_label_size(label_size: Any) -> float | _LabelSizeOptions | None:
     """Return the label size as either a font size or the name of a sizing mode."""
     if label_size is None:
         return None
     modes = ', '.join(repr(mode) for mode in _LABEL_SIZE_MODES)
     if isinstance(label_size, str):
         if label_size in _LABEL_SIZE_MODES:
-            return cast('Literal["best_fit", "uniform"]', label_size)
+            return cast('_LabelSizeOptions', label_size)
         msg = f'Label size {label_size!r} is not a font size, {modes} or None.'
         raise ValueError(msg)
     if isinstance(label_size, bool) or not isinstance(label_size, (int, float, np.number)):
@@ -569,7 +572,7 @@ def plot_compare(  # noqa: ANN201
     datasets: Sequence[PlottableType] | Mapping[str, PlottableType],
     *,
     labels: Iterable[str] | None = _AUTO_LABELS,
-    label_size: float | Literal['best_fit', 'uniform'] | None = None,
+    label_size: float | _LabelSizeOptions | None = None,
     label_position: TextPositionOptions | None = None,
     label_kwargs: dict[str, Any] | None = None,
     reference_mesh: DataSet | MultiBlock[Any] | PartitionedDataSet | None = None,
@@ -583,7 +586,7 @@ def plot_compare(  # noqa: ANN201
     show_axes: bool | None = None,
     show_bounds: bool = False,
     background: ColorLike | None = None,
-    anti_aliasing: Literal['ssaa', 'msaa', 'fxaa'] | bool | None = None,
+    anti_aliasing: _AntiAliasingOptions | bool | None = None,
     eye_dome_lighting: bool = False,
     parallel_projection: bool = False,
     ssao: bool = False,

@@ -35,6 +35,8 @@ from rich.text import Text
 import pyvista as pv
 from pyvista.core.utilities.fileio import get_ext
 from pyvista.plotting._typing import ThemeOptions
+from pyvista.plotting._typing import _AntiAliasingOptions
+from pyvista.plotting._typing import _CameraViewOptions
 
 from .app import CLI_APP
 
@@ -346,29 +348,6 @@ def read_mesh(
             print_error_and_exit(message=msg)
 
 
-# The camera positions which can be named on the command line, as opposed to the fully
-# specified positions which the Python API also accepts. Mirrors the keys of
-# ``Renderer.CAMERA_STR_ATTR_MAP``
-CposView = Literal['xy', 'xz', 'yz', 'yx', 'zx', 'zy', 'iso']
-
-# The ways a label size can be worked out, as opposed to the font size which may be
-# named instead. Mirrors the modes of ``pyvista.plot_compare``.
-LabelSize = Literal['best_fit', 'uniform']
-
-# The places a label may be drawn in. Mirrors the places `Plotter.add_text` names,
-# which is what ``pyvista.plot_compare`` draws its labels in.
-LabelPosition = Literal[
-    'lower_left',
-    'lower_right',
-    'upper_left',
-    'upper_right',
-    'lower_edge',
-    'upper_edge',
-    'left_edge',
-    'right_edge',
-]
-
-
 class Groups(StrEnum):
     """Groups for the arguments of the plotting CLI commands."""
 
@@ -398,7 +377,7 @@ window_size = Annotated[
     list[int] | None,
     Parameter(consume_multiple=True, validator=_validator_window_size, group=Groups.PLOTTER),
 ]
-cpos = Annotated[CposView | None, Parameter(group=Groups.RENDERING)]
+cpos = Annotated[_CameraViewOptions | None, Parameter(group=Groups.RENDERING)]
 show_bounds = Annotated[bool, Parameter(group=Groups.RENDERING)]
 show_axes = Annotated[bool | None, Parameter(group=Groups.RENDERING)]
 zoom = Annotated[float | str | None, Parameter(group=Groups.RENDERING)]
@@ -409,9 +388,7 @@ theme = Annotated[ThemeOptions | str | None, Parameter(group=Groups.PLOTTER)]
 background = Annotated[str | None, Parameter(group=Groups.RENDERING)]
 eye_dome_lighting = Annotated[bool, Parameter(group=Groups.RENDERING)]
 parallel_projection = Annotated[bool, Parameter(group=Groups.RENDERING)]
-anti_aliasing = Annotated[
-    Literal['ssaa', 'msaa', 'fxaa'] | None, Parameter(group=Groups.RENDERING)
-]
+anti_aliasing = Annotated[_AntiAliasingOptions | None, Parameter(group=Groups.RENDERING)]
 ssao = Annotated[bool, Parameter(group=Groups.RENDERING)]
 return_cpos = Annotated[bool, Parameter(group=Groups.RETURN)]
 

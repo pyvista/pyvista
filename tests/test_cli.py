@@ -1154,6 +1154,7 @@ def test_plot_cli_synced(missing_plot_arguments: set[str]):
     from pyvista.plotting._typing import ColorLike  # noqa: F401
     from pyvista.plotting._typing import PlottableType  # noqa: F401
     from pyvista.plotting._typing import ThemeOptions  # noqa: F401
+    from pyvista.plotting._typing import _AntiAliasingOptions  # noqa: F401
     from pyvista.plotting.themes import Theme  # noqa: F401
 
     plot_annotations = inspect.get_annotations(pv.plot, eval_str=True, locals=locals())
@@ -1267,6 +1268,8 @@ def test_compare_cli_synced(missing_compare_arguments: set[str]):
     from pyvista.plotting._typing import ColorLike  # noqa: F401
     from pyvista.plotting._typing import PlottableType  # noqa: F401
     from pyvista.plotting._typing import ThemeOptions  # noqa: F401
+    from pyvista.plotting._typing import _AntiAliasingOptions  # noqa: F401
+    from pyvista.plotting.plot_compare import _LabelSizeOptions  # noqa: F401
     from pyvista.plotting.text import TextPositionOptions  # noqa: F401
     from pyvista.plotting.themes import Theme  # noqa: F401
 
@@ -1422,7 +1425,7 @@ class CasesPlot:
     def case_anti_aliasing_raises(self):
         return '--anti-aliasing=foo', [
             'Invalid value "foo" for --anti-aliasing. Choose from: "ssaa",',
-            '"msaa", "fxaa".',
+            '"fxaa", "msaa".',
         ]
 
     @case(tags='raises')
@@ -2319,10 +2322,10 @@ def test_compare_called_outline_partitioned(tmp_example_dir: Path, mock_plot_com
 
 def test_compare_label_positions_are_the_ones_which_can_be_drawn():
     """Test that the positions offered are the ones a label can be drawn in."""
-    from pyvista._cli.utils import LabelPosition
     from pyvista.plotting.text import _TEXT_POSITIONS
+    from pyvista.plotting.text import TextPositionOptions
 
-    assert set(get_args(LabelPosition)) == set(_TEXT_POSITIONS)
+    assert set(get_args(TextPositionOptions)) == set(_TEXT_POSITIONS)
 
 
 @pytest.mark.usefixtures('patch_app_console')

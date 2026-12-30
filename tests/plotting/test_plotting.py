@@ -856,7 +856,7 @@ def test_lighting_init_none(sphere):
 
 @pytest.mark.usefixtures('no_images_to_verify')
 def test_lighting_init_invalid():
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ValueError, match="lighting 'invalid' is not valid"):
         pv.Plotter(lighting='invalid')
 
 
@@ -884,7 +884,7 @@ def test_plot_bounds_axes_with_no_data():
 def test_plot_show_grid(sphere):
     pl = pv.Plotter()
 
-    with pytest.raises(ValueError, match='Value of location'):
+    with pytest.raises(ValueError, match="location 'foo' is not valid"):
         pl.show_grid(location='foo')
     with pytest.raises(TypeError, match='location must be a string'):
         pl.show_grid(location=10)

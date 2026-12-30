@@ -20,7 +20,10 @@ from pyvista.core._typing_core import MatrixLikeFloat
 from pyvista.core._typing_core import VectorLikeFloat
 from pyvista.core._typing_core import _MeshLike
 
+from ._property import CullingOptions as CullingOptions  # noqa: TC001
+from .helpers import _ViewOptions
 from .renderer import CameraPosition
+from .renderer import _RendererAntiAliasingOptions
 
 if TYPE_CHECKING:
     from pyvista.plotting.themes import Theme
@@ -103,15 +106,16 @@ OpacityOptions = Literal[
 _InterpolationKind = Literal[
     'linear', 'nearest', 'zero', 'slinear', 'quadratic', 'cubic', 'previous', 'next'
 ]
-CullingOptions = Literal['front', 'back', 'frontface', 'backface', 'f', 'b']
-# `Property` also takes bools and disables culling by name
-PropertyCullingOptions = CullingOptions | Literal['none'] | bool
 RepresentationOptions = Literal['surface', 'wireframe', 'points']
 StyleOptions = RepresentationOptions | Literal['points_gaussian']
 LightingOptions = Literal['light kit', 'three lights', 'none']
 TrameModeOptions = Literal['trame', 'server', 'client']
 BorderOptions = Literal[True, False, 'interior', 'exterior']
 _TransparentBackgroundOptions = Literal[True, False, 'straight', 'premultiplied']
+_AntiAliasingOptions = Literal[_RendererAntiAliasingOptions, 'msaa']
+_ColorbarOrientationOptions = Literal['vertical', 'horizontal']
+_VolumeMapperOptions = Literal['fixed_point', 'gpu', 'open_gl', 'smart']
+_AddVolumeMapperOptions = Literal[_VolumeMapperOptions, 'ugrid']
 # Distinct, user-facing built-in theme names, for autocomplete only. Excludes
 # 'default'/'vtk' (legacy aliases for 'document'/the base Theme) and
 # 'testing'/'document_build' (internal-only, for pytest/doc builds). All four
@@ -122,8 +126,9 @@ ThemeOptions = Literal[
     'document_pro',
     'paraview',
 ]
+_CameraViewOptions = Literal[_ViewOptions, 'iso']
 CameraPositionOptions = (
-    Literal['xy', 'xz', 'yz', 'yx', 'zx', 'zy', 'iso']
+    _CameraViewOptions
     | VectorLikeFloat
     | MatrixLikeFloat
     | Sequence[VectorLikeFloat]
@@ -152,7 +157,7 @@ class BackfaceArgs(TypedDict, total=False):
     render_lines_as_tubes: bool
     lighting: bool
     line_width: float
-    culling: PropertyCullingOptions
+    culling: CullingOptions
     edge_opacity: float
 
 
