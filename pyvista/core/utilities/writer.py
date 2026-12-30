@@ -337,9 +337,11 @@ class DataSetWriter(
         Use :class:`~pyvista.XMLImageDataWriter` (``.vti``) instead.
 
     .. warning::
-        A non-zero :attr:`~pyvista.ImageData.offset` of an :class:`~pyvista.ImageData`,
-        :class:`~pyvista.RectilinearGrid` or :class:`~pyvista.StructuredGrid` is not
-        saved. The mesh is read back at the same position with an offset of zero.
+        A non-zero
+        :attr:`~pyvista.core._structured_data._StructuredDataMixin.offset`
+        of an :class:`~pyvista.ImageData`, :class:`~pyvista.RectilinearGrid` or
+        :class:`~pyvista.StructuredGrid` is not saved. The mesh is read back at the
+        same position with an offset of zero.
 
     .. versionadded:: 0.47.0
 
@@ -379,8 +381,9 @@ class HDFWriter(_HDFWriterBase):
     :class:`~pyvista.StructuredGrid` requires VTK 9.7 or later.
 
     .. warning::
-        Field data of a :class:`~pyvista.MultiBlock`, of any of its blocks, and of a
-        :class:`~pyvista.PartitionedDataSet` is not saved.
+        Field data of a :class:`~pyvista.MultiBlock`, of any of its blocks, of a
+        :class:`~pyvista.PartitionedDataSet`, and of an :class:`~pyvista.ImageData`,
+        :class:`~pyvista.RectilinearGrid` or :class:`~pyvista.StructuredGrid` is not saved.
 
     .. warning::
         A non-zero offset of a :class:`~pyvista.RectilinearGrid` or
@@ -392,7 +395,7 @@ class HDFWriter(_HDFWriterBase):
 
     .. warning::
         A string array in point or cell data cannot be saved, and neither can a block
-        with ``'/'`` in its name or more than one partition of a
+        whose name is empty, is ``'.'`` or contains ``'/'``, or more than one partition of a
         :class:`~pyvista.PartitionedDataSet` which holds an :class:`~pyvista.ImageData`,
         :class:`~pyvista.RectilinearGrid` or :class:`~pyvista.StructuredGrid`. Writing
         any of these raises an error.
@@ -417,6 +420,8 @@ class HDFWriter(_HDFWriterBase):
         """Warn for an offset and raise for a string array of a mesh which is not composite."""
         if not isinstance(mesh, pv.DataSet):
             return
+        if isinstance(mesh, (pv.ImageData, pv.RectilinearGrid, pv.StructuredGrid)):
+            cls._warn_field_data(mesh, description, cls._xml_remedy)
         # See https://gitlab.kitware.com/vtk/vtk/-/issues/20093
         if isinstance(mesh, (pv.RectilinearGrid, pv.StructuredGrid)):
             _warn_unsaved_offset(mesh, description, format_name='VTKHDF', remedy=cls._xml_remedy)
@@ -434,9 +439,10 @@ class HDFWriter(_HDFWriterBase):
         """Check a partitioned dataset and each of its partitions."""
         cls._warn_field_data(mesh, 'PartitionedDataSet', cls._xml_remedy)
         grid_types = (pv.ImageData, pv.RectilinearGrid, pv.StructuredGrid)
+        n_partitions = sum(partition is not None for partition in mesh)
         for index, partition in enumerate(mesh):
             description = f'Partition at index {index}'
-            if len(mesh) > 1 and isinstance(partition, grid_types):
+            if n_partitions > 1 and isinstance(partition, grid_types):
                 msg = (
                     f'{description} has type {type(partition).__name__!r}, which cannot be '
                     f'saved to the VTKHDF format with other partitions.\n'
@@ -449,7 +455,7 @@ class HDFWriter(_HDFWriterBase):
     def _check_multiblock(cls, mesh: MultiBlock, description: str, remedy: str) -> None:
         """Warn for the field data and the same block names of a multiblock."""
         cls._warn_field_data(mesh, description, remedy)
-        names = mesh.keys()
+        names = list(filter(None, mesh.keys()))  # A block without a name has None
         if len(set(names)) < len(names):
             msg = (
                 f'{description} has blocks with the same name, and only the first of them '
@@ -496,10 +502,11 @@ class HDFWriter(_HDFWriterBase):
                     f'Supported types are: {[typ.__name__ for typ in supported_block_types]}.'
                 )
                 raise TypeError(msg)
-            if '/' in name:
+            if name in ('', '.') or '/' in (name or ''):
                 msg = (
-                    f'{description} cannot be saved to the VTKHDF format because its name '
-                    f"contains '/'.\nRename the block or save to the `.vtm` format instead."
+                    f'{description} cannot be saved to the VTKHDF format. A block name cannot '
+                    f"be empty, be '.' or contain '/'.\n"
+                    f'Rename the block or save to the `.vtm` format instead.'
                 )
                 raise ValueError(msg)
             if isinstance(block, pv.MultiBlock):
@@ -682,8 +689,10 @@ class RectilinearGridWriter(
     Wraps :vtk:`vtkRectilinearGridWriter`.
 
     .. warning::
-        A non-zero :attr:`~pyvista.RectilinearGrid.offset` is not saved. The mesh is read back
-        at the same position with an offset of zero. Use :class:`~pyvista.XMLRectilinearGridWriter`
+        A non-zero
+        :attr:`~pyvista.core._structured_data._StructuredDataMixin.offset`
+        is not saved. The mesh is read back at the same position with an offset of
+        zero. Use :class:`~pyvista.XMLRectilinearGridWriter`
         (``.vtr``) instead.
 
     .. versionadded:: 0.47.0
@@ -729,8 +738,10 @@ class StructuredGridWriter(_LegacyGridWriterMixin, BaseWriter['StructuredGrid'],
     Wraps :vtk:`vtkStructuredGridWriter`.
 
     .. warning::
-        A non-zero :attr:`~pyvista.StructuredGrid.offset` is not saved. The mesh is read back
-        at the same position with an offset of zero. Use :class:`~pyvista.XMLStructuredGridWriter`
+        A non-zero
+        :attr:`~pyvista.core._structured_data._StructuredDataMixin.offset`
+        is not saved. The mesh is read back at the same position with an offset of
+        zero. Use :class:`~pyvista.XMLStructuredGridWriter`
         (``.vts``) instead.
 
     .. versionadded:: 0.47.0

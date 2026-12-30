@@ -720,21 +720,39 @@ def test_hdf_raises_string_array(container, description, association, tmp_path):
 
 
 @pytest.mark.needs_vtk_version(at_least=(9, 5, 0))
+@pytest.mark.parametrize('name', ['a/b', '.', ''])
 @pytest.mark.parametrize('nested', [True, False])
-def test_multi_block_hdf_raises_block_name_with_slash(nested, tmp_path):
-    multi = pv.MultiBlock({'a/b': pv.Triangle()})
+def test_multi_block_hdf_raises_block_name(name, nested, tmp_path):
+    multi = pv.MultiBlock({name: pv.Triangle()})
     index = '[0]'
     if nested:
         multi = pv.MultiBlock([multi])
         index = '[0][0]'
     match = (
-        f"Block at index {index} with name 'a/b' cannot be saved to the VTKHDF format "
-        "because its name contains '/'.\nRename the block or save to the `.vtm` format instead."
+        f"Block at index {index} with name '{name}' cannot be saved to the VTKHDF format. "
+        "A block name cannot be empty, be '.' or contain '/'.\n"
+        'Rename the block or save to the `.vtm` format instead.'
     )
     with pytest.raises(ValueError, match=re.escape(match)):
         multi.save(tmp_path / 'multi.vtkhdf')
-    multi.save(tmp_path / 'multi.vtm')
-    assert pv.read(tmp_path / 'multi.vtm') == multi
+    assert not (tmp_path / 'multi.vtkhdf').exists()
+    if name:
+        multi.save(tmp_path / 'multi.vtm')
+        assert pv.read(tmp_path / 'multi.vtm') == multi
+
+
+@pytest.mark.needs_vtk_version(at_least=(9, 5, 0))
+def test_multi_block_hdf_blocks_without_name(tmp_path):
+    vtk_multi = _vtk.vtkMultiBlockDataSet()
+    vtk_multi.SetBlock(0, pv.Triangle())
+    vtk_multi.SetBlock(1, pv.Sphere())
+    multi = pv.wrap(vtk_multi)
+    assert multi.keys() == [None, None]
+
+    multi.save(tmp_path / 'multi.vtkhdf')
+    saved = pv.read(tmp_path / 'multi.vtkhdf')
+    assert saved.n_blocks == 2
+    assert saved[1] == pv.Sphere()
 
 
 @pytest.mark.needs_vtk_version(at_least=(9, 5, 0))
