@@ -181,7 +181,7 @@ class MultiBlock(  # type: ignore[ty:incompatible-property-override]
 
     plot = pv._plot.plot
 
-    _WRITERS: ClassVar[dict[str, type[BaseWriter]]] = _map_extensions(
+    _WRITERS: ClassVar[dict[str, type[BaseWriter[Any]]]] = _map_extensions(
         XMLMultiBlockDataWriter, *_HDF_WRITERS
     )
 

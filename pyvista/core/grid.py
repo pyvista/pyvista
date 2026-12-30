@@ -254,7 +254,7 @@ class RectilinearGrid(Grid, RectilinearGridFilters, _vtk.vtkRectilinearGrid):  #
 
     """
 
-    _WRITERS: ClassVar[dict[str, type[BaseWriter]]] = _map_extensions(
+    _WRITERS: ClassVar[dict[str, type[BaseWriter[Any]]]] = _map_extensions(
         RectilinearGridWriter, XMLRectilinearGridWriter
     )
 
@@ -708,7 +708,7 @@ class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):  # type: ignore[ty:i
 
     """
 
-    _WRITERS: ClassVar[dict[str, type[BaseWriter]]] = _map_extensions(
+    _WRITERS: ClassVar[dict[str, type[BaseWriter[Any]]]] = _map_extensions(
         BMPWriter,
         DataSetWriter,
         JPEGWriter,

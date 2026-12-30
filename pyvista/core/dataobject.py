@@ -102,7 +102,7 @@ class DataObject(
 
     """
 
-    _WRITERS: ClassVar[dict[str, type[BaseWriter]]] = {}
+    _WRITERS: ClassVar[dict[str, type[BaseWriter[Any]]]] = {}
 
     def __init__(self: Self, *args, **kwargs) -> None:
         """Initialize the data object."""

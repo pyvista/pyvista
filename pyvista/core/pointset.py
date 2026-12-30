@@ -121,7 +121,7 @@ class _PointSetBase(DataSet):
 
     """
 
-    _WRITERS: ClassVar[dict[str, type[BaseWriter]]] = _map_extensions(SimplePointsWriter)
+    _WRITERS: ClassVar[dict[str, type[BaseWriter[Any]]]] = _map_extensions(SimplePointsWriter)
 
     def center_of_mass(self, *, scalars_weight: bool = False) -> NDArray[np.float64]:
         """Return the coordinates for the center of mass of the mesh.
@@ -699,7 +699,7 @@ class PolyData(_PointSetBase, PolyDataFilters, _vtk.vtkPolyData):  # type: ignor
 
     """
 
-    _WRITERS: ClassVar[dict[str, type[BaseWriter]]] = _map_extensions(
+    _WRITERS: ClassVar[dict[str, type[BaseWriter[Any]]]] = _map_extensions(
         HoudiniPolyDataWriter,
         IVWriter,
         OBJWriter,
@@ -2618,7 +2618,7 @@ class UnstructuredGrid(PointGrid, UnstructuredGridFilters, _vtk.vtkUnstructuredG
 
     """
 
-    _WRITERS: ClassVar[dict[str, type[BaseWriter]]] = _map_extensions(
+    _WRITERS: ClassVar[dict[str, type[BaseWriter[Any]]]] = _map_extensions(
         EnSightWriter, UnstructuredGridWriter, XMLUnstructuredGridWriter, *_HDF_WRITERS
     )
 
@@ -4297,7 +4297,7 @@ class ExplicitStructuredGrid(_StructuredDataMixin, PointGrid, _vtk.vtkExplicitSt
 
     """
 
-    _WRITERS: ClassVar[dict[str, type[BaseWriter]]] = _map_extensions(
+    _WRITERS: ClassVar[dict[str, type[BaseWriter[Any]]]] = _map_extensions(
         UnstructuredGridWriter, XMLUnstructuredGridWriter
     )
 
