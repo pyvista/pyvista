@@ -53,6 +53,7 @@ from . import _property
 from ._typing import _AntiAliasingOptions
 from ._typing import _ColorbarOrientationOptions
 from ._typing import _TransparentBackgroundOptions
+from ._typing import _VolumeMapperOptions
 from .colors import Color
 from .colors import get_cmap_safe
 from .colors import get_cycler
@@ -2005,7 +2006,7 @@ class Theme(_ConfigBase):
         self._trame = _TrameConfig()
 
         self._multi_rendering_splitting_position: float | None = None
-        self._volume_mapper = 'smart'
+        self._volume_mapper: _VolumeMapperOptions = 'smart'
         self._smooth_shading = False
         self._depth_peeling = _DepthPeelingConfig()
         self._silhouette = _SilhouetteConfig()
@@ -3124,7 +3125,7 @@ class Theme(_ConfigBase):
         self._multi_rendering_splitting_position = multi_rendering_splitting_position
 
     @property
-    def volume_mapper(self) -> str:  # numpydoc ignore=RT01
+    def volume_mapper(self) -> _VolumeMapperOptions:  # numpydoc ignore=RT01
         """Return or set the default volume mapper.
 
         Must be one of the following strings, which are mapped to the
@@ -3146,15 +3147,10 @@ class Theme(_ConfigBase):
         return self._volume_mapper
 
     @volume_mapper.setter
-    def volume_mapper(self, mapper: str) -> None:
-        mappers = ['fixed_point', 'gpu', 'open_gl', 'smart']
-        if mapper not in mappers:
-            msg = (
-                f'Mapper ({mapper}) unknown. Available volume mappers '
-                f'include:\n {", ".join(mappers)}'
-            )
-            raise ValueError(msg)
-
+    def volume_mapper(self, mapper: _VolumeMapperOptions) -> None:
+        _validation.check_contains(
+            get_args(_VolumeMapperOptions), must_contain=mapper, name='volume_mapper'
+        )
         self._volume_mapper = mapper
 
     @property

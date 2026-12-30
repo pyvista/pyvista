@@ -1653,7 +1653,7 @@ def test_raises_point_neighbors_ind_overflow(hexbeam):
 
 
 def test_raises_cell_neighbors_connections(hexbeam):
-    with pytest.raises(ValueError, match='got "topological"'):
+    with pytest.raises(ValueError, match="connections 'topological' is not valid"):
         _ = hexbeam.cell_neighbors(0, 'topological')
 
 

@@ -36,6 +36,7 @@ from pyvista.core.utilities.misc import _BoundsSizeMixin
 from pyvista.core.utilities.misc import _NoNewAttrMixin
 from pyvista.core.utilities.misc import try_callback
 
+from ._property import CullingOptions
 from .actor import Actor
 from .camera import Camera
 from .colors import Color
@@ -1205,15 +1206,15 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
     # fmt: off
     # ruff: disable[E501]
     @overload
-    def add_actor(self: Any, actor: _vtk.vtkMapper, *, reset_camera: bool | None = ..., name: str | None = ..., culling: str | bool = ..., pickable: bool = ..., render: bool = ..., remove_existing_actor: bool = ...) -> tuple[Actor, Property]: ...
+    def add_actor(self: Any, actor: _vtk.vtkMapper, *, reset_camera: bool | None = ..., name: str | None = ..., culling: CullingOptions = ..., pickable: bool = ..., render: bool = ..., remove_existing_actor: bool = ...) -> tuple[Actor, Property]: ...
     @overload
-    def add_actor(self: Any, actor: _ActorT, *, reset_camera: bool | None = ..., name: str | None = ..., culling: str | bool = ..., pickable: bool = ..., render: bool = ..., remove_existing_actor: bool = ...) -> tuple[_ActorT, _vtk.vtkProperty]: ...
+    def add_actor(self: Any, actor: _ActorT, *, reset_camera: bool | None = ..., name: str | None = ..., culling: CullingOptions = ..., pickable: bool = ..., render: bool = ..., remove_existing_actor: bool = ...) -> tuple[_ActorT, _vtk.vtkProperty]: ...
     @overload
-    def add_actor(self: Any, actor: _VolumeT, *, reset_camera: bool | None = ..., name: str | None = ..., culling: str | bool = ..., pickable: bool = ..., render: bool = ..., remove_existing_actor: bool = ...) -> tuple[_VolumeT, _vtk.vtkVolumeProperty]: ...
+    def add_actor(self: Any, actor: _VolumeT, *, reset_camera: bool | None = ..., name: str | None = ..., culling: CullingOptions = ..., pickable: bool = ..., render: bool = ..., remove_existing_actor: bool = ...) -> tuple[_VolumeT, _vtk.vtkVolumeProperty]: ...
     @overload
-    def add_actor(self: Any, actor: _Actor2DT, *, reset_camera: bool | None = ..., name: str | None = ..., culling: str | bool = ..., pickable: bool = ..., render: bool = ..., remove_existing_actor: bool = ...) -> tuple[_Actor2DT, _vtk.vtkProperty2D]: ...
+    def add_actor(self: Any, actor: _Actor2DT, *, reset_camera: bool | None = ..., name: str | None = ..., culling: CullingOptions = ..., pickable: bool = ..., render: bool = ..., remove_existing_actor: bool = ...) -> tuple[_Actor2DT, _vtk.vtkProperty2D]: ...
     @overload
-    def add_actor(self: Any, actor: _PropT, *, reset_camera: bool | None = ..., name: str | None = ..., culling: str | bool = ..., pickable: bool = ..., render: bool = ..., remove_existing_actor: bool = ...) -> tuple[_PropT, _vtk.vtkProperty | _vtk.vtkVolumeProperty | _vtk.vtkProperty2D | None]: ...
+    def add_actor(self: Any, actor: _PropT, *, reset_camera: bool | None = ..., name: str | None = ..., culling: CullingOptions = ..., pickable: bool = ..., render: bool = ..., remove_existing_actor: bool = ...) -> tuple[_PropT, _vtk.vtkProperty | _vtk.vtkVolumeProperty | _vtk.vtkProperty2D | None]: ...
     # ruff: enable[E501]
     # fmt: on
     def add_actor(
@@ -1222,7 +1223,7 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
         *,
         reset_camera: bool | None = False,
         name: str | None = None,
-        culling: str | bool = False,
+        culling: CullingOptions = False,
         pickable: bool = True,
         render: bool = True,
         remove_existing_actor: bool = True,
@@ -1304,19 +1305,18 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
 
         self.update_bounds_axes()
 
-        if isinstance(culling, str):
-            culling = culling.lower()
+        culling_ = culling.lower() if isinstance(culling, str) else culling
 
         prop = actor.GetProperty() if hasattr(actor, 'GetProperty') else None  # type: ignore[ty:not-callable]
 
-        if culling and culling != 'none':
-            if culling in [True, 'back', 'backface', 'b']:
+        if culling_ and culling_ != 'none':
+            _validation.check_contains(
+                get_args(CullingOptions), must_contain=culling_, name='culling'
+            )
+            if culling_ in [True, 'back', 'backface', 'b']:
                 enable_culling = getattr(prop, 'BackfaceCullingOn', None)
-            elif culling in ['front', 'frontface', 'f']:
-                enable_culling = getattr(prop, 'FrontfaceCullingOn', None)
             else:
-                msg = f'Culling option ({culling}) not understood.'
-                raise ValueError(msg)
+                enable_culling = getattr(prop, 'FrontfaceCullingOn', None)
             if enable_culling is not None:
                 enable_culling()
 
@@ -2379,7 +2379,7 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
         lighting: bool | None = None,
         reset_camera: bool | None = None,
         outline: bool = True,
-        culling: str | bool = 'front',
+        culling: CullingOptions = 'front',
     ) -> Actor:
         """Add an unlabeled and unticked box at the boundaries of plot.
 

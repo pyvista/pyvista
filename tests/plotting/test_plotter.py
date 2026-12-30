@@ -986,10 +986,11 @@ def test_anti_aliasing_multiplot():
     assert 'vtkSSAAPass' not in pl.renderers[1]._render_passes._passes
 
 
-def test_anti_aliasing_invalid():
+@pytest.mark.parametrize('aa_type', ['invalid', 'msaa'])
+def test_anti_aliasing_invalid(aa_type):
     pl = pv.Plotter()
-    with pytest.raises(ValueError, match="aa_type 'invalid' is not valid"):
-        pl.renderer.enable_anti_aliasing('invalid')
+    with pytest.raises(ValueError, match=f"aa_type '{aa_type}' is not valid"):
+        pl.renderer.enable_anti_aliasing(aa_type)
 
 
 def test_plot_return_img_without_cpos(sphere: pv.PolyData):

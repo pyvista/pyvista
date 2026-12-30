@@ -516,7 +516,7 @@ def test_volume_mapper(default_theme):
     default_theme.volume_mapper = volume_mapper
     assert default_theme.volume_mapper == volume_mapper
 
-    with pytest.raises(ValueError, match='unknown'):
+    with pytest.raises(ValueError, match="volume_mapper 'invalid' is not valid"):
         default_theme.volume_mapper = 'invalid'
 
 

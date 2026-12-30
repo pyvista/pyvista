@@ -1205,7 +1205,7 @@ def test_enable_antialising_raises(aa_type):
 
 def test_add_actor_raises():
     pl = pv.Plotter()
-    with pytest.raises(ValueError, match=re.escape('Culling option (foo) not understood.')):
+    with pytest.raises(ValueError, match="culling 'foo' is not valid"):
         pl.renderer.add_actor(_vtk.vtkActor(), culling='foo')
 
 

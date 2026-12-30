@@ -86,6 +86,8 @@ if TYPE_CHECKING:
 
     _Dimensionality = Literal[0, 1, 2, 3]
 
+_CellConnectionsOptions = Literal['points', 'edges', 'faces']
+
 # vector array names
 DEFAULT_VECTOR_KEY = '_vectors'
 
@@ -2779,7 +2781,9 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
         for i in range(self.n_cells):
             yield self.get_cell(i)
 
-    def cell_neighbors(self: Self, ind: int, connections: str = 'points') -> list[int]:
+    def cell_neighbors(
+        self: Self, ind: int, connections: _CellConnectionsOptions = 'points'
+    ) -> list[int]:
         """Get the cell neighbors of the ind-th cell.
 
         Concrete implementation of :vtk:`vtkDataSet.GetCellNeighbors`.
@@ -2892,10 +2896,9 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
         if hasattr(self, 'BuildLinks'):
             self.BuildLinks()
 
-        needed = ['points', 'edges', 'faces']
-        if connections not in needed:
-            msg = f'`connections` must be one of: {needed} (got "{connections}")'
-            raise ValueError(msg)
+        _validation.check_contains(
+            get_args(_CellConnectionsOptions), must_contain=connections, name='connections'
+        )
 
         cell = self.get_cell(ind)
 
@@ -2905,16 +2908,15 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
             'faces': range(cell.n_faces),
         }
 
-        def generate_ids(i: int, connections: str) -> _vtk.vtkIdList | None:
+        def generate_ids(i: int, connections: _CellConnectionsOptions) -> _vtk.vtkIdList:
             if connections == 'points':
                 ids = _vtk.vtkIdList()
                 ids.InsertNextId(i)
                 return ids
             elif connections == 'edges':
                 return cell.get_edge(i).GetPointIds()
-            elif connections == 'faces':
+            else:
                 return cell.get_face(i).GetPointIds()
-            return None  # pragma: no cover
 
         neighbors = set()
         for i in iterators[connections]:
@@ -3063,7 +3065,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
     def cell_neighbors_levels(
         self: Self,
         ind: int,
-        connections: str = 'points',
+        connections: _CellConnectionsOptions = 'points',
         n_levels: int = 1,
     ) -> Generator[list[int], None, None]:
         """Get consecutive levels of cell neighbors.

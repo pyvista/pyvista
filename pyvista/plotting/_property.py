@@ -30,9 +30,7 @@ if TYPE_CHECKING:
     from ._typing import ColorLike
     from .themes import Theme
 
-CullingOptions = Literal['front', 'back', 'frontface', 'backface', 'f', 'b']
-# `Property` also takes bools and disables culling by name
-PropertyCullingOptions = Literal[CullingOptions, 'none', True, False]
+CullingOptions = Literal['front', 'back', 'frontface', 'backface', 'f', 'b', 'none', True, False]
 
 _HAS_NATIVE_POINT_SHAPES = hasattr(getattr(_vtk.vtkProperty, 'Point2DShapeType', None), 'Star')
 
@@ -243,7 +241,7 @@ class Property(_TextReprHTMLMixin, _NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vt
         render_lines_as_tubes: bool | None = None,
         lighting: bool | None = None,
         line_width: float | None = None,
-        culling: PropertyCullingOptions | None = None,
+        culling: CullingOptions | None = None,
         edge_opacity: float | None = None,
     ) -> None:
         """Initialize this property."""
@@ -1169,11 +1167,9 @@ class Property(_TextReprHTMLMixin, _NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vt
         return 'none'
 
     @culling.setter
-    def culling(self, value: PropertyCullingOptions) -> None:
+    def culling(self, value: CullingOptions) -> None:
         value_ = value.lower() if isinstance(value, str) else value
-        _validation.check_contains(
-            get_args(PropertyCullingOptions), must_contain=value_, name='culling'
-        )
+        _validation.check_contains(get_args(CullingOptions), must_contain=value_, name='culling')
         if value_ in (True, 'b', 'back', 'backface'):
             try:
                 self.BackfaceCullingOn()

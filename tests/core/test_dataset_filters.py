@@ -535,7 +535,7 @@ def test_threshold(datasets):
     with pytest.raises(ValueError):  # noqa: PT011
         dataset.threshold([10, 100, 300], progress_bar=True)
 
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ValueError, match="method 'between' is not valid"):
         dataset.threshold(100, method='between')
 
     with pytest.raises(ValueError):  # noqa: PT011
@@ -1817,10 +1817,7 @@ def test_connectivity_raises(
     with pytest.raises(ValueError, match='point_ids has shape'):
         dataset.connectivity(extraction_mode='point_seed', point_ids=[[0, 1], [2, 3]])
 
-    match = re.escape(
-        "Invalid `region_assignment_mode` 'bar'. Must be in ['ascending', 'descending', 'unspecified']"  # noqa: E501
-    )
-    with pytest.raises(ValueError, match=match):
+    with pytest.raises(ValueError, match="region_assignment_mode 'bar' is not valid"):
         dataset.connectivity(extraction_mode='all', region_assignment_mode='bar')
 
 

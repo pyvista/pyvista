@@ -20,13 +20,12 @@ from pyvista.core._typing_core import MatrixLikeFloat
 from pyvista.core._typing_core import VectorLikeFloat
 from pyvista.core._typing_core import _MeshLike
 
-from ._property import CullingOptions as CullingOptions
+from ._property import CullingOptions as CullingOptions  # noqa: TC001
 from .renderer import CameraPosition
 
 if TYPE_CHECKING:
     from pyvista.plotting.themes import Theme
 
-    from ._property import PropertyCullingOptions as PropertyCullingOptions
     from .charts import Chart2D as Chart2D
     from .charts import ChartBox as ChartBox
     from .charts import ChartMPL as ChartMPL
@@ -113,6 +112,7 @@ BorderOptions = Literal[True, False, 'interior', 'exterior']
 _TransparentBackgroundOptions = Literal[True, False, 'straight', 'premultiplied']
 _AntiAliasingOptions = Literal['ssaa', 'msaa', 'fxaa']
 _ColorbarOrientationOptions = Literal['vertical', 'horizontal']
+_VolumeMapperOptions = Literal['fixed_point', 'gpu', 'open_gl', 'smart']
 # Distinct, user-facing built-in theme names, for autocomplete only. Excludes
 # 'default'/'vtk' (legacy aliases for 'document'/the base Theme) and
 # 'testing'/'document_build' (internal-only, for pytest/doc builds). All four
@@ -153,7 +153,7 @@ class BackfaceArgs(TypedDict, total=False):
     render_lines_as_tubes: bool
     lighting: bool
     line_width: float
-    culling: PropertyCullingOptions
+    culling: CullingOptions
     edge_opacity: float
 
 

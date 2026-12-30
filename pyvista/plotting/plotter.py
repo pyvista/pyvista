@@ -3236,7 +3236,7 @@ class BasePlotter(_BoundsSizeMixin):
         specular_power: float | None = None,
         nan_color: ColorLike | None = None,
         nan_opacity: float = 1.0,
-        culling: CullingOptions | bool | None = None,
+        culling: CullingOptions | None = None,
         rgb: bool | None = None,
         below_color: ColorLike | None = None,
         above_color: ColorLike | None = None,
@@ -3812,7 +3812,7 @@ class BasePlotter(_BoundsSizeMixin):
         specular_power: float | None = None,
         nan_color: ColorLike | None = None,
         nan_opacity: float = 1.0,
-        culling: CullingOptions | bool | None = None,
+        culling: CullingOptions | None = None,
         rgb: bool | None = None,
         categories: bool | int = False,
         silhouette: SilhouetteArgs | bool | None = None,
@@ -4996,7 +4996,7 @@ class BasePlotter(_BoundsSizeMixin):
         name: str | None = None,
         ambient: float | None = None,
         categories: bool | int = False,
-        culling: CullingOptions | bool = False,
+        culling: CullingOptions = False,
         multi_colors: bool = False,
         blending: _BlendModeOptions = 'composite',
         mapper: Literal['fixed_point', 'gpu', 'open_gl', 'smart', 'ugrid'] | None = None,
@@ -5334,7 +5334,7 @@ class BasePlotter(_BoundsSizeMixin):
 
         if mapper is None:
             # Default mapper choice. Overridden later if UnstructuredGrid
-            mapper = self._theme.volume_mapper  # type: ignore[assignment, ty:invalid-assignment]
+            mapper = self._theme.volume_mapper
 
         # only render when the plotter has already been shown
         if render is None:
@@ -5493,7 +5493,7 @@ class BasePlotter(_BoundsSizeMixin):
             'smart': SmartVolumeMapper,
             'ugrid': UnstructuredGridVolumeRayCastMapper,
         }
-        if not isinstance(mapper, str) or mapper not in mappers_lookup.keys():
+        if not isinstance(mapper, str) or mapper not in mappers_lookup.keys():  # type: ignore[redundant-expr]
             msg = (
                 f'Mapper ({mapper}) unknown. Available volume mappers include: '
                 f'{", ".join(mappers_lookup.keys())}'

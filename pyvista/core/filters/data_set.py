@@ -2565,7 +2565,7 @@ class DataSetFilters(DataObjectFilters):
         scalar_range: VectorLikeFloat | None = None,
         scalars: str | None = None,
         label_regions: bool = True,
-        region_assignment_mode: Literal['ascending', 'descending', 'unspecified'] = 'descending',
+        region_assignment_mode: _RegionAssignmentMode = 'descending',
         region_ids: int | VectorLikeInt | None = None,
         point_ids: int | VectorLikeInt | VectorLikeBool | None = None,
         cell_ids: int | VectorLikeInt | VectorLikeBool | None = None,
@@ -2856,13 +2856,11 @@ class DataSetFilters(DataObjectFilters):
                     )
                 )
 
-        assignment_modes = ('ascending', 'descending', 'unspecified')
-        if region_assignment_mode not in assignment_modes:
-            msg = (
-                f"Invalid `region_assignment_mode` '{region_assignment_mode}'. "
-                f'Must be in {list(assignment_modes)}'
-            )
-            raise ValueError(msg)
+        _validation.check_contains(
+            get_args(_RegionAssignmentMode),
+            must_contain=region_assignment_mode,
+            name='region_assignment_mode',
+        )
         if region_assignment_mode == 'unspecified' and extraction_mode == 'specified':
             warn_external(
                 'Using the `unspecified` region assignment mode with the `specified` extraction mode can be unintuitive. Ignore this warning if this was intentional.',  # noqa: E501
