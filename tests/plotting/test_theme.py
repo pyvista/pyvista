@@ -516,7 +516,7 @@ def test_volume_mapper(default_theme):
     default_theme.volume_mapper = volume_mapper
     assert default_theme.volume_mapper == volume_mapper
 
-    with pytest.raises(ValueError, match='unknown'):
+    with pytest.raises(ValueError, match="volume_mapper 'invalid' is not valid"):
         default_theme.volume_mapper = 'invalid'
 
 
@@ -581,7 +581,7 @@ def test_theme_colorbar_orientation(default_theme):
     default_theme.colorbar_orientation = orient
     assert default_theme.colorbar_orientation == orient
 
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ValueError, match="colorbar_orientation 'invalid' is not valid"):
         default_theme.colorbar_orientation = 'invalid'
 
 
@@ -817,7 +817,7 @@ def test_save_before_close_callback(tmpdir, default_theme):
 
 
 def test_anti_aliasing(default_theme):
-    with pytest.raises(ValueError, match='anti_aliasing must be either'):
+    with pytest.raises(ValueError, match="anti_aliasing 'invalid value' is not valid"):
         default_theme.anti_aliasing = 'invalid value'
 
     with pytest.raises(TypeError, match='must be either'):

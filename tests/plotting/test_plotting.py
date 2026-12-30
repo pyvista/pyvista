@@ -884,7 +884,7 @@ def test_plot_bounds_axes_with_no_data():
 def test_plot_show_grid(sphere):
     pl = pv.Plotter()
 
-    with pytest.raises(ValueError, match='Value of location'):
+    with pytest.raises(ValueError, match="location 'foo' is not valid"):
         pl.show_grid(location='foo')
     with pytest.raises(TypeError, match='location must be a string'):
         pl.show_grid(location=10)

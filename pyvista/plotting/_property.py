@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import functools
 from typing import TYPE_CHECKING
+from typing import Literal
+from typing import get_args
 
 import numpy as np
 import pyvista_validation as _validation
@@ -26,8 +28,9 @@ if TYPE_CHECKING:
     from pyvista.core._typing_core import VectorLikeFloat
 
     from ._typing import ColorLike
-    from ._typing import PropertyCullingOptions
     from .themes import Theme
+
+CullingOptions = Literal['front', 'back', 'frontface', 'backface', 'f', 'b', 'none', True, False]
 
 _HAS_NATIVE_POINT_SHAPES = hasattr(getattr(_vtk.vtkProperty, 'Point2DShapeType', None), 'Star')
 
@@ -238,7 +241,7 @@ class Property(_TextReprHTMLMixin, _NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vt
         render_lines_as_tubes: bool | None = None,
         lighting: bool | None = None,
         line_width: float | None = None,
-        culling: PropertyCullingOptions | None = None,
+        culling: CullingOptions | None = None,
         edge_opacity: float | None = None,
     ) -> None:
         """Initialize this property."""
@@ -1164,31 +1167,24 @@ class Property(_TextReprHTMLMixin, _NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vt
         return 'none'
 
     @culling.setter
-    def culling(self, value: PropertyCullingOptions) -> None:
-        if isinstance(value, str):
-            value = value.lower()  # type: ignore[assignment, ty:invalid-assignment]
-
-        if value in (True, 'b', 'back', 'backface'):
+    def culling(self, value: CullingOptions) -> None:
+        value_ = value.lower() if isinstance(value, str) else value
+        _validation.check_contains(get_args(CullingOptions), must_contain=value_, name='culling')
+        if value_ in (True, 'b', 'back', 'backface'):
             try:
                 self.BackfaceCullingOn()
                 self.FrontfaceCullingOff()
             except AttributeError:  # pragma: no cover
                 pass
-        elif value in ('f', 'front', 'frontface'):
+        elif value_ in ('f', 'front', 'frontface'):
             try:
                 self.FrontfaceCullingOn()
                 self.BackfaceCullingOff()
             except AttributeError:  # pragma: no cover
                 pass
-        elif value in (False, 'none'):
+        else:
             self.FrontfaceCullingOff()
             self.BackfaceCullingOff()
-        else:
-            msg = (  # type: ignore[unreachable]
-                f'Invalid culling "{value}". Should be one of:\n'
-                'True, "b", "back", "backface", "f", "front", "frontface", False, or "none"'
-            )
-            raise ValueError(msg)
 
     @property
     def ambient_color(self) -> Color:  # numpydoc ignore=RT01

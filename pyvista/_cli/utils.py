@@ -35,6 +35,7 @@ from rich.text import Text
 import pyvista as pv
 from pyvista.core.utilities.fileio import get_ext
 from pyvista.plotting._typing import ThemeOptions
+from pyvista.plotting._typing import _AntiAliasingOptions
 
 from .app import CLI_APP
 
@@ -409,9 +410,7 @@ theme = Annotated[ThemeOptions | str | None, Parameter(group=Groups.PLOTTER)]
 background = Annotated[str | None, Parameter(group=Groups.RENDERING)]
 eye_dome_lighting = Annotated[bool, Parameter(group=Groups.RENDERING)]
 parallel_projection = Annotated[bool, Parameter(group=Groups.RENDERING)]
-anti_aliasing = Annotated[
-    Literal['ssaa', 'msaa', 'fxaa'] | None, Parameter(group=Groups.RENDERING)
-]
+anti_aliasing = Annotated[_AntiAliasingOptions | None, Parameter(group=Groups.RENDERING)]
 ssao = Annotated[bool, Parameter(group=Groups.RENDERING)]
 return_cpos = Annotated[bool, Parameter(group=Groups.RETURN)]
 

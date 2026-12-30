@@ -44,7 +44,7 @@ def test_interpolation_type(vol_prop):
         vol_prop = VolumeProperty(interpolation_type=interpolation_type)
         assert vol_prop.interpolation_type == interpolation_type
 
-    with pytest.raises(ValueError, match='must be either'):
+    with pytest.raises(ValueError, match="interpolation_type 'not valid' is not valid"):
         vol_prop.interpolation_type = 'not valid'
 
 

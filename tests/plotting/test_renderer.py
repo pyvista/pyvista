@@ -1205,7 +1205,7 @@ def test_enable_antialising_raises(aa_type):
 
 def test_add_actor_raises():
     pl = pv.Plotter()
-    with pytest.raises(ValueError, match=re.escape('Culling option (foo) not understood.')):
+    with pytest.raises(ValueError, match="culling 'foo' is not valid"):
         pl.renderer.add_actor(_vtk.vtkActor(), culling='foo')
 
 
@@ -1256,9 +1256,7 @@ def test_show_bounds_grid_raises(grid):
 
 def test_show_bounds_grid_value_raises():
     pl = pv.Plotter()
-    with pytest.raises(
-        ValueError, match=re.escape('`grid` must be either "front", "back, or, "all", not foo')
-    ):
+    with pytest.raises(ValueError, match="grid 'foo' is not valid"):
         pl.renderer.show_bounds(grid='foo')
 
 
