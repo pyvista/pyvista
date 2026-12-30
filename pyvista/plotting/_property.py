@@ -1120,7 +1120,7 @@ class Property(_TextReprHTMLMixin, _NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vt
         self.SetPointSize(new_size)
 
     @property
-    def culling(self) -> Literal['back', 'front', 'none']:  # numpydoc ignore=RT01
+    def culling(self) -> str:  # numpydoc ignore=RT01
         """Return or set face culling.
 
         Does not render faces that are culled. This can be helpful for dense
