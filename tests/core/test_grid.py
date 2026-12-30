@@ -2515,7 +2515,7 @@ def test_hdf_warns_grid_field_data(grid, tmp_path):
     assert pv.read(tmp_path / 'grid.vtkhdf').field_data.keys() == []
 
 
-@pytest.mark.needs_vtk_version(at_least=(9, 7, 0))
+@pytest.mark.needs_vtk_version(at_least=(9, 4, 0))
 def test_hdf_raises_grid_with_other_partitions(tmp_path):
     match = (
         "Partition at index 1 has type 'ImageData', which cannot be saved to the "
@@ -2593,18 +2593,19 @@ def test_save_grid_hdf_needs_vtk_9_7(mesh, tmp_path):
     with pytest.raises(ValueError, match='Invalid file extension') as error:
         mesh.save(tmp_path / 'mesh.vtkhdf')
     assert str(error.value).endswith('\nUpgrade to VTK>=9.7 for this functionality.')
-    with pytest.raises(ValueError, match='Invalid file extension') as error:
-        mesh.save(tmp_path / 'mesh.foo')
-    assert 'Upgrade' not in str(error.value)
+    for other_mesh, filename in [(mesh, 'mesh.foo'), (pv.PointSet(), 'mesh.vtkhdf')]:
+        with pytest.raises(ValueError, match='Invalid file extension') as error:
+            other_mesh.save(tmp_path / filename)
+        assert 'Upgrade' not in str(error.value)
 
 
 @pytest.mark.needs_vtk_version(at_least=(9, 4, 0), less_than=(9, 7, 0))
 def test_save_grid_partition_hdf_needs_vtk_9_7(tmp_path):
     match = (
-        "Partition at index 1 has type 'ImageData' which cannot be saved to the VTKHDF format.\n"
+        "Partition at index 0 has type 'ImageData' which cannot be saved to the VTKHDF format.\n"
         'Upgrade to VTK>=9.7 for this functionality.'
     )
-    partitions = pv.PartitionedDataSet([pv.Triangle(), pv.ImageData()])
+    partitions = pv.PartitionedDataSet([pv.ImageData()])
     with pytest.raises(TypeError, match=re.escape(match)):
         partitions.save(tmp_path / 'mesh.vtkhdf')
     assert not (tmp_path / 'mesh.vtkhdf').exists()

@@ -504,17 +504,17 @@ class HDFWriter(_HDFWriterBase):
         n_partitions = sum(partition is not None for partition in mesh)
         for index, partition in enumerate(mesh):
             description = f'Partition at index {index}'
-            if not _HDF_WRITES_GRIDS and isinstance(partition, grid_types):
-                msg = (
-                    f'{description} has type {type(partition).__name__!r} which cannot be '
-                    f'saved to the VTKHDF format.\n{_HDF_GRID_UPGRADE}'
-                )
-                raise TypeError(msg)
             if n_partitions > 1 and isinstance(partition, grid_types):
                 msg = (
                     f'{description} has type {type(partition).__name__!r}, which cannot be '
                     f'saved to the VTKHDF format with other partitions.\n'
                     f'Save to the `.vtpd` format instead.'
+                )
+                raise TypeError(msg)
+            if not _HDF_WRITES_GRIDS and isinstance(partition, grid_types):
+                msg = (
+                    f'{description} has type {type(partition).__name__!r} which cannot be '
+                    f'saved to the VTKHDF format.\n{_HDF_GRID_UPGRADE}'
                 )
                 raise TypeError(msg)
             cls._check_dataset(partition, description)
