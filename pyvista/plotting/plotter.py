@@ -5159,9 +5159,10 @@ class BasePlotter(_BoundsSizeMixin):
         blending : str, optional
             Blending mode for visualisation of the input objects. Can be
             one of 'additive', 'maximum', 'minimum', 'composite', or
-            'average'. Defaults to 'composite'. The shorthands 'add',
-            'sum', 'max', 'maximum_intensity', 'min', 'minimum_intensity',
-            'comp', 'avg' and 'average_intensity' are also accepted.
+            'average'. Defaults to 'composite'. The shorthands ``'add'``,
+            ``'sum'``, ``'max'``, ``'maximum_intensity'``, ``'min'``,
+            ``'minimum_intensity'``, ``'comp'``, ``'avg'`` and
+            ``'average_intensity'`` are also accepted.
 
         mapper : str, optional
             Volume mapper to use given by name. Options include:
