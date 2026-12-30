@@ -2411,10 +2411,35 @@ def test_threeds_reader():
 def test_returned_mesh_types():
     assert pv.STLReader.returned_mesh_types() == (pv.PolyData,)
     assert pv.GaussianCubeReader.returned_mesh_types() == (pv.ImageData, pv.PolyData)
-    assert pv.BaseReader.returned_mesh_types() == ()
     for reader_cls, names in pv.core.utilities.reader._CLASS_READER_RETURN_TYPE.items():
         names_ = (names,) if isinstance(names, str) else names
         assert [typ.__name__ for typ in reader_cls.returned_mesh_types()] == list(names_)
+
+
+class _ThirdPartyMesh(pv.PolyData): ...
+
+
+def test_returned_mesh_types_third_party_mesh():
+    class ClassReader(pv.BaseReader[_ThirdPartyMesh]): ...
+
+    class NameReader(pv.BaseReader['_ThirdPartyMesh']): ...
+
+    class NotAMeshReader(pv.BaseReader['Path']): ...  # type: ignore[type-var]
+
+    assert ClassReader.returned_mesh_types() == (_ThirdPartyMesh,)
+    assert NameReader.returned_mesh_types() == (_ThirdPartyMesh,)
+    match = 'NotAMeshReader declares'
+    with pytest.raises(TypeError, match=match):
+        NotAMeshReader.returned_mesh_types()
+
+
+def test_returned_mesh_types_warns_none_declared():
+    match = (
+        'BaseReader declares no mesh types, so the type it returns is unknown. '
+        'Declare them as BaseReader[pv.PolyData].'
+    )
+    with pytest.warns(UserWarning, match=re.escape(match)):
+        assert pv.BaseReader.returned_mesh_types() == ()
 
 
 def test_can_read():

@@ -4300,7 +4300,30 @@ def test_supported_mesh_types():
         pv.UnstructuredGrid,
         pv.ExplicitStructuredGrid,
     )
-    assert pv.BaseWriter.supported_mesh_types() == ()
+
+
+class _ThirdPartyMesh(pv.PolyData): ...
+
+
+def test_supported_mesh_types_third_party_mesh():
+    class ClassWriter(pv.BaseWriter[_ThirdPartyMesh]): ...
+
+    class NameWriter(pv.BaseWriter['_ThirdPartyMesh | ImageData']): ...
+
+    assert ClassWriter.supported_mesh_types() == (_ThirdPartyMesh,)
+    assert NameWriter.supported_mesh_types() == (_ThirdPartyMesh, pv.ImageData)
+
+
+def test_supported_mesh_types_warns_none_declared():
+    class AnyWriter(pv.BaseWriter[Any]): ...
+
+    match = (
+        'AnyWriter declares no mesh types, so it is assumed to write any mesh. '
+        'Declare them as BaseWriter[pv.PolyData].'
+    )
+    with pytest.warns(UserWarning, match=re.escape(match)):
+        assert AnyWriter.supported_mesh_types() == ()
+    assert AnyWriter.can_write(pv.ImageData)
 
 
 def test_can_write():

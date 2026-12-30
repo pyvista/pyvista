@@ -8,6 +8,8 @@ from collections.abc import Sequence
 import itertools
 import json
 from pathlib import Path
+import sys
+from types import UnionType
 from typing import TYPE_CHECKING
 from typing import Any
 from typing import ClassVar
@@ -16,6 +18,7 @@ from typing import Literal
 from typing import Never
 from typing import TextIO
 from typing import TypeVar
+from typing import Union
 from typing import cast
 from typing import get_args
 from typing import get_origin
@@ -90,6 +93,39 @@ def _generic_arg(cls: type, generic: type) -> Any:
             if isinstance(origin, type) and issubclass(origin, generic):
                 return get_args(base)[0]
     return None
+
+
+def _declared_mesh_types(cls: type, generic: type) -> tuple[type[DataObject], ...]:
+    """Return the mesh types declared as ``X`` in a ``generic[X]`` base, or nothing if none are."""
+    for klass in cls.__mro__:
+        for base in vars(klass).get('__orig_bases__', ()):
+            origin = get_origin(base)
+            if isinstance(origin, type) and issubclass(origin, generic):
+                return _resolve_mesh_types(get_args(base)[0], klass, generic)
+    return ()
+
+
+def _resolve_mesh_types(arg: Any, klass: type, generic: type) -> tuple[type[DataObject], ...]:
+    """Return the mesh types which ``klass`` declares with ``arg``, as classes."""
+    if arg is Any or isinstance(arg, TypeVar):
+        return ()
+    # A name is looked up where the class is defined, then in PyVista
+    namespace = {**vars(pv), **vars(sys.modules.get(klass.__module__, pv))}
+    mesh_types: list[Any] = []
+    for member in get_args(arg) if get_origin(arg) in (Union, UnionType) else (arg,):
+        if isinstance(member, ForwardRef):
+            names = [name.strip() for name in member.__forward_arg__.split('|')]
+            mesh_types.extend(namespace.get(name, name) for name in names)
+        else:
+            mesh_types.append(member)
+    for mesh_type in mesh_types:
+        if not (isinstance(mesh_type, type) and issubclass(mesh_type, pv.DataObject)):
+            msg = (
+                f'{klass.__name__} declares {mesh_type!r}, which is not a mesh type. Declare '
+                f'DataObject subclasses, such as {generic.__name__}[pv.PolyData].'
+            )
+            raise TypeError(msg)
+    return tuple(mesh_types)
 
 
 def _extract_generic_arg(cls: type, generic: type) -> str | None:

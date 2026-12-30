@@ -34,6 +34,7 @@ from pyvista.core.errors import PyVistaDeprecationWarning
 from pyvista.core.filters import _update_alg
 
 from . import _file_formats as _formats
+from .fileio import _declared_mesh_types
 from .fileio import _extract_generic_arg
 from .fileio import _FileIOBase
 from .fileio import _get_ext_force
@@ -401,7 +402,8 @@ class BaseReader(_FileIOBase, Generic[_T_Output_co]):
         Returns
         -------
         tuple[type[DataObject], ...]
-            Mesh types the reader returns. Empty if the reader declares none.
+            Mesh types the reader returns. Empty, with a warning, if the reader
+            declares none.
 
         Examples
         --------
@@ -410,12 +412,16 @@ class BaseReader(_FileIOBase, Generic[_T_Output_co]):
         (<class 'pyvista.core.pointset.PolyData'>,)
 
         """
-        try:
-            names = _derive_reader_output_types(cls)
-        except TypeError:
-            return ()
-        names = (names,) if isinstance(names, str) else names
-        return tuple(getattr(pv, name) for name in names)
+        if (names := getattr(cls, '_output_types', None)) is not None:
+            return tuple(getattr(pv, name) for name in names)
+        mesh_types = _declared_mesh_types(cls, BaseReader)
+        if not mesh_types:
+            msg = (
+                f'{cls.__name__} declares no mesh types, so the type it returns is unknown. '
+                f'Declare them as BaseReader[pv.PolyData].'
+            )
+            warn_external(msg)
+        return mesh_types
 
     @classmethod
     def can_read(cls, path: str | Path) -> bool:
