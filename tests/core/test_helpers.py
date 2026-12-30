@@ -982,11 +982,12 @@ def test_to_from_trimesh_user_dict(ant):
 
 
 def test_make_tri_mesh(sphere):
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ValueError, match='faces has shape'):
         make_tri_mesh(sphere.points, sphere.faces)
 
-    with pytest.raises(ValueError):  # noqa: PT011
-        make_tri_mesh(sphere.points[:, :1], sphere.faces)
+    faces = sphere.faces.reshape(-1, 4)[:, 1:]
+    with pytest.raises(ValueError, match='points has shape'):
+        make_tri_mesh(sphere.points[:, :1], faces)
 
     faces = sphere.faces.reshape(-1, 4)[:, 1:]
     mesh = make_tri_mesh(sphere.points, faces)

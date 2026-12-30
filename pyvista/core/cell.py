@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 from typing import cast
 
 import numpy as np
+import pyvista_validation as _validation
 
 import pyvista as pv
 from pyvista import _vtk
@@ -1149,6 +1150,7 @@ class CellArray(
 
         """
         array = np.asarray(cells)
+        _validation.check_shape(array, (-1, -1), name='cells')
         n_cells, cell_size = array.shape
         connectivity = np.asarray(array, dtype=np.int32 if array.dtype == np.int32 else pv.ID_TYPE)
 

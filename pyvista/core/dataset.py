@@ -2417,15 +2417,15 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
 
         """
         _raise_if_pointset(self)
-        pointa = _validation.validate_array3(pointa, name='pointa')
-        pointb = _validation.validate_array3(pointb, name='pointb')
+        pointa_ = _validation.validate_array3(pointa, to_list=True, name='pointa')
+        pointb_ = _validation.validate_array3(pointb, to_list=True, name='pointb')
         if tolerance is None:
             tolerance = float(np.finfo(np.float32).eps)
 
         id_list = _vtk.vtkIdList()
         self._static_cell_locator.FindCellsAlongLine(
-            cast('Sequence[float]', pointa),
-            cast('Sequence[float]', pointb),
+            pointa_,
+            pointb_,
             tolerance,
             id_list,
         )
@@ -2603,8 +2603,8 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
                [0., 0., 0.]], dtype=float32), array([0, 1, 2, 3]))
 
         """
-        pointa = _validation.validate_array3(pointa, name='pointa')
-        pointb = _validation.validate_array3(pointb, name='pointb')
+        pointa_ = _validation.validate_array3(pointa, to_list=True, name='pointa')
+        pointb_ = _validation.validate_array3(pointb, to_list=True, name='pointb')
         if tolerance is None:
             tolerance = float(np.finfo(np.float32).eps)
 
@@ -2618,8 +2618,8 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
             points.SetDataTypeToFloat()
 
         self._static_cell_locator.IntersectWithLine(
-            cast('Sequence[float]', pointa),
-            cast('Sequence[float]', pointb),
+            pointa_,
+            pointb_,
             tolerance,
             points,
             id_list,

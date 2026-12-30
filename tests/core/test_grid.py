@@ -3153,6 +3153,11 @@ def test_explicit_structured_grid_init():
     if _SUPPORTS_FIXED_SIZE_STORAGE:
         assert grid.GetCells().IsStorageFixedSize()
 
+    for dims_like in ([dims], np.array(dims, dtype=float)):
+        assert pv.ExplicitStructuredGrid(dims_like, cells, points).dimensions == dims
+    with pytest.raises(ValueError, match='dims must have integer-like values'):
+        pv.ExplicitStructuredGrid((2.5, 2, 3), cells, points)
+
 
 def test_explicit_structured_grid_cast_to_unstructured_grid():
     block_i = np.fromstring(
@@ -3406,10 +3411,10 @@ def test_explicit_structured_grid_raise_init():
     with pytest.raises(ValueError, match='Too many args'):
         pv.ExplicitStructuredGrid(1, 2, 3, True)
 
-    with pytest.raises(ValueError, match='dims must have a length equal to any of: 3'):
+    with pytest.raises(ValueError, match='dims has shape'):
         pv.ExplicitStructuredGrid((1, 2), np.random.default_rng().random((4, 3)))
 
-    with pytest.raises(ValueError, match='dims must have a length equal to any of: 3'):
+    with pytest.raises(ValueError, match='dims has shape'):
         pv.ExplicitStructuredGrid(
             (1, 2),
             np.random.default_rng().integers(10, size=9),

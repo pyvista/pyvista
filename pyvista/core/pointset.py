@@ -4371,10 +4371,10 @@ class ExplicitStructuredGrid(_StructuredDataMixin, PointGrid, _vtk.vtkExplicitSt
             containing the coordinates of the corner points.
 
         """
-        _validation.check_length(dims, exact_length=3, name='dims')
+        dims = _validation.validate_array3(dims, must_be_integer=True, dtype_out=int, name='dims')
 
-        ni, nj, nk = np.asanyarray(dims) - 1
-        corners = np.reshape(corners, (2 * ni, 2 * nj, 2 * nk, 3), order='F')  # type: ignore[ty:invalid-assignment]
+        ni, nj, nk = dims - 1
+        corners = np.reshape(corners, (2 * ni, 2 * nj, 2 * nk, 3), order='F')
         points = np.column_stack(
             [
                 np.column_stack(
@@ -4389,7 +4389,7 @@ class ExplicitStructuredGrid(_StructuredDataMixin, PointGrid, _vtk.vtkExplicitSt
                         corners_[::2, 1::2, 1::2].ravel(order='F'),
                     )
                 ).ravel()
-                for corners_ in corners.transpose((3, 0, 1, 2))  # type: ignore[ty:missing-union-attribute]
+                for corners_ in corners.transpose((3, 0, 1, 2))
             ]
         )
         cells = np.arange(8 * ni * nj * nk).reshape((ni * nj * nk, 8))
@@ -4417,8 +4417,8 @@ class ExplicitStructuredGrid(_StructuredDataMixin, PointGrid, _vtk.vtkExplicitSt
             NumPy array containing point locations.
 
         """
-        _validation.check_length(dims, exact_length=3, name='dims')
-        n_cells = np.prod([n - 1 for n in dims])
+        dims = _validation.validate_array3(dims, must_be_integer=True, dtype_out=int, name='dims')
+        n_cells = np.prod(dims - 1)
 
         if isinstance(cells, dict):
             celltypes = list(cells)
@@ -4438,7 +4438,7 @@ class ExplicitStructuredGrid(_StructuredDataMixin, PointGrid, _vtk.vtkExplicitSt
         else:
             cell_array = CellArray(cells)
 
-        self.SetDimensions(dims[0], dims[1], dims[2])  # type: ignore[arg-type, ty:invalid-argument-type]
+        self.SetDimensions(dims.tolist())
         self.SetCells(cell_array)
         self.SetPoints(vtk_points(points))
 

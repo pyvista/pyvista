@@ -619,6 +619,14 @@ def test_init_cell_array_from_regular_cells(cells, deep):
         assert cell_array.IsStorageFixedSize()
 
 
+@pytest.mark.parametrize('cells', [[3, 0, 1, 2], np.zeros((2, 3, 3), dtype=int)])
+def test_init_cell_array_from_regular_cells_raises(cells):
+    with pytest.raises(ValueError, match='cells has shape'):
+        pv.CellArray.from_regular_cells(cells)
+    with pytest.raises(ValueError, match='cells has shape'):
+        pv.PolyData.from_regular_faces(np.zeros((3, 3)), cells)
+
+
 def test_init_cell_array_from_regular_cells_preserves_int32():
     cells = np.array(REGULAR_CELL_LIST, np.int32)
     cell_array = pv.CellArray.from_regular_cells(cells)

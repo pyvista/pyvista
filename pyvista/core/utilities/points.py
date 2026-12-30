@@ -623,7 +623,6 @@ def make_tri_mesh(points: NDArray[_Real], faces: NDArray[_Integer]) -> PolyData:
     >>> tri_mesh.plot(show_edges=True, line_width=5)
 
     """
-    _validation.check_shape(points, (-1, 3), name='points')
     _validation.check_shape(faces, (-1, 3), name='faces')
     return pv.PolyData.from_regular_faces(points, faces)
 

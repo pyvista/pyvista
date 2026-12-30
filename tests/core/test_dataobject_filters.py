@@ -4169,11 +4169,32 @@ def test_translate_should_fail_bad_points_or_transform():
     bad_points = np.random.default_rng().random((10, 2))
     trans = np.random.default_rng().random((4, 4))
     bad_trans = np.random.default_rng().random((2, 4))
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ValueError, match='points has shape'):
         pv.core.utilities.transformations.apply_transformation_to_points(trans, bad_points)
 
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ValueError, match='transformation has shape'):
         pv.core.utilities.transformations.apply_transformation_to_points(bad_trans, points)
+
+    with pytest.raises(TypeError, match='points must be a NumPy array when inplace=True'):
+        pv.core.utilities.transformations.apply_transformation_to_points(
+            trans, [[0.0, 0.0, 0.0]], inplace=True
+        )
+
+
+@pytest.mark.parametrize('size', [3, 4])
+def test_apply_transformation_to_points_array_like(size):
+    rng = np.random.default_rng(0)
+    points = rng.random((5, 3))
+    trans = np.eye(size)
+    trans[:3, :3] = rng.random((3, 3))
+    trans_copy = trans.copy()
+    apply = pv.core.utilities.transformations.apply_transformation_to_points
+    expected = apply(trans, points)
+    actual = apply(trans.tolist(), points.tolist())
+    assert np.allclose(actual, expected)
+    assert np.array_equal(trans, trans_copy)
+    assert apply(trans.tolist(), points, inplace=True) is None
+    assert np.allclose(points, expected)
 
 
 @settings(

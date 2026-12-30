@@ -20,12 +20,12 @@ if TYPE_CHECKING:
 
     from pyvista import _vtk
     from pyvista import pyvista_ndarray
+    from pyvista.core._typing_core import MatrixLikeFloat
     from pyvista.core._typing_core import TransformLike
     from pyvista.core._typing_core import VectorLikeFloat
     from pyvista.core._typing_core import _FloatingT
     from pyvista.core._typing_core import _IntegerT
     from pyvista.core._typing_core import _MatrixSequence
-    from pyvista.core._typing_core import _RealT
     from pyvista.core._typing_core import _ScalarT
 
     _FiveArrays: TypeAlias = tuple[
@@ -289,16 +289,16 @@ def reflection(
 # fmt: off
 # ruff: disable[E501]
 @overload
-def apply_transformation_to_points(transformation: NDArray[np.floating], points: NDArray[_RealT], *, inplace: Literal[False] = False) -> NDArray[np.floating]: ...
+def apply_transformation_to_points(transformation: MatrixLikeFloat, points: MatrixLikeFloat, *, inplace: Literal[False] = False) -> NDArray[np.floating]: ...
 @overload
-def apply_transformation_to_points(transformation: NDArray[np.floating], points: NDArray[_FloatingT], *, inplace: Literal[True]) -> None: ...
+def apply_transformation_to_points(transformation: MatrixLikeFloat, points: NDArray[_FloatingT], *, inplace: Literal[True]) -> None: ...
 @overload
-def apply_transformation_to_points(transformation: NDArray[np.floating], points: NDArray[_FloatingT], *, inplace: bool = ...) -> NDArray[np.floating] | None: ...
+def apply_transformation_to_points(transformation: MatrixLikeFloat, points: NDArray[_FloatingT], *, inplace: bool = ...) -> NDArray[np.floating] | None: ...
 # ruff: enable[E501]
 # fmt: on
 def apply_transformation_to_points(
-    transformation: NDArray[np.floating],
-    points: NDArray[np.floating | np.integer],
+    transformation: MatrixLikeFloat,
+    points: MatrixLikeFloat,
     *,
     inplace: Literal[True, False] = False,
 ) -> NDArray[np.floating] | None:
@@ -306,11 +306,11 @@ def apply_transformation_to_points(
 
     Parameters
     ----------
-    transformation : np.ndarray
+    transformation : MatrixLikeFloat
         Transformation matrix of shape (3, 3) or (4, 4).
 
-    points : np.ndarray
-        Array of points to be transformed of shape (N, 3).
+    points : MatrixLikeFloat
+        Points to be transformed of shape (N, 3). Must be a NumPy array when ``inplace=True``.
 
     inplace : bool, default: False
         Updates points in-place while returning nothing.
@@ -338,34 +338,37 @@ def apply_transformation_to_points(
     >>> assert np.all(np.isclose(points, scale_factor * points_orig))
 
     """
-    transformation_shape = transformation.shape
-    _validation.check_shape(transformation, [(3, 3), (4, 4)], name='transformation')
+    if inplace and not isinstance(points, np.ndarray):
+        msg = 'points must be a NumPy array when inplace=True.'
+        raise TypeError(msg)
+    matrix = _validation.validate_array(
+        transformation, must_have_shape=[(3, 3), (4, 4)], name='transformation'
+    )
+    points_ = _validation.validate_array(points, must_have_shape=(-1, 3), name='points')
 
-    _validation.check_shape(points, (-1, 3), name='points')
-
-    if transformation_shape[0] == 4:
+    if matrix.shape[0] == 4:
         # Divide by scale factor when homogeneous
-        transformation /= transformation[3, 3]
+        matrix = matrix / matrix[3, 3]
 
         # Add the homogeneous coordinate
-        # `points_2` is a copy of the data, not a view
-        points_2 = np.empty((len(points), 4))
-        points_2[:, :-1] = points
-        points_2[:, -1] = 1
+        # `homogeneous` is a copy of the data, not a view
+        homogeneous = np.empty((len(points_), 4))
+        homogeneous[:, :-1] = points_
+        homogeneous[:, -1] = 1
     else:
-        points_2 = points  # type: ignore[assignment]
+        homogeneous = points_  # type: ignore[assignment]
 
     # Paged matrix multiplication. For arrays with ndim > 2, matmul assumes
     # that the matrices to be multiplied lie in the last two dimensions.
-    points_2 = (transformation[np.newaxis, :, :] @ points_2.T)[0, :3, :].T
+    transformed = (matrix[np.newaxis, :, :] @ homogeneous.T)[0, :3, :].T
 
     # If inplace, set the points
     if inplace:
-        points[:] = points_2
+        points_[:] = transformed
         return None
     else:
         # otherwise return the new points
-        return points_2
+        return transformed
 
 
 # fmt: off
