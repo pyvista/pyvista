@@ -101,6 +101,18 @@ def _declared_mesh_types(cls: type, generic: type) -> tuple[type[DataObject], ..
     return _resolve_mesh_types(arg, owner, generic)
 
 
+def _without_block_types(declared: str) -> str:
+    """Remove the block types of each ``MultiBlock[...]`` from declared mesh types."""
+    depth = 0
+    kept = []
+    for character in declared:
+        depth += character == '['
+        if depth == 0:
+            kept.append(character)
+        depth -= character == ']'
+    return ''.join(kept)
+
+
 def _resolve_mesh_types(arg: Any, klass: type, generic: type) -> tuple[type[DataObject], ...]:
     """Return the mesh types which ``klass`` declares with ``arg``, as classes."""
     # A plain string is the default of a type variable, filled in for an omitted argument
@@ -111,7 +123,8 @@ def _resolve_mesh_types(arg: Any, klass: type, generic: type) -> tuple[type[Data
     mesh_types: list[Any] = []
     for member in get_args(arg) if get_origin(arg) in (Union, UnionType) else (arg,):
         if isinstance(member, ForwardRef):
-            names = [name.strip() for name in member.__forward_arg__.split('|')]
+            declared = _without_block_types(member.__forward_arg__)
+            names = [name.strip() for name in declared.split('|')]
             mesh_types.extend(namespace.get(name, name) for name in names)
         else:
             mesh_types.append(member)

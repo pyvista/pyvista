@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 import shutil
 from typing import TYPE_CHECKING
+from typing import get_args
 
 from hypothesis import HealthCheck
 from hypothesis import given
@@ -24,6 +25,7 @@ from pyvista.core.utilities.reader import _CLASS_READER_PATTERNS
 from pyvista.core.utilities.reader import _CLASS_READER_RETURN_TYPE
 from pyvista.core.utilities.reader import _CLASS_READERS
 from pyvista.core.utilities.reader import _REPLACED_READERS
+from pyvista.core.utilities.reader import _mesh_types
 from pyvista.core.utilities.reader import _PVDReader
 from pyvista.core.utilities.reader import _registered_readers
 from pyvista.examples.downloads import download_file
@@ -168,15 +170,67 @@ def test_reader_output_type_derived_from_generic():
     assert _CLASS_READER_RETURN_TYPE[pv.XMLUnstructuredGridReader] == 'UnstructuredGrid'
 
 
-def test_reader_output_type_override_for_multi_output():
-    """Readers that emit more than one concrete type use the override list."""
+def test_reader_output_type_any_mesh_type():
+    series_types = _CLASS_READER_RETURN_TYPE[pv.SeriesReader]
+    assert series_types == get_args(_mesh_types)
+
+
+def test_reader_output_type_derived_from_union():
+    """Readers that emit more than one concrete type declare each of them."""
+    assert _CLASS_READER_RETURN_TYPE[pv.HDFReader] == (
+        'ImageData',
+        'RectilinearGrid',
+        'StructuredGrid',
+        'PolyData',
+        'UnstructuredGrid',
+        'MultiBlock',
+        'PartitionedDataSet',
+    )
     assert _CLASS_READER_RETURN_TYPE[pv.GaussianCubeReader] == ('ImageData', 'PolyData')
     assert _CLASS_READER_RETURN_TYPE[pv.XdmfReader] == (
         'MultiBlock',
         'UnstructuredGrid',
         'StructuredGrid',
         'RectilinearGrid',
+        'ImageData',
     )
+
+
+@pytest.mark.parametrize(
+    'reader_class', sorted(_CLASS_READER_RETURN_TYPE, key=lambda cls: cls.__name__)
+)
+def test_reader_output_type_matches_vtk_reader(reader_class):
+    """The declared mesh types agree with the output type of the wrapped VTK reader."""
+    vtk_class = _declared_vtk_class(reader_class)
+    if vtk_class is None:
+        pytest.skip('The reader does not wrap a VTK reader.')
+    declared = _CLASS_READER_RETURN_TYPE[reader_class]
+    declared = (declared,) if isinstance(declared, str) else declared
+
+    information = vtk_class().GetOutputPortInformation(0)
+    vtk_type_name = information.Get(_vtk.vtkDataObject.DATA_TYPE_NAME())
+    if vtk_type_name in ('vtkDataObject', 'vtkDataSet'):
+        # The VTK reader chooses its output type from the file
+        assert len(declared) > 1
+        return
+    mesh_type_name = type(pv.wrap(getattr(_vtk, vtk_type_name)())).__name__
+    if 'read' in vars(reader_class):
+        assert mesh_type_name in declared
+    else:
+        assert declared == (mesh_type_name,)
+
+
+@pytest.mark.needs_vtk_version(at_least=(9, 7, 0))
+def test_hdf_reader_output_types_match_writer():
+    assert pv.HDFReader.returned_mesh_types() == pv.HDFWriter.supported_mesh_types()
+
+
+def test_reader_output_type_without_block_types():
+    assert reader_module._declared_mesh_type_name(pv.ExodusIIReader, pv.BaseReader) == (
+        'MultiBlock[MultiBlock[UnstructuredGrid | None]]'
+    )
+    assert _CLASS_READER_RETURN_TYPE[pv.ExodusIIReader] == 'MultiBlock'
+    assert _CLASS_READER_RETURN_TYPE[pv.TecplotReader] == 'MultiBlock'
 
 
 def test_declared_mesh_type_name_returns_none_for_unparameterized():
@@ -304,20 +358,6 @@ def test_declared_mesh_type_name_skips_non_base_reader_generics():
         pass
 
     assert _declared_mesh_type_name(_MixedClass, pv.BaseReader) is None
-
-
-def test_derive_reader_output_types_uses_override_for_multi_output():
-    """``_derive_reader_output_types`` returns the override tuple for multi-output readers."""
-    from pyvista.core.utilities.reader import _derive_reader_output_types
-
-    assert _derive_reader_output_types(pv.GaussianCubeReader) == ('ImageData', 'PolyData')
-    assert _derive_reader_output_types(pv.HDFReader) == (
-        'ImageData',
-        'PolyData',
-        'UnstructuredGrid',
-        'PartitionedDataSet',
-        'MultiBlock',
-    )
 
 
 def test_derive_reader_output_types_uses_generic_arg_for_single_output():
@@ -1581,6 +1621,24 @@ def test_hdf_reader():
     assert mesh.n_cells == 4800
 
 
+def test_xdmf_reader_image_data(tmp_path):
+    path = tmp_path / 'image.xdmf'
+    path.write_text(
+        '<Xdmf Version="2.0"><Domain>'
+        '<Grid GridType="Collection" CollectionType="Temporal"><Grid GridType="Uniform">'
+        '<Time Value="0.5"/><Topology TopologyType="3DCoRectMesh" Dimensions="3 4 5"/>'
+        '<Geometry GeometryType="ORIGIN_DXDYDZ">'
+        '<DataItem Dimensions="3" Format="XML">0 0 0</DataItem>'
+        '<DataItem Dimensions="3" Format="XML">1 1 1</DataItem>'
+        '</Geometry></Grid></Grid></Domain></Xdmf>'
+    )
+    reader = pv.XdmfReader(path)
+    mesh = reader.read()
+    assert isinstance(mesh, pv.ImageData)
+    assert mesh.dimensions == (5, 4, 3)
+    assert_output_type(mesh, reader)
+
+
 def test_xdmf_reader():
     filename = examples.download_meshio_xdmf(load=False)
 
@@ -1645,6 +1703,26 @@ def test_xmlpartitioneddatasetreader(tmpdir):
     for i, new_partition in enumerate(new_partitions):
         assert isinstance(new_partition, pv.ImageData)
         assert new_partition.n_cells == partitions[i].n_cells
+
+
+def test_fluent_reader(tmp_path):
+    path = tmp_path / 'tetra.cas'
+    path.write_text(
+        '(0 "tetra")\n(2 3)\n'
+        '(10 (0 1 4 0 3))\n(13 (0 1 4 0 0))\n(12 (0 1 1 0 0))\n'
+        '(10 (1 1 4 1 3)(\n0 0 0\n1 0 0\n0 1 0\n0 0 1\n))\n'
+        '(13 (3 1 4 3 3)(\n1 2 3 1 0\n1 4 2 1 0\n2 4 3 1 0\n1 3 4 1 0\n))\n'
+        '(12 (2 1 1 1 2))\n'
+        '(45 (2 fluid fluid)())\n(45 (3 wall wall)())\n'
+    )
+    with pv.VtkErrorCatcher():  # the case file has no data file
+        reader = pv.get_reader(path)
+        mesh = reader.read()
+    assert isinstance(reader, pv.FluentReader)
+    assert isinstance(mesh, pv.MultiBlock)
+    assert isinstance(mesh[0], pv.UnstructuredGrid)
+    assert mesh[0].n_cells == 1
+    assert_output_type(mesh, reader)
 
 
 def test_fluentcffreader():
@@ -2477,7 +2555,12 @@ def test_threeds_reader():
 def test_returned_mesh_types():
     assert pv.STLReader.returned_mesh_types() == (pv.PolyData,)
     assert pv.GaussianCubeReader.returned_mesh_types() == (pv.ImageData, pv.PolyData)
+    assert pv.ExodusIIReader.returned_mesh_types() == (pv.MultiBlock,)
+    assert pv.CGNSReader.returned_mesh_types() == (pv.MultiBlock,)
+    assert pv.SeriesReader.returned_mesh_types() == (pv.DataObject,)
     for reader_cls, names in pv.core.utilities.reader._CLASS_READER_RETURN_TYPE.items():
+        if reader_cls is pv.SeriesReader:
+            continue
         names_ = (names,) if isinstance(names, str) else names
         assert [typ.__name__ for typ in reader_cls.returned_mesh_types()] == list(names_)
 
