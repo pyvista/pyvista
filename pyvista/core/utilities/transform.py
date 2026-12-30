@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 from typing import Any
 from typing import Literal
 from typing import cast
+from typing import get_args
 from typing import overload
 
 import numpy as np
@@ -47,6 +48,15 @@ if TYPE_CHECKING:  # pragma: no cover
     from pyvista.core._typing_core import _ScalarT
     from pyvista.core._typing_core import _VectorSequence
     from pyvista.core.utilities.transformations import _FiveFloat64Arrays
+
+_MultiplyModeOptions = Literal['pre', 'post']
+_ArrayApplyModeOptions = Literal['points', 'vectors']
+_DataSetApplyModeOptions = Literal['active_vectors', 'all_vectors']
+_PropApplyModeOptions = Literal['replace', 'pre-multiply', 'post-multiply']
+_ApplyModeOptions = Literal[
+    _ArrayApplyModeOptions, _DataSetApplyModeOptions, _PropApplyModeOptions
+]
+_RotationRepresentationOptions = Literal['quat', 'matrix', 'rotvec', 'mrp', 'euler', 'davenport']
 
 
 def _is_nested_sequence(
@@ -279,7 +289,7 @@ class Transform(
         trans: TransformLike | Sequence[TransformLike] | None = None,
         *,
         point: VectorLikeFloat | None = None,
-        multiply_mode: Literal['pre', 'post'] = 'post',
+        multiply_mode: _MultiplyModeOptions = 'post',
     ) -> None:
         super().__init__()
         self.multiply_mode = multiply_mode
@@ -482,7 +492,7 @@ class Transform(
         )
 
     @property
-    def multiply_mode(self: Transform) -> Literal['pre', 'post']:  # numpydoc ignore=RT01
+    def multiply_mode(self: Transform) -> _MultiplyModeOptions:  # numpydoc ignore=RT01
         """Set or get the multiplication mode.
 
         Set this to ``'pre'`` to set the multiplication mode to :meth:`pre_multiply`.
@@ -497,9 +507,9 @@ class Transform(
         return self._multiply_mode
 
     @multiply_mode.setter
-    def multiply_mode(self: Transform, multiply_mode: Literal['pre', 'post']) -> None:
+    def multiply_mode(self: Transform, multiply_mode: _MultiplyModeOptions) -> None:
         _validation.check_contains(
-            ['pre', 'post'], must_contain=multiply_mode, name='multiply mode'
+            get_args(_MultiplyModeOptions), must_contain=multiply_mode, name='multiply mode'
         )
         self.pre_multiply() if multiply_mode == 'pre' else self.post_multiply()
 
@@ -518,7 +528,7 @@ class Transform(
         'pre'
 
         """
-        self._multiply_mode: Literal['pre', 'post'] = 'pre'
+        self._multiply_mode: _MultiplyModeOptions = 'pre'
         self.PreMultiply()
         return self
 
@@ -545,7 +555,7 @@ class Transform(
         self: Transform,
         *factor: float | VectorLikeFloat,
         point: VectorLikeFloat | None = None,
-        multiply_mode: Literal['pre', 'post'] | None = None,
+        multiply_mode: _MultiplyModeOptions | None = None,
     ) -> Transform:  # numpydoc ignore=RT01
         """Compose a scale matrix.
 
@@ -652,7 +662,7 @@ class Transform(
         self: Transform,
         *normal: float | VectorLikeFloat,
         point: VectorLikeFloat | None = None,
-        multiply_mode: Literal['pre', 'post'] | None = None,
+        multiply_mode: _MultiplyModeOptions | None = None,
     ) -> Transform:  # numpydoc ignore=RT01
         """Compose a reflection matrix.
 
@@ -729,7 +739,7 @@ class Transform(
         self: Transform,
         *,
         point: VectorLikeFloat | None = None,
-        multiply_mode: Literal['pre', 'post'] | None = None,
+        multiply_mode: _MultiplyModeOptions | None = None,
     ) -> Transform:  # numpydoc ignore=RT01
         """Compose a reflection about the x-axis.
 
@@ -795,7 +805,7 @@ class Transform(
         self: Transform,
         *,
         point: VectorLikeFloat | None = None,
-        multiply_mode: Literal['pre', 'post'] | None = None,
+        multiply_mode: _MultiplyModeOptions | None = None,
     ) -> Transform:  # numpydoc ignore=RT01
         """Compose a reflection about the y-axis.
 
@@ -861,7 +871,7 @@ class Transform(
         self: Transform,
         *,
         point: VectorLikeFloat | None = None,
-        multiply_mode: Literal['pre', 'post'] | None = None,
+        multiply_mode: _MultiplyModeOptions | None = None,
     ) -> Transform:  # numpydoc ignore=RT01
         """Compose a reflection about the z-axis.
 
@@ -926,7 +936,7 @@ class Transform(
     def translate(
         self: Transform,
         *vector: float | VectorLikeFloat,
-        multiply_mode: Literal['pre', 'post'] | None = None,
+        multiply_mode: _MultiplyModeOptions | None = None,
     ) -> Transform:  # numpydoc ignore=RT01
         """Compose a translation matrix.
 
@@ -995,7 +1005,7 @@ class Transform(
         rotation: RotationLike,
         *,
         point: VectorLikeFloat | None = None,
-        multiply_mode: Literal['pre', 'post'] | None = None,
+        multiply_mode: _MultiplyModeOptions | None = None,
     ) -> Transform:  # numpydoc ignore=RT01
         """Compose a rotation matrix.
 
@@ -1096,7 +1106,7 @@ class Transform(
         angle: float,
         *,
         point: VectorLikeFloat | None = None,
-        multiply_mode: Literal['pre', 'post'] | None = None,
+        multiply_mode: _MultiplyModeOptions | None = None,
     ) -> Transform:  # numpydoc ignore=RT01
         """Compose a rotation about the x-axis.
 
@@ -1167,7 +1177,7 @@ class Transform(
         angle: float,
         *,
         point: VectorLikeFloat | None = None,
-        multiply_mode: Literal['pre', 'post'] | None = None,
+        multiply_mode: _MultiplyModeOptions | None = None,
     ) -> Transform:  # numpydoc ignore=RT01
         """Compose a rotation about the y-axis.
 
@@ -1238,7 +1248,7 @@ class Transform(
         angle: float,
         *,
         point: VectorLikeFloat | None = None,
-        multiply_mode: Literal['pre', 'post'] | None = None,
+        multiply_mode: _MultiplyModeOptions | None = None,
     ) -> Transform:  # numpydoc ignore=RT01
         """Compose a rotation about the z-axis.
 
@@ -1310,7 +1320,7 @@ class Transform(
         angle: float,
         *,
         point: VectorLikeFloat | None = None,
-        multiply_mode: Literal['pre', 'post'] | None = None,
+        multiply_mode: _MultiplyModeOptions | None = None,
     ) -> Transform:  # numpydoc ignore=RT01
         """Compose a rotation about a vector.
 
@@ -1381,7 +1391,7 @@ class Transform(
         transform: TransformLike,
         *,
         point: VectorLikeFloat | None = None,
-        multiply_mode: Literal['pre', 'post'] | None = None,
+        multiply_mode: _MultiplyModeOptions | None = None,
     ) -> Transform:  # numpydoc ignore=RT01
         """Compose a transformation matrix.
 
@@ -1470,7 +1480,7 @@ class Transform(
         self: Transform,
         transform: TransformLike,
         *,
-        multiply_mode: Literal['pre', 'post'] | None = None,
+        multiply_mode: _MultiplyModeOptions | None = None,
     ) -> Transform:  # numpydoc ignore=RT01
         # Make sure we have a vtkTransform
         if isinstance(transform, _vtk.vtkTransform):
@@ -1613,43 +1623,34 @@ class Transform(
     # fmt: off
     # ruff: disable[E501]
     @overload
-    def apply(self: Transform, obj: _DataSetOrMultiBlockType, /, mode: Literal['active_vectors', 'all_vectors'] = ..., *, inverse: bool = ..., copy: bool = ...) -> _DataSetOrMultiBlockType: ...
+    def apply(self: Transform, obj: _DataSetOrMultiBlockType, /, mode: _DataSetApplyModeOptions = ..., *, inverse: bool = ..., copy: bool = ...) -> _DataSetOrMultiBlockType: ...
     @overload
-    def apply(self: Transform, obj: NDArray[_ScalarT], /, mode: Literal['points', 'vectors'] | None = ..., *, inverse: bool = ..., copy: Literal[True] = ...) -> NDArray[np.float64]: ...
+    def apply(self: Transform, obj: NDArray[_ScalarT], /, mode: _ArrayApplyModeOptions | None = ..., *, inverse: bool = ..., copy: Literal[True] = ...) -> NDArray[np.float64]: ...
     @overload
-    def apply(self: Transform, obj: pyvista_ndarray, /, mode: Literal['points', 'vectors'] | None = ..., *, inverse: bool = ..., copy: Literal[False]) -> NDArray[np.floating]: ...
+    def apply(self: Transform, obj: pyvista_ndarray, /, mode: _ArrayApplyModeOptions | None = ..., *, inverse: bool = ..., copy: Literal[False]) -> NDArray[np.floating]: ...
     @overload
-    def apply(self: Transform, obj: pyvista_ndarray, /, mode: Literal['points', 'vectors'] | None = ..., *, inverse: bool = ..., copy: bool = ...) -> NDArray[np.floating]: ...
+    def apply(self: Transform, obj: pyvista_ndarray, /, mode: _ArrayApplyModeOptions | None = ..., *, inverse: bool = ..., copy: bool = ...) -> NDArray[np.floating]: ...
     @overload
-    def apply(self: Transform, obj: NDArray[_FloatingT], /, mode: Literal['points', 'vectors'] | None = ..., *, inverse: bool = ..., copy: Literal[False]) -> NDArray[_FloatingT]: ...
+    def apply(self: Transform, obj: NDArray[_FloatingT], /, mode: _ArrayApplyModeOptions | None = ..., *, inverse: bool = ..., copy: Literal[False]) -> NDArray[_FloatingT]: ...
     @overload
-    def apply(self: Transform, obj: NDArray[_IntegerT], /, mode: Literal['points', 'vectors'] | None = ..., *, inverse: bool = ..., copy: bool = ...) -> NDArray[np.float64]: ...
+    def apply(self: Transform, obj: NDArray[_IntegerT], /, mode: _ArrayApplyModeOptions | None = ..., *, inverse: bool = ..., copy: bool = ...) -> NDArray[np.float64]: ...
     @overload
-    def apply(self: Transform, obj: NDArray[_ScalarT], /, mode: Literal['points', 'vectors'] | None = ..., *, inverse: bool = ..., copy: bool = ...) -> NDArray[np.floating]: ...
+    def apply(self: Transform, obj: NDArray[_ScalarT], /, mode: _ArrayApplyModeOptions | None = ..., *, inverse: bool = ..., copy: bool = ...) -> NDArray[np.floating]: ...
     @overload
-    def apply(self: Transform, obj: Sequence[float] | Sequence[Sequence[float]], /, mode: Literal['points', 'vectors'] | None = ..., *, inverse: bool = ..., copy: bool = ...) -> NDArray[np.float64]: ...
+    def apply(self: Transform, obj: Sequence[float] | Sequence[Sequence[float]], /, mode: _ArrayApplyModeOptions | None = ..., *, inverse: bool = ..., copy: bool = ...) -> NDArray[np.float64]: ...
     @overload
-    def apply(self: Transform, obj: _VectorSequence | _MatrixSequence, /, mode: Literal['points', 'vectors'] | None = ..., *, inverse: bool = ..., copy: Literal[True] = ...) -> NDArray[np.float64]: ...
+    def apply(self: Transform, obj: _VectorSequence | _MatrixSequence, /, mode: _ArrayApplyModeOptions | None = ..., *, inverse: bool = ..., copy: Literal[True] = ...) -> NDArray[np.float64]: ...
     @overload
-    def apply(self: Transform, obj: _VectorSequence | _MatrixSequence, /, mode: Literal['points', 'vectors'] | None = ..., *, inverse: bool = ..., copy: bool = ...) -> NDArray[np.floating]: ...
+    def apply(self: Transform, obj: _VectorSequence | _MatrixSequence, /, mode: _ArrayApplyModeOptions | None = ..., *, inverse: bool = ..., copy: bool = ...) -> NDArray[np.floating]: ...
     @overload
-    def apply(self: Transform, obj: Prop3D, /, mode: Literal['replace', 'pre-multiply', 'post-multiply'] = ..., *, inverse: bool = ..., copy: bool = ...) -> Prop3D: ...
+    def apply(self: Transform, obj: Prop3D, /, mode: _PropApplyModeOptions = ..., *, inverse: bool = ..., copy: bool = ...) -> Prop3D: ...
     # ruff: enable[E501]
     # fmt: on
     def apply(
         self: Transform,
         obj: VectorLikeFloat | MatrixLikeFloat | DataSet | MultiBlock[Any] | Prop3D,
         /,
-        mode: Literal[
-            'points',
-            'vectors',
-            'active_vectors',
-            'all_vectors',
-            'replace',
-            'pre-multiply',
-            'post-multiply',
-        ]
-        | None = None,
+        mode: _ApplyModeOptions | None = None,
         *,
         inverse: bool = False,
         copy: bool = True,
@@ -1804,18 +1805,7 @@ class Transform(
                 raise ValueError(msg)
 
         _validation.check_contains(
-            [
-                'points',
-                'vectors',
-                'active_vectors',
-                'all_vectors',
-                'replace',
-                'pre-multiply',
-                'post-multiply',
-                None,
-            ],
-            must_contain=mode,
-            name='mode',
+            (*get_args(_ApplyModeOptions), None), must_contain=mode, name='mode'
         )
         _validation.check_instance(
             obj,
@@ -1831,7 +1821,7 @@ class Transform(
         inplace = not copy
         # Transform dataset
         if isinstance(obj, (pv.DataSet, pv.MultiBlock)):
-            allowed = ['active_vectors', 'all_vectors', None]
+            allowed = [*get_args(_DataSetApplyModeOptions), None]
             _check_mode('datasets', mode, allowed)
             if mode in ['active_vectors', None]:
                 mode = None
@@ -1846,7 +1836,7 @@ class Transform(
 
         # Transform actor
         if isinstance(obj, pv.Prop3D):
-            allowed = ['replace', 'pre-multiply', 'post-multiply', None]
+            allowed = [*get_args(_PropApplyModeOptions), None]
             _check_mode('actors', mode, allowed)
             if mode in ['post-multiply', None]:
                 return obj.transform(matrix, 'post', inplace=inplace)
@@ -1858,7 +1848,7 @@ class Transform(
                 return actor
 
         # Transform array
-        allowed = ['points', 'vectors', None]
+        allowed = [*get_args(_ArrayApplyModeOptions), None]
         _check_mode('arrays', mode, allowed)
 
         if mode == 'vectors':
@@ -2028,7 +2018,7 @@ class Transform(
         self,
         dataset: _DataSetOrMultiBlockType,
         /,
-        mode: Literal['active_vectors', 'all_vectors'] = 'active_vectors',
+        mode: _DataSetApplyModeOptions = 'active_vectors',
         *,
         copy: bool = True,
         inverse: bool = False,
@@ -2444,7 +2434,7 @@ class Transform(
         self: Transform,
         transform: TransformLike,
         point: VectorLikeFloat | None = None,
-        multiply_mode: Literal['pre', 'post'] | None = None,
+        multiply_mode: _MultiplyModeOptions | None = None,
     ) -> Transform:
         translate_before, translate_after = self._get_point_translations(
             point=point, multiply_mode=multiply_mode
@@ -2462,7 +2452,7 @@ class Transform(
     def _get_point_translations(
         self: Transform,
         point: VectorLikeFloat | None,
-        multiply_mode: Literal['pre', 'post'] | None,
+        multiply_mode: _MultiplyModeOptions | None,
     ) -> tuple[_vtk.vtkTransform | None, _vtk.vtkTransform | None]:
         point = point if point is not None else self.point
         if point is not None:
@@ -2799,15 +2789,14 @@ class Transform(
     @overload
     def as_rotation(self, representation: None = ..., *args, **kwargs) -> Rotation: ...
     @overload
-    def as_rotation(self, representation: Literal['quat', 'matrix', 'rotvec', 'mrp', 'euler', 'davenport'], *args, **kwargs) -> NDArray[np.float64]: ...
+    def as_rotation(self, representation: _RotationRepresentationOptions, *args, **kwargs) -> NDArray[np.float64]: ...
     @overload
-    def as_rotation(self, representation: Literal['quat', 'matrix', 'rotvec', 'mrp', 'euler', 'davenport'] | None = ..., *args, **kwargs) -> Rotation | NDArray[np.float64]: ...
+    def as_rotation(self, representation: _RotationRepresentationOptions | None = ..., *args, **kwargs) -> Rotation | NDArray[np.float64]: ...
     # ruff: enable[E501]
     # fmt: on
     def as_rotation(
         self,
-        representation: Literal['quat', 'matrix', 'rotvec', 'mrp', 'euler', 'davenport']
-        | None = None,
+        representation: _RotationRepresentationOptions | None = None,
         *args,
         **kwargs,
     ) -> Rotation | NDArray[np.float64]:
@@ -2921,7 +2910,7 @@ class Transform(
             representation = representation.lower()  # type: ignore[assignment, ty:invalid-assignment]
 
         _validation.check_contains(
-            ['quat', 'matrix', 'rotvec', 'mrp', 'euler', 'davenport', None],
+            (*get_args(_RotationRepresentationOptions), None),
             must_contain=representation,
             name='representation',
         )

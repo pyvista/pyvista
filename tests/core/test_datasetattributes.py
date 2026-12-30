@@ -266,7 +266,7 @@ def test_set_fails_with_wrong_shape(hexbeam):
 
 
 def test_set_active_scalars_fail(hexbeam):
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ValueError, match="preference 'field' is not valid"):
         hexbeam.set_active_scalars('foo', preference='field')
     with pytest.raises(KeyError):
         hexbeam.set_active_scalars('foo')

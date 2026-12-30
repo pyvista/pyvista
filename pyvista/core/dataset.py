@@ -14,6 +14,7 @@ from typing import NamedTuple
 from typing import Never
 from typing import TypeVar
 from typing import cast
+from typing import get_args
 from typing import overload
 
 import numpy as np
@@ -75,6 +76,8 @@ if TYPE_CHECKING:
     from pyvista import PointSet
     from pyvista import PolyData
     from pyvista import UnstructuredGrid
+    from pyvista.core.celltype import _Dimension
+    from pyvista.core.utilities.fileio import _PointCellField
 
     from ._typing_core import MatrixLikeFloat
     from ._typing_core import VectorLikeFloat
@@ -83,7 +86,8 @@ if TYPE_CHECKING:
     from ._typing_core import _NumericScalar
     from ._typing_core import _VectorSequence
 
-    _Dimensionality = Literal[0, 1, 2, 3]
+
+_CellConnectionsOptions = Literal['points', 'edges', 'faces']
 
 # vector array names
 DEFAULT_VECTOR_KEY = '_vectors'
@@ -646,14 +650,11 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
             An array from the dataset matching ``name``.
 
         """
-        if preference not in [
-            'point',
-            'cell',
-            FieldAssociation.CELL,
-            FieldAssociation.POINT,
-        ]:
-            msg = '``preference`` must be either "point" or "cell"'
-            raise ValueError(msg)
+        _validation.check_contains(
+            (*get_args(PointLiteral), *get_args(CellLiteral)),
+            must_contain=preference,
+            name='preference',
+        )
         if name is None:
             self.GetCellData().SetActiveScalars(None)  # type: ignore[arg-type, ty:invalid-argument-type]
             self.GetPointData().SetActiveScalars(None)  # type: ignore[arg-type, ty:invalid-argument-type]
@@ -1557,7 +1558,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
 
     def __getitem__(
         self: Self,
-        index: tuple[str, Literal['cell', 'point', 'field']] | str,
+        index: tuple[str, _PointCellField] | str,
     ) -> pyvista_ndarray:
         """Search both point, cell, and field data for an array."""
         if isinstance(index, tuple):
@@ -2781,7 +2782,9 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
         for i in range(self.n_cells):
             yield self.get_cell(i)
 
-    def cell_neighbors(self: Self, ind: int, connections: str = 'points') -> list[int]:
+    def cell_neighbors(
+        self: Self, ind: int, connections: _CellConnectionsOptions = 'points'
+    ) -> list[int]:
         """Get the cell neighbors of the ind-th cell.
 
         Concrete implementation of :vtk:`vtkDataSet.GetCellNeighbors`.
@@ -2894,10 +2897,9 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
         if hasattr(self, 'BuildLinks'):
             self.BuildLinks()
 
-        needed = ['points', 'edges', 'faces']
-        if connections not in needed:
-            msg = f'`connections` must be one of: {needed} (got "{connections}")'
-            raise ValueError(msg)
+        _validation.check_contains(
+            get_args(_CellConnectionsOptions), must_contain=connections, name='connections'
+        )
 
         cell = self.get_cell(ind)
 
@@ -2907,16 +2909,15 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
             'faces': range(cell.n_faces),
         }
 
-        def generate_ids(i: int, connections: str) -> _vtk.vtkIdList | None:
+        def generate_ids(i: int, connections: _CellConnectionsOptions) -> _vtk.vtkIdList:
             if connections == 'points':
                 ids = _vtk.vtkIdList()
                 ids.InsertNextId(i)
                 return ids
             elif connections == 'edges':
                 return cell.get_edge(i).GetPointIds()
-            elif connections == 'faces':
+            else:
                 return cell.get_face(i).GetPointIds()
-            return None  # pragma: no cover
 
         neighbors = set()
         for i in iterators[connections]:
@@ -3065,7 +3066,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
     def cell_neighbors_levels(
         self: Self,
         ind: int,
-        connections: str = 'points',
+        connections: _CellConnectionsOptions = 'points',
         n_levels: int = 1,
     ) -> Generator[list[int], None, None]:
         """Get consecutive levels of cell neighbors.
@@ -3405,7 +3406,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
         return self.n_points == 0 and self.n_cells == 0
 
     @property
-    def dimensionality(self) -> _Dimensionality:
+    def dimensionality(self) -> _Dimension:
         """Return the number of spatial dimensions spanned by this dataset's points.
 
         This is equivalent to computing the matrix rank of the points.
@@ -3479,7 +3480,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
         return int(np.linalg.matrix_rank(aligned_points))  # type: ignore[return-value, ty:invalid-explicit-return]
 
     @property
-    def max_cell_dimensionality(self: Self) -> _Dimensionality:
+    def max_cell_dimensionality(self: Self) -> _Dimension:
         """Return the maximum spatial dimensionality of all cells in this mesh.
 
         .. versionadded:: 0.47
@@ -3587,7 +3588,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
         return self.GetMaxSpatialDimension()  # type: ignore[return-value, ty:invalid-explicit-return]
 
     @property
-    def min_cell_dimensionality(self) -> _Dimensionality:
+    def min_cell_dimensionality(self) -> _Dimension:
         """Get the minimum spatial dimensionality of all cells in this mesh.
 
         .. versionadded:: 0.47
@@ -3655,7 +3656,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
         return bool(np.any(self.cell_data[name] == _vtk.vtkDataSetAttributes.HIDDENCELL))
 
     @property
-    def _distinct_cell_dimensions(self) -> set[_Dimensionality]:
+    def _distinct_cell_dimensions(self) -> set[_Dimension]:
         """Compute distinct dimensions of cells. Only needed for legacy vtk < 9.5."""
         if self.n_cells == 0:
             return {0}

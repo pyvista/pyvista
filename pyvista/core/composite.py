@@ -19,6 +19,7 @@ from typing import Never
 from typing import Self
 from typing import Union
 from typing import cast
+from typing import get_args
 from typing import overload
 
 import numpy as np
@@ -63,6 +64,13 @@ if TYPE_CHECKING:
     from ._typing_core._dataset_types import _DataSetType
     from .filters.data_object import _NestedMeshValidationFields
     from .utilities.writer import BaseWriter
+
+_IteratorContentsOptions = Literal['ids', 'names', 'blocks', 'items', 'all']
+_OrderLiteral = Literal['nested_first', 'nested_last']
+_NodeTypeOptions = Literal['parent', 'child']
+_NameModeOptions = Literal['preserve', 'prepend', 'reset']
+_FieldDataModeOptions = Literal['preserve', 'prepend']
+_UserDictModeOptions = Literal['preserve', 'prepend', 'flat', 'nested']
 
 _TypeMultiBlockLeaf = Union['MultiBlock[Any]', DataSet, None]
 _NestedPolyData = Union['PolyData', 'MultiBlock[_NestedPolyData]']
@@ -251,8 +259,6 @@ class MultiBlock(  # type: ignore[ty:incompatible-property-override]
     def _items(self) -> Iterable[tuple[str | None, _BlockType]]:
         yield from zip(self.keys(), self, strict=True)
 
-    _OrderLiteral = Literal['nested_first', 'nested_last']
-
     class _RecursiveIteratorBasicKwargs(TypedDict, total=False):
         """Define ``kwargs`` which have no impact on return type."""
 
@@ -267,11 +273,11 @@ class MultiBlock(  # type: ignore[ty:incompatible-property-override]
     # fmt: off
     # ruff: disable[E501]
     @overload  # 'ids', nested_ids=True
-    def recursive_iterator(self, contents: Literal['ids'], order: _OrderLiteral | None = ..., *, node_type: Literal['parent', 'child'] = ..., skip_none: bool = ..., nested_ids: Literal[True] | None = ..., **kwargs: Unpack[_RecursiveIteratorBasicKwargs]) -> Iterator[tuple[int, ...]]: ...
+    def recursive_iterator(self, contents: Literal['ids'], order: _OrderLiteral | None = ..., *, node_type: _NodeTypeOptions = ..., skip_none: bool = ..., nested_ids: Literal[True] | None = ..., **kwargs: Unpack[_RecursiveIteratorBasicKwargs]) -> Iterator[tuple[int, ...]]: ...
     @overload  # 'ids', nested_ids=False
-    def recursive_iterator(self, contents: Literal['ids'], order: _OrderLiteral | None = ..., *, node_type: Literal['parent', 'child'] = ..., skip_none: bool = ..., nested_ids: Literal[False], **kwargs: Unpack[_RecursiveIteratorBasicKwargs]) -> Iterator[int]: ...
+    def recursive_iterator(self, contents: Literal['ids'], order: _OrderLiteral | None = ..., *, node_type: _NodeTypeOptions = ..., skip_none: bool = ..., nested_ids: Literal[False], **kwargs: Unpack[_RecursiveIteratorBasicKwargs]) -> Iterator[int]: ...
     @overload  # 'names'
-    def recursive_iterator(self, contents: Literal['names'], order: _OrderLiteral | None = ..., *, node_type: Literal['parent', 'child'] = ..., skip_none: bool = ..., nested_ids: bool | None = ..., **kwargs: Unpack[_RecursiveIteratorNamedKwargs]) -> Iterator[str]: ...
+    def recursive_iterator(self, contents: Literal['names'], order: _OrderLiteral | None = ..., *, node_type: _NodeTypeOptions = ..., skip_none: bool = ..., nested_ids: bool | None = ..., **kwargs: Unpack[_RecursiveIteratorNamedKwargs]) -> Iterator[str]: ...
     @overload  # 'items', node_type='child', skip_none=False
     def recursive_iterator(self, contents: Literal['items'], order: _OrderLiteral | None = ..., *, node_type: Literal['child'] = ..., skip_none: Literal[False] = ..., nested_ids: bool | None = ..., **kwargs: Unpack[_RecursiveIteratorNamedKwargs]) -> Iterator[tuple[str, DataSet | None]]: ...
     @overload  # 'items', node_type='child', skip_none=True
@@ -305,15 +311,15 @@ class MultiBlock(  # type: ignore[ty:incompatible-property-override]
     @overload  # 'all', skip_none or nested_ids not known
     def recursive_iterator(self, contents: Literal['all'], order: _OrderLiteral | None = ..., *, node_type: Literal['child'] = ..., skip_none: bool = ..., nested_ids: bool | None = ..., **kwargs: Unpack[_RecursiveIteratorNamedKwargs]) -> Iterator[tuple[int | tuple[int, ...], str, DataSet | None]]: ...
     @overload  # general case
-    def recursive_iterator(self, contents: Literal['ids', 'names', 'blocks', 'items', 'all'] = ..., order: _OrderLiteral | None = ..., *, node_type: Literal['parent', 'child'] = ..., skip_none: bool = ..., skip_empty: bool = ..., nested_ids: bool | None = ..., prepend_names: bool = ..., separator: str = ...) -> Iterator[int | tuple[int, ...] | str | _TypeMultiBlockLeaf] | Iterator[tuple[str, _TypeMultiBlockLeaf]] | Iterator[tuple[int | tuple[int, ...], str, _TypeMultiBlockLeaf]]: ...
+    def recursive_iterator(self, contents: _IteratorContentsOptions = ..., order: _OrderLiteral | None = ..., *, node_type: _NodeTypeOptions = ..., skip_none: bool = ..., skip_empty: bool = ..., nested_ids: bool | None = ..., prepend_names: bool = ..., separator: str = ...) -> Iterator[int | tuple[int, ...] | str | _TypeMultiBlockLeaf] | Iterator[tuple[str, _TypeMultiBlockLeaf]] | Iterator[tuple[int | tuple[int, ...], str, _TypeMultiBlockLeaf]]: ...
     # ruff: enable[E501]
     # fmt: on
     def recursive_iterator(
         self,
-        contents: Literal['ids', 'names', 'blocks', 'items', 'all'] = 'blocks',
-        order: Literal['nested_first', 'nested_last'] | None = None,
+        contents: _IteratorContentsOptions = 'blocks',
+        order: _OrderLiteral | None = None,
         *,
-        node_type: Literal['parent', 'child'] = 'child',
+        node_type: _NodeTypeOptions = 'child',
         skip_none: bool = False,
         skip_empty: bool = False,
         nested_ids: bool | None = None,
@@ -506,12 +512,10 @@ class MultiBlock(  # type: ignore[ty:incompatible-property-override]
 
         """
         _validation.check_contains(
-            ['ids', 'names', 'blocks', 'items', 'all'],
-            must_contain=contents,
-            name='contents',
+            get_args(_IteratorContentsOptions), must_contain=contents, name='contents'
         )
         _validation.check_contains(
-            ['nested_first', 'nested_last', None], must_contain=order, name='order'
+            (*get_args(_OrderLiteral), None), must_contain=order, name='order'
         )
         nested_ids = contents in ['ids', 'all'] if nested_ids is None else nested_ids
         if nested_ids and contents not in ['ids', 'all']:
@@ -550,9 +554,9 @@ class MultiBlock(  # type: ignore[ty:incompatible-property-override]
         *,
         ids: Iterable[list[int]],
         names: Iterable[str],
-        contents: Literal['ids', 'names', 'blocks', 'items', 'all'],
-        order: Literal['nested_first', 'nested_last'] | None = None,
-        node_type: Literal['parent', 'child'] = 'child',
+        contents: _IteratorContentsOptions,
+        order: _OrderLiteral | None = None,
+        node_type: _NodeTypeOptions = 'child',
         skip_none: bool,
         skip_empty: bool,
         nested_ids: bool,
@@ -652,8 +656,8 @@ class MultiBlock(  # type: ignore[ty:incompatible-property-override]
         self,
         *,
         copy: bool | None = None,
-        field_data_mode: Literal['preserve', 'prepend'] = 'preserve',
-        user_dict_mode: Literal['preserve', 'prepend', 'flat', 'nested'] = 'preserve',
+        field_data_mode: _FieldDataModeOptions = 'preserve',
+        user_dict_mode: _UserDictModeOptions = 'preserve',
         separator: str = '::',
         check_duplicate_keys: bool = True,
     ) -> None:
@@ -810,14 +814,10 @@ class MultiBlock(  # type: ignore[ty:incompatible-property-override]
 
         """
         _validation.check_contains(
-            ['prepend', 'preserve'],
-            must_contain=field_data_mode,
-            name='field_data_mode',
+            get_args(_FieldDataModeOptions), must_contain=field_data_mode, name='field_data_mode'
         )
         _validation.check_contains(
-            ['prepend', 'preserve', 'flat', 'nested'],
-            must_contain=user_dict_mode,
-            name='user_dict_mode',
+            get_args(_UserDictModeOptions), must_contain=user_dict_mode, name='user_dict_mode'
         )
 
         root_field_data = self.field_data
@@ -916,10 +916,10 @@ class MultiBlock(  # type: ignore[ty:incompatible-property-override]
     def flatten(
         self,
         *,
-        order: Literal['nested_first', 'nested_last'] | None = None,
-        name_mode: Literal['preserve', 'prepend', 'reset'] = 'preserve',
-        field_data_mode: Literal['preserve', 'prepend'] = 'preserve',
-        user_dict_mode: Literal['preserve', 'prepend', 'flat', 'nested'] = 'preserve',
+        order: _OrderLiteral | None = None,
+        name_mode: _NameModeOptions = 'preserve',
+        field_data_mode: _FieldDataModeOptions = 'preserve',
+        user_dict_mode: _UserDictModeOptions = 'preserve',
         separator: str = '::',
         check_duplicate_keys: bool = True,
         copy: bool = True,
@@ -1081,7 +1081,7 @@ class MultiBlock(  # type: ignore[ty:incompatible-property-override]
 
         """
         _validation.check_contains(
-            ['preserve', 'prepend', 'reset'], must_contain=name_mode, name='name_mode'
+            get_args(_NameModeOptions), must_contain=name_mode, name='name_mode'
         )
         prepend_names = name_mode == 'prepend'
 

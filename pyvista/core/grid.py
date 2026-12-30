@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 from typing import Any
 from typing import ClassVar
-from typing import Literal
+from typing import get_args
 from typing import overload
 
 import numpy as np
@@ -40,6 +40,7 @@ from .filters import RectilinearGridFilters
 from .filters import _get_output
 from .filters import _points_dtype
 from .filters.data_object import _copy_active_attributes
+from .filters.image_data import _IndexModeOptions
 from .filters.rectilinear_grid import _validate_mixed
 from .utilities._reflection import _orient_structured_cells
 from .utilities._reflection import _reorder_block
@@ -66,6 +67,7 @@ if TYPE_CHECKING:
     from pyvista.core._typing_core import VectorLikeInt
     from pyvista.core._typing_core import _Real
     from pyvista.core._typing_core import _Scalar
+    from pyvista.core.utilities.fileio import _PointCellField
 
     from .filters.data_object import _NestedMeshValidationFields
 
@@ -779,14 +781,14 @@ class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):  # type: ignore[ty:i
     # fmt: off
     # ruff: disable[E501]
     @overload
-    def __getitem__(self, key: tuple[str, Literal['cell', 'point', 'field']] | str) -> pyvista_ndarray: ...
+    def __getitem__(self, key: tuple[str, _PointCellField] | str) -> pyvista_ndarray: ...
     @overload
     def __getitem__(self, key: tuple[int | slice | tuple[int, int], int | slice | tuple[int, int], int | slice | tuple[int, int]]) -> ImageData: ...
     # ruff: enable[E501]
     # fmt: on
     def __getitem__(  # type: ignore[ty:lost-keyword-for-regular-parameter]
         self,
-        key: tuple[str, Literal['cell', 'point', 'field']]
+        key: tuple[str, _PointCellField]
         | str
         | tuple[
             int | slice | tuple[int, int],
@@ -810,12 +812,12 @@ class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):  # type: ignore[ty:i
             int | slice | tuple[int, int] | list[int],
         ],
         *,
-        index_mode: Literal['extent', 'dimensions'] = 'dimensions',
+        index_mode: _IndexModeOptions = 'dimensions',
         strict_index: bool = False,
     ) -> NDArray[np.signedinteger]:
         """Compute VOI extents from indexing values."""
         _validation.check_contains(
-            ['extent', 'dimensions'], must_contain=index_mode, name='index_mode'
+            get_args(_IndexModeOptions), must_contain=index_mode, name='index_mode'
         )
         if not (isinstance(indices, tuple) and len(indices) == 3):  # type: ignore[redundant-expr]
             msg = 'Exactly 3 slices must be specified, one for each IJK-coordinate axis.'  # type: ignore[unreachable]

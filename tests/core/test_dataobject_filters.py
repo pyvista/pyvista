@@ -1623,7 +1623,7 @@ def test_slice_along_axis(datasets_no_pointset):
         for slc in slices:
             assert isinstance(slc, pv.PolyData)
     dataset = examples.load_uniform()
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ValueError, match="axis 'u' is not valid"):
         dataset.slice_along_axis(axis='u')
 
 

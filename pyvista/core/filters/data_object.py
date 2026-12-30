@@ -56,6 +56,8 @@ from pyvista.core.utilities._reflection import _mirror_cells
 from pyvista.core.utilities._reflection import _mirror_structured
 from pyvista.core.utilities._reflection import _reorder_structured_arrays
 from pyvista.core.utilities._reflection import _warn_reflected_strips
+from pyvista.core.utilities.helpers import _AxisIndexOptions
+from pyvista.core.utilities.helpers import _AxisNameOptions
 from pyvista.core.utilities.helpers import _NormalsLiteral
 from pyvista.core.utilities.helpers import _validate_plane_origin_and_normal
 from pyvista.core.utilities.helpers import generate_plane
@@ -337,7 +339,10 @@ _ExtractSurfaceOptions = Literal['geometry', 'dataset_surface', None]  # noqa: P
 _NestedStrings = str | Sequence['_NestedStrings']
 
 _ActionOptions = Literal['warn', 'error']
+_ResampleMethodOptions = Literal['sample', 'interpolate']
 _ReportBodyOptions = Literal['fields', 'message']
+_AxisOptions = Literal[_AxisIndexOptions, _AxisNameOptions]
+_AllQualityOptions = Literal['all', 'all_valid']
 _DataFields = Literal[
     'cell_data_wrong_length',
     'point_data_wrong_length',
@@ -4497,21 +4502,21 @@ class DataObjectFilters:
     # fmt: off
     # ruff: disable[E501]
     @overload  # MultiBlock
-    def slice_along_axis(self: MultiBlock, n: int = ..., axis: Literal['x', 'y', 'z', 0, 1, 2] = ..., *, tolerance: float | None = ..., generate_triangles: bool = ..., contour: bool = ..., bounds: VectorLikeFloat | None = ..., center: VectorLikeFloat | None = ..., progress_bar: bool = ...) -> MultiBlock: ...  # type: ignore[misc]
+    def slice_along_axis(self: MultiBlock, n: int = ..., axis: _AxisOptions = ..., *, tolerance: float | None = ..., generate_triangles: bool = ..., contour: bool = ..., bounds: VectorLikeFloat | None = ..., center: VectorLikeFloat | None = ..., progress_bar: bool = ...) -> MultiBlock: ...  # type: ignore[misc]
     @overload  # MultiBlock[PointSet | None], which raises
-    def slice_along_axis(self: MultiBlock[PointSet | None], n: int = ..., axis: Literal['x', 'y', 'z', 0, 1, 2] = ..., *, tolerance: float | None = ..., generate_triangles: bool = ..., contour: bool = ..., bounds: VectorLikeFloat | None = ..., center: VectorLikeFloat | None = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
+    def slice_along_axis(self: MultiBlock[PointSet | None], n: int = ..., axis: _AxisOptions = ..., *, tolerance: float | None = ..., generate_triangles: bool = ..., contour: bool = ..., bounds: VectorLikeFloat | None = ..., center: VectorLikeFloat | None = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # MultiBlock[PointSet], which raises
-    def slice_along_axis(self: MultiBlock[PointSet], n: int = ..., axis: Literal['x', 'y', 'z', 0, 1, 2] = ..., *, tolerance: float | None = ..., generate_triangles: bool = ..., contour: bool = ..., bounds: VectorLikeFloat | None = ..., center: VectorLikeFloat | None = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
+    def slice_along_axis(self: MultiBlock[PointSet], n: int = ..., axis: _AxisOptions = ..., *, tolerance: float | None = ..., generate_triangles: bool = ..., contour: bool = ..., bounds: VectorLikeFloat | None = ..., center: VectorLikeFloat | None = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # PointSet, which raises
-    def slice_along_axis(self: PointSet, n: int = ..., axis: Literal['x', 'y', 'z', 0, 1, 2] = ..., *, tolerance: float | None = ..., generate_triangles: bool = ..., contour: bool = ..., bounds: VectorLikeFloat | None = ..., center: VectorLikeFloat | None = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
+    def slice_along_axis(self: PointSet, n: int = ..., axis: _AxisOptions = ..., *, tolerance: float | None = ..., generate_triangles: bool = ..., contour: bool = ..., bounds: VectorLikeFloat | None = ..., center: VectorLikeFloat | None = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # DataSet or MultiBlock
-    def slice_along_axis(self: _DataSetOrMultiBlockType, n: int = ..., axis: Literal['x', 'y', 'z', 0, 1, 2] = ..., *, tolerance: float | None = ..., generate_triangles: bool = ..., contour: bool = ..., bounds: VectorLikeFloat | None = ..., center: VectorLikeFloat | None = ..., progress_bar: bool = ...) -> MultiBlock: ...  # type: ignore[misc]
+    def slice_along_axis(self: _DataSetOrMultiBlockType, n: int = ..., axis: _AxisOptions = ..., *, tolerance: float | None = ..., generate_triangles: bool = ..., contour: bool = ..., bounds: VectorLikeFloat | None = ..., center: VectorLikeFloat | None = ..., progress_bar: bool = ...) -> MultiBlock: ...  # type: ignore[misc]
     # ruff: enable[E501]
     # fmt: on
     def slice_along_axis(  # type: ignore[misc]
         self: _DataSetOrMultiBlockType,
         n: int = 5,
-        axis: Literal['x', 'y', 'z', 0, 1, 2] = 'x',
+        axis: _AxisOptions = 'x',
         *,
         tolerance: float | None = None,
         generate_triangles: bool = False,
@@ -4610,9 +4615,8 @@ class DataObjectFilters:
         """
         _raise_if_pointset(self, PointSetDimensionReductionError)
         # parse axis input
-        XYZLiteral = Literal['x', 'y', 'z']
-        labels: list[XYZLiteral] = ['x', 'y', 'z']
-        label_to_index: dict[Literal['x', 'y', 'z'], Literal[0, 1, 2]] = {
+        labels: tuple[_AxisNameOptions, ...] = get_args(_AxisNameOptions)
+        label_to_index: dict[_AxisNameOptions, _AxisIndexOptions] = {
             'x': 0,
             'y': 1,
             'z': 2,
@@ -4621,13 +4625,11 @@ class DataObjectFilters:
             ax_index = axis
             ax_label = labels[ax_index]
         elif isinstance(axis, str):
-            ax_str = axis.lower()
-            if ax_str in labels:
-                ax_label = ax_str
-                ax_index = label_to_index[ax_label]
-            else:
-                msg = f'Axis ({axis!r}) not understood. Choose one of {labels}.'
-                raise ValueError(msg) from None
+            ax_label = cast(
+                '_AxisNameOptions',
+                _validation.check_contains(labels, must_contain=axis.lower(), name='axis'),
+            )
+            ax_index = label_to_index[ax_label]
         # get the locations along that axis
         if bounds is None:
             bounds = self.bounds
@@ -6220,20 +6222,20 @@ class DataObjectFilters:
     # fmt: off
     # ruff: disable[E501]
     @overload  # MultiBlock
-    def cell_quality(self: MultiBlock, quality_measure: Literal['all', 'all_valid'] | _CellQualityLiteral | Sequence[_CellQualityLiteral] = ..., *, null_value: float = ..., progress_bar: bool = ...) -> MultiBlock: ...  # type: ignore[misc]
+    def cell_quality(self: MultiBlock, quality_measure: _AllQualityOptions | _CellQualityLiteral | Sequence[_CellQualityLiteral] = ..., *, null_value: float = ..., progress_bar: bool = ...) -> MultiBlock: ...  # type: ignore[misc]
     @overload  # MultiBlock[PointSet | None], which raises
-    def cell_quality(self: MultiBlock[PointSet | None], quality_measure: Literal['all', 'all_valid'] | _CellQualityLiteral | Sequence[_CellQualityLiteral] = ..., *, null_value: float = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
+    def cell_quality(self: MultiBlock[PointSet | None], quality_measure: _AllQualityOptions | _CellQualityLiteral | Sequence[_CellQualityLiteral] = ..., *, null_value: float = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # MultiBlock[PointSet], which raises
-    def cell_quality(self: MultiBlock[PointSet], quality_measure: Literal['all', 'all_valid'] | _CellQualityLiteral | Sequence[_CellQualityLiteral] = ..., *, null_value: float = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
+    def cell_quality(self: MultiBlock[PointSet], quality_measure: _AllQualityOptions | _CellQualityLiteral | Sequence[_CellQualityLiteral] = ..., *, null_value: float = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # PointSet, which raises
-    def cell_quality(self: PointSet, quality_measure: Literal['all', 'all_valid'] | _CellQualityLiteral | Sequence[_CellQualityLiteral] = ..., *, null_value: float = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
+    def cell_quality(self: PointSet, quality_measure: _AllQualityOptions | _CellQualityLiteral | Sequence[_CellQualityLiteral] = ..., *, null_value: float = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # DataSet or MultiBlock
-    def cell_quality(self: _DataSetOrMultiBlockType, quality_measure: Literal['all', 'all_valid'] | _CellQualityLiteral | Sequence[_CellQualityLiteral] = ..., *, null_value: float = ..., progress_bar: bool = ...) -> _DataSetOrMultiBlockType: ...  # type: ignore[misc]
+    def cell_quality(self: _DataSetOrMultiBlockType, quality_measure: _AllQualityOptions | _CellQualityLiteral | Sequence[_CellQualityLiteral] = ..., *, null_value: float = ..., progress_bar: bool = ...) -> _DataSetOrMultiBlockType: ...  # type: ignore[misc]
     # ruff: enable[E501]
     # fmt: on
     def cell_quality(  # type: ignore[misc]
         self: _DataSetOrMultiBlockType,
-        quality_measure: Literal['all', 'all_valid']
+        quality_measure: _AllQualityOptions
         | _CellQualityLiteral
         | Sequence[_CellQualityLiteral] = 'scaled_jacobian',
         *,
@@ -6342,7 +6344,7 @@ class DataObjectFilters:
         measures_available_names = cast(
             'list[_CellQualityLiteral]', list(measures_available.keys())
         )
-        if quality_measure in ['all', 'all_valid']:
+        if quality_measure in get_args(_AllQualityOptions):
             measures_requested = measures_available_names
         else:
             measures = [quality_measure] if isinstance(quality_measure, str) else quality_measure
@@ -6432,7 +6434,7 @@ class DataObjectFilters:
         rounding_func: Callable[[VectorLikeFloat], VectorLikeInt] | None = None,
         cell_length_percentile: float | None = None,
         cell_length_sample_size: int | None = None,
-        method: Literal['sample', 'interpolate'] | None = None,
+        method: _ResampleMethodOptions | None = None,
         null_value: float | None = None,
         mark_blank: bool = False,
         tolerance: float | None = None,
@@ -6751,7 +6753,7 @@ class DataObjectFilters:
             chosen = 'sample' if source.max_cell_dimensionality == 3 else 'interpolate'
         else:
             _validation.check_contains(
-                ['sample', 'interpolate'], must_contain=chosen, name='method'
+                get_args(_ResampleMethodOptions), must_contain=chosen, name='method'
             )
         chosen_for = '' if method is not None else ', chosen for this input'
         unused = (

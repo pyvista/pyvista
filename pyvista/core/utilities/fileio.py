@@ -79,6 +79,7 @@ def _raise_pickle_removed() -> Never:
     raise ValueError(_PICKLE_REMOVED_MSG)
 
 
+_PickleFormatOptions = Literal['vtk', 'xml', 'legacy']
 _PointCellField = Literal['point', 'cell', 'field']
 _PassDataOptions = bool | _PointCellField | Sequence[_PointCellField]
 _ReadReturnT = TypeVar('_ReadReturnT', bound='DataObject')
@@ -319,19 +320,15 @@ def _map_extensions(*classes: _FileIOT) -> dict[str, _FileIOT]:
     return mapping
 
 
-def _validate_pickle_format(format: str) -> Literal['vtk', 'xml', 'legacy']:  # noqa: A002
+def _validate_pickle_format(format: str) -> _PickleFormatOptions:  # noqa: A002
     """Normalize a pickle format name and raise for unsupported values."""
-    supported = {'vtk', 'xml', 'legacy'}
-    format_ = cast('Literal["vtk", "xml", "legacy"]', format.lower())
-    if format_ not in supported:
-        msg = (
-            f'Unsupported pickle format `{format_}`. Valid options are `{"`, `".join(supported)}`.'
-        )
-        raise ValueError(msg)
-    return format_
+    valid = _validation.check_contains(
+        get_args(_PickleFormatOptions), must_contain=format.lower(), name='pickle format'
+    )
+    return cast('_PickleFormatOptions', valid)
 
 
-def set_pickle_format(format: Literal['vtk', 'xml', 'legacy']) -> None:  # noqa: A002
+def set_pickle_format(format: _PickleFormatOptions) -> None:  # noqa: A002
     """Set the format used to serialize :class:`pyvista.DataObject` when pickled.
 
     .. deprecated:: 0.50
@@ -1721,7 +1718,7 @@ def _validate_pass_data(pass_data: _PassDataOptions) -> tuple[bool, bool, bool]:
 
     if not (pass_point_data or pass_cell_data or pass_field_data) and pass_data is not False:
         # Input is not valid
-        allowed = [True, False, 'point', 'cell', 'field']
+        allowed = [True, False, *get_args(_PointCellField)]
         _validation.check_contains(allowed, must_contain=pass_data, name='pass_data')
 
     return pass_point_data, pass_cell_data, pass_field_data

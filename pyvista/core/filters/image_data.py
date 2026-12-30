@@ -21,6 +21,7 @@ import pyvista as pv
 from pyvista import _vtk
 from pyvista._version import _is_deprecation_due
 from pyvista._warn_external import warn_external
+from pyvista.core.celltype import _Dimension
 from pyvista.core.errors import AmbiguousDataError
 from pyvista.core.errors import DeprecationError
 from pyvista.core.errors import MissingDataError
@@ -28,9 +29,11 @@ from pyvista.core.errors import PyVistaDeprecationWarning
 from pyvista.core.filters import _get_output
 from pyvista.core.filters import _update_alg
 from pyvista.core.filters._axis_aligned import convert_axis_aligned_cells
+from pyvista.core.filters.data_object import _AxisOptions
 from pyvista.core.filters.data_object import _round_dimensions
 from pyvista.core.filters.data_object import _validate_spacing
 from pyvista.core.filters.data_set import DataSetFilters
+from pyvista.core.filters.data_set import _ExtractComponentModeOptions
 from pyvista.core.filters.data_set import _ExtractValuesInputs
 from pyvista.core.utilities.arrays import FieldAssociation
 from pyvista.core.utilities.arrays import _default_active_scalars_info
@@ -83,7 +86,12 @@ _InterpolationOptions = Literal[
     'bspline9',
 ]
 _BorderModeOptions = Literal['clamp', 'wrap', 'mirror']
-_AxisOptions = Literal[0, 1, 2, 'x', 'y', 'z']
+_DimensionalityOptions = Literal[_Dimension, '0D', '1D', '2D', '3D', 'preserve']
+_IndexModeOptions = Literal['extent', 'dimensions']
+_OutputMeshTypeOptions = Literal['quads', 'triangles']
+_BoundaryStyleOptions = Literal['external', 'internal', 'all', 'strict_external']
+_RegionLabelModeOptions = Literal['size', 'constant', 'seeds']
+_RegionExtractionModeOptions = Literal['all', 'largest', 'seeded']
 _ConcatenateModeOptions = Literal[
     'strict',
     'resample-off-axis',
@@ -282,7 +290,7 @@ class ImageDataFilters(DataSetFilters):
         j: int | VectorLikeInt | slice | None = None,
         k: int | VectorLikeInt | slice | None = None,
         *,
-        index_mode: Literal['extent', 'dimensions'] = 'dimensions',
+        index_mode: _IndexModeOptions = 'dimensions',
         strict_index: bool = False,
         rebase_coordinates: bool = False,
         progress_bar: bool = False,
@@ -2426,13 +2434,13 @@ class ImageDataFilters(DataSetFilters):
 
     def contour_labels(  # type: ignore[misc]
         self: ImageData,
-        boundary_style: Literal['external', 'internal', 'all', 'strict_external'] = 'external',
+        boundary_style: _BoundaryStyleOptions = 'external',
         *,
         background_value: int = 0,
         select_inputs: int | VectorLikeInt | None = None,
         select_outputs: int | VectorLikeInt | None = None,
         pad_background: bool = True,
-        output_mesh_type: Literal['quads', 'triangles'] | None = None,
+        output_mesh_type: _OutputMeshTypeOptions | None = None,
         scalars: str | None = None,
         orient_faces: bool | None = None,
         simplify_output: bool | None = None,
@@ -2951,12 +2959,10 @@ class ImageDataFilters(DataSetFilters):
             )
 
         _validation.check_contains(
-            ['all', 'internal', 'external', 'strict_external'],
-            must_contain=boundary_style,
-            name='boundary_style',
+            get_args(_BoundaryStyleOptions), must_contain=boundary_style, name='boundary_style'
         )
         _validation.check_contains(
-            [None, 'quads', 'triangles'],
+            (*get_args(_OutputMeshTypeOptions), None),
             must_contain=output_mesh_type,
             name='output_mesh_type',
         )
@@ -3081,8 +3087,7 @@ class ImageDataFilters(DataSetFilters):
         self: ImageData,
         scalars: str | None = None,
         *,
-        dimensionality: VectorLikeBool
-        | Literal[0, 1, 2, 3, '0D', '1D', '2D', '3D', 'preserve'] = 'preserve',
+        dimensionality: VectorLikeBool | _DimensionalityOptions = 'preserve',
         copy: bool = True,
     ) -> ImageData:
         """Re-mesh image data from a point-based to a cell-based representation.
@@ -3287,8 +3292,7 @@ class ImageDataFilters(DataSetFilters):
         self: ImageData,
         scalars: str | None = None,
         *,
-        dimensionality: VectorLikeBool
-        | Literal[0, 1, 2, 3, '0D', '1D', '2D', '3D', 'preserve'] = 'preserve',
+        dimensionality: VectorLikeBool | _DimensionalityOptions = 'preserve',
         copy: bool = True,
     ) -> ImageData:
         """Re-mesh image data from a cell-based to a point-based representation.
@@ -3451,7 +3455,7 @@ class ImageDataFilters(DataSetFilters):
         *,
         points_to_cells: bool,
         scalars: str | None,
-        dimensionality: VectorLikeBool | Literal[0, 1, 2, 3, '0D', '1D', '2D', '3D', 'preserve'],
+        dimensionality: VectorLikeBool | _DimensionalityOptions,
         copy: bool,
     ) -> ImageData:
         """Re-mesh points to cells or vice-versa.
@@ -3600,8 +3604,7 @@ class ImageDataFilters(DataSetFilters):
         pad_value: float | VectorLikeFloat | Literal['wrap', 'mirror'] = 0.0,
         *,
         pad_size: int | VectorLikeInt = 1,
-        dimensionality: VectorLikeBool
-        | Literal[0, 1, 2, 3, '0D', '1D', '2D', '3D', 'preserve'] = 'preserve',
+        dimensionality: VectorLikeBool | _DimensionalityOptions = 'preserve',
         scalars: str | None = None,
         pad_all_scalars: bool = False,
         progress_bar: bool = False,
@@ -3919,9 +3922,9 @@ class ImageDataFilters(DataSetFilters):
         *,
         scalars: str | None = None,
         scalar_range: (Literal['auto', 'foreground', 'vtk_default'] | VectorLikeFloat) = 'auto',
-        extraction_mode: Literal['all', 'largest', 'seeded'] = 'all',
+        extraction_mode: _RegionExtractionModeOptions = 'all',
         point_seeds: (MatrixLikeFloat | VectorLikeFloat | DataSet | _vtk.vtkDataSet | None) = None,
-        label_mode: Literal['size', 'constant', 'seeds'] = 'size',
+        label_mode: _RegionLabelModeOptions = 'size',
         constant_value: int | None = None,
         inplace: bool = False,
         progress_bar: bool = False,
@@ -4146,11 +4149,16 @@ class ImageDataFilters(DataSetFilters):
             scalars,
         )  # args: (idx, port, connection, field, name)
 
+        _validation.check_contains(
+            get_args(_RegionExtractionModeOptions),
+            must_contain=extraction_mode,
+            name='extraction_mode',
+        )
         if extraction_mode == 'all':
             alg.SetExtractionModeToAllRegions()
         elif extraction_mode == 'largest':
             alg.SetExtractionModeToLargestRegion()
-        elif extraction_mode == 'seeded':
+        else:
             if point_seeds is None:
                 msg = '`point_seeds` must be specified when `extraction_mode="seeded"`.'
                 raise ValueError(msg)
@@ -4159,13 +4167,10 @@ class ImageDataFilters(DataSetFilters):
 
             alg.SetExtractionModeToSeededRegions()
             alg.SetSeedData(point_seeds)
-        else:
-            msg = (  # type: ignore[unreachable]
-                f'Invalid `extraction_mode` "{extraction_mode}", '
-                f'use "all", "largest", or "seeded".'
-            )
-            raise ValueError(msg)
 
+        _validation.check_contains(
+            get_args(_RegionLabelModeOptions), must_contain=label_mode, name='label_mode'
+        )
         if label_mode == 'size':
             alg.SetLabelModeToSizeRank()
         elif label_mode == 'constant':
@@ -4174,14 +4179,11 @@ class ImageDataFilters(DataSetFilters):
                 msg = f'`constant_value` must be provided when `extraction_mode`is "{label_mode}".'
                 raise ValueError(msg)
             alg.SetLabelConstantValue(int(constant_value))
-        elif label_mode == 'seeds':
+        else:
             if point_seeds is None:
                 msg = '`point_seeds` must be specified when `label_mode="seeds"`.'
                 raise ValueError(msg)
             alg.SetLabelModeToSeedScalar()
-        else:
-            msg = f'Invalid `label_mode` "{label_mode}", use "size", "constant", or "seeds".'  # type: ignore[unreachable]
-            raise ValueError(msg)
 
         _update_alg(
             alg, progress_bar=progress_bar, message='Identifying and Labelling Connected Regions'
@@ -4214,7 +4216,7 @@ class ImageDataFilters(DataSetFilters):
 
     def _validate_dimensional_operation(  # type: ignore[misc]
         self: ImageData,
-        operation_mask: VectorLikeBool | Literal[0, 1, 2, 3, '0D', '1D', '2D', '3D', 'preserve'],
+        operation_mask: VectorLikeBool | _DimensionalityOptions,
         operator: Callable,  # type: ignore[type-arg, ty:missing-type-argument]
         operation_size: int | VectorLikeInt,
     ) -> tuple[NDArray[np.bool_], NDArray[np.int64]]:
@@ -5539,11 +5541,11 @@ class ImageDataFilters(DataSetFilters):
     # fmt: off
     # ruff: disable[E501]
     @overload  # split=False
-    def select_values(self: ImageData, values: float | VectorLikeFloat | MatrixLikeFloat | dict[str, float] | dict[float, str] | None = ..., *, ranges: VectorLikeFloat | MatrixLikeFloat | dict[str, VectorLikeFloat] | dict[tuple[float, float], str] | None = ..., fill_value: float | VectorLikeFloat | None = ..., replacement_value: float | VectorLikeFloat | None = ..., scalars: str | None = ..., preference: PointLiteral | CellLiteral = ..., component_mode: Literal['any', 'all', 'multi'] | int = ..., invert: bool = ..., split: Literal[False] = ...) -> ImageData: ...  # type: ignore[misc]
+    def select_values(self: ImageData, values: float | VectorLikeFloat | MatrixLikeFloat | dict[str, float] | dict[float, str] | None = ..., *, ranges: VectorLikeFloat | MatrixLikeFloat | dict[str, VectorLikeFloat] | dict[tuple[float, float], str] | None = ..., fill_value: float | VectorLikeFloat | None = ..., replacement_value: float | VectorLikeFloat | None = ..., scalars: str | None = ..., preference: PointLiteral | CellLiteral = ..., component_mode: _ExtractComponentModeOptions | int = ..., invert: bool = ..., split: Literal[False] = ...) -> ImageData: ...  # type: ignore[misc]
     @overload  # split=True
-    def select_values(self: ImageData, values: float | VectorLikeFloat | MatrixLikeFloat | dict[str, float] | dict[float, str] | None = ..., *, ranges: VectorLikeFloat | MatrixLikeFloat | dict[str, VectorLikeFloat] | dict[tuple[float, float], str] | None = ..., fill_value: float | VectorLikeFloat | None = ..., replacement_value: float | VectorLikeFloat | None = ..., scalars: str | None = ..., preference: PointLiteral | CellLiteral = ..., component_mode: Literal['any', 'all', 'multi'] | int = ..., invert: bool = ..., split: Literal[True] = ...) -> MultiBlock: ...  # type: ignore[misc]
+    def select_values(self: ImageData, values: float | VectorLikeFloat | MatrixLikeFloat | dict[str, float] | dict[float, str] | None = ..., *, ranges: VectorLikeFloat | MatrixLikeFloat | dict[str, VectorLikeFloat] | dict[tuple[float, float], str] | None = ..., fill_value: float | VectorLikeFloat | None = ..., replacement_value: float | VectorLikeFloat | None = ..., scalars: str | None = ..., preference: PointLiteral | CellLiteral = ..., component_mode: _ExtractComponentModeOptions | int = ..., invert: bool = ..., split: Literal[True] = ...) -> MultiBlock: ...  # type: ignore[misc]
     @overload  # split not known
-    def select_values(self: ImageData, values: float | VectorLikeFloat | MatrixLikeFloat | dict[str, float] | dict[float, str] | None = ..., *, ranges: VectorLikeFloat | MatrixLikeFloat | dict[str, VectorLikeFloat] | dict[tuple[float, float], str] | None = ..., fill_value: float | VectorLikeFloat | None = ..., replacement_value: float | VectorLikeFloat | None = ..., scalars: str | None = ..., preference: PointLiteral | CellLiteral = ..., component_mode: Literal['any', 'all', 'multi'] | int = ..., invert: bool = ..., split: bool = ...) -> ImageData | MultiBlock: ...  # type: ignore[misc]
+    def select_values(self: ImageData, values: float | VectorLikeFloat | MatrixLikeFloat | dict[str, float] | dict[float, str] | None = ..., *, ranges: VectorLikeFloat | MatrixLikeFloat | dict[str, VectorLikeFloat] | dict[tuple[float, float], str] | None = ..., fill_value: float | VectorLikeFloat | None = ..., replacement_value: float | VectorLikeFloat | None = ..., scalars: str | None = ..., preference: PointLiteral | CellLiteral = ..., component_mode: _ExtractComponentModeOptions | int = ..., invert: bool = ..., split: bool = ...) -> ImageData | MultiBlock: ...  # type: ignore[misc]
     # ruff: enable[E501]
     # fmt: on
     def select_values(  # type: ignore[misc]
@@ -5562,7 +5564,7 @@ class ImageDataFilters(DataSetFilters):
         replacement_value: float | VectorLikeFloat | None = None,
         scalars: str | None = None,
         preference: PointLiteral | CellLiteral = 'point',
-        component_mode: Literal['any', 'all', 'multi'] | int = 'all',
+        component_mode: _ExtractComponentModeOptions | int = 'all',
         invert: bool = False,
         split: bool = False,
     ) -> ImageData | MultiBlock:

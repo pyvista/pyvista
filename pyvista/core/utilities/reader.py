@@ -21,6 +21,7 @@ import weakref
 from xml.etree import ElementTree as ET
 
 import numpy as np
+import pyvista_validation as _validation
 from typing_extensions import TypeVar
 
 import pyvista as pv
@@ -63,6 +64,9 @@ if TYPE_CHECKING:
     from pyvista import StructuredGrid
     from pyvista import Table
     from pyvista import UnstructuredGrid
+
+_CaseTypeOptions = Literal['reconstructed', 'decomposed']
+_EndianOptions = Literal['BigEndian', 'LittleEndian']
 
 HDF_HELP = 'https://docs.vtk.org/en/latest/vtk_file_formats/index.html#vtkhdf'
 _CLASS_READERS: dict[str, type[BaseReader[Any]]] = {}
@@ -1410,7 +1414,7 @@ class POpenFOAMReader(OpenFOAMReader['_vtk.vtkPOpenFOAMReader']):
     """
 
     @property
-    def case_type(self) -> Literal['reconstructed', 'decomposed']:
+    def case_type(self) -> _CaseTypeOptions:
         """Indicate whether decomposed mesh or reconstructed mesh should be read.
 
         Returns
@@ -1438,14 +1442,11 @@ class POpenFOAMReader(OpenFOAMReader['_vtk.vtkPOpenFOAMReader']):
         return 'reconstructed' if self.reader.GetCaseType() else 'decomposed'
 
     @case_type.setter
-    def case_type(self, value: str) -> None:
-        if value == 'reconstructed':
-            self.reader.SetCaseType(1)
-        elif value == 'decomposed':
-            self.reader.SetCaseType(0)
-        else:
-            msg = f"Unknown case type '{value}'."
-            raise ValueError(msg)
+    def case_type(self, value: _CaseTypeOptions) -> None:
+        _validation.check_contains(
+            get_args(_CaseTypeOptions), must_contain=value, name='case_type'
+        )
+        self.reader.SetCaseType(1 if value == 'reconstructed' else 0)
 
         self._update_information()
 
@@ -3813,19 +3814,17 @@ class ParticleReader(BaseReader['PolyData', '_vtk.vtkParticleReader']):
     _format = _formats.PARTICLE
 
     @property
-    def endian(self) -> str:
+    def endian(self) -> _EndianOptions:
         """Return or set the byte order of the data, ``'BigEndian'`` or ``'LittleEndian'``."""
-        return self.reader.GetDataByteOrderAsString()
+        return cast('_EndianOptions', self.reader.GetDataByteOrderAsString())
 
     @endian.setter
-    def endian(self, endian: str) -> None:
+    def endian(self, endian: _EndianOptions) -> None:
+        _validation.check_contains(get_args(_EndianOptions), must_contain=endian, name='endian')
         if endian == 'BigEndian':
             self.reader.SetDataByteOrderToBigEndian()
-        elif endian == 'LittleEndian':
-            self.reader.SetDataByteOrderToLittleEndian()
         else:
-            msg = f'Invalid endian: {endian}.'
-            raise ValueError(msg)
+            self.reader.SetDataByteOrderToLittleEndian()
         self.reader.Update()
 
 

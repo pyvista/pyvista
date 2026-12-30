@@ -21,7 +21,7 @@ def test_to_tetrahedra(tiny_rectilinear, tetra_per_cell):
 
 
 def test_to_tetrahedra_raise(tiny_rectilinear):
-    with pytest.raises(ValueError, match='either 5, 6, or 12'):
+    with pytest.raises(ValueError, match="tetra_per_cell '9' is not valid"):
         tiny_rectilinear.to_tetrahedra(tetra_per_cell=9)
 
 

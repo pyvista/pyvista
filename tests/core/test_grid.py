@@ -3329,7 +3329,7 @@ def test_explicit_structured_grid_cell_lookups_accept_bools():
 def test_explicit_structured_grid_neighbors():
     grid = examples.load_explicit_structured()
 
-    with pytest.raises(ValueError, match='Invalid value for `rel`'):
+    with pytest.raises(ValueError, match="rel 'foo' is not valid"):
         indices = grid.neighbors(0, rel='foo')
 
     for rel in ['topological', 'connectivity', 'geometric']:

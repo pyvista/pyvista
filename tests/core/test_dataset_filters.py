@@ -128,7 +128,7 @@ def test_wrap_by_vector_raises(mocker: MockerFixture):
     strategy=st.text().filter(lambda x: x not in ['null_value', 'mask_points', 'closest_point'])
 )
 def test_interpolate_raises(strategy):
-    with pytest.raises(ValueError, match=re.escape(f'strategy `{strategy}` not supported.')):
+    with pytest.raises(ValueError, match=re.escape(f"strategy '{strategy}' is not valid")):
         pv.Sphere().interpolate(pv.Sphere(), strategy=strategy)
 
 
@@ -535,7 +535,7 @@ def test_threshold(datasets):
     with pytest.raises(ValueError):  # noqa: PT011
         dataset.threshold([10, 100, 300], progress_bar=True)
 
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ValueError, match="method 'between' is not valid"):
         dataset.threshold(100, method='between')
 
     with pytest.raises(ValueError):  # noqa: PT011
@@ -593,7 +593,7 @@ def test_threshold_multicomponent():
     thresh = mesh.threshold(value=0.5, scalars='data', component_mode='any')
     assert thresh.n_cells == 4
 
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ValueError, match="component_mode 'not a mode' is not valid"):
         mesh.threshold(value=0.5, scalars='data', component_mode='not a mode')
 
     with pytest.raises(ValueError):  # noqa: PT011
@@ -1131,7 +1131,7 @@ def test_contour_errors(uniform, airplane):
 
     with pytest.raises(ValueError):  # noqa: PT011
         airplane.contour()
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ValueError, match="method 'invalid method' is not valid"):
         airplane.contour(method='invalid method')
     with pytest.raises(TypeError, match='Invalid type for `scalars`'):
         airplane.contour(scalars=1)
@@ -1576,7 +1576,7 @@ def test_glyph_color_mode(sphere, color_mode):
 
 
 def test_glyph_raises(sphere):
-    with pytest.raises(ValueError, match="Invalid color mode 'foo'"):
+    with pytest.raises(ValueError, match="color_mode 'foo' is not valid"):
         sphere.glyph(color_mode='foo', scale=False, orient=False)
 
 
@@ -1779,7 +1779,7 @@ def test_connectivity_raises(
     with pytest.raises(ValueError, match='`scalars` is only used when `scalar_range`'):
         dataset.connectivity(scalars='data')
 
-    with pytest.raises(ValueError, match='Invalid value for `extraction_mode`'):
+    with pytest.raises(ValueError, match="extraction_mode 'foo' is not valid"):
         dataset.connectivity(extraction_mode='foo')
 
     with pytest.raises(ValueError, match='`closest_point` must be specified'):
@@ -1817,10 +1817,7 @@ def test_connectivity_raises(
     with pytest.raises(ValueError, match='point_ids has shape'):
         dataset.connectivity(extraction_mode='point_seed', point_ids=[[0, 1], [2, 3]])
 
-    match = re.escape(
-        "Invalid `region_assignment_mode` 'bar'. Must be in ['ascending', 'descending', 'unspecified']"  # noqa: E501
-    )
-    with pytest.raises(ValueError, match=match):
+    with pytest.raises(ValueError, match="region_assignment_mode 'bar' is not valid"):
         dataset.connectivity(extraction_mode='all', region_assignment_mode='bar')
 
 
@@ -2413,6 +2410,27 @@ def test_streamlines_dir(uniform_vec, integration_direction):
     assert all([stream.n_points, stream.n_cells])
 
 
+@pytest.mark.parametrize(
+    ('integration_direction', 'expected'),
+    [('FORWARD', 'forward'), ('BACK', 'backward'), (' Both ', 'both')],
+)
+def test_streamlines_dir_normalized(integration_direction, expected):
+    mesh = pv.ImageData(dimensions=(10, 10, 10))
+    vectors = np.zeros((mesh.n_points, 3))
+    vectors[:, 0] = 1
+    mesh['vectors'] = vectors
+    source = pv.PolyData([[4.5, 4.5, 4.5]])
+
+    def x_bounds(direction):
+        stream = mesh.streamlines_from_source(source, 'vectors', integration_direction=direction)
+        return stream.bounds.x_min, stream.bounds.x_max
+
+    forward, backward, both = x_bounds('forward'), x_bounds('backward'), x_bounds('both')
+    assert len({forward, backward, both}) == 3
+    expected_bounds = {'forward': forward, 'backward': backward, 'both': both}[expected]
+    assert x_bounds(integration_direction) == expected_bounds
+
+
 @pytest.mark.parametrize('integrator_type', [2, 4, 45])
 def test_streamlines_type(uniform_vec, integrator_type):
     stream = uniform_vec.streamlines('vectors', integrator_type=integrator_type, progress_bar=True)
@@ -2481,16 +2499,16 @@ def test_streamlines_max_length():
 
 
 def test_streamlines_errors(uniform_vec):
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ValueError, match="integration_direction 'not valid' is not valid"):
         uniform_vec.streamlines('vectors', integration_direction='not valid')
 
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ValueError, match="integrator_type '42' is not valid"):
         uniform_vec.streamlines('vectors', integrator_type=42)
 
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ValueError, match="interpolator_type 'not valid' is not valid"):
         uniform_vec.streamlines('vectors', interpolator_type='not valid')
 
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ValueError, match="step_unit 'not valid' is not valid"):
         uniform_vec.streamlines('vectors', step_unit='not valid')
 
     with pytest.raises(ValueError):  # noqa: PT011
@@ -2611,13 +2629,13 @@ def test_streamlines_evenly_spaced_2d_interpolator_type():
 def test_streamlines_evenly_spaced_2d_errors():
     mesh = mesh_2d_velocity()
 
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ValueError, match="integrator_type '45' is not valid"):
         mesh.streamlines_evenly_spaced_2D(integrator_type=45)
 
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ValueError, match="interpolator_type 'not valid' is not valid"):
         mesh.streamlines_evenly_spaced_2D(interpolator_type='not valid')
 
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ValueError, match="step_unit 'not valid' is not valid"):
         mesh.streamlines_evenly_spaced_2D(step_unit='not valid')
 
     with pytest.raises(ValueError, match='requires a 2D dataset in the XY plane'):
@@ -5325,6 +5343,12 @@ def test_oriented_bounding_box():
     box_mesh.transform(rotation, inplace=True)
     obb = box_mesh.oriented_bounding_box()
     np.testing.assert_allclose(obb.bounds, box_mesh.bounds)
+
+
+@pytest.mark.parametrize('method', ['bounding_box', 'oriented_bounding_box'])
+def test_bounding_box_invalid_box_style(sphere, method):
+    with pytest.raises(ValueError, match="box_style 'invalid' is not valid"):
+        getattr(sphere, method)('invalid')
 
 
 @pytest.mark.parametrize('oriented', [True, False])

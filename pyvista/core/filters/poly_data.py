@@ -25,6 +25,7 @@ from pyvista.core.filters import _get_output
 from pyvista.core.filters import _update_alg
 from pyvista.core.filters.data_object import _copy_active_attributes
 from pyvista.core.filters.data_set import DataSetFilters
+from pyvista.core.filters.data_set import _AdjacentCellsModeOptions
 from pyvista.core.utilities._strip import _StripTrace
 from pyvista.core.utilities.arrays import CellLiteral
 from pyvista.core.utilities.arrays import FieldAssociation
@@ -66,6 +67,7 @@ if TYPE_CHECKING:
 _BooleanOperationOptions = Literal['union', 'intersection', 'difference']
 _CurvatureOptions = Literal['mean', 'gaussian', 'maximum', 'minimum']
 _BandedScalarModeOptions = Literal['value', 'index']
+_SubdivisionFilterOptions = Literal['butterfly', 'loop', 'linear']
 # VTK numbers each strategy in the order the options are listed here
 _ExtrusionOptions = Literal['boundary_edges', 'all_edges']
 _CappingOptions = Literal[
@@ -1732,7 +1734,7 @@ class PolyDataFilters(DataSetFilters):
     def subdivide(  # type: ignore[misc]
         self: PolyData,
         nsub: int,
-        subfilter: Literal['butterfly', 'loop', 'linear'] = 'linear',
+        subfilter: _SubdivisionFilterOptions = 'linear',
         *,
         inplace: bool = False,
         progress_bar: bool = False,
@@ -1810,18 +1812,15 @@ class PolyDataFilters(DataSetFilters):
         """
         _check_all_triangles(self, operation='subdivision')
 
-        subdivision = subfilter.lower()
+        subdivision = _validation.check_contains(
+            get_args(_SubdivisionFilterOptions), must_contain=subfilter.lower(), name='subfilter'
+        )
         if subdivision == 'linear':
             sfilter = _vtk.vtkLinearSubdivisionFilter()
         elif subdivision == 'butterfly':
             sfilter = _vtk.vtkButterflySubdivisionFilter()  # type: ignore[assignment]
-        elif subdivision == 'loop':
-            sfilter = _vtk.vtkLoopSubdivisionFilter()  # type: ignore[assignment]
         else:
-            msg = (
-                "Subdivision filter must be one of the following: 'butterfly', 'loop', or 'linear'"
-            )
-            raise ValueError(msg)
+            sfilter = _vtk.vtkLoopSubdivisionFilter()  # type: ignore[assignment]
 
         # Subdivide
         sfilter.SetCheckForTriangles(False)  # we already check for this
@@ -3445,7 +3444,7 @@ class PolyDataFilters(DataSetFilters):
     def remove_points(  # type: ignore[misc, override]
         self: PolyData,
         remove: VectorLikeBool | VectorLikeInt | None = None,
-        mode: Literal['any', 'all'] = 'any',
+        mode: _AdjacentCellsModeOptions = 'any',
         *,
         keep_scalars: bool | None = None,
         inplace: bool = False,

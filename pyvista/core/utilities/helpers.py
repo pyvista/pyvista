@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from typing import Any
 from typing import Literal
 from typing import cast
+from typing import get_args
 from typing import overload
 
 import numpy as np
@@ -56,7 +57,9 @@ _NORMALS = {
     '-y': [0, -1, 0],
     '-z': [0, 0, -1],
 }
-_NormalsLiteral = Literal['x', 'y', 'z', '-x', '-y', '-z']
+_AxisNameOptions = Literal['x', 'y', 'z']
+_AxisIndexOptions = Literal[0, 1, 2]
+_NormalsLiteral = Literal[_AxisNameOptions, '-x', '-y', '-z']
 
 
 def _dataset_array_lengths_match(obj: DataSet) -> bool:
@@ -504,14 +507,11 @@ def axis_rotation(
     >>> assert np.all(np.isclose(points[:, 2], points_orig[:, 1]))
 
     """
-    axis = axis.lower()
+    axis_ = _validation.check_contains(
+        get_args(_AxisNameOptions), must_contain=axis.lower(), name='axis'
+    )
     axis_to_vec = {'x': (1, 0, 0), 'y': (0, 1, 0), 'z': (0, 0, 1)}
-
-    if axis not in axis_to_vec:
-        msg = 'Invalid axis. Must be either "x", "y", or "z"'
-        raise ValueError(msg)
-
-    rot_mat = transformations.axis_angle_rotation(axis_to_vec[axis], angle, deg=deg)
+    rot_mat = transformations.axis_angle_rotation(axis_to_vec[axis_], angle, deg=deg)
     if inplace:
         transformations.apply_transformation_to_points(
             rot_mat, cast('NDArray[np.floating]', points), inplace=True
