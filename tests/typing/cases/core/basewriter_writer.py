@@ -27,7 +27,7 @@ class _AlgorithmWriter(pv.BaseWriter[pv.PolyData, _vtk.vtkCleanPolyData]):
 
     def __init__(self) -> None:
         """Create the VTK object only."""
-        self._writer = self._vtk_class()
+        self._writer = _vtk.vtkCleanPolyData()
 
 
 assert_types(_AlgorithmWriter().writer, _vtk.vtkCleanPolyData)

@@ -86,21 +86,17 @@ _ReadReturnT = TypeVar('_ReadReturnT', bound='DataObject')
 
 
 class _GenericArg(IntEnum):
-    """Position of an argument of a ``BaseReader[X]`` or ``BaseWriter[X, Y]`` base."""
+    """Position of an argument of a ``BaseReader[X, Y]`` or ``BaseWriter[X, Y]`` base."""
 
     MESH_TYPE = 0
     VTK_CLASS = 1
 
 
-def _generic_arg(cls: type, generic: type, index: _GenericArg, *, inherit: bool = True) -> Any:
-    """Return an argument of a ``generic[X, Y]`` base of ``cls``, or ``None`` if it has none."""
-    for klass in cls.__mro__ if inherit else (cls,):
-        for base in vars(klass).get('__orig_bases__', ()):
-            origin = get_origin(base)
-            args = get_args(base)
-            if isinstance(origin, type) and issubclass(origin, generic) and index < len(args):
-                return args[index]
-    return None
+def _generic_arg(cls: type, generic: type, index: _GenericArg) -> Any:
+    """Return an argument of the ``generic[X, Y]`` base of ``cls``, or ``None`` if it has none."""
+    if not issubclass(cls, generic):
+        return None
+    return _base_arg(cls, index)[0]
 
 
 def _declared_mesh_type_name(cls: type, generic: type) -> str | None:
@@ -114,31 +110,73 @@ def _declared_mesh_type_name(cls: type, generic: type) -> str | None:
 
 
 def _declared_vtk_class(cls: Any) -> Any:
-    """Return the VTK class declared as the second argument of the nearest generic base."""
-    for klass in cls.__mro__:
-        declared = _generic_arg(klass, _FileIOBase, _GenericArg.VTK_CLASS, inherit=False)
-        # A plain string is the default of the type variable, filled in for an omitted argument
-        if declared is None or declared is Any or isinstance(declared, (str, TypeVar)):
-            continue
-        if isinstance(declared, ForwardRef):
-            name = declared.__forward_arg__
-            vtk_class = _find_in_module(name, klass)
-        else:
-            name = declared.__name__ if isinstance(declared, type) else repr(declared)
-            vtk_class = declared
-        if not (isinstance(vtk_class, type) and issubclass(vtk_class, _vtk.vtkAlgorithm)):
-            msg = f'{klass.__name__} declares {name!r}, which is not a VTK algorithm class.'
-            raise TypeError(msg)
+    """Return the VTK class declared as the second argument of a generic base of ``cls``."""
+    declared, owner, explicit = _base_arg(cls, _GenericArg.VTK_CLASS)
+    if isinstance(declared, TypeVar):
+        declared, explicit = getattr(declared, '__default__', None), False
+    if isinstance(declared, (str, ForwardRef)):
+        name = declared if isinstance(declared, str) else declared.__forward_arg__
+        vtk_class = _find_in_module(name, owner, required=explicit)
+    else:
+        name = declared.__name__ if isinstance(declared, type) else repr(declared)
+        vtk_class = declared
+    if isinstance(vtk_class, type) and issubclass(vtk_class, _vtk.vtkAlgorithm):
         return vtk_class
+    if explicit:
+        msg = f'{owner.__name__} declares {name!r}, which is not a VTK algorithm class.'
+        raise TypeError(msg)
     return None
 
 
-def _find_in_module(name: str, klass: type) -> Any:
+def _is_explicit(arg: Any) -> bool:
+    """Return whether a generic argument is given, and is not the default of a type variable."""
+    # A plain string is the default of a type variable, filled in for an omitted argument
+    return arg is not Any and not isinstance(arg, (str, TypeVar))
+
+
+def _base_arg(cls: type, index: _GenericArg) -> tuple[Any, type, bool]:
+    """Return an argument of the reader or writer base, its class, and if it is explicit."""
+    bases = vars(cls).get('__orig_bases__', cls.__bases__)
+    fallback: tuple[Any, type, bool] = None, cls, False
+    # A base with arguments, such as BaseReader[X, Y], is checked before a plain base class
+    for base in sorted(bases, key=lambda base: get_origin(base) is None):
+        origin = get_origin(base) or base
+        if not (isinstance(origin, type) and issubclass(origin, _FileIOBase)):
+            # A mixin which is not a reader or writer, such as TimeReader or Generic[T]
+            continue
+        args = get_args(base)
+        if _FileIOBase in origin.__bases__:
+            # BaseReader[X, Y] or BaseWriter[X, Y] itself, which gives the argument or omits it
+            arg = args[index] if index < len(args) else origin.__parameters__[index]  # type: ignore[attr-defined]
+            found = arg, cls, _is_explicit(arg)
+        else:
+            # A reader or writer subclass, such as STLReader, which gets it from its own bases
+            found = _base_arg(origin, index)
+            parameters = getattr(origin, '__parameters__', ())
+            arg = found[0]
+            if (
+                isinstance(arg, TypeVar)
+                and arg in parameters
+                and parameters.index(arg) < len(args)
+            ):
+                # The subclass leaves the argument as its own type variable, which this base
+                # fills in, as in OpenFOAMReader['_vtk.vtkPOpenFOAMReader']
+                arg = args[parameters.index(arg)]
+                found = arg, cls, _is_explicit(arg)
+        if found[2]:
+            return found
+        # A default is only used if no other base gives the argument
+        if fallback[0] is None:
+            fallback = found
+    return fallback
+
+
+def _find_in_module(name: str, klass: type, *, required: bool = True) -> Any:
     """Return the object with a dotted ``name`` in the module which defines ``klass``."""
     found: Any = sys.modules.get(klass.__module__)
     for attr in name.split('.'):
         found = getattr(found, attr, None)
-    if found is None:
+    if found is None and required:
         msg = (
             f'{klass.__name__} declares {name!r}, which cannot be found in '
             f'{klass.__module__}. Declare the class itself instead of its name.'
@@ -158,7 +196,6 @@ class _FileIOBase(ABC, _NoNewAttrMixin):
 
     """
 
-    _vtk_class_name: str = ''
     _format: ClassVar[_FileFormat]
 
     def __repr__(self) -> str:
@@ -173,14 +210,6 @@ class _FileIOBase(ABC, _NoNewAttrMixin):
     @path.setter
     @abstractmethod
     def path(self, path: str | Path) -> None: ...
-
-    @_classproperty
-    def _vtk_class(cls) -> _vtk.vtkWriter | None:  # noqa: N805
-        if (declared := _declared_vtk_class(cls)) is not None:
-            return declared
-        if cls._vtk_class_name:
-            return getattr(_vtk, cls._vtk_class_name)
-        return None
 
     @classmethod
     @abstractmethod
@@ -289,26 +318,6 @@ def _map_extensions(*classes: _FileIOT) -> dict[str, _FileIOT]:
                 raise ValueError(msg)
             mapping[ext] = cls
     return mapping
-
-
-def _warn_multiblock_nested_field_data(mesh: DataObject) -> None:
-    if not isinstance(mesh, pv.MultiBlock):
-        return
-    iterator = mesh.recursive_iterator('all', node_type='parent')
-    for index, name, nested_multiblock in iterator:
-        if len(nested_multiblock.field_data.keys()) > 0:
-            # Avoid circular import
-            from pyvista.core.filters.composite import _format_nested_index  # noqa: PLC0415
-
-            index_fmt = _format_nested_index(index)
-            msg = (
-                f"Nested MultiBlock at index {index_fmt} with name '{name}' "
-                f'has field data which will not be saved.\n'
-                'See https://gitlab.kitware.com/vtk/vtk/-/issues/19414 \n'
-                'Use `move_nested_field_data_to_root` to store the field data '
-                'with the root MultiBlock before saving.'
-            )
-            warn_external(msg)
 
 
 def _validate_pickle_format(format: str) -> _PickleFormatOptions:  # noqa: A002
