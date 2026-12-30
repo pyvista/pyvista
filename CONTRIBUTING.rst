@@ -180,7 +180,7 @@ can be installed via package managers like ``scoop`` or ``chocolatey``.
     make sync-deps         # install dev dependencies via uv (includes tox + tox-uv)
     make lint              # run pre-commit on all files
     make docstyle          # run Vale (matches CI)
-    make typecheck         # run mypy via tox (matches CI)
+    make typecheck         # run mypy and ty via tox (matches CI)
     make test              # run the full test suite via tox (matches CI flags)
     make test-core         # run the core test suite via tox (matches CI)
     make test-plotting     # run the plotting test suite via tox (matches CI)
@@ -1234,20 +1234,25 @@ Run all code examples in the docstrings with:
 
 Type Checking
 ~~~~~~~~~~~~~
-PyVista uses `mypy <https://mypy.readthedocs.io/>`_ for static type checking. Configuration
-lives in the ``[tool.mypy]`` section of ``pyproject.toml``. ``-n 2`` checks with two
-worker processes, as the ``tox`` environment does.
+PyVista uses `mypy <https://mypy.readthedocs.io/>`_ and
+`ty <https://docs.astral.sh/ty/>`_ for static type checking. Configuration lives
+in the ``[tool.mypy]`` and ``[tool.ty]`` sections of ``pyproject.toml``. Both
+check the ``pyvista`` package and run in CI. ``ty`` is much faster than ``mypy``,
+so it also runs as a ``pre-commit`` hook. ``mypy`` does not run in
+``pre-commit``. ``-n 2`` makes ``mypy`` check with two worker processes, as the
+``tox`` environment does.
 
 .. tab-set::
     :sync-group: category
 
-    .. tab-item:: mypy
+    .. tab-item:: direct
         :sync: pytest
 
         .. code-block:: bash
 
             pip install -e . --group typing
             mypy -n 2
+            ty check pyvista
 
     .. tab-item:: tox
         :sync: tox
@@ -1255,6 +1260,7 @@ worker processes, as the ``tox`` environment does.
         .. code-block:: bash
 
             tox run -e mypy
+            tox run -e ty
 
     .. tab-item:: make
         :sync: make
@@ -1263,12 +1269,29 @@ worker processes, as the ``tox`` environment does.
 
             make typecheck
 
+    .. tab-item:: pre-commit
+
+        .. code-block:: bash
+
+            pre-commit run ty --all-files
+
+Both checkers read the same ``# type: ignore`` comment. A ``mypy`` code is
+written as is, and a ``ty`` code takes the ``ty:`` prefix:
+
+.. code-block:: python
+
+    mesh.SetBlock(index, block)  # type: ignore[arg-type, ty:invalid-argument-type]
+
+List only the codes of the checkers that report an error on the line. Each
+checker reports its own codes that are no longer needed.
+
 Typing Tests
 ^^^^^^^^^^^^
-Mypy only sees the annotations, so a hint can be wrong without Mypy noticing:
-the annotated type and the type a function actually returns may disagree, and
-complex ``@overload`` definitions may not resolve to the overload they were
-meant to. The typing tests pin both halves, so a mismatch between them fails.
+A type checker only sees the annotations, so a hint can be wrong without it
+noticing: the annotated type and the type a function actually returns may
+disagree, and complex ``@overload`` definitions may not resolve to the overload
+they were meant to. The typing tests pin both halves, so a mismatch between
+them fails.
 
 Install the regular test requirements with:
 
@@ -1315,7 +1338,7 @@ the type it should have.
     assert_types(list(multi().recursive_iterator('names')), list[str])
 
 ``assert_types`` comes from `type-assert <https://github.com/pyvista/type-assert>`_
-and is two things at once. To Mypy it is
+and is two things at once. To a type checker it is
 `typing_extensions.assert_type <https://typing-extensions.readthedocs.io/en/latest/#typing_extensions.assert_type>`_,
 which requires the expression's inferred type to match the second argument
 *exactly*: a supertype is a failure, not a pass. At runtime it is a checker
@@ -1332,8 +1355,11 @@ Each file holds the cases of one callable and is named after it: ``clip_scalar.p
 the bare name would not identify it, as for dunders (``multiblock_getitem.py``,
 ``multiblock_setitem.py``) and names that several classes share (``transform_apply.py``).
 A file carries all the setup it needs, even when another file has the same helper.
-The dataset download functions share one overload pattern, so
-``examples/download_loaders.py`` covers them together.
+Functions and methods that share one signature pattern may share a file. A thin
+wrapper's cases go in the file of the callable it wraps, as ``transform.py``
+also covers ``translate`` and ``rotate_x``, and a family with no single base
+gets a file of its own, as ``examples/download_loaders.py`` covers the dataset
+download functions.
 
 The directory carries its own ``ruff.toml`` raising the line length, so a case stays
 on one line however long it gets.
@@ -1348,6 +1374,7 @@ claim it makes rather than after where it sits in the file:
 
     tests/typing/cases/core/wrap.py::pv.wrap(pv.PolyData()) -> pv.PolyData [runtime]
     tests/typing/cases/core/wrap.py::pv.wrap(pv.PolyData()) -> pv.PolyData [static: mypy]
+    tests/typing/cases/core/wrap.py::pv.wrap(pv.PolyData()) -> pv.PolyData [static: ty]
 
 The runtime half compiles the file's setup, runs it in a namespace of its own
 and then executes that one case against it, so a case cannot reach another
@@ -1355,10 +1382,11 @@ case's state and reordering a file changes nothing. It walks containers
 exhaustively, so it catches a ``None`` at any position in a ``list[DataSet]``,
 not only the first element.
 
-The static half reads a single Mypy run, made once per session in a separate
-process, and reports the diagnostics landing on that case's lines. Mypy failing
-to run fails only these tests. Lines that are not cases are covered by a
-``setup`` test, one per file, so a broken import reads as a broken import.
+The static half reads a single run of each checker, made once per session in a
+separate process, and reports the diagnostics landing on that case's lines. A
+checker failing to run fails only its own tests. Lines that are not cases are
+covered by a ``setup`` test, one per file, so a broken import reads as a broken
+import.
 
 Skipping a Case
 """""""""""""""
@@ -1372,29 +1400,25 @@ in its own file:
         'pv.wrap(_vtk.vtkExplicitStructuredGrid())': 'VTK segfaults on an empty grid',
     }
 
-Only the runtime half is skipped; Mypy still checks the case. The mapping is
-read after the file's setup has run, so making an entry conditional is ordinary
-Python. An entry naming an expression that no case makes fails the ``setup``
-test, so a skip cannot quietly outlive the case it was written for.
+Only the runtime half is skipped; the checkers still check the case. The
+mapping is read after the file's setup has run, so making an entry conditional
+is ordinary Python. An entry naming an expression that no case makes fails the
+``setup`` test, so a skip cannot quietly outlive the case it was written for.
 
 The Framework
 """""""""""""
 The machinery lives in `type-assert <https://github.com/pyvista/type-assert>`_,
 a standalone package that knows nothing about PyVista. It registers itself as a
-pytest plugin and takes one setting in ``pyproject.toml``:
+pytest plugin and is configured in the ``[tool.type-assert]`` table of
+``pyproject.toml``: ``cases`` is the directory of case files, and ``checkers``
+lists the checkers it drives. A case has to hold under each of them. Where one
+checker infers a different type, the case carries that checker's ignore code,
+which is reported as unused once the checker agrees. Such a case may be written
+once per checker, each line asserting the type that checker infers and carrying
+the other's ignore code, next to a form of the call both agree on.
 
-.. code-block:: toml
-
-    type_assert_cases = 'tests/typing/cases'
-
-That setting sits in the shared ``[tool.pytest.ini_options]``, and unknown
-options are errors, so the package belongs in every dependency group whose
-environment runs pytest against this configuration, not only the ones that run
-the typing tests.
-
-The checkers it drives are selectable with ``type_assert_checkers``, which
-defaults to Mypy and accepts more than one. Report anything wrong with the
-framework itself against that repository rather than this one.
+Report anything wrong with the framework itself against that repository rather
+than this one.
 
 Documenting Type Aliases
 ^^^^^^^^^^^^^^^^^^^^^^^^

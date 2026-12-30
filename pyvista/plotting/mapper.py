@@ -32,6 +32,7 @@ from ._plotting import reduce_component_scalars
 from .colors import Color
 from .colors import get_cmap_safe
 from .lookup_table import LookupTable
+from .texture import _ColorModeOptions
 from .tools import normalize
 from .utilities.algorithms import ActiveScalarsAlgorithm
 from .utilities.algorithms import set_algorithm_input
@@ -46,7 +47,7 @@ if TYPE_CHECKING:
     from pyvista.core._typing_core import _Real
     from pyvista.core.utilities.arrays import CellLiteral
     from pyvista.core.utilities.arrays import PointLiteral
-    from pyvista.themes import Theme
+    from pyvista.themes import Theme  # type: ignore[ty:import-not-found]
 
     from ._typing import ColorLike
     from ._typing import ColormapOptions
@@ -64,10 +65,21 @@ _CATEGORY_ENTRIES_PER_VALUE = 8
 # Units in the last place a data range may span and still count as constant
 _NEAR_CONSTANT_ULPS = 4
 
-_ColorModeOptions = Literal['direct', 'map']
 _ScalarMapModeOptions = Literal['default', 'point', 'cell', 'point_field', 'cell_field', 'field']
 _ResolveOptions = Literal['off', 'polygon_offset', 'shift_zbuffer']
 _BlendModeOptions = Literal['composite', 'maximum', 'minimum', 'average', 'additive']
+_BlendModeInputOptions = Literal[
+    _BlendModeOptions,
+    'comp',
+    'max',
+    'maximum_intensity',
+    'min',
+    'minimum_intensity',
+    'avg',
+    'average_intensity',
+    'add',
+    'sum',
+]
 
 
 def _category_step(values: NDArray[np.floating]) -> float | None:
@@ -80,7 +92,7 @@ def _category_step(values: NDArray[np.floating]) -> float | None:
     evenly_spaced = np.allclose(ratios, np.round(ratios), rtol=0, atol=1e-6)
     if not evenly_spaced or (values[-1] - values[0]) / step + 1 > _MAX_CATEGORY_TABLE_SIZE:
         return None
-    return step
+    return step  # type: ignore[ty:invalid-explicit-return]
 
 
 def _category_range(values: NDArray[np.floating]) -> tuple[float, float]:
@@ -302,7 +314,7 @@ class _BaseMapper(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.v
     @scalar_range.setter
     def scalar_range(self, clim: VectorLikeFloat) -> None:
         self.SetScalarRange(*clim)
-        self.lookup_table.SetRange(*clim)
+        self.lookup_table.SetRange(*clim)  # type: ignore[ty:no-matching-overload]
 
     @property
     def lookup_table(self) -> LookupTable:  # numpydoc ignore=RT01
@@ -1069,7 +1081,7 @@ class _BaseDataSetMapper(_TextReprHTMLMixin, _BaseMapper):
             nonnegative, if supplied. If ``None``, the magnitude of
             the vector is plotted.
 
-        preference : str, default: 'Point'
+        preference : str, default: 'point'
             When ``dataset.n_points == dataset.n_cells`` and setting scalars,
             this parameter sets how the scalars will be mapped to the mesh.
             Can be either ``'point'`` or ``'cell'``.
@@ -1189,8 +1201,8 @@ class _BaseDataSetMapper(_TextReprHTMLMixin, _BaseMapper):
             if rgb:
                 pass
             elif scalars.ndim == 2 and (
-                scalars.shape[0] == self.dataset.n_points  # type: ignore[union-attr]
-                or scalars.shape[0] == self.dataset.n_cells  # type: ignore[union-attr]
+                scalars.shape[0] == self.dataset.n_points  # type: ignore[union-attr, ty:missing-union-attribute]
+                or scalars.shape[0] == self.dataset.n_cells  # type: ignore[union-attr, ty:missing-union-attribute]
             ):
                 scalars, scalars_name = reduce_component_scalars(scalars, scalars_name, component)
             else:
@@ -1446,7 +1458,7 @@ class _BaseDataSetMapper(_TextReprHTMLMixin, _BaseMapper):
         return '\n'.join(mapper_attr)
 
 
-class DataSetMapper(_BaseDataSetMapper, _vtk.vtkDataSetMapper):
+class DataSetMapper(_BaseDataSetMapper, _vtk.vtkDataSetMapper):  # type: ignore[ty:incompatible-property-override]
     """Wrap :vtk:`vtkDataSetMapper`.
 
     Parameters
@@ -1479,7 +1491,7 @@ class DataSetMapper(_BaseDataSetMapper, _vtk.vtkDataSetMapper):
         super().__init__(dataset=dataset, theme=theme)
 
 
-class _PolyDataMapper(_BaseDataSetMapper, _vtk.vtkPolyDataMapper):
+class _PolyDataMapper(_BaseDataSetMapper, _vtk.vtkPolyDataMapper):  # type: ignore[ty:incompatible-property-override]
     """Wrap :vtk:`vtkPolyDataMapper`.
 
     Maps vertex attributes directly, as :attr:`pyvista.Actor.line_style` requires.
@@ -1503,7 +1515,7 @@ class _PolyDataMapper(_BaseDataSetMapper, _vtk.vtkPolyDataMapper):
         super().__init__(dataset=dataset, theme=theme)
 
 
-class PointGaussianMapper(_BaseDataSetMapper, _vtk.vtkPointGaussianMapper):
+class PointGaussianMapper(_BaseDataSetMapper, _vtk.vtkPointGaussianMapper):  # type: ignore[ty:incompatible-property-override]
     """Wrap :vtk:`vtkPointGaussianMapper`.
 
     Parameters
@@ -1643,7 +1655,7 @@ class PointGaussianMapper(_BaseDataSetMapper, _vtk.vtkPointGaussianMapper):
 
     def use_default_splat(self) -> None:
         """Clear the fragment shader and use the default splat."""
-        self.SetSplatShaderCode(None)  # type: ignore[arg-type]
+        self.SetSplatShaderCode(None)  # type: ignore[arg-type, ty:invalid-argument-type]
         self.scale_factor /= 1.5
 
     def __repr__(self) -> str:
@@ -1724,7 +1736,7 @@ class _BaseVolumeMapper(_BaseMapper):
     @scalar_range.setter
     def scalar_range(self, clim: VectorLikeFloat) -> None:
         if self.lookup_table is not None:
-            self.lookup_table.SetRange(*clim)
+            self.lookup_table.SetRange(*clim)  # type: ignore[ty:no-matching-overload]
         low, high = clim
         self._scalar_range = (float(low), float(high))
 
@@ -1732,13 +1744,14 @@ class _BaseVolumeMapper(_BaseMapper):
     def blend_mode(self) -> _BlendModeOptions:  # numpydoc ignore=RT01
         """Return or set the blend mode.
 
-        One of the following:
+        One of the following. The getter returns the first name of each line, and
+        the setter also accepts the shorthands after it:
 
-        * ``"composite"``
-        * ``"maximum"``
-        * ``"minimum"``
-        * ``"average"``
-        * ``"additive"``
+        * ``"composite"`` or ``"comp"``
+        * ``"maximum"``, ``"max"`` or ``"maximum_intensity"``
+        * ``"minimum"``, ``"min"`` or ``"minimum_intensity"``
+        * ``"average"``, ``"avg"`` or ``"average_intensity"``
+        * ``"additive"``, ``"add"`` or ``"sum"``
 
         Also accepts integer values corresponding to
         :vtk:`vtkVolumeMapper.BlendModes`. For example
@@ -1760,36 +1773,31 @@ class _BaseVolumeMapper(_BaseMapper):
         return mode
 
     @blend_mode.setter
-    def blend_mode(self, value: str | int) -> None:
+    def blend_mode(self, value: _BlendModeInputOptions | int) -> None:
         _validation.check_instance(value, (str, int), name='blend_mode')
         if isinstance(value, int):
             self.SetBlendMode(value)
-        elif isinstance(value, str):
-            value = value.lower()
-            if value in ['additive', 'add', 'sum']:
+        else:
+            mode = _validation.check_contains(
+                get_args(_BlendModeInputOptions), must_contain=value.lower(), name='blend_mode'
+            )
+            if mode in ['additive', 'add', 'sum']:
                 self.SetBlendModeToAdditive()
-            elif value in ['average', 'avg', 'average_intensity']:
+            elif mode in ['average', 'avg', 'average_intensity']:
                 self.SetBlendModeToAverageIntensity()
-            elif value in ['composite', 'comp']:
+            elif mode in ['composite', 'comp']:
                 self.SetBlendModeToComposite()
-            elif value in ['maximum', 'max', 'maximum_intensity']:
+            elif mode in ['maximum', 'max', 'maximum_intensity']:
                 self.SetBlendModeToMaximumIntensity()
-            elif value in ['minimum', 'min', 'minimum_intensity']:
-                self.SetBlendModeToMinimumIntensity()
             else:
-                msg = (
-                    f'Blending mode {value!r} invalid. '
-                    'Please choose either "additive", '
-                    '"composite", "minimum" or "maximum".'
-                )
-                raise ValueError(msg)
+                self.SetBlendModeToMinimumIntensity()
 
     def __del__(self) -> None:
         if hasattr(self, '_lut'):
             del self._lut
 
 
-class FixedPointVolumeRayCastMapper(_BaseVolumeMapper, _vtk.vtkFixedPointVolumeRayCastMapper):
+class FixedPointVolumeRayCastMapper(_BaseVolumeMapper, _vtk.vtkFixedPointVolumeRayCastMapper):  # type: ignore[ty:incompatible-property-override]
     """Wrap :vtk:`vtkFixedPointVolumeRayCastMapper`.
 
     Parameters
@@ -1805,7 +1813,7 @@ class FixedPointVolumeRayCastMapper(_BaseVolumeMapper, _vtk.vtkFixedPointVolumeR
         self.AutoAdjustSampleDistancesOff()
 
 
-class GPUVolumeRayCastMapper(_BaseVolumeMapper, _vtk.vtkGPUVolumeRayCastMapper):
+class GPUVolumeRayCastMapper(_BaseVolumeMapper, _vtk.vtkGPUVolumeRayCastMapper):  # type: ignore[ty:incompatible-property-override]
     """Wrap :vtk:`vtkGPUVolumeRayCastMapper`.
 
     Parameters
@@ -1821,7 +1829,7 @@ class GPUVolumeRayCastMapper(_BaseVolumeMapper, _vtk.vtkGPUVolumeRayCastMapper):
         self.AutoAdjustSampleDistancesOff()
 
 
-class OpenGLGPUVolumeRayCastMapper(_BaseVolumeMapper, _vtk.vtkOpenGLGPUVolumeRayCastMapper):
+class OpenGLGPUVolumeRayCastMapper(_BaseVolumeMapper, _vtk.vtkOpenGLGPUVolumeRayCastMapper):  # type: ignore[ty:incompatible-property-override]
     """Wrap :vtk:`vtkOpenGLGPUVolumeRayCastMapper`.
 
     Parameters
@@ -1837,7 +1845,7 @@ class OpenGLGPUVolumeRayCastMapper(_BaseVolumeMapper, _vtk.vtkOpenGLGPUVolumeRay
         self.AutoAdjustSampleDistancesOff()
 
 
-class SmartVolumeMapper(_BaseVolumeMapper, _vtk.vtkSmartVolumeMapper):
+class SmartVolumeMapper(_BaseVolumeMapper, _vtk.vtkSmartVolumeMapper):  # type: ignore[ty:incompatible-property-override]
     """Wrap :vtk:`vtkSmartVolumeMapper`.
 
     Parameters
@@ -1854,7 +1862,7 @@ class SmartVolumeMapper(_BaseVolumeMapper, _vtk.vtkSmartVolumeMapper):
         self.InteractiveAdjustSampleDistancesOff()
 
 
-class UnstructuredGridVolumeRayCastMapper(
+class UnstructuredGridVolumeRayCastMapper(  # type: ignore[ty:incompatible-property-override]
     _BaseVolumeMapper, _vtk.vtkUnstructuredGridVolumeRayCastMapper
 ):
     """Wrap :vtk:`vtkUnstructuredGridVolumeMapper`.
@@ -1883,7 +1891,7 @@ def _mapper_has_data_set_input(mapper: Any) -> bool:
 
 def _prop_get_data_set_input(prop: _vtk.vtkProp) -> _vtk.vtkDataSet | None:
     """Return the data set a prop's mapper reads, or ``None`` when it has no such mapper."""
-    mapper = prop.GetMapper() if hasattr(prop, 'GetMapper') else None
+    mapper = prop.GetMapper() if hasattr(prop, 'GetMapper') else None  # type: ignore[ty:not-callable]
     return _mapper_get_data_set_input(mapper) if _mapper_has_data_set_input(mapper) else None
 
 

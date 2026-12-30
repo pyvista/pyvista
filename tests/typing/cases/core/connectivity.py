@@ -72,3 +72,10 @@ assert_types(poly().connectivity(progress_bar=True), pv.PolyData)
 # A mode and a keyword together, for the two non-PolyData overloads
 assert_types(as_data_set().connectivity('largest', label_regions=False), pv.UnstructuredGrid)
 assert_types(point_set().connectivity('all', inplace=True), Never)
+
+# Only the classes the output can be copied back into work in place; the rest raise
+assert_types(examples.load_hexbeam().connectivity(inplace=True), pv.UnstructuredGrid)
+assert_types(examples.load_uniform().connectivity(inplace=True), Never)
+assert_types(examples.load_rectilinear().connectivity(inplace=True), Never)
+assert_types(examples.load_structured().connectivity(inplace=True), Never)
+assert_types(examples.load_explicit_structured().connectivity(inplace=True), Never)

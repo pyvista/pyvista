@@ -306,7 +306,7 @@ class Text(_NoNewAttrMixin, DisableVtkSnakeCase, _NameMixin, _vtk.vtkTextActor):
         self.SetPosition(float(position[0]), float(position[1]))
 
 
-class Label(_Prop3DMixin, Text):  # type: ignore[misc]
+class Label(_Prop3DMixin, Text):  # type: ignore[misc, ty:incompatible-property-override]
     """2D label actor with a 3D position coordinate.
 
     Unlike :class:`~pyvista.Text`, which uses 2D viewport coordinates to position text

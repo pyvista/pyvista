@@ -27,7 +27,7 @@ if TYPE_CHECKING:
     from types import FrameType
     from typing import Self
 
-    from tqdm import tqdm
+    from tqdm import tqdm  # type: ignore[ty:import-not-found]
 
     from pyvista._vtk import vtkObject
     from pyvista.core.utilities.reader import BaseVTKReader
@@ -53,7 +53,7 @@ def set_error_output_file(
     """
     filename = Path(filename).expanduser().resolve()
     fileOutputWindow = _vtk.vtkFileOutputWindow()
-    fileOutputWindow.SetFileName(filename)  # type: ignore[arg-type]
+    fileOutputWindow.SetFileName(filename)  # type: ignore[arg-type, ty:invalid-argument-type]
     outputWindow = _vtk.vtkOutputWindow()
     outputWindow.SetInstance(fileOutputWindow)
     return fileOutputWindow, outputWindow
@@ -368,9 +368,9 @@ class Observer(_NoNewAttrMixin):
         if self.__observing:
             msg = 'This error observer is already observing an algorithm.'
             raise RuntimeError(msg)
-        if hasattr(algorithm, 'GetExecutive') and algorithm.GetExecutive() is not None:
-            algorithm.GetExecutive().AddObserver(self.event_type, self)
-        algorithm.AddObserver(self.event_type, self)  # type: ignore[arg-type]
+        if hasattr(algorithm, 'GetExecutive') and algorithm.GetExecutive() is not None:  # type: ignore[ty:not-callable]
+            algorithm.GetExecutive().AddObserver(self.event_type, self)  # type: ignore[ty:not-callable]
+        algorithm.AddObserver(self.event_type, self)  # type: ignore[arg-type, ty:invalid-argument-type]
         self.__observing = True
 
 
@@ -451,12 +451,12 @@ class ProgressMonitor(_NoNewAttrMixin):
         else:
             progress = obj.GetProgress()
             step = progress - self._old_progress
-            self._progress_bar.update(step)  # type: ignore[union-attr]
+            self._progress_bar.update(step)  # type: ignore[union-attr, ty:missing-union-attribute]
             self._old_progress = progress
 
     def __enter__(self) -> tqdm:
         """Enter event for ``with`` context."""
-        from tqdm import tqdm  # noqa: PLC0415
+        from tqdm import tqdm  # type: ignore[ty:import-not-found]  # noqa: PLC0415
 
         # Handlers can only be set from the main thread. A handler installed outside
         # Python cannot be restored, and an ignored SIGINT stays ignored.
@@ -475,9 +475,9 @@ class ProgressMonitor(_NoNewAttrMixin):
 
     def __exit__(self, *args: object) -> None:
         """Exit event for ``with`` context."""
-        self._progress_bar.total = 1  # type: ignore[union-attr]
-        self._progress_bar.refresh()  # type: ignore[union-attr]
-        self._progress_bar.close()  # type: ignore[union-attr]
+        self._progress_bar.total = 1  # type: ignore[union-attr, ty:invalid-assignment]
+        self._progress_bar.refresh()  # type: ignore[union-attr, ty:missing-union-attribute]
+        self._progress_bar.close()  # type: ignore[union-attr, ty:missing-union-attribute]
         self.algorithm.RemoveObservers(self.event_type)
         if self._old_handler is not None:
             signal.signal(signal.SIGINT, self._old_handler)

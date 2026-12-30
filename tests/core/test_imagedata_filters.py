@@ -1196,10 +1196,7 @@ def test_label_connectivity_inplace_with_float_casting(segmented_grid):
 
 
 def test_label_connectivity_invalid_parameters(segmented_grid):
-    with pytest.raises(
-        ValueError,
-        match=r'Invalid `extraction_mode` "invalid", use "all", "largest", or "seeded".',
-    ):
+    with pytest.raises(ValueError, match="extraction_mode 'invalid' is not valid"):
         _ = segmented_grid.label_connectivity(extraction_mode='invalid')
     with pytest.raises(
         ValueError,
@@ -1211,10 +1208,7 @@ def test_label_connectivity_invalid_parameters(segmented_grid):
     )
     with pytest.raises(ValueError, match=match):
         _ = segmented_grid.label_connectivity(extraction_mode='seeded', point_seeds=2.0)
-    with pytest.raises(
-        ValueError,
-        match=r'Invalid `label_mode` "invalid", use "size", "constant", or "seeds".',
-    ):
+    with pytest.raises(ValueError, match="label_mode 'invalid' is not valid"):
         _ = segmented_grid.label_connectivity(label_mode='invalid')
     with pytest.raises(
         ValueError, match=r'`point_seeds` must be specified when `label_mode="seeds"`.'
@@ -3152,16 +3146,12 @@ IMAGE_FILTERS_WITH_SCALARS = [
     ('erode', ()),
     ('open', ()),
     ('close', ()),
-    ('image_dilate_erode', ()),
     ('image_threshold', (0.5,)),
 ]
 
 
 def _run_image_filter(image, filter_name, args, **kwargs):
-    """Run an image filter, expecting a warning from the deprecated one."""
-    if filter_name == 'image_dilate_erode':
-        with pytest.warns(pv.PyVistaDeprecationWarning, match='image_dilate_erode is deprecated'):
-            return image.image_dilate_erode(*args, **kwargs)
+    """Run an image filter."""
     return getattr(image, filter_name)(*args, **kwargs)
 
 
@@ -3192,9 +3182,7 @@ def test_image_filters_named_scalars_not_active(filter_name, args, active):
     assert np.array_equal(output.point_data['data'], expected.point_data['data'])
 
 
-@pytest.mark.parametrize(
-    'filter_name', ['gaussian_smooth', 'dilate', 'erode', 'open', 'close', 'image_dilate_erode']
-)
+@pytest.mark.parametrize('filter_name', ['gaussian_smooth', 'dilate', 'erode', 'open', 'close'])
 def test_image_filters_do_not_activate_cell_scalars_on_input(filter_name):
     volume = pv.ImageData(dimensions=(5, 5, 5))
     volume.cell_data['data'] = np.zeros(volume.n_cells)

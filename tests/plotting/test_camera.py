@@ -8,6 +8,7 @@ import pytest
 
 import pyvista as pv
 from pyvista import transformations
+from pyvista.plotting.errors import RenderWindowUnavailable
 
 # pyvista attr -- value -- vtk name triples:
 configuration = [
@@ -347,6 +348,76 @@ def test_tight_clipping_range(view, negative, adjust_render_window, scale):
     near, far = pl.camera.clipping_range
     assert 0 < near < depths.min()
     assert depths.max() < far
+    pl.close()
+
+
+@pytest.mark.parametrize('adjust_render_window', [False, True])
+def test_tight_sets_window_size(adjust_render_window):
+    pl = pv.Plotter(theme=pv.themes.Theme())
+    assert pl._window_size_unset
+    pl.add_mesh(pv.Plane(i_size=3, j_size=1))
+    pl.camera.tight(adjust_render_window=adjust_render_window)
+    assert pl._window_size_unset is not adjust_render_window
+    if adjust_render_window:
+        width, height = pl.window_size
+        assert width / height == pytest.approx(3, rel=0.01)
+    pl.close()
+
+
+def test_tight_scaled_window_size():
+    class ScaledPlotter(pv.Plotter):
+        """Plotter with a tuple window size at half the render window's, like a Qt plotter."""
+
+        @property
+        def window_size(self):
+            """Return the window size as a tuple."""
+            width, height = self.render_window.GetSize()
+            return width // 2, height // 2
+
+        @window_size.setter
+        def window_size(self, window_size):
+            """Set the window size."""
+            self.render_window.SetSize(*(2 * size for size in window_size))
+
+    pl = ScaledPlotter(window_size=(300, 300))
+    pl.add_mesh(pv.Plane(i_size=3, j_size=1))
+    pl.camera.tight()
+    assert pl.window_size == (300, 100)
+    pl.close()
+
+
+class _FixedSizePlotter(pv.Plotter):
+    """Plotter whose window size does not come from the render window, like a Qt plotter."""
+
+    @property
+    def window_size(self):
+        """Return a fixed window size."""
+        return 300, 300
+
+    @window_size.setter
+    def window_size(self, window_size):
+        """Ignore the window size."""
+
+
+@pytest.mark.parametrize('plotter_type', [pv.Plotter, _FixedSizePlotter])
+def test_tight_closed_plotter_raises(plotter_type):
+    pl = plotter_type()
+    pl.add_mesh(pv.Sphere())
+    camera = pl.camera
+    pl.close()
+    with pytest.raises(RenderWindowUnavailable, match=r'^This plotter has been closed\.$'):
+        camera.tight()
+
+
+def test_tight_deep_cleaned_plotter_raises():
+    pl = pv.Plotter()
+    pl.add_mesh(pv.Sphere())
+    camera = pl.camera
+    pl.deep_clean()
+    with pytest.raises(
+        RuntimeError, match=r'^The renderer has been closed and no longer has a plotter\.$'
+    ):
+        camera.tight()
     pl.close()
 
 

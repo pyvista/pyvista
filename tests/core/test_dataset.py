@@ -957,7 +957,7 @@ def test_set_cell_vectors(hexbeam):
 
 
 def test_axis_rotation_invalid():
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ValueError, match="axis 'not' is not valid"):
         pv.axis_rotation(np.empty((3, 3)), 0, inplace=False, axis='not')
 
 
@@ -1653,7 +1653,7 @@ def test_raises_point_neighbors_ind_overflow(hexbeam):
 
 
 def test_raises_cell_neighbors_connections(hexbeam):
-    with pytest.raises(ValueError, match='got "topological"'):
+    with pytest.raises(ValueError, match="connections 'topological' is not valid"):
         _ = hexbeam.cell_neighbors(0, 'topological')
 
 

@@ -811,7 +811,7 @@ def convert_string_array(
         vtkarr = _vtk.vtkStringArray()
         if arr.ndim == 2:
             # The second axis is stored as components, as it is for numeric arrays
-            vtkarr.SetNumberOfComponents(arr.shape[1])
+            vtkarr.SetNumberOfComponents(arr.shape[1])  # type: ignore[ty:index-out-of-bounds]
 
         vtkarr.SetNumberOfValues(len(flat_list))
         # Optimization: a zero-length deque drives the map without building a list
@@ -1044,7 +1044,7 @@ _JSONValueType = (
 )
 
 
-class _SerializedDictArray(DisableVtkSnakeCase, UserDict, _vtk.vtkStringArray):  # type: ignore[type-arg]
+class _SerializedDictArray(DisableVtkSnakeCase, UserDict, _vtk.vtkStringArray):  # type: ignore[type-arg, ty:missing-type-argument]
     """Dict-like object with a JSON-serialized string array representation.
 
     This class behaves just like a regular dict, except its contents

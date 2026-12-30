@@ -9,7 +9,6 @@ import subprocess
 import sys
 from typing import TYPE_CHECKING
 from typing import Literal
-from typing import Never
 from typing import overload
 
 import numpy as np
@@ -17,7 +16,6 @@ import pyvista_validation as _validation
 
 import pyvista as pv
 from pyvista import _vtk
-from pyvista.core.errors import DeprecationError
 
 from .colors import Color
 
@@ -112,7 +110,7 @@ def _prepare_offscreen_macos_render_window(  # pragma: no cover
     def _disable_cocoa_nsview_context() -> None:
         """Stop a Cocoa render window from creating a real window."""
         if hasattr(render_window, 'SetConnectContextToNSView'):
-            render_window.SetConnectContextToNSView(False)  # type:ignore[union-attr]
+            render_window.SetConnectContextToNSView(False)  # type:ignore[union-attr, ty:not-callable]
 
     if render_window is None:
         return
@@ -672,7 +670,7 @@ def normalize(
     """
     low = np.nanmin(x) if minimum is None else minimum
     high = np.nanmax(x) if maximum is None else maximum
-    return (x - low) / (high - low)
+    return (x - low) / (high - low)  # type: ignore[ty:unsupported-operator]
 
 
 def _opacity_transfer_functions(n_colors: int) -> dict[str, NDArray[np.uint8]]:
@@ -864,23 +862,3 @@ def parse_font_family(font_family: str) -> int:
         msg = f'Font must one of the following:\n{", ".join(fonts)}'
         raise ValueError(msg)
     return FONTS[font_family].value
-
-
-def check_math_text_support() -> Never:
-    """Raise a DeprecationError as this has been moved."""
-    # Deprecated on v0.47.0, estimated removal on v0.50.0
-    msg = (
-        '`pyvista.plotting.check_math_text_support` is deprecated. '
-        'Use `pyvista.check_math_text_support` instead.'
-    )
-    raise DeprecationError(msg)
-
-
-def check_matplotlib_vtk_compatibility() -> Never:
-    """Raise a DeprecationError as this has been moved."""
-    # Deprecated on v0.47.0, estimated removal on v0.50.0
-    msg = (
-        '`pyvista.plotting.check_matplotlib_vtk_compatibility` is deprecated. '
-        'Use `pyvista.check_matplotlib_vtk_compatibility` instead.'
-    )
-    raise DeprecationError(msg)

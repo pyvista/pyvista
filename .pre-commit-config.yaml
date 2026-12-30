@@ -5,6 +5,7 @@ ci:
   autofix_commit_msg: "style: pre-commit fixes"
   autofix_prs: true
   autoupdate_schedule: monthly
+  skip: [ty] # resolves its environment at run time, and pre-commit.ci has no network
 
 repos:
   - repo: https://github.com/keewis/blackdoc
@@ -82,6 +83,13 @@ repos:
 
   - repo: local
     hooks:
+      - id: ty
+        name: "Type check with ty"
+        language: python
+        entry: uv run --python 3.15 --isolated --no-default-groups --group typing ty check pyvista
+        additional_dependencies: [uv]
+        files: ^(pyvista/.*\.py|pyproject\.toml)$
+        pass_filenames: false
       - id: warn_external
         name: Convert warnings to warn_external
         language: python
@@ -95,6 +103,12 @@ repos:
         language: pygrep
         entry: '^\s*(?:>>>|\.\.\.)?\s*import\s+pyvista\s*$'
         types_or: [rst, markdown]
+      - id: no-suffix-comparison
+        name: "No direct '.suffix' comparison (use 'get_ext', which ignores case)"
+        language: pygrep
+        entry: '\.suffix(?:\.lower\(\))?\s*(?:==|!=|(?:not\s+)?in\b)'
+        files: ^pyvista/
+        types: [python]
       - id: no-forbidden-plotter-names
         name: "No forbidden Plotter variable names (use 'pl')"
         language: pygrep

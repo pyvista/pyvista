@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 from typing import Any
 from typing import ClassVar
-from typing import Literal
+from typing import get_args
 from typing import overload
 
 import numpy as np
@@ -19,6 +19,7 @@ from pyvista._version import _is_deprecation_due
 from pyvista._warn_external import warn_external
 from pyvista.core.errors import PyVistaDeprecationWarning
 from pyvista.core.utilities.fileio import _map_extensions
+from pyvista.core.utilities.writer import _HDF_GRID_WRITERS
 from pyvista.core.utilities.writer import BaseWriter
 from pyvista.core.utilities.writer import BMPWriter
 from pyvista.core.utilities.writer import DataSetWriter
@@ -39,6 +40,7 @@ from .filters import RectilinearGridFilters
 from .filters import _get_output
 from .filters import _points_dtype
 from .filters.data_object import _copy_active_attributes
+from .filters.image_data import _IndexModeOptions
 from .filters.rectilinear_grid import _validate_mixed
 from .utilities._reflection import _orient_structured_cells
 from .utilities._reflection import _reorder_block
@@ -65,6 +67,7 @@ if TYPE_CHECKING:
     from pyvista.core._typing_core import VectorLikeInt
     from pyvista.core._typing_core import _Real
     from pyvista.core._typing_core import _Scalar
+    from pyvista.core.utilities.fileio import _PointCellField
 
     from .filters.data_object import _NestedMeshValidationFields
 
@@ -188,7 +191,7 @@ class Grid(_StructuredDataMixin, DataSet):
         return self.cast_to_structured_grid().cast_to_unstructured_grid()
 
 
-class RectilinearGrid(Grid, RectilinearGridFilters, _vtk.vtkRectilinearGrid):
+class RectilinearGrid(Grid, RectilinearGridFilters, _vtk.vtkRectilinearGrid):  # type: ignore[ty:incompatible-property-override]
     """Dataset with variable spacing in the three coordinate directions.
 
     Can be initialized in several ways:
@@ -252,8 +255,8 @@ class RectilinearGrid(Grid, RectilinearGridFilters, _vtk.vtkRectilinearGrid):
 
     """
 
-    _WRITERS: ClassVar[dict[str, type[BaseWriter]]] = _map_extensions(
-        RectilinearGridWriter, XMLRectilinearGridWriter
+    _WRITERS: ClassVar[dict[str, type[BaseWriter[Any]]]] = _map_extensions(
+        RectilinearGridWriter, XMLRectilinearGridWriter, *_HDF_GRID_WRITERS
     )
 
     _has_fixed_dimensions: ClassVar[bool] = True
@@ -300,7 +303,7 @@ class RectilinearGrid(Grid, RectilinearGridFilters, _vtk.vtkRectilinearGrid):
                 self._from_arrays(
                     x=np.asanyarray(args[0]),
                     y=np.asanyarray(args[1]),
-                    z=np.asanyarray(args[2]),  # type: ignore[misc]
+                    z=np.asanyarray(args[2]),  # type: ignore[misc, ty:index-out-of-bounds]
                     check_duplicates=check_duplicates,
                 )
             elif all([arg0_is_arr, arg1_is_arr]):
@@ -446,7 +449,7 @@ class RectilinearGrid(Grid, RectilinearGridFilters, _vtk.vtkRectilinearGrid):
         return self._convert_points_precision(points)
 
     @points.setter
-    def points(
+    def points(  # type: ignore[ty:incompatible-property-override]
         self: Self,
         points: MatrixLikeFloat | VectorLikeFloat | _vtk.vtkPoints,  # noqa: ARG002
     ) -> None:  # numpydoc ignore=PR01
@@ -604,7 +607,7 @@ class RectilinearGrid(Grid, RectilinearGridFilters, _vtk.vtkRectilinearGrid):
         return out
 
 
-class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):
+class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):  # type: ignore[ty:incompatible-property-override]
     """Models datasets with uniform spacing in the three coordinate directions.
 
     Can be initialized in one of several ways:
@@ -706,7 +709,7 @@ class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):
 
     """
 
-    _WRITERS: ClassVar[dict[str, type[BaseWriter]]] = _map_extensions(
+    _WRITERS: ClassVar[dict[str, type[BaseWriter[Any]]]] = _map_extensions(
         BMPWriter,
         DataSetWriter,
         JPEGWriter,
@@ -715,6 +718,7 @@ class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):
         PNMWriter,
         TIFFWriter,
         XMLImageDataWriter,
+        *_HDF_GRID_WRITERS,
     )
 
     def __init__(
@@ -777,14 +781,14 @@ class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):
     # fmt: off
     # ruff: disable[E501]
     @overload
-    def __getitem__(self, key: tuple[str, Literal['cell', 'point', 'field']] | str) -> pyvista_ndarray: ...
+    def __getitem__(self, key: tuple[str, _PointCellField] | str) -> pyvista_ndarray: ...
     @overload
     def __getitem__(self, key: tuple[int | slice | tuple[int, int], int | slice | tuple[int, int], int | slice | tuple[int, int]]) -> ImageData: ...
     # ruff: enable[E501]
     # fmt: on
-    def __getitem__(
+    def __getitem__(  # type: ignore[ty:lost-keyword-for-regular-parameter]
         self,
-        key: tuple[str, Literal['cell', 'point', 'field']]
+        key: tuple[str, _PointCellField]
         | str
         | tuple[
             int | slice | tuple[int, int],
@@ -808,12 +812,12 @@ class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):
             int | slice | tuple[int, int] | list[int],
         ],
         *,
-        index_mode: Literal['extent', 'dimensions'] = 'dimensions',
+        index_mode: _IndexModeOptions = 'dimensions',
         strict_index: bool = False,
     ) -> NDArray[np.signedinteger]:
         """Compute VOI extents from indexing values."""
         _validation.check_contains(
-            ['extent', 'dimensions'], must_contain=index_mode, name='index_mode'
+            get_args(_IndexModeOptions), must_contain=index_mode, name='index_mode'
         )
         if not (isinstance(indices, tuple) and len(indices) == 3):  # type: ignore[redundant-expr]
             msg = 'Exactly 3 slices must be specified, one for each IJK-coordinate axis.'  # type: ignore[unreachable]
@@ -941,7 +945,7 @@ class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):
         return self._convert_points_precision(points)
 
     @points.setter
-    def points(
+    def points(  # type: ignore[ty:incompatible-property-override]
         self: Self,
         points: MatrixLikeFloat | VectorLikeFloat | _vtk.vtkPoints,  # noqa: ARG002
     ) -> None:  # numpydoc ignore=PR01
@@ -1031,11 +1035,11 @@ class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):
         >>> pl.show()
 
         """
-        return self.GetOrigin()  # type: ignore[return-value]
+        return self.GetOrigin()  # type: ignore[return-value, ty:invalid-explicit-return]
 
     @origin.setter
     def origin(self: Self, origin: VectorLikeFloat) -> None:
-        self.SetOrigin(*origin)
+        self.SetOrigin(*origin)  # type: ignore[ty:no-matching-overload]
         self.Modified()
 
     @property
@@ -1071,7 +1075,7 @@ class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):
         spacing_ = _validation.validate_array3(
             spacing, must_be_in_range=[0, float('inf')], name='spacing'
         )
-        self.SetSpacing(*spacing_)
+        self.SetSpacing(*spacing_)  # type: ignore[ty:no-matching-overload]
         self.Modified()
 
     def _get_attrs(self: Self) -> list[tuple[str, Any, str]]:

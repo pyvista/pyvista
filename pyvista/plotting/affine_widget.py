@@ -336,7 +336,7 @@ class AffineWidget3D(_NoNewAttrMixin):
                 plane_point=self._origin,
                 normal=self.axes[index],
             )
-        return point
+        return point  # type: ignore[ty:invalid-explicit-return]
 
     def _get_world_coord_trans(
         self, interactor: _vtk.vtkRenderWindowInteractor
@@ -404,7 +404,7 @@ class AffineWidget3D(_NoNewAttrMixin):
                 vec_init /= np.linalg.norm(vec_init)
                 angle = get_angle(vec_init, vec_current)
                 cross = np.cross(vec_init, vec_current)
-                if cross[index] < 0:
+                if np.dot(cross, normal) < 0:
                     angle = -angle
 
                 trans = _vtk.vtkTransform()

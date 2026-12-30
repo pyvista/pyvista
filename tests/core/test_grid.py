@@ -656,6 +656,17 @@ def test_save(extension, binary, tmpdir, hexbeam):
     assert isinstance(grid, pv.UnstructuredGrid)
 
 
+@pytest.mark.parametrize('ext', ['.case', '.CASE'])
+@pytest.mark.parametrize('stem', ['tmp', 'tmp.v1'])
+def test_ensight_save_keeps_name(tmp_path, hexbeam, stem, ext):
+    """The main file keeps its name and extension around the process number."""
+    hexbeam.save(tmp_path / f'{stem}{ext}')
+
+    cases = [path for path in tmp_path.iterdir() if path.suffix.lower() == '.case']
+    assert [path.name for path in cases] == [f'{stem}.0{ext}']
+    assert pv.read(cases[0])[0].n_cells == hexbeam.n_cells
+
+
 @pytest.mark.parametrize('binary', [True, False])
 @pytest.mark.parametrize('extension', ['.case'])
 def test_ensight_save(extension, binary, tmpdir, hexbeam):
@@ -1289,17 +1300,22 @@ def test_cast_keeps_offset(cast):
     assert np.allclose(cast_grid.points, image.points)
 
 
-@pytest.mark.parametrize('offset', [(0, 0, 0), (10, -3, 2), (-5, 4, -4)])
 @pytest.mark.parametrize(
-    'key',
+    ('offset', 'key', 'image_data_raises'),
     [
-        (slice(1, None, 2), slice(None), 0),
-        (slice(None, None, 3),) * 3,
+        ((0, 0, 0), (slice(1, None, 2), slice(None), 0), True),
+        ((10, -3, 2), (slice(1, None, 2), slice(None), 0), True),
+        ((-5, 4, -4), (slice(1, None, 2), slice(None), 0), False),
+        ((0, 0, 0), (slice(None, None, 3),) * 3, False),
+        ((10, -3, 2), (slice(None, None, 3),) * 3, True),
+        ((-5, 4, -4), (slice(None, None, 3),) * 3, True),
         # A start below the extent clamps to its first point
-        (slice(-2, None, 2), slice(None), 0),
+        ((0, 0, 0), (slice(-2, None, 2), slice(None), 0), False),
+        ((10, -3, 2), (slice(-2, None, 2), slice(None), 0), False),
+        ((-5, 4, -4), (slice(-2, None, 2), slice(None), 0), True),
     ],
 )
-def test_slice_structured_with_step_matches_image_data(offset, key):
+def test_slice_structured_with_step_matches_image_data(offset, key, image_data_raises):
     image = pv.ImageData(dimensions=(9, 7, 5), offset=offset)
     grid = image.cast_to_structured_grid()
     sliced = grid[key]
@@ -1316,14 +1332,19 @@ def test_slice_structured_with_step_matches_image_data(offset, key):
         max(v, e) if i % 2 == 0 else v
         for i, (v, e) in enumerate(zip(voi, image.extent, strict=True))
     ]
-    expected = image.extract_subset(clamped, rate=rate, rebase_coordinates=False)
-    assert sliced.extent == expected.extent
-    assert grid.extract_subset(voi, rate=rate).extent == expected.extent
-    numpy_key = tuple(
-        slice(max(k.start or 0, 0), k.stop, k.step) if isinstance(k, slice) else k for k in key
-    )
-    points = grid.points.reshape((*grid.dimensions, 3), order='F')[numpy_key]
-    assert np.allclose(sliced.points, points.reshape((-1, 3), order='F'))
+    assert grid.extract_subset(voi, rate=rate).extent == sliced.extent
+    assert sliced.offset == tuple(lo // r for lo, r in zip(clamped[::2], rate, strict=True))
+
+    rebased = image.extract_subset(clamped, rate=rate)
+    assert sliced.dimensions == rebased.dimensions
+    assert np.allclose(sliced.points, rebased.points)
+
+    if image_data_raises:
+        with pytest.raises(ValueError, match='must be multiples of the sampling rate'):
+            image.extract_subset(clamped, rate=rate, rebase_coordinates=False)
+    else:
+        unrebased = image.extract_subset(clamped, rate=rate, rebase_coordinates=False)
+        assert sliced.extent == unrebased.extent
 
 
 def test_structured_grid_concatenate_keeps_offset():
@@ -1361,7 +1382,7 @@ def test_invalid_init_structured():
 
 
 @pytest.mark.parametrize('binary', [True, False])
-@pytest.mark.parametrize('extension', pv.StructuredGrid._WRITERS)
+@pytest.mark.parametrize('extension', ['.vtk', '.vts'])
 def test_save_structured(extension, binary, tmpdir, struct_grid):
     filename = str(tmpdir.mkdir('tmpdir').join(f'tmp.{extension}'))
     struct_grid.save(filename, binary=binary)
@@ -2428,6 +2449,86 @@ def test_save_rectilinear(extension, binary, tmpdir):
     assert grid.dimensions == ogrid.dimensions
 
 
+def _grids_with_offset():
+    """Return an ImageData, a RectilinearGrid and a StructuredGrid with a non-zero offset."""
+    image = pv.ImageData(dimensions=(3, 4, 5), spacing=(1.0, 2.0, 3.0), origin=(1.0, 2.0, 3.0))
+    image['data'] = np.arange(image.n_points, dtype=float)
+    grids = [image, image.cast_to_rectilinear_grid(), image.cast_to_structured_grid()]
+    for grid in grids:
+        grid.offset = (1, 2, 3)
+    return grids
+
+
+_GRID_IDS = ['ImageData', 'RectilinearGrid', 'StructuredGrid']
+
+
+@pytest.mark.parametrize(
+    ('grid', 'extension'),
+    zip(_grids_with_offset(), ['.vti', '.vtr', '.vts'], strict=True),
+    ids=_GRID_IDS,
+)
+def test_save_legacy_warns_offset(grid, extension, tmp_path):
+    match = (
+        f'{type(grid).__name__} has a non-zero offset which will not be saved to the '
+        f'Legacy VTK format.\nUse the `{extension}` extension instead to keep it.'
+    )
+    with pytest.warns(UserWarning, match=re.escape(match)):
+        grid.save(tmp_path / 'grid.vtk')
+    saved = pv.read(tmp_path / 'grid.vtk')
+    assert grid.offset == (1, 2, 3)
+    assert saved.offset == (0, 0, 0)
+    assert saved.bounds == grid.bounds
+    assert np.array_equal(saved['data'], grid['data'])
+
+    grid.save(tmp_path / f'grid{extension}')
+    assert pv.read(tmp_path / f'grid{extension}').offset == grid.offset
+
+
+@pytest.mark.needs_vtk_version(at_least=(9, 7, 0))
+@pytest.mark.parametrize('grid', _grids_with_offset(), ids=_GRID_IDS)
+def test_hdf_warns_offset(grid, tmp_path):
+    writer = pv.HDFWriter(tmp_path / 'grid.vtkhdf', grid)
+    if isinstance(grid, pv.ImageData):
+        writer.write()
+        assert pv.read(tmp_path / 'grid.vtkhdf').offset == (1, 2, 3)
+        return
+    match = (
+        f'{type(grid).__name__} has a non-zero offset which will not be saved to the '
+        'VTKHDF format.\nSave to a VTK XML format instead to keep it.'
+    )
+    with pytest.warns(UserWarning, match=re.escape(match)):
+        writer.write()
+    assert pv.read(tmp_path / 'grid.vtkhdf').offset == (0, 0, 0)
+
+
+@pytest.mark.needs_vtk_version(at_least=(9, 7, 0))
+@pytest.mark.parametrize('grid', _grids_with_offset(), ids=_GRID_IDS)
+def test_hdf_warns_grid_field_data(grid, tmp_path):
+    grid.offset = (0, 0, 0)
+    grid.field_data['data'] = [1, 2]
+    match = (
+        'Partition at index 0 has field data which will not be saved to the VTKHDF format.\n'
+        'Save to a VTK XML format instead to keep it.'
+    )
+    with pytest.warns(UserWarning, match=re.escape(match)):
+        pv.HDFWriter(tmp_path / 'grid.vtkhdf', pv.PartitionedDataSet([grid])).write()
+    assert pv.read(tmp_path / 'grid.vtkhdf').field_data.keys() == []
+
+
+@pytest.mark.needs_vtk_version(at_least=(9, 4, 0))
+def test_hdf_raises_grid_with_other_partitions(tmp_path):
+    match = (
+        "Partition at index 1 has type 'ImageData', which cannot be saved to the "
+        'VTKHDF format with other partitions.\nSave to the `.vtpd` format instead.'
+    )
+    mesh = pv.PartitionedDataSet([pv.Triangle(), pv.ImageData(dimensions=(3, 4, 5))])
+    with pytest.raises(TypeError, match=re.escape(match)):
+        pv.HDFWriter(tmp_path / 'grid.vtkhdf', mesh).write()
+    assert not (tmp_path / 'grid.vtkhdf').exists()
+    mesh.save(tmp_path / 'grid.vtpd')
+    assert pv.read(tmp_path / 'grid.vtpd') == mesh
+
+
 @pytest.mark.parametrize('binary', [True, False])
 @pytest.mark.parametrize('extension', ['.vtk', '.vti'])
 @pytest.mark.parametrize('reader', [pv.ImageData, pv.read])
@@ -2459,6 +2560,55 @@ def test_save_uniform(extension, binary, tmpdir, uniform, reader, direction_matr
         grid.direction_matrix = uniform.direction_matrix
 
     assert grid == uniform
+
+
+def _hdf_grid_meshes():
+    """Return an ImageData, a RectilinearGrid and a StructuredGrid with point data."""
+    image = pv.ImageData(dimensions=(3, 4, 5), spacing=(1.0, 2.0, 3.0), origin=(1.0, 2.0, 3.0))
+    image['data'] = np.arange(image.n_points, dtype=float)
+    image.cell_data['cell_data'] = np.arange(image.n_cells)
+    rectilinear = image.cast_to_rectilinear_grid()
+    structured = image.cast_to_structured_grid()
+    return [image, rectilinear, structured]
+
+
+@pytest.mark.needs_vtk_version(at_least=(9, 7, 0))
+@pytest.mark.parametrize('extension', pv.HDFWriter.extensions)
+@pytest.mark.parametrize('mesh', _hdf_grid_meshes(), ids=lambda mesh: type(mesh).__name__)
+def test_save_grid_hdf(mesh, extension, tmp_path):
+    filename = tmp_path / f'mesh{extension}'
+    mesh.save(filename)
+    saved = pv.read(filename)
+    assert type(saved) is type(mesh)
+    assert saved == mesh
+
+    match = rf'\{extension} files can only be written in binary format'
+    with pytest.raises(ValueError, match=match):
+        mesh.save(filename, binary=False)
+
+
+@pytest.mark.needs_vtk_version(less_than=(9, 7, 0))
+@pytest.mark.parametrize('mesh', _hdf_grid_meshes(), ids=lambda mesh: type(mesh).__name__)
+def test_save_grid_hdf_needs_vtk_9_7(mesh, tmp_path):
+    with pytest.raises(ValueError, match='Invalid file extension') as error:
+        mesh.save(tmp_path / 'mesh.vtkhdf')
+    assert str(error.value).endswith('\nUpgrade to VTK>=9.7 for this functionality.')
+    for other_mesh, filename in [(mesh, 'mesh.foo'), (pv.PointSet(), 'mesh.vtkhdf')]:
+        with pytest.raises(ValueError, match='Invalid file extension') as error:
+            other_mesh.save(tmp_path / filename)
+        assert 'Upgrade' not in str(error.value)
+
+
+@pytest.mark.needs_vtk_version(at_least=(9, 4, 0), less_than=(9, 7, 0))
+def test_save_grid_partition_hdf_needs_vtk_9_7(tmp_path):
+    match = (
+        "Partition at index 0 has type 'ImageData' which cannot be saved to the VTKHDF format.\n"
+        'Upgrade to VTK>=9.7 for this functionality.'
+    )
+    partitions = pv.PartitionedDataSet([pv.ImageData()])
+    with pytest.raises(TypeError, match=re.escape(match)):
+        partitions.save(tmp_path / 'mesh.vtkhdf')
+    assert not (tmp_path / 'mesh.vtkhdf').exists()
 
 
 def test_grid_points():
@@ -3179,7 +3329,7 @@ def test_explicit_structured_grid_cell_lookups_accept_bools():
 def test_explicit_structured_grid_neighbors():
     grid = examples.load_explicit_structured()
 
-    with pytest.raises(ValueError, match='Invalid value for `rel`'):
+    with pytest.raises(ValueError, match="rel 'foo' is not valid"):
         indices = grid.neighbors(0, rel='foo')
 
     for rel in ['topological', 'connectivity', 'geometric']:

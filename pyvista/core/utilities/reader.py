@@ -11,20 +11,18 @@ import json
 from pathlib import Path
 from typing import TYPE_CHECKING
 from typing import Any
-from typing import ClassVar
-from typing import ForwardRef
 from typing import Generic
 from typing import Literal
 from typing import Never
-from typing import TypeVar
 from typing import cast
 from typing import get_args
-from typing import get_origin
 import warnings
 import weakref
 from xml.etree import ElementTree as ET
 
 import numpy as np
+import pyvista_validation as _validation
+from typing_extensions import TypeVar
 
 import pyvista as pv
 from pyvista import _vtk
@@ -36,37 +34,39 @@ from pyvista.core.errors import PyVistaDeprecationWarning
 from pyvista.core.filters import _update_alg
 
 from . import _file_formats as _formats
+from .fileio import _declared_mesh_type_name
+from .fileio import _declared_vtk_class
 from .fileio import _FileIOBase
 from .fileio import _get_ext_force
 from .fileio import _map_extensions
 from .fileio import _process_filename
 from .fileio import _read_grdecl
+from .fileio import get_ext
 from .helpers import wrap
 from .misc import _NoNewAttrMixin
 from .misc import abstract_class
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+    from collections.abc import Mapping
     from collections.abc import Sequence
     import re
+    from typing import TypeAlias
 
-    # These are referenced as string forward references in ``BaseReader``
-    # generic parameterization on subclasses (e.g. ``BaseReader['PolyData']``)
-    # and in the ``_T_Output_co`` TypeVar bound. Static type checkers
-    # (mypy, pyright) resolve those strings against this module's namespace,
-    # so the imports are required at type-check time even though Ruff
-    # cannot see the reference inside a string literal.
+    # Named in the string arguments of ``BaseReader[...]`` on subclasses
     from pyvista import DataObject
-    from pyvista import DataSet
     from pyvista import ExplicitStructuredGrid  # noqa: F401
-    from pyvista import ImageData  # noqa: F401
+    from pyvista import ImageData
     from pyvista import MultiBlock
     from pyvista import PartitionedDataSet  # noqa: F401
-    from pyvista import PolyData  # noqa: F401
-    from pyvista import RectilinearGrid  # noqa: F401
-    from pyvista import StructuredGrid  # noqa: F401
+    from pyvista import PolyData
+    from pyvista import RectilinearGrid
+    from pyvista import StructuredGrid
     from pyvista import Table
-    from pyvista import UnstructuredGrid  # noqa: F401
+    from pyvista import UnstructuredGrid
+
+_CaseTypeOptions = Literal['reconstructed', 'decomposed']
+_EndianOptions = Literal['BigEndian', 'LittleEndian']
 
 HDF_HELP = 'https://docs.vtk.org/en/latest/vtk_file_formats/index.html#vtkhdf'
 _CLASS_READERS: dict[str, type[BaseReader[Any]]] = {}
@@ -76,6 +76,20 @@ _CLASS_READER_PATTERNS: list[tuple[str, re.Pattern[str], type[BaseReader[Any]]]]
 # correct because ``BaseReader`` only *produces* values of ``T_Output``
 # (via :meth:`BaseReader.read`); it never accepts them as input.
 _T_Output_co = TypeVar('_T_Output_co', bound='DataObject', covariant=True)
+_T_Reader_co = TypeVar('_T_Reader_co', bound='_vtk.vtkAlgorithm', default=Any, covariant=True)
+# A reader with a parallel counterpart, which wraps a subclass of its VTK class
+_T_OpenFOAMReader_co = TypeVar(
+    '_T_OpenFOAMReader_co',
+    bound='_vtk.vtkOpenFOAMReader',
+    default='_vtk.vtkOpenFOAMReader',
+    covariant=True,
+)
+_T_ExodusIIReader_co = TypeVar(
+    '_T_ExodusIIReader_co',
+    bound='_vtk.vtkExodusIIReader',
+    default='_vtk.vtkExodusIIReader',
+    covariant=True,
+)
 
 _mesh_types = Literal[
     'UnstructuredGrid',
@@ -88,13 +102,14 @@ _mesh_types = Literal[
     'PartitionedDataSet',
     'ExplicitStructuredGrid',
 ]
-_legacy_dataset_types = Literal[  # no PointSet
-    'UnstructuredGrid',
-    'ImageData',
-    'PolyData',
-    'RectilinearGrid',
-    'StructuredGrid',
-]
+# The mesh types of the Legacy VTK format, which has no PointSet
+_LegacyDataSetTypes: TypeAlias = (
+    'UnstructuredGrid | ImageData | PolyData | RectilinearGrid | StructuredGrid'
+)
+# The blocks of a reader whose blocks are nested to a depth which depends on the file
+_CGNSBlock: TypeAlias = 'StructuredGrid | UnstructuredGrid | MultiBlock[_CGNSBlock] | None'
+_GLTFBlock: TypeAlias = 'PolyData | MultiBlock[_GLTFBlock] | None'
+_OpenFOAMBlock: TypeAlias = 'UnstructuredGrid | PolyData | MultiBlock[_OpenFOAMBlock] | None'
 
 
 def get_reader(filename: str | Path, force_ext: str | None = None) -> Any:
@@ -103,6 +118,14 @@ def get_reader(filename: str | Path, force_ext: str | None = None) -> Any:
     Supported file formats and readers:
 
     .. include:: /api/readers/readers_table.rst
+
+    .. versionchanged:: 0.50
+        A directory that cannot be read raises :class:`IsADirectoryError` instead of
+        :class:`ValueError`.
+
+    .. versionchanged:: 0.50
+        A directory with at least one ``.dcm`` file is read as DICOM, and other files
+        in it are ignored.
 
     Parameters
     ----------
@@ -141,15 +164,21 @@ def get_reader(filename: str | Path, force_ext: str | None = None) -> Any:
 
     """
     # Circular import: reader_registry -> reader
+    from pyvista.core.utilities.reader_registry import _ext_selects_reader  # noqa: PLC0415
+    from pyvista.core.utilities.reader_registry import _get_ext_handler  # noqa: PLC0415
     from pyvista.core.utilities.reader_registry import _get_ext_reader_class  # noqa: PLC0415
+    from pyvista.core.utilities.reader_registry import _missing_reader_message  # noqa: PLC0415
+    from pyvista.core.utilities.reader_registry import _optional_reader_class_name  # noqa: PLC0415
 
     ext = _get_ext_force(filename, force_ext)
 
+    use_ext = _ext_selects_reader(filename, ext, force_ext)
+
     # Plugins first, so ``override=True`` wins here as it does in ``pv.read``.
     # Without it, registration refuses an extension already in _CLASS_READERS.
-    reader_class = _get_ext_reader_class(ext) or _CLASS_READERS.get(ext)
+    reader_class = (_get_ext_reader_class(ext) or _CLASS_READERS.get(ext)) if use_ext else None
 
-    if reader_class is None:
+    if reader_class is None and use_ext:
         reader_class = next(
             (
                 candidate
@@ -163,16 +192,24 @@ def get_reader(filename: str | Path, force_ext: str | None = None) -> Any:
         return reader_class(filename)
 
     if Path(filename).is_dir():
-        files = list(Path(filename).iterdir())
-        if files and all(file.suffix == '.dcm' for file in files):
+        has_handler = use_ext and _get_ext_handler(ext) is not None
+        # Skip hidden files such as the ``._slice.dcm`` metadata files macOS writes
+        has_dicom = any(
+            get_ext(file) == '.dcm' and not file.name.startswith('.') and file.is_file()
+            for file in Path(filename).iterdir()
+        )
+        if has_dicom and not has_handler:
             return DICOMReader(filename)
 
-        msg = f'`pyvista.get_reader` does not support reading from directory:\n\t{filename}'
-        raise ValueError(msg)
-
-    from pyvista.core.utilities.reader_registry import _get_ext_handler  # noqa: PLC0415
-    from pyvista.core.utilities.reader_registry import _missing_reader_message  # noqa: PLC0415
-    from pyvista.core.utilities.reader_registry import _optional_reader_class_name  # noqa: PLC0415
+        msg = f"Unable to read directory: '{filename}'."
+        if has_handler:
+            msg += (
+                f' The reader registered for {ext} is a plain callable, so it is only '
+                f'reachable through `pyvista.read`.'
+            )
+        else:
+            msg += ' Provide a file path instead.'
+        raise IsADirectoryError(msg)
 
     if (missing := _missing_reader_message(ext)) is not None:
         raise ImportError(missing)
@@ -232,7 +269,7 @@ class BaseVTKReader(ABC):
             Function called when the event is triggered.
 
         """
-        self._observers.append([event_type, callback])  # type: ignore[arg-type]
+        self._observers.append([event_type, callback])  # type: ignore[arg-type, ty:invalid-argument-type]
 
     def RemoveObservers(self, *args) -> None:  # noqa: ARG002  # numpydoc ignore=PR01
         """Remove Observer."""
@@ -251,7 +288,7 @@ class BaseVTKReader(ABC):
             Event type whose observers are called.
 
         """
-        for event_type_allowed, observer in self._observers:  # type: ignore[misc]
+        for event_type_allowed, observer in self._observers:  # type: ignore[misc, ty:not-iterable]
             if event_type_allowed == event_type:
                 observer(self, event_type)
 
@@ -268,7 +305,7 @@ class BaseVTKReader(ABC):
 
 
 @abstract_class
-class BaseReader(_FileIOBase, Generic[_T_Output_co]):
+class BaseReader(_FileIOBase, Generic[_T_Output_co, _T_Reader_co]):
     """The Base Reader class.
 
     The base functionality includes reading data from a file,
@@ -279,9 +316,19 @@ class BaseReader(_FileIOBase, Generic[_T_Output_co]):
     Subclasses parameterize ``BaseReader`` with the concrete
     :class:`~pyvista.DataObject` subclass they produce, e.g.
     :class:`XMLPolyDataReader` is declared as
-    ``class XMLPolyDataReader(BaseReader[PolyData], ...)`` so
+    ``class XMLPolyDataReader(BaseReader[PolyData, vtkXMLPolyDataReader], ...)`` so
     :meth:`read` returns :class:`~pyvista.PolyData` under static analysis
-    without each subclass needing its own ``read`` override.
+    without each subclass needing its own ``read`` override. A reader which
+    returns one of several types declares all of them, such as
+    ``BaseReader['ImageData | PolyData']``. The VTK class a subclass wraps is
+    the second argument, as a class or as its name:
+    ``BaseReader[pv.PolyData, vtkSTLReader]``.
+
+    .. versionchanged:: 0.50
+
+        Add the VTK class a reader wraps as an optional second argument. A
+        reader which returns one of several mesh types declares each of them
+        instead of a common parent class.
 
     Parameters
     ----------
@@ -291,21 +338,21 @@ class BaseReader(_FileIOBase, Generic[_T_Output_co]):
     """
 
     _class_reader: Any = None
-
-    # Override on subclasses whose VTK reader can emit more than one
-    # concrete :class:`~pyvista.DataObject` subclass. The ``BaseReader[X]``
-    # generic parameter on such a class is the narrowest common supertype
-    # the VTK format allows (e.g. ``BaseReader['DataSet']``), so docs and
-    # tests that need the exact list consult this attribute.
-    _output_types: ClassVar[tuple[_mesh_types, ...] | None] = None
+    _reader: Any
 
     def __init__(self, path: str | Path) -> None:
         """Initialize Reader by setting path."""
-        if cls := self._vtk_class:
+        if cls := _declared_vtk_class(type(self)):
             self._reader = cls()
-        else:
+        elif self._class_reader is not None:
             # edge case where some class customization is needed on instantiation
             self._reader = self._class_reader()
+        else:
+            msg = (
+                f'{type(self).__name__} declares no VTK class. Declare it as the second '
+                f'argument of its base, such as BaseReader[pv.PolyData, vtkSTLReader].'
+            )
+            raise TypeError(msg)
         self._filename: str | None = None
         self._progress_bar = False
         self._progress_msg = ''
@@ -319,7 +366,7 @@ class BaseReader(_FileIOBase, Generic[_T_Output_co]):
         return f"{self.__class__.__name__}('{self.path}')"
 
     @classmethod
-    def _get_extension_mappings(cls) -> list[dict[str, type]]:
+    def _get_extension_mappings(cls) -> Sequence[Mapping[str, type]]:
         # Includes plugins, so ``extensions`` answers for a registered class.
         # Holding the class means its registration already happened, so this
         # need not force entry-point discovery.
@@ -370,7 +417,7 @@ class BaseReader(_FileIOBase, Generic[_T_Output_co]):
         self._progress_bar = False
 
     @property
-    def reader(self) -> Any:
+    def reader(self) -> _T_Reader_co:
         """Return the vtk Reader object.
 
         Returns
@@ -404,7 +451,7 @@ class BaseReader(_FileIOBase, Generic[_T_Output_co]):
         """
         if self._filename is not None:
             return self._filename
-        return self.__directory  # type: ignore[return-value]
+        return self.__directory  # type: ignore[return-value, ty:invalid-explicit-return]
 
     @path.setter
     def path(self, path: str | Path) -> None:
@@ -419,9 +466,15 @@ class BaseReader(_FileIOBase, Generic[_T_Output_co]):
 
     def _set_directory(self, directory: str) -> None:
         """Set directory and update reader."""
+        if not hasattr(self.reader, 'SetDirectoryName'):
+            msg = (
+                f'`{self.__class__.__name__}` does not support reading from a directory: '
+                f"'{directory}'. Provide a file path instead."
+            )
+            raise IsADirectoryError(msg)
         self._filename = None
         self.__directory = directory
-        self.reader.SetDirectoryName(directory)
+        self._reader.SetDirectoryName(directory)
         self._update_information()
 
     def _set_filename(self, filename: str) -> None:
@@ -430,7 +483,7 @@ class BaseReader(_FileIOBase, Generic[_T_Output_co]):
         # different subclass.
         self.__directory = None
         self._filename = filename
-        self.reader.SetFileName(filename)
+        self._reader.SetFileName(filename)
         self._update_information()
 
     def read(self, *, validate: bool | None = None) -> _T_Output_co:  # numpydoc ignore=RT01
@@ -457,8 +510,8 @@ class BaseReader(_FileIOBase, Generic[_T_Output_co]):
             :class:`~pyvista.UnstructuredGrid`.
 
         """
-        _update_alg(self.reader, progress_bar=self._progress_bar, message=self._progress_msg)
-        data = wrap(self.reader.GetOutputDataObject(0), validate=validate)
+        _update_alg(self._reader, progress_bar=self._progress_bar, message=self._progress_msg)
+        data = wrap(self._reader.GetOutputDataObject(0), validate=validate)
         if data is None:  # pragma: no cover
             msg = 'File reader failed to read and/or produced no output.'
             raise RuntimeError(msg)
@@ -469,7 +522,7 @@ class BaseReader(_FileIOBase, Generic[_T_Output_co]):
         return cast('_T_Output_co', data)
 
     def _update_information(self) -> None:
-        self.reader.UpdateInformation()
+        self._reader.UpdateInformation()
 
     def _set_defaults(self) -> None:
         """Set defaults on reader, if needed."""
@@ -517,7 +570,7 @@ class PointCellDataSelection(_NoNewAttrMixin):
             Number of point arrays.
 
         """
-        return self.reader.GetNumberOfPointArrays()  # type: ignore[attr-defined]
+        return self.reader.GetNumberOfPointArrays()  # type: ignore[attr-defined, ty:missing-attribute]
 
     @property
     def point_array_names(self) -> list[str]:
@@ -529,7 +582,7 @@ class PointCellDataSelection(_NoNewAttrMixin):
             List of all point array names.
 
         """
-        return [self.reader.GetPointArrayName(i) for i in range(self.number_point_arrays)]  # type: ignore[attr-defined]
+        return [self.reader.GetPointArrayName(i) for i in range(self.number_point_arrays)]  # type: ignore[attr-defined, ty:missing-attribute]
 
     def enable_point_array(self, name: str) -> None:
         """Enable point array with name.
@@ -540,7 +593,7 @@ class PointCellDataSelection(_NoNewAttrMixin):
             Point array name.
 
         """
-        self.reader.SetPointArrayStatus(name, 1)  # type: ignore[attr-defined]
+        self.reader.SetPointArrayStatus(name, 1)  # type: ignore[attr-defined, ty:missing-attribute]
 
     def disable_point_array(self, name: str) -> None:
         """Disable point array with name.
@@ -551,7 +604,7 @@ class PointCellDataSelection(_NoNewAttrMixin):
             Point array name.
 
         """
-        self.reader.SetPointArrayStatus(name, 0)  # type: ignore[attr-defined]
+        self.reader.SetPointArrayStatus(name, 0)  # type: ignore[attr-defined, ty:missing-attribute]
 
     def point_array_status(self, name: str) -> bool:
         """Get status of point array with name.
@@ -567,7 +620,7 @@ class PointCellDataSelection(_NoNewAttrMixin):
             Whether reading the cell array is enabled.
 
         """
-        return bool(self.reader.GetPointArrayStatus(name))  # type: ignore[attr-defined]
+        return bool(self.reader.GetPointArrayStatus(name))  # type: ignore[attr-defined, ty:missing-attribute]
 
     def enable_all_point_arrays(self) -> None:
         """Enable all point arrays."""
@@ -601,7 +654,7 @@ class PointCellDataSelection(_NoNewAttrMixin):
             Number of cell arrays.
 
         """
-        return self.reader.GetNumberOfCellArrays()  # type: ignore[attr-defined]
+        return self.reader.GetNumberOfCellArrays()  # type: ignore[attr-defined, ty:missing-attribute]
 
     @property
     def cell_array_names(self) -> list[str]:
@@ -613,7 +666,7 @@ class PointCellDataSelection(_NoNewAttrMixin):
             List of all cell array names.
 
         """
-        return [self.reader.GetCellArrayName(i) for i in range(self.number_cell_arrays)]  # type: ignore[attr-defined]
+        return [self.reader.GetCellArrayName(i) for i in range(self.number_cell_arrays)]  # type: ignore[attr-defined, ty:missing-attribute]
 
     def enable_cell_array(self, name: str) -> None:
         """Enable cell array with name.
@@ -624,7 +677,7 @@ class PointCellDataSelection(_NoNewAttrMixin):
             Cell array name.
 
         """
-        self.reader.SetCellArrayStatus(name, 1)  # type: ignore[attr-defined]
+        self.reader.SetCellArrayStatus(name, 1)  # type: ignore[attr-defined, ty:missing-attribute]
 
     def disable_cell_array(self, name: str) -> None:
         """Disable cell array with name.
@@ -635,7 +688,7 @@ class PointCellDataSelection(_NoNewAttrMixin):
             Cell array name.
 
         """
-        self.reader.SetCellArrayStatus(name, 0)  # type: ignore[attr-defined]
+        self.reader.SetCellArrayStatus(name, 0)  # type: ignore[attr-defined, ty:missing-attribute]
 
     def cell_array_status(self, name: str) -> bool:
         """Get status of cell array with name.
@@ -651,7 +704,7 @@ class PointCellDataSelection(_NoNewAttrMixin):
             Whether reading the cell array is enabled.
 
         """
-        return bool(self.reader.GetCellArrayStatus(name))  # type: ignore[attr-defined]
+        return bool(self.reader.GetCellArrayStatus(name))  # type: ignore[attr-defined, ty:missing-attribute]
 
     def enable_all_cell_arrays(self) -> None:
         """Enable all cell arrays."""
@@ -733,29 +786,33 @@ class TimeReader(ABC):
         """
 
 
-class XMLImageDataReader(BaseReader['ImageData'], PointCellDataSelection):
+class XMLImageDataReader(
+    BaseReader['ImageData', '_vtk.vtkXMLImageDataReader'], PointCellDataSelection
+):
     """Reader for the VTK ImageData format (``.vti``).
 
     Wraps :vtk:`vtkXMLImageDataReader`.
 
     """
 
-    _vtk_class_name = 'vtkXMLImageDataReader'
     _format = _formats.VTK_IMAGE_DATA
 
 
-class XMLPImageDataReader(BaseReader['ImageData'], PointCellDataSelection):
+class XMLPImageDataReader(
+    BaseReader['ImageData', '_vtk.vtkXMLPImageDataReader'], PointCellDataSelection
+):
     """Reader for the VTK ImageData (partitioned) format (``.pvti``).
 
     Wraps :vtk:`vtkXMLPImageDataReader`.
 
     """
 
-    _vtk_class_name = 'vtkXMLPImageDataReader'
     _format = _formats.VTK_IMAGE_DATA_PARTITIONED
 
 
-class XMLRectilinearGridReader(BaseReader['RectilinearGrid'], PointCellDataSelection):
+class XMLRectilinearGridReader(
+    BaseReader['RectilinearGrid', '_vtk.vtkXMLRectilinearGridReader'], PointCellDataSelection
+):
     """Reader for the VTK RectilinearGrid format (``.vtr``).
 
     Wraps :vtk:`vtkXMLRectilinearGridReader`.
@@ -779,22 +836,24 @@ class XMLRectilinearGridReader(BaseReader['RectilinearGrid'], PointCellDataSelec
 
     """
 
-    _vtk_class_name = 'vtkXMLRectilinearGridReader'
     _format = _formats.VTK_RECTILINEAR_GRID
 
 
-class XMLPRectilinearGridReader(BaseReader['RectilinearGrid'], PointCellDataSelection):
+class XMLPRectilinearGridReader(
+    BaseReader['RectilinearGrid', '_vtk.vtkXMLPRectilinearGridReader'], PointCellDataSelection
+):
     """Reader for the VTK RectilinearGrid (partitioned) format (``.pvtr``).
 
     Wraps :vtk:`vtkXMLPRectilinearGridReader`.
 
     """
 
-    _vtk_class_name = 'vtkXMLPRectilinearGridReader'
     _format = _formats.VTK_RECTILINEAR_GRID_PARTITIONED
 
 
-class XMLUnstructuredGridReader(BaseReader['UnstructuredGrid'], PointCellDataSelection):
+class XMLUnstructuredGridReader(
+    BaseReader['UnstructuredGrid', '_vtk.vtkXMLUnstructuredGridReader'], PointCellDataSelection
+):
     """Reader for the VTK UnstructuredGrid format (``.vtu``).
 
     Wraps :vtk:`vtkXMLUnstructuredGridReader`.
@@ -818,22 +877,24 @@ class XMLUnstructuredGridReader(BaseReader['UnstructuredGrid'], PointCellDataSel
 
     """
 
-    _vtk_class_name = 'vtkXMLUnstructuredGridReader'
     _format = _formats.VTK_UNSTRUCTURED_GRID
 
 
-class XMLPUnstructuredGridReader(BaseReader['UnstructuredGrid'], PointCellDataSelection):
+class XMLPUnstructuredGridReader(
+    BaseReader['UnstructuredGrid', '_vtk.vtkXMLPUnstructuredGridReader'], PointCellDataSelection
+):
     """Reader for the VTK UnstructuredGrid (partitioned) format (``.pvtu``).
 
     Wraps :vtk:`vtkXMLPUnstructuredGridReader`.
 
     """
 
-    _vtk_class_name = 'vtkXMLPUnstructuredGridReader'
     _format = _formats.VTK_UNSTRUCTURED_GRID_PARTITIONED
 
 
-class XMLPolyDataReader(BaseReader['PolyData'], PointCellDataSelection):
+class XMLPolyDataReader(
+    BaseReader['PolyData', '_vtk.vtkXMLPolyDataReader'], PointCellDataSelection
+):
     """Reader for the VTK PolyData format (``.vtp``).
 
     Wraps :vtk:`vtkXMLPolyDataReader`.
@@ -859,11 +920,12 @@ class XMLPolyDataReader(BaseReader['PolyData'], PointCellDataSelection):
 
     """
 
-    _vtk_class_name = 'vtkXMLPolyDataReader'
     _format = _formats.VTK_POLYDATA
 
 
-class XMLStructuredGridReader(BaseReader['StructuredGrid'], PointCellDataSelection):
+class XMLStructuredGridReader(
+    BaseReader['StructuredGrid', '_vtk.vtkXMLStructuredGridReader'], PointCellDataSelection
+):
     """Reader for the VTK StructuredGrid format (``.vts``).
 
     Wraps :vtk:`vtkXMLStructuredGridReader`.
@@ -882,22 +944,29 @@ class XMLStructuredGridReader(BaseReader['StructuredGrid'], PointCellDataSelecti
 
     """
 
-    _vtk_class_name = 'vtkXMLStructuredGridReader'
     _format = _formats.VTK_STRUCTURED_GRID
 
 
-class XMLMultiBlockDataReader(BaseReader['MultiBlock'], PointCellDataSelection):
+class XMLMultiBlockDataReader(
+    BaseReader['MultiBlock', '_vtk.vtkXMLMultiBlockDataReader'], PointCellDataSelection
+):
     """Reader for the VTK MultiBlock format (``.vtm``, ``.vtmb``).
 
     Wraps :vtk:`vtkXMLMultiBlockDataReader`.
 
     """
 
-    _vtk_class_name = 'vtkXMLMultiBlockDataReader'
     _format = _formats.VTK_MULTIBLOCK
 
 
-class EnSightReader(BaseReader['MultiBlock'], PointCellDataSelection, TimeReader):
+class EnSightReader(
+    BaseReader[
+        'MultiBlock[UnstructuredGrid | StructuredGrid | RectilinearGrid | ImageData | None]',
+        '_vtk.vtkGenericEnSightReader',
+    ],
+    PointCellDataSelection,
+    TimeReader,
+):
     """Reader for the EnSight format (``.case``).
 
     Wraps :vtk:`vtkGenericEnSightReader`.
@@ -923,7 +992,6 @@ class EnSightReader(BaseReader['MultiBlock'], PointCellDataSelection, TimeReader
 
     """
 
-    _vtk_class_name = 'vtkGenericEnSightReader'
     _format = _formats.ENSIGHT
 
     def _set_filename(self, filename: str) -> None:
@@ -1016,7 +1084,11 @@ class EnSightReader(BaseReader['MultiBlock'], PointCellDataSelection, TimeReader
             raise IndexError(msg)
 
 
-class OpenFOAMReader(BaseReader['MultiBlock'], PointCellDataSelection, TimeReader):
+class OpenFOAMReader(
+    BaseReader['MultiBlock[_OpenFOAMBlock]', _T_OpenFOAMReader_co],
+    PointCellDataSelection,
+    TimeReader,
+):
     """Reader for the OpenFOAM format (``.foam``).
 
     By default, PyVista enables all patch arrays. This is a deviation
@@ -1026,7 +1098,6 @@ class OpenFOAMReader(BaseReader['MultiBlock'], PointCellDataSelection, TimeReade
 
     """
 
-    _vtk_class_name = 'vtkOpenFOAMReader'
     _format = _formats.OPENFOAM
 
     def _set_defaults_post(self) -> None:
@@ -1102,11 +1173,11 @@ class OpenFOAMReader(BaseReader['MultiBlock'], PointCellDataSelection, TimeReade
             If ``True``, decompose polyhedra into tetrahedra and pyramids.
 
         """
-        return bool(self.reader.GetDecomposePolyhedra())
+        return bool(self._reader.GetDecomposePolyhedra())
 
     @decompose_polyhedra.setter
     def decompose_polyhedra(self, value: bool) -> None:
-        self.reader.SetDecomposePolyhedra(value)
+        self._reader.SetDecomposePolyhedra(value)
 
     @property
     def skip_zero_time(self) -> bool:
@@ -1332,7 +1403,7 @@ class OpenFOAMReader(BaseReader['MultiBlock'], PointCellDataSelection, TimeReade
         return {name: self.patch_array_status(name) for name in self.patch_array_names}
 
 
-class POpenFOAMReader(OpenFOAMReader):
+class POpenFOAMReader(OpenFOAMReader['_vtk.vtkPOpenFOAMReader']):
     """Parallel reader for the OpenFOAM format (``.foam``).
 
     Wraps :vtk:`vtkPOpenFOAMReader`.
@@ -1342,10 +1413,8 @@ class POpenFOAMReader(OpenFOAMReader):
     parallel reconstructed data, and decomposed data.
     """
 
-    _vtk_class_name = 'vtkPOpenFOAMReader'
-
     @property
-    def case_type(self) -> Literal['reconstructed', 'decomposed']:
+    def case_type(self) -> _CaseTypeOptions:
         """Indicate whether decomposed mesh or reconstructed mesh should be read.
 
         Returns
@@ -1373,19 +1442,16 @@ class POpenFOAMReader(OpenFOAMReader):
         return 'reconstructed' if self.reader.GetCaseType() else 'decomposed'
 
     @case_type.setter
-    def case_type(self, value: str) -> None:
-        if value == 'reconstructed':
-            self.reader.SetCaseType(1)
-        elif value == 'decomposed':
-            self.reader.SetCaseType(0)
-        else:
-            msg = f"Unknown case type '{value}'."
-            raise ValueError(msg)
+    def case_type(self, value: _CaseTypeOptions) -> None:
+        _validation.check_contains(
+            get_args(_CaseTypeOptions), must_contain=value, name='case_type'
+        )
+        self.reader.SetCaseType(1 if value == 'reconstructed' else 0)
 
         self._update_information()
 
 
-class PLYReader(BaseReader['PolyData']):
+class PLYReader(BaseReader['PolyData', '_vtk.vtkPLYReader']):
     """Reader for the Stanford PLY format (``.ply``).
 
     Wraps :vtk:`vtkPLYReader`.
@@ -1404,11 +1470,10 @@ class PLYReader(BaseReader['PolyData']):
 
     """
 
-    _vtk_class_name = 'vtkPLYReader'
     _format = _formats.PLY
 
 
-class OBJReader(BaseReader['PolyData']):
+class OBJReader(BaseReader['PolyData', '_vtk.vtkOBJReader']):
     """Reader for the Wavefront OBJ format (``.obj``).
 
     Wraps :vtk:`vtkOBJReader`.
@@ -1427,11 +1492,10 @@ class OBJReader(BaseReader['PolyData']):
 
     """
 
-    _vtk_class_name = 'vtkOBJReader'
     _format = _formats.OBJ
 
 
-class STLReader(BaseReader['PolyData']):
+class STLReader(BaseReader['PolyData', '_vtk.vtkSTLReader']):
     """Reader for the Stereolithography format (``.stl``).
 
     Wraps :vtk:`vtkSTLReader`.
@@ -1450,11 +1514,12 @@ class STLReader(BaseReader['PolyData']):
 
     """
 
-    _vtk_class_name = 'vtkSTLReader'
     _format = _formats.STL
 
 
-class TecplotReader(BaseReader['MultiBlock']):
+class TecplotReader(
+    BaseReader['MultiBlock[StructuredGrid | UnstructuredGrid | None]', '_vtk.vtkTecplotReader']
+):
     """Reader for the Tecplot format (``.dat``).
 
     Reads ASCII Tecplot files. Wraps :vtk:`vtkTecplotReader`.
@@ -1470,11 +1535,10 @@ class TecplotReader(BaseReader['MultiBlock']):
 
     """
 
-    _vtk_class_name = 'vtkTecplotReader'
     _format = _formats.TECPLOT
 
 
-class VTKDataSetReader(BaseReader['DataSet']):
+class VTKDataSetReader(BaseReader[_LegacyDataSetTypes, '_vtk.vtkDataSetReader']):
     """Reader for the Legacy VTK format (``.vtk``).
 
     Wraps :vtk:`vtkDataSetReader`.
@@ -1500,9 +1564,7 @@ class VTKDataSetReader(BaseReader['DataSet']):
 
     """
 
-    _vtk_class_name = 'vtkDataSetReader'
     _format = _formats.LEGACY_VTK
-    _output_types = get_args(_legacy_dataset_types)
 
     def _set_defaults_post(self) -> None:
         self.reader.ReadAllScalarsOn()
@@ -1514,19 +1576,17 @@ class VTKDataSetReader(BaseReader['DataSet']):
         self.reader.ReadAllTensorsOn()
 
 
-class VTKPDataSetReader(BaseReader['DataSet']):
+class VTKPDataSetReader(BaseReader[_LegacyDataSetTypes, '_vtk.vtkPDataSetReader']):
     """Reader for the Legacy VTK (partitioned) format (``.pvtk``).
 
     Wraps :vtk:`vtkPDataSetReader`.
 
     """
 
-    _vtk_class_name = 'vtkPDataSetReader'
     _format = _formats.LEGACY_VTK_PARTITIONED
-    _output_types = get_args(_legacy_dataset_types)
 
 
-class BYUReader(BaseReader['PolyData']):
+class BYUReader(BaseReader['PolyData', '_vtk.vtkBYUReader']):
     """Reader for the MOVIE.BYU format (``.g``).
 
     Wraps :vtk:`vtkBYUReader`.
@@ -1545,11 +1605,10 @@ class BYUReader(BaseReader['PolyData']):
 
     """
 
-    _vtk_class_name = 'vtkBYUReader'
     _format = _formats.BYU
 
 
-class FacetReader(BaseReader['PolyData']):
+class FacetReader(BaseReader['PolyData', '_vtk.vtkFacetReader']):
     """Reader for the Facet Polygonal Data format (``.facet``).
 
     Wraps :vtk:`vtkFacetReader`.
@@ -1568,18 +1627,18 @@ class FacetReader(BaseReader['PolyData']):
 
     """
 
-    _vtk_class_name = 'vtkFacetReader'
     _format = _formats.FACET
 
 
-class Plot3DMetaReader(BaseReader['MultiBlock']):
+class Plot3DMetaReader(
+    BaseReader['MultiBlock[StructuredGrid | None]', '_vtk.vtkPlot3DMetaReader']
+):
     """Reader for the PLOT3D Meta format (``.p3d``).
 
     Wraps :vtk:`vtkPlot3DMetaReader`.
 
     """
 
-    _vtk_class_name = 'vtkPlot3DMetaReader'
     _format = _formats.PLOT3D_META
 
 
@@ -1607,7 +1666,9 @@ class Plot3DFunctionEnum(IntEnum):
     VORTICITY_MAGNITUDE = 211
 
 
-class MultiBlockPlot3DReader(BaseReader['MultiBlock']):
+class MultiBlockPlot3DReader(
+    BaseReader['MultiBlock[StructuredGrid | None]', '_vtk.vtkMultiBlockPLOT3DReader']
+):
     """Reader for the PLOT3D format (``.xyz``).
 
     Wraps :vtk:`vtkMultiBlockPLOT3DReader`.
@@ -1637,7 +1698,6 @@ class MultiBlockPlot3DReader(BaseReader['MultiBlock']):
         - ``MultiBlockPlot3DReader.VORTICITY_MAGNITUDE = Plot3DFunctionEnum.VORTICITY_MAGNITUDE``
     """
 
-    _vtk_class_name = 'vtkMultiBlockPLOT3DReader'
     _format = _formats.PLOT3D
 
     # pull in function name enum values as class constants
@@ -1680,7 +1740,7 @@ class MultiBlockPlot3DReader(BaseReader['MultiBlock']):
 
         # AddFileName supports reading multiple q files
         for q_filename in files:
-            self.reader.AddFileName(q_filename)
+            self.reader.AddFileName(str(q_filename))
 
     @property
     def auto_detect_format(self) -> bool:
@@ -1781,7 +1841,9 @@ class MultiBlockPlot3DReader(BaseReader['MultiBlock']):
         self.reader.SetR(val)
 
 
-class CGNSReader(BaseReader['MultiBlock'], PointCellDataSelection):
+class CGNSReader(
+    BaseReader['MultiBlock[_CGNSBlock]', '_vtk.vtkCGNSReader'], PointCellDataSelection
+):
     """Reader for the CGNS format (``.cgns``).
 
     Creates a multi-block dataset and reads unstructured grids and structured
@@ -1819,7 +1881,6 @@ class CGNSReader(BaseReader['MultiBlock'], PointCellDataSelection):
 
     """
 
-    _vtk_class_name = 'vtkCGNSReader'
     _format = _formats.CGNS
 
     def _set_defaults_post(self) -> None:
@@ -2074,7 +2135,7 @@ class CGNSReader(BaseReader['MultiBlock'], PointCellDataSelection):
         self._reader.SetLoadBndPatch(bool(enabled))
 
 
-class BinaryMarchingCubesReader(BaseReader['PolyData']):
+class BinaryMarchingCubesReader(BaseReader['PolyData', '_vtk.vtkMCubesReader']):
     """Reader for the Binary Marching Cubes format (``.tri``).
 
     Wraps :vtk:`vtkMCubesReader`.
@@ -2096,7 +2157,6 @@ class BinaryMarchingCubesReader(BaseReader['PolyData']):
 
     """
 
-    _vtk_class_name = 'vtkMCubesReader'
     _format = _formats.BINARY_MARCHING_CUBES
 
 
@@ -2148,7 +2208,7 @@ class _PVDReader(BaseVTKReader):
                     float(element_attrib.get('timestep', 0)),
                     int(element_attrib.get('part', 0)),
                     element_attrib['file'],
-                    element_attrib.get('group'),  # type: ignore[arg-type]
+                    element_attrib.get('group'),  # type: ignore[arg-type, ty:invalid-argument-type]
                 ),
             )
 
@@ -2176,7 +2236,7 @@ class _PVDReader(BaseVTKReader):
         """
         self._active_datasets = self._time_mapping[time_value]
         self._active_readers = [
-            get_reader(Path(self._directory) / dataset.path)  # type: ignore[arg-type]
+            get_reader(Path(self._directory) / dataset.path)  # type: ignore[arg-type, ty:invalid-argument-type]
             for dataset in self._active_datasets
         ]
 
@@ -2287,7 +2347,9 @@ class PVDReader(BaseReader['MultiBlock'], TimeReader):
         self.set_active_time_value(self.time_values[time_point])
 
 
-class Nek5000Reader(BaseReader['UnstructuredGrid'], PointCellDataSelection, TimeReader):
+class Nek5000Reader(
+    BaseReader['UnstructuredGrid', '_vtk.vtkNek5000Reader'], PointCellDataSelection, TimeReader
+):
     """Reader for the Nek5000 format (``.nek5000``).
 
     Reads files produced by Nek5000 and NekRS. Wraps :vtk:`vtkNek5000Reader`.
@@ -2308,7 +2370,6 @@ class Nek5000Reader(BaseReader['UnstructuredGrid'], PointCellDataSelection, Time
 
     """
 
-    _vtk_class_name = 'vtkNek5000Reader'
     _format = _formats.NEK5000
 
     def _set_defaults_post(self) -> None:
@@ -2498,7 +2559,7 @@ class Nek5000Reader(BaseReader['UnstructuredGrid'], PointCellDataSelection, Time
         raise AttributeError(self._cell_attr_err_msg)
 
 
-class DICOMReader(BaseReader['ImageData']):  # numpydoc ignore=PR02
+class DICOMReader(BaseReader['ImageData', '_vtk.vtkDICOMImageReader']):  # numpydoc ignore=PR02
     """Reader for the DICOM format (``.dcm``, ``.img``).
 
     Wraps :vtk:`vtkDICOMImageReader`.
@@ -2536,11 +2597,10 @@ class DICOMReader(BaseReader['ImageData']):  # numpydoc ignore=PR02
 
     """
 
-    _vtk_class_name = 'vtkDICOMImageReader'
     _format = _formats.DICOM
 
 
-class BMPReader(BaseReader['ImageData']):
+class BMPReader(BaseReader['ImageData', '_vtk.vtkBMPReader']):
     """Reader for the BMP Image format (``.bmp``).
 
     Wraps :vtk:`vtkBMPReader`.
@@ -2559,11 +2619,10 @@ class BMPReader(BaseReader['ImageData']):
 
     """
 
-    _vtk_class_name = 'vtkBMPReader'
     _format = _formats.BMP
 
 
-class DEMReader(BaseReader['ImageData']):
+class DEMReader(BaseReader['ImageData', '_vtk.vtkDEMReader']):
     """Reader for the Digital Elevation Model format (``.dem``).
 
     Wraps :vtk:`vtkDEMReader`.
@@ -2582,11 +2641,10 @@ class DEMReader(BaseReader['ImageData']):
 
     """
 
-    _vtk_class_name = 'vtkDEMReader'
     _format = _formats.DEM
 
 
-class JPEGReader(BaseReader['ImageData']):
+class JPEGReader(BaseReader['ImageData', '_vtk.vtkJPEGReader']):
     """Reader for the JPEG Image format (``.jpeg``, ``.jpg``).
 
     Wraps :vtk:`vtkJPEGReader`.
@@ -2605,11 +2663,10 @@ class JPEGReader(BaseReader['ImageData']):
 
     """
 
-    _vtk_class_name = 'vtkJPEGReader'
     _format = _formats.JPEG
 
 
-class MetaImageReader(BaseReader['ImageData']):
+class MetaImageReader(BaseReader['ImageData', '_vtk.vtkMetaImageReader']):
     """Reader for the MetaImage format (``.mha``, ``.mhd``).
 
     Wraps :vtk:`vtkMetaImageReader`.
@@ -2631,11 +2688,10 @@ class MetaImageReader(BaseReader['ImageData']):
 
     """
 
-    _vtk_class_name = 'vtkMetaImageReader'
     _format = _formats.META_IMAGE
 
 
-class NIFTIReader(BaseReader['ImageData']):
+class NIFTIReader(BaseReader['ImageData', '_vtk.vtkNIFTIImageReader']):
     """Reader for the NIfTI format (``.nii``, ``.nii.gz``).
 
     Wraps :vtk:`vtkNIFTIImageReader`.
@@ -2654,11 +2710,10 @@ class NIFTIReader(BaseReader['ImageData']):
 
     """
 
-    _vtk_class_name = 'vtkNIFTIImageReader'
     _format = _formats.NIFTI
 
 
-class NRRDReader(BaseReader['ImageData']):
+class NRRDReader(BaseReader['ImageData', '_vtk.vtkNrrdReader']):
     """Reader for the NRRD format (``.nhdr``, ``.nrrd``).
 
     Wraps :vtk:`vtkNrrdReader`.
@@ -2677,11 +2732,10 @@ class NRRDReader(BaseReader['ImageData']):
 
     """
 
-    _vtk_class_name = 'vtkNrrdReader'
     _format = _formats.NRRD
 
 
-class PNGReader(BaseReader['ImageData']):
+class PNGReader(BaseReader['ImageData', '_vtk.vtkPNGReader']):
     """Reader for the PNG Image format (``.png``).
 
     Wraps :vtk:`vtkPNGReader`.
@@ -2700,11 +2754,10 @@ class PNGReader(BaseReader['ImageData']):
 
     """
 
-    _vtk_class_name = 'vtkPNGReader'
     _format = _formats.PNG
 
 
-class PNMReader(BaseReader['ImageData']):
+class PNMReader(BaseReader['ImageData', '_vtk.vtkPNMReader']):
     """Reader for the PNM Image format (``.pnm``).
 
     Wraps :vtk:`vtkPNMReader`.
@@ -2726,11 +2779,10 @@ class PNMReader(BaseReader['ImageData']):
 
     """
 
-    _vtk_class_name = 'vtkPNMReader'
     _format = _formats.PNM
 
 
-class SLCReader(BaseReader['ImageData']):
+class SLCReader(BaseReader['ImageData', '_vtk.vtkSLCReader']):
     """Reader for the SLC Volume format (``.slc``).
 
     Wraps :vtk:`vtkSLCReader`.
@@ -2749,11 +2801,10 @@ class SLCReader(BaseReader['ImageData']):
 
     """
 
-    _vtk_class_name = 'vtkSLCReader'
     _format = _formats.SLC
 
 
-class TIFFReader(BaseReader['ImageData']):
+class TIFFReader(BaseReader['ImageData', '_vtk.vtkTIFFReader']):
     """Reader for the TIFF Image format (``.tif``, ``.tiff``).
 
     Wraps :vtk:`vtkTIFFReader`.
@@ -2775,7 +2826,6 @@ class TIFFReader(BaseReader['ImageData']):
 
     """
 
-    _vtk_class_name = 'vtkTIFFReader'
     _format = _formats.TIFF
 
     def _set_defaults_post(self) -> None:
@@ -2785,7 +2835,7 @@ class TIFFReader(BaseReader['ImageData']):
         self.reader.SetOrientationType(ORIENTATION_BOTLEFT)
 
 
-class HDRReader(BaseReader['ImageData']):
+class HDRReader(BaseReader['ImageData', '_vtk.vtkHDRReader']):
     """Reader for the Radiance HDR format (``.hdr``).
 
     Wraps :vtk:`vtkHDRReader`.
@@ -2813,22 +2863,20 @@ class HDRReader(BaseReader['ImageData']):
 
     """
 
-    _vtk_class_name = 'vtkHDRReader'
     _format = _formats.RADIANCE_HDR
 
 
-class PTSReader(BaseReader['PolyData']):
+class PTSReader(BaseReader['PolyData', '_vtk.vtkPTSReader']):
     """Reader for the PTS Point Cloud format (``.pts``).
 
     Wraps :vtk:`vtkPTSReader`.
 
     """
 
-    _vtk_class_name = 'vtkPTSReader'
     _format = _formats.PTS
 
 
-class AVSucdReader(BaseReader['UnstructuredGrid']):
+class AVSucdReader(BaseReader['UnstructuredGrid', '_vtk.vtkAVSucdReader']):
     """Reader for the AVS UCD format (``.inp``).
 
     Wraps :vtk:`vtkAVSucdReader`.
@@ -2847,11 +2895,17 @@ class AVSucdReader(BaseReader['UnstructuredGrid']):
 
     """
 
-    _vtk_class_name = 'vtkAVSucdReader'
     _format = _formats.AVS_UCD
 
 
-class HDFReader(BaseReader['DataObject'], PointCellDataSelection, TimeReader):
+class HDFReader(
+    BaseReader[
+        'ImageData | RectilinearGrid | StructuredGrid | PolyData | UnstructuredGrid | MultiBlock | PartitionedDataSet',  # noqa: E501
+        '_vtk.vtkHDFReader',
+    ],
+    PointCellDataSelection,
+    TimeReader,
+):
     """Reader for the VTKHDF format (``.hdf``, ``.vtkhdf``).
 
     Wraps :vtk:`vtkHDFReader`.
@@ -2896,15 +2950,7 @@ class HDFReader(BaseReader['DataObject'], PointCellDataSelection, TimeReader):
 
     """
 
-    _vtk_class_name = 'vtkHDFReader'
     _format = _formats.VTKHDF
-    _output_types = (
-        'ImageData',
-        'PolyData',
-        'UnstructuredGrid',
-        'PartitionedDataSet',
-        'MultiBlock',
-    )
 
     def _update_information(self) -> None:
         """Reset the time selection when opening a file."""
@@ -3094,7 +3140,7 @@ class HDFReader(BaseReader['DataObject'], PointCellDataSelection, TimeReader):
         self.set_active_time_point(self.time_values.index(time_value))
 
 
-class GLTFReader(BaseReader['MultiBlock']):
+class GLTFReader(BaseReader['MultiBlock[_GLTFBlock]', '_vtk.vtkGLTFReader']):
     """Reader for the glTF 2.0 format (``.glb``, ``.gltf``).
 
     Wraps :vtk:`vtkGLTFReader`.
@@ -3110,42 +3156,37 @@ class GLTFReader(BaseReader['MultiBlock']):
 
     """
 
-    _vtk_class_name = 'vtkGLTFReader'
     _format = _formats.GLTF
 
 
-class FluentReader(BaseReader['UnstructuredGrid']):
+class FluentReader(BaseReader['MultiBlock[UnstructuredGrid | None]', '_vtk.vtkFLUENTReader']):
     """Reader for the Fluent Case format (``.cas``).
 
     Wraps :vtk:`vtkFLUENTReader`.
 
     """
 
-    _vtk_class_name = 'vtkFLUENTReader'
     _format = _formats.FLUENT
 
 
-class MFIXReader(BaseReader['UnstructuredGrid']):
+class MFIXReader(BaseReader['UnstructuredGrid', '_vtk.vtkMFIXReader']):
     """Reader for the MFIX format (``.res``).
 
     Wraps :vtk:`vtkMFIXReader`.
 
     """
 
-    _vtk_class_name = 'vtkMFIXReader'
     _format = _formats.MFIX
 
 
-class SegYReader(BaseReader['DataSet']):
+class SegYReader(BaseReader['StructuredGrid | ImageData', '_vtk.vtkSegYReader']):
     """Reader for the SEG-Y format (``.segy``, ``.sgy``).
 
     Wraps :vtk:`vtkSegYReader`.
 
     """
 
-    _vtk_class_name = 'vtkSegYReader'
     _format = _formats.SEGY
-    _output_types = ('StructuredGrid', 'ImageData')
 
 
 class _GRDECLReader(BaseVTKReader):
@@ -3260,7 +3301,7 @@ class _GIFReader(BaseVTKReader):
         self._data_object = pv.ImageData(dimensions=(img.size[0], img.size[1], 1))
 
         # load each frame to the grid (RGB since gifs do not support transparency
-        self._n_frames = img.n_frames  # type: ignore[attr-defined]
+        self._n_frames = img.n_frames  # type: ignore[attr-defined, ty:missing-attribute]
         pillow_get_data = (
             Image.Image.get_flattened_data
             if PILLOW_VERSION_INFO >= (12, 1)
@@ -3313,7 +3354,7 @@ def _read_from_plotter(filename: str | Path, kind: Literal['vrml', '3ds']) -> Mu
     importer(filename)
     meshes = pv.MultiBlock(pl.meshes)
     pl.close()
-    return meshes
+    return meshes  # type: ignore[ty:invalid-explicit-return]
 
 
 class _VRMLReader(BaseVTKReader):
@@ -3327,7 +3368,7 @@ class _VRMLReader(BaseVTKReader):
         """Update Information from file."""
 
 
-class VRMLReader(BaseReader['MultiBlock']):  # numpydoc ignore=PR02
+class VRMLReader(BaseReader['MultiBlock[PolyData]']):  # numpydoc ignore=PR02
     """Reader for the VRML 2.0 format (``.vrml``, ``.wrl``).
 
     .. note::
@@ -3375,7 +3416,7 @@ class _ThreeDSReader(BaseVTKReader):
         """Update Information from file."""
 
 
-class ThreeDSReader(BaseReader['MultiBlock']):  # numpydoc ignore=PR02
+class ThreeDSReader(BaseReader['MultiBlock[PolyData]']):  # numpydoc ignore=PR02
     """Reader for the 3D Studio format (``.3ds``).
 
     .. note::
@@ -3413,7 +3454,12 @@ class ThreeDSReader(BaseReader['MultiBlock']):  # numpydoc ignore=PR02
 
 
 class XdmfReader(
-    BaseReader['DataObject'], PointCellDataSelection, TimeReader
+    BaseReader[
+        'MultiBlock | UnstructuredGrid | StructuredGrid | RectilinearGrid | ImageData',
+        '_vtk.vtkXdmfReader',
+    ],
+    PointCellDataSelection,
+    TimeReader,
 ):  # numpydoc ignore=PR02
     """Reader for the XDMF format (``.xdmf``).
 
@@ -3438,9 +3484,7 @@ class XdmfReader(
 
     """
 
-    _vtk_class_name = 'vtkXdmfReader'
     _format = _formats.XDMF
-    _output_types = ('MultiBlock', 'UnstructuredGrid', 'StructuredGrid', 'RectilinearGrid')
 
     @property
     def number_grids(self) -> int:
@@ -3517,7 +3561,9 @@ class XdmfReader(
         self.set_active_time_value(self._active_time_value)
 
 
-class XMLPartitionedDataSetReader(BaseReader['PartitionedDataSet']):
+class XMLPartitionedDataSetReader(
+    BaseReader['PartitionedDataSet', '_vtk.vtkXMLPartitionedDataSetReader']
+):
     """Reader for the VTK PartitionedDataSet format (``.vtpd``).
 
     Wraps :vtk:`vtkXMLPartitionedDataSetReader`.
@@ -3536,11 +3582,12 @@ class XMLPartitionedDataSetReader(BaseReader['PartitionedDataSet']):
 
     """
 
-    _vtk_class_name = 'vtkXMLPartitionedDataSetReader'
     _format = _formats.VTK_PARTITIONED_DATASET
 
 
-class FLUENTCFFReader(BaseReader['MultiBlock']):
+class FLUENTCFFReader(
+    BaseReader['MultiBlock[UnstructuredGrid | None]', '_vtk.vtkFLUENTCFFReader']
+):
     """Reader for the Fluent CFF Case format (``.h5``).
 
     Wraps :vtk:`vtkFLUENTCFFReader`.
@@ -3557,11 +3604,10 @@ class FLUENTCFFReader(BaseReader['MultiBlock']):
 
     """
 
-    _vtk_class_name = 'vtkFLUENTCFFReader'
     _format = _formats.FLUENT_CFF
 
 
-class GambitReader(BaseReader['UnstructuredGrid']):
+class GambitReader(BaseReader['UnstructuredGrid', '_vtk.vtkGAMBITReader']):
     """Reader for the GAMBIT Neutral format (``.neu``).
 
     Wraps :vtk:`vtkGAMBITReader`.
@@ -3579,11 +3625,10 @@ class GambitReader(BaseReader['UnstructuredGrid']):
 
     """
 
-    _vtk_class_name = 'vtkGAMBITReader'
     _format = _formats.GAMBIT
 
 
-class GaussianCubeReader(BaseReader['DataSet']):
+class GaussianCubeReader(BaseReader['ImageData | PolyData', '_vtk.vtkGaussianCubeReader']):
     """Reader for the Gaussian Cube format (``.cube``).
 
     Wraps :vtk:`vtkGaussianCubeReader`.
@@ -3600,16 +3645,14 @@ class GaussianCubeReader(BaseReader['DataSet']):
 
     """
 
-    _vtk_class_name = 'vtkGaussianCubeReader'
     _format = _formats.GAUSSIAN_CUBE
-    _output_types = ('ImageData', 'PolyData')
 
     def read(
         self,
         *,
         grid: bool = True,
         validate: bool | None = None,
-    ) -> DataSet:
+    ) -> ImageData | PolyData:
         """Read the file and return the output.
 
         Parameters
@@ -3624,8 +3667,8 @@ class GaussianCubeReader(BaseReader['DataSet']):
 
         Returns
         -------
-        pyvista.DataSet
-            PyVista dataset read from the file.
+        pyvista.ImageData | pyvista.PolyData
+            Mesh read from the file.
 
         """
         _update_alg(self.reader, progress_bar=self._progress_bar, message=self._progress_msg)
@@ -3635,13 +3678,13 @@ class GaussianCubeReader(BaseReader['DataSet']):
             else wrap(self.reader.GetOutputDataObject(0), validate=validate)
         )
         if data is None:  # pragma: no cover
-            msg = 'File reader failed to read and/or produced no output.'
+            msg = 'File reader failed to read and/or produced no output.'  # type: ignore[unreachable]
             raise RuntimeError(msg)
         data._post_file_load_processing()
 
         # check for any pyvista metadata
         data._restore_metadata()
-        return data
+        return cast('ImageData | PolyData', data)
 
     @property
     def hb_scale(self) -> float:
@@ -3678,7 +3721,7 @@ class GaussianCubeReader(BaseReader['DataSet']):
         self.reader.SetBScale(b_scale)
 
 
-class MINCImageReader(BaseReader['ImageData']):
+class MINCImageReader(BaseReader['ImageData', '_vtk.vtkMINCImageReader']):
     """Reader for the MINC Image format (``.mnc``).
 
     Wraps :vtk:`vtkMINCImageReader`.
@@ -3696,11 +3739,10 @@ class MINCImageReader(BaseReader['ImageData']):
 
     """
 
-    _vtk_class_name = 'vtkMINCImageReader'
     _format = _formats.MINC
 
 
-class PDBReader(BaseReader['PolyData']):
+class PDBReader(BaseReader['PolyData', '_vtk.vtkPDBReader']):
     """Reader for the Protein Data Bank format (``.pdb``).
 
     Wraps :vtk:`vtkPDBReader`.
@@ -3718,11 +3760,10 @@ class PDBReader(BaseReader['PolyData']):
 
     """
 
-    _vtk_class_name = 'vtkPDBReader'
     _format = _formats.PDB
 
 
-class GESignaReader(BaseReader['ImageData']):
+class GESignaReader(BaseReader['ImageData', '_vtk.vtkGESignaReader']):
     """Reader for the GE Signa MR format (``.mr``).
 
     Wraps :vtk:`vtkGESignaReader`.
@@ -3740,11 +3781,10 @@ class GESignaReader(BaseReader['ImageData']):
 
     """
 
-    _vtk_class_name = 'vtkGESignaReader'
     _format = _formats.GE_SIGNA
 
 
-class ParticleReader(BaseReader['PolyData']):
+class ParticleReader(BaseReader['PolyData', '_vtk.vtkParticleReader']):
     """Reader for the VTK Particle format (``.raw``).
 
     Wraps :vtk:`vtkParticleReader`.
@@ -3771,27 +3811,24 @@ class ParticleReader(BaseReader['PolyData']):
 
     """
 
-    _vtk_class_name = 'vtkParticleReader'
     _format = _formats.PARTICLE
 
     @property
-    def endian(self) -> str:
+    def endian(self) -> _EndianOptions:
         """Return or set the byte order of the data, ``'BigEndian'`` or ``'LittleEndian'``."""
-        return self.reader.GetDataByteOrderAsString()
+        return cast('_EndianOptions', self.reader.GetDataByteOrderAsString())
 
     @endian.setter
-    def endian(self, endian: str) -> None:
+    def endian(self, endian: _EndianOptions) -> None:
+        _validation.check_contains(get_args(_EndianOptions), must_contain=endian, name='endian')
         if endian == 'BigEndian':
             self.reader.SetDataByteOrderToBigEndian()
-        elif endian == 'LittleEndian':
-            self.reader.SetDataByteOrderToLittleEndian()
         else:
-            msg = f'Invalid endian: {endian}.'
-            raise ValueError(msg)
+            self.reader.SetDataByteOrderToLittleEndian()
         self.reader.Update()
 
 
-class ProStarReader(BaseReader['UnstructuredGrid']):
+class ProStarReader(BaseReader['UnstructuredGrid', '_vtk.vtkProStarReader']):
     """Reader for the proSTAR format (``.vrt``).
 
     Wraps :vtk:`vtkProStarReader`.
@@ -3811,11 +3848,14 @@ class ProStarReader(BaseReader['UnstructuredGrid']):
 
     """
 
-    _vtk_class_name = 'vtkProStarReader'
     _format = _formats.PROSTAR
 
 
-class ExodusIIReader(BaseReader['MultiBlock'], PointCellDataSelection, TimeReader):
+class ExodusIIReader(
+    BaseReader['MultiBlock[MultiBlock[UnstructuredGrid | None]]', _T_ExodusIIReader_co],
+    PointCellDataSelection,
+    TimeReader,
+):
     """Reader for the Exodus II format (``.e``, ``.ex2``, ``.exii``, ``.exo``).
 
     Wraps :vtk:`vtkExodusIIReader`.
@@ -3833,7 +3873,6 @@ class ExodusIIReader(BaseReader['MultiBlock'], PointCellDataSelection, TimeReade
 
     """
 
-    _vtk_class_name = 'vtkExodusIIReader'
     _format = _formats.EXODUS
 
     def _set_defaults_post(self) -> None:
@@ -4343,7 +4382,7 @@ class ExodusIIReader(BaseReader['MultiBlock'], PointCellDataSelection, TimeReade
             self.disable_side_set_array(name)
 
 
-class PExodusIIReader(ExodusIIReader):
+class PExodusIIReader(ExodusIIReader['_vtk.vtkPExodusIIReader']):
     """Reader for the Exodus II (partitioned) format (``.e.N.p``, ``.n.N.p``).
 
     Reads parallel Exodus II and Nemesis files split into ``N`` partitions, with
@@ -4364,7 +4403,6 @@ class PExodusIIReader(ExodusIIReader):
 
     """
 
-    _vtk_class_name = 'vtkPExodusIIReader'
     _format = _formats.EXODUS_PARTITIONED
 
     def _set_defaults(self) -> None:
@@ -4571,7 +4609,7 @@ class _SeriesReader(BaseVTKReader, Generic[_SeriesEachReader]):
 
     def __init__(self) -> None:
         super().__init__()
-        self._filename: str | None = None
+        self._filename: str | None = None  # type: ignore[ty:incompatible-mutable-override]
         self._directory: str | None = None
         self._datasets: list[SeriesDataSet] | None = None
         self._active_dataset: SeriesDataSet | None = None
@@ -4598,9 +4636,9 @@ class _SeriesReader(BaseVTKReader, Generic[_SeriesEachReader]):
             raise ValueError(msg)
 
         self._filename = cast('str', self._filename)
-        parent_ext = Path(self._filename.removesuffix('.series')).suffix
+        parent_ext = get_ext(self._filename.lower().removesuffix('.series'))
 
-        child_exts = {Path(dataset.name).suffix for dataset in self._datasets}
+        child_exts = {get_ext(dataset.name) for dataset in self._datasets}
         if len(child_exts) != 1:
             msg = 'Datasets in series file have multiple extensions, cannot determine reader type.'
             raise ValueError(msg)
@@ -4621,7 +4659,7 @@ class _SeriesReader(BaseVTKReader, Generic[_SeriesEachReader]):
             msg = 'Filename must be set'
             raise ValueError(msg)
 
-        with Path(self._filename).open() as fr:
+        with Path(self._filename).open(encoding='utf-8') as fr:
             content = json.load(fr)
 
         if 'files' not in content:
@@ -4657,7 +4695,7 @@ class _SeriesReader(BaseVTKReader, Generic[_SeriesEachReader]):
         self._active_dataset = self._time_mapping[time_value]
         self._reader_type = cast('type[_SeriesEachReader]', self._reader_type)
         self._active_reader = (
-            self._reader_type(Path(self._directory) / self._active_dataset.name)  # type: ignore[arg-type]
+            self._reader_type(Path(self._directory) / self._active_dataset.name)  # type: ignore[arg-type, ty:invalid-argument-type]
         )
 
 
@@ -4689,7 +4727,6 @@ class SeriesReader(BaseReader['DataObject'], TimeReader, Generic[_SeriesEachRead
 
     _class_reader: type[_SeriesReader[_SeriesEachReader]] = _SeriesReader[_SeriesEachReader]
     _format = _formats.VTK_FILE_SERIES
-    _output_types = get_args(_mesh_types)
 
     @property
     def active_reader(self) -> BaseReader[Any]:
@@ -4810,56 +4847,37 @@ def __getattr__(name: str) -> Any:
     raise AttributeError(msg)
 
 
-def _extract_base_reader_generic_arg(cls: type[BaseReader[Any]]) -> str | None:
-    """Return the forward-reference name from a ``BaseReader[X]`` base.
-
-    Walks ``cls.__orig_bases__`` looking for a ``BaseReader[X]`` base and
-    returns ``X`` as a string (the forward-reference text, or a real
-    class's ``__name__``). Returns ``None`` when the class is not a
-    parameterized :class:`BaseReader` subclass.
-    """
-    for base in getattr(cls, '__orig_bases__', ()):
-        origin = get_origin(base)
-        if origin is None or not (isinstance(origin, type) and issubclass(origin, BaseReader)):
-            continue
-        args = get_args(base)
-        if not args:
-            continue
-        arg = args[0]
-        if isinstance(arg, ForwardRef):
-            return arg.__forward_arg__
-        if isinstance(arg, type):
-            return arg.__name__
-    return None
+def _without_block_types(declared: str) -> str:
+    """Remove the block types of each ``MultiBlock[...]`` from declared mesh types."""
+    depth = 0
+    kept = []
+    for character in declared:
+        depth += character == '['
+        if depth == 0:
+            kept.append(character)
+        depth -= character == ']'
+    return ''.join(kept)
 
 
 def _derive_reader_output_types(
     cls: type[BaseReader[Any]],
 ) -> _mesh_types | tuple[_mesh_types, ...]:
-    """Return the output types declared by a reader class.
-
-    Uses the ``_output_types`` class attribute when a reader's ``BaseReader[X]``
-    generic parameter is a widened common supertype (multi-output readers);
-    otherwise returns the generic parameter as a ``_mesh_types`` literal.
-    Raises :class:`TypeError` if neither source supplies a type.
-    """
-    override = getattr(cls, '_output_types', None)
-    if override is not None:
-        return override
-    name = _extract_base_reader_generic_arg(cls)
-    if name is None:
+    """Return the mesh types a reader class declares as the first argument of its base."""
+    declared = _declared_mesh_type_name(cls, BaseReader)
+    if declared is None:
         msg = (
             f'Cannot derive output type for reader {cls.__name__!r}: '
-            f'it does not parameterize BaseReader[X] and does not define '
-            f'an `_output_types` class attribute.'
+            f'it does not parameterize BaseReader[X].'
         )
         raise TypeError(msg)
-    return cast('_mesh_types', name)
+    if declared == 'DataObject':
+        return get_args(_mesh_types)
+    names = tuple(name.strip() for name in _without_block_types(declared).split('|'))
+    return cast('_mesh_types | tuple[_mesh_types, ...]', names[0] if len(names) == 1 else names)
 
 
 # Define reader output types. Primarily used for testing and documentation.
-# The mapping is derived from each reader's ``BaseReader[X]`` parameterization
-# (with a per-class ``_output_types`` attribute on multi-output readers), so
+# The mapping is derived from each reader's ``BaseReader[X]`` parameterization, so
 # adding a new reader automatically produces the right entry here. We seed the
 # iteration from :data:`_CLASS_READERS` and :data:`_CLASS_READER_PATTERNS`.
 _CLASS_READER_RETURN_TYPE: dict[type[BaseReader[Any]], _mesh_types | tuple[_mesh_types, ...]] = {

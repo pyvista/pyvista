@@ -5,17 +5,22 @@ from __future__ import annotations
 from abc import ABC
 from abc import abstractmethod
 from collections.abc import Sequence
+from enum import IntEnum
 import itertools
 import json
 from pathlib import Path
+import sys
 from typing import TYPE_CHECKING
 from typing import Any
 from typing import ClassVar
+from typing import ForwardRef
 from typing import Literal
 from typing import Never
 from typing import TextIO
 from typing import TypeVar
 from typing import cast
+from typing import get_args
+from typing import get_origin
 from typing import overload
 import urllib.parse
 
@@ -38,7 +43,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
     import re
 
-    import imageio
+    import imageio  # type: ignore[ty:import-not-found]
     import meshio
     from numpy.typing import NDArray
     import trimesh
@@ -74,9 +79,110 @@ def _raise_pickle_removed() -> Never:
     raise ValueError(_PICKLE_REMOVED_MSG)
 
 
+_PickleFormatOptions = Literal['vtk', 'xml', 'legacy']
 _PointCellField = Literal['point', 'cell', 'field']
 _PassDataOptions = bool | _PointCellField | Sequence[_PointCellField]
 _ReadReturnT = TypeVar('_ReadReturnT', bound='DataObject')
+
+
+class _GenericArg(IntEnum):
+    """Position of an argument of a ``BaseReader[X, Y]`` or ``BaseWriter[X, Y]`` base."""
+
+    MESH_TYPE = 0
+    VTK_CLASS = 1
+
+
+def _generic_arg(cls: type, generic: type, index: _GenericArg) -> Any:
+    """Return an argument of the ``generic[X, Y]`` base of ``cls``, or ``None`` if it has none."""
+    if not issubclass(cls, generic):
+        return None
+    return _base_arg(cls, index)[0]
+
+
+def _declared_mesh_type_name(cls: type, generic: type) -> str | None:
+    """Return the name of the mesh type declared as the first argument of a ``generic`` base."""
+    arg = _generic_arg(cls, generic, _GenericArg.MESH_TYPE)
+    if isinstance(arg, ForwardRef):
+        return arg.__forward_arg__
+    if isinstance(arg, type):
+        return arg.__name__
+    return None
+
+
+def _declared_vtk_class(cls: Any) -> Any:
+    """Return the VTK class declared as the second argument of a generic base of ``cls``."""
+    declared, owner, explicit = _base_arg(cls, _GenericArg.VTK_CLASS)
+    if isinstance(declared, TypeVar):
+        declared, explicit = getattr(declared, '__default__', None), False
+    if isinstance(declared, (str, ForwardRef)):
+        name = declared if isinstance(declared, str) else declared.__forward_arg__
+        vtk_class = _find_in_module(name, owner, required=explicit)
+    else:
+        name = declared.__name__ if isinstance(declared, type) else repr(declared)
+        vtk_class = declared
+    if isinstance(vtk_class, type) and issubclass(vtk_class, _vtk.vtkAlgorithm):
+        return vtk_class
+    if explicit:
+        msg = f'{owner.__name__} declares {name!r}, which is not a VTK algorithm class.'
+        raise TypeError(msg)
+    return None
+
+
+def _is_explicit(arg: Any) -> bool:
+    """Return whether a generic argument is given, and is not the default of a type variable."""
+    # A plain string is the default of a type variable, filled in for an omitted argument
+    return arg is not Any and not isinstance(arg, (str, TypeVar))
+
+
+def _base_arg(cls: type, index: _GenericArg) -> tuple[Any, type, bool]:
+    """Return an argument of the reader or writer base, its class, and if it is explicit."""
+    bases = vars(cls).get('__orig_bases__', cls.__bases__)
+    fallback: tuple[Any, type, bool] = None, cls, False
+    # A base with arguments, such as BaseReader[X, Y], is checked before a plain base class
+    for base in sorted(bases, key=lambda base: get_origin(base) is None):
+        origin = get_origin(base) or base
+        if not (isinstance(origin, type) and issubclass(origin, _FileIOBase)):
+            # A mixin which is not a reader or writer, such as TimeReader or Generic[T]
+            continue
+        args = get_args(base)
+        if _FileIOBase in origin.__bases__:
+            # BaseReader[X, Y] or BaseWriter[X, Y] itself, which gives the argument or omits it
+            arg = args[index] if index < len(args) else origin.__parameters__[index]  # type: ignore[attr-defined]
+            found = arg, cls, _is_explicit(arg)
+        else:
+            # A reader or writer subclass, such as STLReader, which gets it from its own bases
+            found = _base_arg(origin, index)
+            parameters = getattr(origin, '__parameters__', ())
+            arg = found[0]
+            if (
+                isinstance(arg, TypeVar)
+                and arg in parameters
+                and parameters.index(arg) < len(args)
+            ):
+                # The subclass leaves the argument as its own type variable, which this base
+                # fills in, as in OpenFOAMReader['_vtk.vtkPOpenFOAMReader']
+                arg = args[parameters.index(arg)]
+                found = arg, cls, _is_explicit(arg)
+        if found[2]:
+            return found
+        # A default is only used if no other base gives the argument
+        if fallback[0] is None:
+            fallback = found
+    return fallback
+
+
+def _find_in_module(name: str, klass: type, *, required: bool = True) -> Any:
+    """Return the object with a dotted ``name`` in the module which defines ``klass``."""
+    found: Any = sys.modules.get(klass.__module__)
+    for attr in name.split('.'):
+        found = getattr(found, attr, None)
+    if found is None and required:
+        msg = (
+            f'{klass.__name__} declares {name!r}, which cannot be found in '
+            f'{klass.__module__}. Declare the class itself instead of its name.'
+        )
+        raise TypeError(msg)
+    return found
 
 
 class _FileIOBase(ABC, _NoNewAttrMixin):
@@ -90,7 +196,6 @@ class _FileIOBase(ABC, _NoNewAttrMixin):
 
     """
 
-    _vtk_class_name: str = ''
     _format: ClassVar[_FileFormat]
 
     def __repr__(self) -> str:
@@ -106,15 +211,9 @@ class _FileIOBase(ABC, _NoNewAttrMixin):
     @abstractmethod
     def path(self, path: str | Path) -> None: ...
 
-    @_classproperty
-    def _vtk_class(cls) -> _vtk.vtkWriter | None:  # noqa: N805
-        if cls._vtk_class_name:
-            return getattr(_vtk, cls._vtk_class_name)
-        return None
-
     @classmethod
     @abstractmethod
-    def _get_extension_mappings(cls) -> list[dict[str, type]]:
+    def _get_extension_mappings(cls) -> Sequence[Mapping[str, type]]:
         # Subclasses must override this, but `extensions` is a `_classproperty` and so is
         # evaluated on this class too, e.g. when Sphinx imports it. Match
         # `_get_extension_pattern_mappings` and return nothing rather than None.
@@ -221,39 +320,15 @@ def _map_extensions(*classes: _FileIOT) -> dict[str, _FileIOT]:
     return mapping
 
 
-def _warn_multiblock_nested_field_data(mesh: DataObject) -> None:
-    if not isinstance(mesh, pv.MultiBlock):
-        return
-    iterator = mesh.recursive_iterator('all', node_type='parent')
-    for index, name, nested_multiblock in iterator:
-        if len(nested_multiblock.field_data.keys()) > 0:
-            # Avoid circular import
-            from pyvista.core.filters.composite import _format_nested_index  # noqa: PLC0415
-
-            index_fmt = _format_nested_index(index)
-            msg = (
-                f"Nested MultiBlock at index {index_fmt} with name '{name}' "
-                f'has field data which will not be saved.\n'
-                'See https://gitlab.kitware.com/vtk/vtk/-/issues/19414 \n'
-                'Use `move_nested_field_data_to_root` to store the field data '
-                'with the root MultiBlock before saving.'
-            )
-            warn_external(msg)
-
-
-def _validate_pickle_format(format: str) -> Literal['vtk', 'xml', 'legacy']:  # noqa: A002
+def _validate_pickle_format(format: str) -> _PickleFormatOptions:  # noqa: A002
     """Normalize a pickle format name and raise for unsupported values."""
-    supported = {'vtk', 'xml', 'legacy'}
-    format_ = cast('Literal["vtk", "xml", "legacy"]', format.lower())
-    if format_ not in supported:
-        msg = (
-            f'Unsupported pickle format `{format_}`. Valid options are `{"`, `".join(supported)}`.'
-        )
-        raise ValueError(msg)
-    return format_
+    valid = _validation.check_contains(
+        get_args(_PickleFormatOptions), must_contain=format.lower(), name='pickle format'
+    )
+    return cast('_PickleFormatOptions', valid)
 
 
-def set_pickle_format(format: Literal['vtk', 'xml', 'legacy']) -> None:  # noqa: A002
+def set_pickle_format(format: _PickleFormatOptions) -> None:  # noqa: A002
     """Set the format used to serialize :class:`pyvista.DataObject` when pickled.
 
     .. deprecated:: 0.50
@@ -305,6 +380,13 @@ def _get_ext_force(filename: str | Path, force_ext: str | None = None) -> str:
         return str(force_ext).lower()
     else:
         return get_ext(filename)
+
+
+def _strip_appended_ext(path: Path, ext: str) -> None:
+    """Rename the file VTK wrote as ``path`` plus ``ext`` to ``path``."""
+    appended = Path(f'{path}{ext}')
+    if appended.is_file():
+        appended.replace(path)
 
 
 def get_ext(filename: str | Path) -> str:
@@ -563,6 +645,7 @@ def _read_dispatch(  # noqa: PLR0911
     # Circular import: reader_registry -> reader -> fileio
     from pyvista.core.utilities.reader_registry import LocalFileRequiredError  # noqa: PLC0415
     from pyvista.core.utilities.reader_registry import _download_uri  # noqa: PLC0415
+    from pyvista.core.utilities.reader_registry import _ext_selects_reader  # noqa: PLC0415
     from pyvista.core.utilities.reader_registry import _get_ext_handler  # noqa: PLC0415
     from pyvista.core.utilities.reader_registry import _missing_reader_message  # noqa: PLC0415
     from pyvista.core.utilities.reader_registry import has_scheme  # noqa: PLC0415
@@ -601,13 +684,14 @@ def _read_dispatch(  # noqa: PLR0911
         _raise_pickle_removed()
 
     # Check for registered custom extension readers
-    ext_handler = _get_ext_handler(ext)
+    use_ext = _ext_selects_reader(filename, ext, force_ext)
+    ext_handler = _get_ext_handler(ext) if use_ext else None
     if ext_handler is not None and not _needs_reader_object(
         ext, progress_bar=progress_bar, validate=validate, kwargs=kwargs
     ):
         return ext_handler(str(filename), **kwargs)
 
-    if (missing := _missing_reader_message(ext, str(filename))) is not None:
+    if use_ext and (missing := _missing_reader_message(ext, str(filename))) is not None:
         raise ImportError(missing)
 
     try:
@@ -665,15 +749,29 @@ def _set_reader_attributes(reader: BaseReader[Any], **kwargs) -> None:
         setattr(reader, name, value)
 
 
+def _raise_if_texture_directory(filename: str | Path) -> None:
+    """Raise ``IsADirectoryError`` when a texture is read from a directory."""
+    path = Path(filename).expanduser().resolve()
+    if path.is_dir():
+        msg = (
+            f"Unable to read a texture from directory: '{path}'. Provide a file path instead, "
+            f'or use `pyvista.cubemap` to read a cubemap from a directory of six images.'
+        )
+        raise IsADirectoryError(msg)
+
+
 def read_texture(filename: str | Path, *, progress_bar: bool = False) -> Texture:
     """Load a texture from an image file.
 
     Will attempt to read any file type supported by ``vtk``, however
     if it fails, it will attempt to use ``imageio`` to read the file.
 
+    .. versionchanged:: 0.50
+        A directory always raises :class:`IsADirectoryError`.
+
     Parameters
     ----------
-    filename : str
+    filename : str | Path
         The path of the texture file to read.
 
     progress_bar : bool, default: False
@@ -698,6 +796,7 @@ def read_texture(filename: str | Path, *, progress_bar: bool = False) -> Texture
     <class 'pyvista.plotting.texture.Texture'>
 
     """
+    _raise_if_texture_directory(filename)
     filename = Path(filename).expanduser().resolve()
     try:
         # initialize the reader using the extension to find it
@@ -1014,10 +1113,10 @@ def _read_grdecl(
                     for x in data:
                         if '*' in x:
                             size, new_x = x.split('*')
-                            keywords[key] += int(size) * [float(new_x)]  # type: ignore[operator]
+                            keywords[key] += int(size) * [float(new_x)]  # type: ignore[operator, ty:unsupported-operator]
 
                         else:
-                            keywords[key].append(float(x))  # type: ignore[union-attr]
+                            keywords[key].append(float(x))  # type: ignore[union-attr, ty:missing-union-attribute]
 
                 else:
                     keywords[key] = data
@@ -1254,8 +1353,8 @@ def from_meshio(mesh: meshio.Mesh) -> UnstructuredGrid:
 
     """
     try:  # meshio<5.0 compatibility
-        from meshio.vtk._vtk import meshio_to_vtk_type  # noqa: PLC0415
-        from meshio.vtk._vtk import vtk_type_to_numnodes  # noqa: PLC0415
+        from meshio.vtk._vtk import meshio_to_vtk_type  # type: ignore[ty:import-not-found]  # noqa: PLC0415
+        from meshio.vtk._vtk import vtk_type_to_numnodes  # type: ignore[ty:import-not-found]  # noqa: PLC0415
     except ImportError:  # pragma: no cover
         from meshio._vtk_common import meshio_to_vtk_type  # noqa: PLC0415
         from meshio.vtk._vtk_42 import vtk_type_to_numnodes  # noqa: PLC0415
@@ -1287,9 +1386,9 @@ def from_meshio(mesh: meshio.Mesh) -> UnstructuredGrid:
             numnodes = vtk_type_to_numnodes[vtk_type]
             if numnodes == -1:
                 # Count nodes in each cell
-                fill_values = np.array([[len(data)] for data in c.data], dtype=c.data.dtype)  # type: ignore[union-attr]
+                fill_values = np.array([[len(data)] for data in c.data], dtype=c.data.dtype)  # type: ignore[union-attr, ty:missing-union-attribute]
             else:
-                fill_values = np.full((len(c.data), 1), numnodes, dtype=c.data.dtype)  # type: ignore[union-attr]
+                fill_values = np.full((len(c.data), 1), numnodes, dtype=c.data.dtype)  # type: ignore[union-attr, ty:missing-union-attribute]
             cells.append(np.hstack((fill_values, c.data)).ravel())  # type: ignore[arg-type]
 
         cell_type += [vtk_type] * len(c.data)
@@ -1369,7 +1468,7 @@ def to_meshio(mesh: DataSet) -> meshio.Mesh:
         raise ImportError(msg)
 
     try:  # for meshio<5.0 compatibility
-        from meshio.vtk._vtk import vtk_to_meshio_type  # noqa: PLC0415
+        from meshio.vtk._vtk import vtk_to_meshio_type  # type: ignore[ty:import-not-found]  # noqa: PLC0415
 
     except (ImportError, AttributeError):  # pragma: no cover
         from meshio._vtk_common import vtk_to_meshio_type  # noqa: PLC0415
@@ -1458,7 +1557,7 @@ def to_meshio(mesh: DataSet) -> meshio.Mesh:
                 celltype = (
                     f'polygon{len(cell)}'
                     if vtk_celltype == pv.CellType.POLYGON
-                    else vtk_to_meshio_type[vtk_celltype]
+                    else vtk_to_meshio_type[vtk_celltype]  # type: ignore[ty:invalid-argument-type]
                 )
 
             if len(cells) > 0 and cells[-1][0] == celltype:
@@ -1483,7 +1582,7 @@ def to_meshio(mesh: DataSet) -> meshio.Mesh:
         for k, v in vtk_cell_data.items()
     }
 
-    return meshio.Mesh(mesh.points, cells, point_data=point_data, cell_data=cell_data)  # type: ignore[arg-type]
+    return meshio.Mesh(mesh.points, cells, point_data=point_data, cell_data=cell_data)  # type: ignore[arg-type, ty:invalid-argument-type]
 
 
 def read_meshio(filename: str | Path, file_format: str | None = None) -> UnstructuredGrid:
@@ -1585,7 +1684,7 @@ def _try_imageio_imread(filename: str | Path) -> imageio.core.util.Array:
 
     """
     try:
-        from imageio.v2 import imread  # noqa: PLC0415
+        from imageio.v2 import imread  # type: ignore[ty:import-not-found]  # noqa: PLC0415
     except ModuleNotFoundError:  # pragma: no cover
         msg = (
             'Problem reading the image with VTK. Install imageio to try to read the '
@@ -1619,7 +1718,7 @@ def _validate_pass_data(pass_data: _PassDataOptions) -> tuple[bool, bool, bool]:
 
     if not (pass_point_data or pass_cell_data or pass_field_data) and pass_data is not False:
         # Input is not valid
-        allowed = [True, False, 'point', 'cell', 'field']
+        allowed = [True, False, *get_args(_PointCellField)]
         _validation.check_contains(allowed, must_contain=pass_data, name='pass_data')
 
     return pass_point_data, pass_cell_data, pass_field_data
@@ -1685,7 +1784,7 @@ def from_trimesh(
             and visual is not None
             and (uv := visual.uv) is not None
         ):
-            polydata.active_texture_coordinates = uv
+            polydata.active_texture_coordinates = uv  # type: ignore[ty:invalid-assignment]
         polydata.point_data.update(_as_arrays(mesh.vertex_attributes), copy=False)
 
     if pass_cell_data:
@@ -1820,8 +1919,8 @@ def to_trimesh(  # numpydoc ignore=RT01
         faces=surf.regular_faces,
         vertex_normals=vertex_normals,
         face_normals=face_normals,
-        face_attributes=face_attributes,  # type: ignore[arg-type]
-        vertex_attributes=vertex_attributes,  # type: ignore[arg-type]
+        face_attributes=face_attributes,  # type: ignore[arg-type, ty:invalid-argument-type]
+        vertex_attributes=vertex_attributes,  # type: ignore[arg-type, ty:invalid-argument-type]
         metadata=metadata,
         visual=visual,
         process=False,

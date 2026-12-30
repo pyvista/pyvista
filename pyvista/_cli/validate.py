@@ -265,7 +265,7 @@ def _validate_one(
     _check_mesh_type(mesh, path)
     try:
         out = pv.DataObjectFilters.validate_mesh(  # type: ignore[type-var]
-            mesh,
+            mesh,  # type: ignore[ty:invalid-argument-type]
             name=path.name,
             validation_fields=fields,
             exclude_fields=exclude,

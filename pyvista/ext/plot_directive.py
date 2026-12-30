@@ -197,13 +197,14 @@ import jinja2  # Sphinx dependency.
 from sphinx.util import logging as sphinx_logging
 
 import pyvista as pv
+from pyvista.core.utilities.fileio import get_ext
 from pyvista.ext._plot_subprocess import get_render_process
 from pyvista.ext._plot_subprocess import in_forked_worker
 from pyvista.ext._plot_subprocess import store_records
 
 try:
     # Optional: only required when `pyvista_plot_autocodelink` is enabled.
-    from sphinx_autocodelink import record_namespace
+    from sphinx_autocodelink import record_namespace  # type: ignore[ty:import-not-found]
 except ImportError:
     record_namespace = None
 
@@ -269,7 +270,7 @@ class PlotDirective(Directive):
     required_arguments = 0
     optional_arguments = 2
     final_argument_whitespace = False
-    option_spec: ClassVar[dict[str, Callable[..., Any]]] = {
+    option_spec: ClassVar[dict[str, Callable[..., Any]]] = {  # type: ignore[ty:incompatible-mutable-override]
         'alt': directives.unchanged,
         'height': directives.length_or_unitless,
         'width': directives.length_or_percentage_or_unitless,
@@ -735,7 +736,7 @@ def render_figures(
     else:
         results, messages, ns, source = _execute_pieces(**job)
         if env is not None and want_records and source:
-            record_namespace(
+            record_namespace(  # type: ignore[ty:not-callable]
                 env=env,
                 docname=env.docname,
                 source=source,
@@ -853,7 +854,7 @@ def run(  # noqa: PLR0917
             output_base = f'{base}-{code_hash}{ext}'
 
     base = Path(output_base).stem
-    if Path(output_base).suffix in ('.py', '.rst', '.txt'):  # pragma: no branch
+    if get_ext(output_base) in ('.py', '.rst', '.txt'):  # pragma: no branch
         # Python code is extracted from these inputs
         ext_out = '.py'
         output_base = base

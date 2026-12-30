@@ -15,6 +15,7 @@ from pyvista.core._vtk_utilities import _SUPPORTS_FIXED_SIZE_STORAGE
 from pyvista.core.errors import CellSizeError
 from pyvista.core.errors import NotAllTrianglesError
 from pyvista.core.errors import PyVistaFutureWarning
+from pyvista.core.utilities.reader import _CLASS_READERS
 from tests.core.test_dataobject_filters import invalid_random_polydata  # noqa: F401
 
 radius = 0.5
@@ -793,6 +794,29 @@ def test_volume_empty():
     assert catcher.error_events == []
 
 
+@pytest.mark.parametrize(
+    'extension', [ext for ext in pv.PolyData._WRITERS if ext in _CLASS_READERS]
+)
+def test_save_uppercase_extension(sphere, extension, tmp_path):
+    """Each format saves to, and reads from, a name with an uppercase extension."""
+    filename = tmp_path / f'tmp{extension.upper()}'
+    sphere.save(filename)
+
+    assert filename.name in [path.name for path in tmp_path.iterdir()]
+    assert pv.read(filename).bounds == pytest.approx(sphere.bounds, abs=1e-5)
+
+
+@pytest.mark.parametrize('name', ['tmp.ply', 'tmp.PLY'])
+def test_ply_writer_failed_write(sphere, tmp_path, name):
+    """VTK reports a failed write the same way in either case."""
+    writer = pv.PLYWriter(tmp_path / 'missing' / name, sphere)
+    with pv.VtkErrorCatcher() as catcher:
+        writer.write()
+
+    assert catcher.error_events
+    assert not writer.written_path.exists()
+
+
 @pytest.mark.parametrize('binary', [True, False])
 @pytest.mark.parametrize('extension', pv.core.pointset.PolyData._WRITERS)
 def test_save(sphere, extension, binary, tmpdir):
@@ -908,7 +932,7 @@ def test_subdivision_32bit_faces(sphere, subfilter):
 
 
 def test_invalid_subdivision(sphere):
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ValueError, match="subfilter 'not valid' is not valid"):
         sphere.subdivide(1, 'not valid')
 
     # check non-triangulated
@@ -933,6 +957,13 @@ def test_extract_feature_edges_no_data():
     assert edges is not None
     assert isinstance(edges, pv.PolyData)
     assert edges.n_arrays == 0
+
+
+def test_decimate_attribute_error_raises(sphere):
+    with pytest.raises(
+        pv.core.errors.DeprecationError, match='`attribute_error=True` is deprecated'
+    ):
+        sphere.decimate(0.5, attribute_error=True)
 
 
 def test_decimate(sphere):
@@ -1887,14 +1918,6 @@ def test_extrude_capping_warnings():
         arc.extrude([0, 0, 1])
     with pytest.warns(PyVistaFutureWarning, match='default value of the ``capping`` keyword'):
         arc.extrude_rotate()
-
-
-def test_flip_normals_removed(sphere):
-    with pytest.raises(
-        pv.core.errors.DeprecationError,
-        match=r'`flip_normals` is deprecated\. Use `flip_faces` instead',
-    ):
-        sphere.flip_normals()
 
 
 @pytest.mark.parametrize('mesh', [pv.Sphere(), pv.Plane()])

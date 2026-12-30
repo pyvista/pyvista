@@ -14,9 +14,9 @@ import numpy as np
 import pyvista as pv
 from pyvista import _vtk
 from pyvista.core._vtk_utilities import DisableVtkSnakeCase
+from pyvista.core._vtk_utilities import _VTKDataObjectBase
 from pyvista.core._vtk_utilities import is_vtk_attribute
 from pyvista.core._vtk_utilities import vtkPyVistaOverride
-from pyvista.typing.mypy_plugin import promote_type
 
 from ._structured_data import _StructuredDataMixin
 from .datasetattributes import DataSetAttributes
@@ -81,13 +81,13 @@ def _raise_unexpected_writer_kwargs(
     raise TypeError(msg)
 
 
-@promote_type(_vtk.vtkDataObject)
 @abstract_class
 class DataObject(
     _TextReprHTMLMixin,
     _NoNewAttrMixin,
     DisableVtkSnakeCase,
     vtkPyVistaOverride,
+    _VTKDataObjectBase,
     metaclass=_DataObjectMeta,
 ):
     """Methods common to all wrapped data objects.
@@ -102,7 +102,7 @@ class DataObject(
 
     """
 
-    _WRITERS: ClassVar[dict[str, type[BaseWriter]]] = {}
+    _WRITERS: ClassVar[dict[str, type[BaseWriter[Any]]]] = {}
 
     def __init__(self: Self, *args, **kwargs) -> None:
         """Initialize the data object."""
@@ -344,6 +344,11 @@ class DataObject(
                 f'Must be one of: '
                 f'{list(writer_exts) + _list_custom_writer_exts()}'
             )
+            writers = pv.core.utilities.writer
+            if file_ext in writers.HDFWriter._format.extensions and isinstance(
+                self, writers._hdf_grid_types()
+            ):
+                msg += f'\n{writers._HDF_GRID_UPGRADE}'
             raise ValueError(msg)
 
     def _store_metadata(self: Self) -> None:
@@ -426,8 +431,8 @@ class DataObject(
             fmt += '</table>\n'
             fmt += '\n'
             if display:
-                from IPython.display import HTML  # noqa: PLC0415
-                from IPython.display import display as _display  # noqa: PLC0415
+                from IPython.display import HTML  # type: ignore[ty:import-not-found]  # noqa: PLC0415
+                from IPython.display import display as _display  # type: ignore[ty:import-not-found]  # noqa: PLC0415
 
                 _display(HTML(fmt))
                 return ''
@@ -602,7 +607,7 @@ class DataObject(
         self.field_data.set_array(array, name, deep_copy=deep)
 
     @property
-    def field_data(self: Self) -> DataSetAttributes:
+    def field_data(self: Self) -> DataSetAttributes:  # type: ignore[ty:incompatible-property-override]
         """Return FieldData as DataSetAttributes.
 
         Use field data when size of the data you wish to associate
@@ -628,7 +633,7 @@ class DataObject(
         """
         return DataSetAttributes(
             self.GetFieldData(),
-            dataset=self,  # type: ignore[arg-type]
+            dataset=self,  # type: ignore[arg-type, ty:invalid-argument-type]
             association=FieldAssociation.NONE,
         )
 
@@ -822,7 +827,7 @@ class DataObject(
         return self.GetInformation().GetAddressAsString('')
 
     @property
-    def actual_memory_size(self: Self) -> int:
+    def actual_memory_size(self: Self) -> int:  # type: ignore[ty:incompatible-property-override]
         """Return the actual size of the dataset object.
 
         Returns
@@ -882,7 +887,7 @@ class DataObject(
 
     def __getstate__(  # noqa: RET503
         self: Self,
-    ) -> tuple[FunctionType, tuple[dict[str, Any]]] | dict[str, Any]:
+    ) -> tuple[FunctionType, tuple[dict[str, Any]]] | dict[str, Any]:  # type: ignore[ty:invalid-implicit-return]
         """Support pickle."""
         pickle_format = pv._PICKLE_FORMAT
         if pickle_format == 'vtk':
@@ -948,13 +953,13 @@ class DataObject(
 
             for parent_type, writer_type in writers.items():
                 if isinstance(self, parent_type):
-                    writer = writer_type()  # type: ignore[unreachable]
+                    writer = writer_type()
                     break
             else:
                 msg = f'Cannot pickle dataset of type {self.GetDataObjectType()}'
                 raise TypeError(msg)
 
-            writer.SetInputDataObject(self)  # type: ignore[unreachable]
+            writer.SetInputDataObject(self)
             writer.SetWriteToOutputString(True)
             writer.SetDataModeToBinary()
             writer.SetCompressorTypeToNone()
@@ -962,12 +967,12 @@ class DataObject(
             to_serialize = writer.GetOutputString()
 
         else:
-            writer = _vtk.vtkDataSetWriter()
-            writer.SetInputDataObject(self)
-            writer.SetWriteToOutputString(True)
-            writer.SetFileTypeToBinary()
-            writer.Write()
-            to_serialize = writer.GetOutputStdString()
+            legacy_writer = _vtk.vtkDataSetWriter()
+            legacy_writer.SetInputDataObject(self)
+            legacy_writer.SetWriteToOutputString(True)
+            legacy_writer.SetFileTypeToBinary()
+            legacy_writer.Write()
+            to_serialize = legacy_writer.GetOutputStdString()
 
         state['vtk_serialized'] = to_serialize
 
@@ -1027,6 +1032,7 @@ class DataObject(
         )
         self.__dict__.update(state)
 
+        reader: _vtk.vtkXMLReader | _vtk.vtkDataSetReader
         if pickle_format.lower() == 'xml':
             # the generic VTK XML reader `vtkXMLGenericDataObjectReader` currently has a
             # bug where it does not pass all settings down to the sub-readers.
@@ -1043,13 +1049,13 @@ class DataObject(
 
             for parent_type, reader_type in readers.items():
                 if isinstance(self, parent_type):
-                    reader = reader_type()  # type: ignore[unreachable]
+                    reader = reader_type()
                     break
             else:
                 msg = f'Cannot unpickle dataset of type {self.GetDataObjectType()}'
                 raise TypeError(msg)
 
-            reader.ReadFromInputStringOn()  # type: ignore[unreachable]
+            reader.ReadFromInputStringOn()
             reader.SetInputString(vtk_serialized)
             reader.Update()
 
@@ -1064,7 +1070,7 @@ class DataObject(
             with vtk_verbosity('off'):
                 reader.Update()
 
-        mesh = wrap(reader.GetOutput())
+        mesh = wrap(reader.GetOutputDataObject(0))
 
         # copy data
         self.copy_structure(mesh)  # type: ignore[arg-type]

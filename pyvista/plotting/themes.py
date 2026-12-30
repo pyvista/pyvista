@@ -50,7 +50,10 @@ from pyvista.core.config import _ConfigBase
 from pyvista.jupyter import _validate_jupyter_backend
 
 from . import _property
+from ._typing import _AntiAliasingOptions
+from ._typing import _ColorbarOrientationOptions
 from ._typing import _TransparentBackgroundOptions
+from ._typing import _VolumeMapperOptions
 from .colors import Color
 from .colors import get_cmap_safe
 from .colors import get_cycler
@@ -111,7 +114,8 @@ def load_theme(filename: str | Path) -> Theme:
     Parameters
     ----------
     filename : str | Path
-        Theme file. Must be ``json``.
+        Theme file. Must be ``json``. A setting that is not listed keeps the
+        default value of :class:`~pyvista.plotting.themes.Theme`.
 
     Returns
     -------
@@ -679,12 +683,12 @@ class _ColorbarConfig(_ConfigBase):
     ]
 
     def __init__(self) -> None:
-        self._width: float | None = None
-        self._height: float | None = None
-        self._position_x: float | None = None
-        self._position_y: float | None = None
+        self._width = 0.6
+        self._height = 0.08
+        self._position_x = 0.35
+        self._position_y = 0.05
         self._stacking_gap: float | None = None
-        self._title_pad: float | None = None
+        self._title_pad = 0.5
 
     @property
     def width(self) -> float:  # numpydoc ignore=RT01
@@ -696,7 +700,7 @@ class _ColorbarConfig(_ConfigBase):
         >>> pv.global_theme.colorbar_horizontal.width = 0.2
 
         """
-        return self._width  # type: ignore[return-value]
+        return self._width
 
     @width.setter
     def width(self, width: float) -> None:
@@ -712,7 +716,7 @@ class _ColorbarConfig(_ConfigBase):
         >>> pv.global_theme.colorbar_horizontal.height = 0.2
 
         """
-        return self._height  # type: ignore[return-value]
+        return self._height
 
     @height.setter
     def height(self, height: float) -> None:
@@ -728,7 +732,7 @@ class _ColorbarConfig(_ConfigBase):
         >>> pv.global_theme.colorbar_horizontal.position_x = 0.2
 
         """
-        return self._position_x  # type: ignore[return-value]
+        return self._position_x
 
     @position_x.setter
     def position_x(self, position_x: float) -> None:
@@ -744,7 +748,7 @@ class _ColorbarConfig(_ConfigBase):
         >>> pv.global_theme.colorbar_horizontal.position_y = 0.2
 
         """
-        return self._position_y  # type: ignore[return-value]
+        return self._position_y
 
     @position_y.setter
     def position_y(self, position_y: float) -> None:
@@ -765,7 +769,7 @@ class _ColorbarConfig(_ConfigBase):
         >>> pv.global_theme.colorbar_horizontal.title_pad = 0.8
 
         """
-        return self._title_pad  # type: ignore[return-value]
+        return self._title_pad
 
     @title_pad.setter
     def title_pad(self, title_pad: float) -> None:
@@ -826,6 +830,10 @@ class _VerticalColorbarConfig(_ColorbarConfig):
 
     def __init__(self) -> None:
         super().__init__()
+        self._width = 0.08
+        self._height = 0.45
+        self._position_x = 0.9
+        self._position_y = 0.02
         self._rotate_title = False
 
     @property
@@ -1221,20 +1229,20 @@ class _SliderStyleConfig(_ConfigBase):
 
     def __init__(self) -> None:
         """Initialize the slider style configuration."""
-        self._name: str | None = None
-        self._slider_length: float | None = None
-        self._slider_width: float | None = None
-        self._slider_color: Color | None = None
-        self._tube_width: float | None = None
-        self._tube_color: Color | None = None
-        self._cap_opacity: float | None = None
-        self._cap_length: float | None = None
-        self._cap_width: float | None = None
+        self._name = 'classic'
+        self._slider_length = 0.02
+        self._slider_width = 0.04
+        self._slider_color = Color('gray')
+        self._tube_width = 0.005
+        self._tube_color = Color('white')
+        self._cap_opacity = 1.0
+        self._cap_length = 0.01
+        self._cap_width = 0.02
 
     @property
     def name(self) -> str:  # numpydoc ignore=RT01
         """Return the name of the slider style configuration."""
-        return self._name  # type: ignore[return-value]
+        return self._name
 
     @name.setter
     def name(self, name: str) -> None:
@@ -1250,7 +1258,7 @@ class _SliderStyleConfig(_ConfigBase):
         >>> pv.global_theme.slider_styles.modern.cap_width = 0.02
 
         """
-        return self._cap_width  # type: ignore[return-value]
+        return self._cap_width
 
     @cap_width.setter
     def cap_width(self, cap_width: float) -> None:
@@ -1266,7 +1274,7 @@ class _SliderStyleConfig(_ConfigBase):
         >>> pv.global_theme.slider_styles.modern.cap_length = 0.01
 
         """
-        return self._cap_length  # type: ignore[return-value]
+        return self._cap_length
 
     @cap_length.setter
     def cap_length(self, cap_length: float) -> None:
@@ -1285,7 +1293,7 @@ class _SliderStyleConfig(_ConfigBase):
         >>> pv.global_theme.slider_styles.modern.cap_opacity = 1.0
 
         """
-        return self._cap_opacity  # type: ignore[return-value]
+        return self._cap_opacity
 
     @cap_opacity.setter
     def cap_opacity(self, cap_opacity: float) -> None:
@@ -1302,7 +1310,7 @@ class _SliderStyleConfig(_ConfigBase):
         >>> pv.global_theme.slider_styles.modern.tube_color = 'black'
 
         """
-        return self._tube_color  # type: ignore[return-value]
+        return self._tube_color
 
     @tube_color.setter
     def tube_color(self, tube_color: ColorLike) -> None:
@@ -1318,7 +1326,7 @@ class _SliderStyleConfig(_ConfigBase):
         >>> pv.global_theme.slider_styles.modern.tube_width = 0.005
 
         """
-        return self._tube_width  # type: ignore[return-value]
+        return self._tube_width
 
     @tube_width.setter
     def tube_width(self, tube_width: float) -> None:
@@ -1334,7 +1342,7 @@ class _SliderStyleConfig(_ConfigBase):
         >>> pv.global_theme.slider_styles.modern.slider_color = 'grey'
 
         """
-        return self._slider_color  # type: ignore[return-value]
+        return self._slider_color
 
     @slider_color.setter
     def slider_color(self, slider_color: ColorLike) -> None:
@@ -1350,7 +1358,7 @@ class _SliderStyleConfig(_ConfigBase):
         >>> pv.global_theme.slider_styles.modern.slider_width = 0.04
 
         """
-        return self._slider_width  # type: ignore[return-value]
+        return self._slider_width
 
     @slider_width.setter
     def slider_width(self, slider_width: float) -> None:
@@ -1366,7 +1374,7 @@ class _SliderStyleConfig(_ConfigBase):
         >>> pv.global_theme.slider_styles.modern.slider_length = 0.02
 
         """
-        return self._slider_length  # type: ignore[return-value]
+        return self._slider_length
 
     @slider_length.setter
     def slider_length(self, slider_length: float) -> None:
@@ -1426,26 +1434,13 @@ class _SliderConfig(_ConfigBase):
     def __init__(self) -> None:
         """Initialize the slider configuration."""
         self._classic = _SliderStyleConfig()
-        self._classic.name = 'classic'
-        self._classic.slider_length = 0.02
-        self._classic.slider_width = 0.04
-        self._classic.slider_color = 'gray'
-        self._classic.tube_width = 0.005
-        self._classic.tube_color = 'white'
-        self._classic.cap_opacity = 1
-        self._classic.cap_length = 0.01
-        self._classic.cap_width = 0.02
 
         self._modern = _SliderStyleConfig()
         self._modern.name = 'modern'
-        self._modern.slider_length = 0.02
-        self._modern.slider_width = 0.04
         self._modern.slider_color = (110, 113, 117)
         self._modern.tube_width = 0.04
         self._modern.tube_color = (178, 179, 181)
         self._modern.cap_opacity = 0
-        self._modern.cap_length = 0.01
-        self._modern.cap_width = 0.02
 
     @property
     def classic(self) -> _SliderStyleConfig:  # numpydoc ignore=RT01
@@ -1851,9 +1846,8 @@ class Theme(_ConfigBase):
 
     Define a custom theme that auto-registers under a name.
 
-    >>> from typing import ClassVar
     >>> class MyTheme(DocumentTheme):
-    ...     _default_name: ClassVar[str] = 'my_theme'
+    ...     _default_name = 'my_theme'
     >>> pv.set_plot_theme('my_theme')  # doctest: +SKIP
 
     """
@@ -1976,21 +1970,10 @@ class Theme(_ConfigBase):
         self._border_color = Color('gray')
         self._border_width = 1.0
         self._floor_color = Color('gray')
-        self._colorbar_orientation = 'horizontal'
+        self._colorbar_orientation: _ColorbarOrientationOptions = 'horizontal'
 
         self._colorbar_horizontal = _ColorbarConfig()
-        self._colorbar_horizontal.width = 0.6
-        self._colorbar_horizontal.height = 0.08
-        self._colorbar_horizontal.position_x = 0.35
-        self._colorbar_horizontal.position_y = 0.05
-        self._colorbar_horizontal.title_pad = 0.5
-
         self._colorbar_vertical = _VerticalColorbarConfig()
-        self._colorbar_vertical.width = 0.08
-        self._colorbar_vertical.height = 0.45
-        self._colorbar_vertical.position_x = 0.9
-        self._colorbar_vertical.position_y = 0.02
-        self._colorbar_vertical.title_pad = 0.5
 
         self._show_scalar_bar = True
         self._show_edges = False
@@ -2023,14 +2006,14 @@ class Theme(_ConfigBase):
         self._trame = _TrameConfig()
 
         self._multi_rendering_splitting_position: float | None = None
-        self._volume_mapper = 'smart'
+        self._volume_mapper: _VolumeMapperOptions = 'smart'
         self._smooth_shading = False
         self._depth_peeling = _DepthPeelingConfig()
         self._silhouette = _SilhouetteConfig()
         self._slider_styles = _SliderConfig()
         self._return_cpos = True
         self._hidden_line_removal = False
-        self._anti_aliasing: str | None = 'msaa'
+        self._anti_aliasing: _AntiAliasingOptions | None = 'msaa'
         self._enable_camera_orientation_widget = False
 
         self._lighting_params = _LightingConfig()
@@ -2759,7 +2742,7 @@ class Theme(_ConfigBase):
         self._floor_color = Color(floor_color)
 
     @property
-    def colorbar_orientation(self) -> str:  # numpydoc ignore=RT01
+    def colorbar_orientation(self) -> _ColorbarOrientationOptions:  # numpydoc ignore=RT01
         """Return or set the default colorbar orientation.
 
         Must be either ``'vertical'`` or ``'horizontal'``.
@@ -2773,10 +2756,12 @@ class Theme(_ConfigBase):
         return self._colorbar_orientation
 
     @colorbar_orientation.setter
-    def colorbar_orientation(self, colorbar_orientation: str) -> None:
-        if colorbar_orientation not in ['vertical', 'horizontal']:
-            msg = 'Colorbar orientation must be either "vertical" or "horizontal"'
-            raise ValueError(msg)
+    def colorbar_orientation(self, colorbar_orientation: _ColorbarOrientationOptions) -> None:
+        _validation.check_contains(
+            get_args(_ColorbarOrientationOptions),
+            must_contain=colorbar_orientation,
+            name='colorbar_orientation',
+        )
         self._colorbar_orientation = colorbar_orientation
 
     @property
@@ -3054,7 +3039,7 @@ class Theme(_ConfigBase):
         self._title = title
 
     @property
-    def anti_aliasing(self) -> str | None:  # numpydoc ignore=RT01
+    def anti_aliasing(self) -> _AntiAliasingOptions | None:  # numpydoc ignore=RT01
         """Enable or disable anti-aliasing.
 
         Should be either ``"ssaa"``, ``"msaa"``, ``"fxaa"``, or ``None``.
@@ -3080,11 +3065,11 @@ class Theme(_ConfigBase):
         return self._anti_aliasing
 
     @anti_aliasing.setter
-    def anti_aliasing(self, anti_aliasing: str | None) -> None:
+    def anti_aliasing(self, anti_aliasing: _AntiAliasingOptions | None) -> None:
         if isinstance(anti_aliasing, str):
-            if anti_aliasing not in ['ssaa', 'msaa', 'fxaa']:
-                msg = 'anti_aliasing must be either "ssaa", "msaa", or "fxaa"'
-                raise ValueError(msg)
+            _validation.check_contains(
+                get_args(_AntiAliasingOptions), must_contain=anti_aliasing, name='anti_aliasing'
+            )
         elif anti_aliasing is not None:
             msg = 'anti_aliasing must be either "ssaa", "msaa", "fxaa", or None'  # type: ignore[unreachable]
             raise TypeError(msg)
@@ -3140,7 +3125,7 @@ class Theme(_ConfigBase):
         self._multi_rendering_splitting_position = multi_rendering_splitting_position
 
     @property
-    def volume_mapper(self) -> str:  # numpydoc ignore=RT01
+    def volume_mapper(self) -> _VolumeMapperOptions:  # numpydoc ignore=RT01
         """Return or set the default volume mapper.
 
         Must be one of the following strings, which are mapped to the
@@ -3162,15 +3147,10 @@ class Theme(_ConfigBase):
         return self._volume_mapper
 
     @volume_mapper.setter
-    def volume_mapper(self, mapper: str) -> None:
-        mappers = ['fixed_point', 'gpu', 'open_gl', 'smart']
-        if mapper not in mappers:
-            msg = (
-                f'Mapper ({mapper}) unknown. Available volume mappers '
-                f'include:\n {", ".join(mappers)}'
-            )
-            raise ValueError(msg)
-
+    def volume_mapper(self, mapper: _VolumeMapperOptions) -> None:
+        _validation.check_contains(
+            get_args(_VolumeMapperOptions), must_contain=mapper, name='volume_mapper'
+        )
         self._volume_mapper = mapper
 
     @property
@@ -3677,7 +3657,7 @@ class DarkTheme(Theme):
 
     """
 
-    _default_name: ClassVar[str] = 'dark'
+    _default_name = 'dark'
 
     def __init__(self) -> None:
         """Initialize the theme."""
@@ -3714,7 +3694,7 @@ class ParaViewTheme(Theme):
 
     """
 
-    _default_name: ClassVar[str] = 'paraview'
+    _default_name = 'paraview'
 
     def __init__(self) -> None:
         """Initialize theme."""
@@ -3762,7 +3742,7 @@ class DocumentTheme(Theme):
 
     """
 
-    _default_name: ClassVar[str] = 'document'
+    _default_name = 'document'
 
     def __init__(self) -> None:
         """Initialize the theme."""
@@ -3795,7 +3775,7 @@ class DocumentProTheme(DocumentTheme):
 
     """
 
-    _default_name: ClassVar[str] = 'document_pro'
+    _default_name = 'document_pro'
 
     def __init__(self) -> None:
         """Initialize the theme."""
@@ -3812,7 +3792,7 @@ class DocumentProTheme(DocumentTheme):
 class _DocumentBuildTheme(DocumentTheme):
     """Theme used for building the documentation."""
 
-    _default_name: ClassVar[str] = 'document_build'
+    _default_name = 'document_build'
 
     def __init__(self) -> None:
         """Initialize the theme."""
@@ -3848,7 +3828,7 @@ class _TestingTheme(Theme):
 
     """
 
-    _default_name: ClassVar[str] = 'testing'
+    _default_name = 'testing'
 
     def __init__(self) -> None:
         super().__init__()

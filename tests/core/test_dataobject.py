@@ -247,17 +247,17 @@ def test_save_nested_multiblock_field_data(tmp_path, file_ext):
 
     # Save the multiblock and expect a warning
     match = (
-        "Nested MultiBlock at index [0] with name 'Block-00' has field data "
-        'which will not be saved.\n'
-        'See https://gitlab.kitware.com/vtk/vtk/-/issues/19414 \n'
-        'Use `move_nested_field_data_to_root` to store the field data with the root '
-        'MultiBlock before saving.'
+        "Nested MultiBlock at index [0] with name 'Block-00' has field data which will not "
+        'be saved to the VTK XML format.\n'
+        'Save to the `.pv` format instead to keep it.\n'
+        'Alternatively, use `move_nested_field_data_to_root` to store it with the root '
+        'MultiBlock.'
     )
     with pytest.warns(UserWarning, match=re.escape(match)):
         root.save(tmp_path / filename)
 
     # Check that the bug exists, and that the field data is not loaded
-    loaded = pv.read(root)
+    loaded = pv.read(tmp_path / filename)
     assert loaded[0].field_data.keys() == []
 
     # Save again without field data, no warning is emitted
@@ -823,7 +823,7 @@ def test_pickle_format_deprecated():
 
 
 def test_pickle_invalid_format(sphere):
-    match = 'Unsupported pickle format `invalid_format`.'
+    match = "pickle format 'invalid_format' is not valid"
     with pytest.warns(PyVistaDeprecationWarning), pytest.raises(ValueError, match=match):
         pv.set_pickle_format('invalid_format')
 
@@ -936,3 +936,11 @@ def test_del_while_interpreter_is_finalizing(monkeypatch, sphere):
     monkeypatch.setattr(sys, 'is_finalizing', lambda: True)
 
     finalizer(sphere)
+
+
+@pytest.mark.parametrize(
+    ('klass', 'vtk_class'),
+    [(pv.DataObject, pv._vtk.vtkDataObject), (pv.DataSet, pv._vtk.vtkDataSet)],
+)
+def test_vtk_base_is_static_only(klass, vtk_class):
+    assert vtk_class not in klass.__mro__

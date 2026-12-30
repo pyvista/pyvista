@@ -404,7 +404,7 @@ def sample_function(
     bounds: Sequence[float] = (-1.0, 1.0, -1.0, 1.0, -1.0, 1.0),
     dim: Sequence[int] = (50, 50, 50),
     compute_normals: bool = False,
-    output_type: np.dtype = np.double,  # type: ignore[assignment]
+    output_type: np.dtype = np.double,  # type: ignore[assignment, ty:invalid-parameter-default]
     capping: bool = False,
     cap_value: float = sys.float_info.max,
     scalar_arr_name: str = 'scalars',
@@ -497,7 +497,7 @@ def sample_function(
     """
     samp = _vtk.vtkSampleFunction()
     samp.SetImplicitFunction(function)
-    samp.SetSampleDimensions(dim)  # type: ignore[call-overload]
+    samp.SetSampleDimensions(dim)  # type: ignore[call-overload, ty:invalid-argument-type]
     samp.SetModelBounds(bounds)
     samp.SetComputeNormals(compute_normals)
     samp.SetCapping(capping)

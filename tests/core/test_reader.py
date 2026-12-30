@@ -2,7 +2,9 @@ from __future__ import annotations
 
 from pathlib import Path
 import re
+import shutil
 from typing import TYPE_CHECKING
+from typing import get_args
 
 from hypothesis import HealthCheck
 from hypothesis import given
@@ -13,16 +15,20 @@ import numpy as np
 import pytest
 
 import pyvista as pv
+from pyvista import _vtk
 from pyvista import examples
 from pyvista.core.utilities import reader as reader_module
+from pyvista.core.utilities.fileio import _declared_vtk_class
 from pyvista.core.utilities.fileio import _map_extensions
 from pyvista.core.utilities.fileio import _try_imageio_imread
 from pyvista.core.utilities.reader import _CLASS_READER_PATTERNS
 from pyvista.core.utilities.reader import _CLASS_READER_RETURN_TYPE
 from pyvista.core.utilities.reader import _CLASS_READERS
 from pyvista.core.utilities.reader import _REPLACED_READERS
+from pyvista.core.utilities.reader import _mesh_types
 from pyvista.core.utilities.reader import _PVDReader
 from pyvista.core.utilities.reader import _registered_readers
+from pyvista.core.utilities.writer import _writable_mesh_types
 from pyvista.examples.downloads import download_file
 
 if TYPE_CHECKING:
@@ -165,38 +171,155 @@ def test_reader_output_type_derived_from_generic():
     assert _CLASS_READER_RETURN_TYPE[pv.XMLUnstructuredGridReader] == 'UnstructuredGrid'
 
 
-def test_reader_output_type_override_for_multi_output():
-    """Readers that emit more than one concrete type use the override list."""
+def test_reader_output_type_any_mesh_type():
+    series_types = _CLASS_READER_RETURN_TYPE[pv.SeriesReader]
+    assert series_types == get_args(_mesh_types)
+
+
+def test_reader_output_type_derived_from_union():
+    """Readers that emit more than one concrete type declare each of them."""
+    assert _CLASS_READER_RETURN_TYPE[pv.HDFReader] == (
+        'ImageData',
+        'RectilinearGrid',
+        'StructuredGrid',
+        'PolyData',
+        'UnstructuredGrid',
+        'MultiBlock',
+        'PartitionedDataSet',
+    )
     assert _CLASS_READER_RETURN_TYPE[pv.GaussianCubeReader] == ('ImageData', 'PolyData')
     assert _CLASS_READER_RETURN_TYPE[pv.XdmfReader] == (
         'MultiBlock',
         'UnstructuredGrid',
         'StructuredGrid',
         'RectilinearGrid',
+        'ImageData',
     )
 
 
-def test_extract_base_reader_generic_arg_returns_none_for_unparameterized():
-    """``_extract_base_reader_generic_arg`` returns ``None`` when no ``BaseReader[X]``
+@pytest.mark.parametrize(
+    'reader_class', sorted(_CLASS_READER_RETURN_TYPE, key=lambda cls: cls.__name__)
+)
+def test_reader_output_type_matches_vtk_reader(reader_class):
+    """The declared mesh types agree with the output type of the wrapped VTK reader."""
+    vtk_class = _declared_vtk_class(reader_class)
+    if vtk_class is None:
+        pytest.skip('The reader does not wrap a VTK reader.')
+    declared = _CLASS_READER_RETURN_TYPE[reader_class]
+    declared = (declared,) if isinstance(declared, str) else declared
+
+    information = vtk_class().GetOutputPortInformation(0)
+    vtk_type_name = information.Get(_vtk.vtkDataObject.DATA_TYPE_NAME())
+    if vtk_type_name in ('vtkDataObject', 'vtkDataSet'):
+        # The VTK reader chooses its output type from the file
+        assert len(declared) > 1
+        return
+    mesh_type_name = type(pv.wrap(getattr(_vtk, vtk_type_name)())).__name__
+    if 'read' in vars(reader_class):
+        assert mesh_type_name in declared
+    else:
+        assert declared == (mesh_type_name,)
+
+
+@pytest.mark.needs_vtk_version(at_least=(9, 7, 0))
+def test_hdf_reader_output_types_match_writer():
+    writable = tuple(mesh_type.__name__ for mesh_type in _writable_mesh_types(pv.HDFWriter))
+    assert _CLASS_READER_RETURN_TYPE[pv.HDFReader] == writable
+
+
+def test_reader_output_type_without_block_types():
+    assert reader_module._declared_mesh_type_name(pv.ExodusIIReader, pv.BaseReader) == (
+        'MultiBlock[MultiBlock[UnstructuredGrid | None]]'
+    )
+    assert _CLASS_READER_RETURN_TYPE[pv.ExodusIIReader] == 'MultiBlock'
+    assert _CLASS_READER_RETURN_TYPE[pv.TecplotReader] == 'MultiBlock'
+
+
+def test_declared_mesh_type_name_returns_none_for_unparameterized():
+    """``_declared_mesh_type_name`` returns ``None`` when no ``BaseReader[X]``
     is present in ``__orig_bases__``.
     """
-    from pyvista.core.utilities.reader import _extract_base_reader_generic_arg
+    from pyvista.core.utilities.fileio import _declared_mesh_type_name
 
     class _NotAReader:
         pass
 
-    assert _extract_base_reader_generic_arg(_NotAReader) is None  # type: ignore[arg-type]
+    assert _declared_mesh_type_name(_NotAReader, pv.BaseReader) is None
 
 
-def test_extract_base_reader_generic_arg_handles_real_class_parameterization():
+def test_declared_mesh_type_name_handles_real_class_parameterization():
     """The helper resolves ``BaseReader[ActualClass]`` (not only forward refs)."""
-    from pyvista.core.utilities.reader import _extract_base_reader_generic_arg
+    from pyvista.core.utilities.fileio import _declared_mesh_type_name
 
-    class _RealPolyReader(pv.BaseReader[pv.PolyData]):  # uses the actual class, not 'PolyData'
-        _vtk_module_name = 'vtkIOXML'
-        _vtk_class_name = 'vtkXMLPolyDataReader'
+    class _RealPolyReader(pv.BaseReader[pv.PolyData]): ...
 
-    assert _extract_base_reader_generic_arg(_RealPolyReader) == 'PolyData'
+    assert _declared_mesh_type_name(_RealPolyReader, pv.BaseReader) == 'PolyData'
+
+
+class _ThirdPartyVTKReader(_vtk.vtkXMLPolyDataReader):
+    """VTK reader which pyvista does not wrap."""
+
+
+@pytest.mark.parametrize(
+    ('vtk_class', 'expected'),
+    [
+        (_ThirdPartyVTKReader, _ThirdPartyVTKReader),
+        ('_ThirdPartyVTKReader', _ThirdPartyVTKReader),
+        (_vtk.vtkXMLPolyDataReader, _vtk.vtkXMLPolyDataReader),
+        ('_vtk.vtkXMLPolyDataReader', _vtk.vtkXMLPolyDataReader),
+    ],
+)
+@pytest.mark.parametrize('mesh_type', [pv.PolyData, 'PolyData'])
+def test_reader_subclass_public_declaration(vtk_class, expected, mesh_type, tmp_path):
+    """A reader is declared with public classes, given as classes or as strings."""
+
+    class CustomReader(pv.BaseReader[mesh_type, vtk_class]): ...
+
+    class Child(CustomReader): ...
+
+    pv.Triangle().save(tmp_path / 'mesh.vtp')
+    for reader_cls in (CustomReader, Child):
+        reader = reader_cls(tmp_path / 'mesh.vtp')
+        assert type(reader.reader) is expected
+        assert reader.read() == pv.Triangle()
+
+
+def test_reader_subclass_overrides_declared_vtk_class():
+    class ThirdPartyVTKReader(_vtk.vtkOpenFOAMReader): ...
+
+    class CustomReader(pv.OpenFOAMReader[ThirdPartyVTKReader]): ...
+
+    class Child(pv.POpenFOAMReader): ...
+
+    assert _declared_vtk_class(pv.OpenFOAMReader) is _vtk.vtkOpenFOAMReader
+    assert _declared_vtk_class(pv.POpenFOAMReader) is _vtk.vtkPOpenFOAMReader
+    assert _declared_vtk_class(CustomReader) is ThirdPartyVTKReader
+    assert _declared_vtk_class(Child) is _vtk.vtkPOpenFOAMReader
+
+
+def test_reader_subclass_redeclares_mesh_type_only():
+    class Child(pv.STLReader, pv.BaseReader['PolyData']): ...
+
+    assert _declared_vtk_class(Child) is _vtk.vtkSTLReader
+
+
+def test_reader_subclass_without_vtk_class(tmp_path):
+    class CustomReader(pv.BaseReader[pv.PolyData]): ...
+
+    match = (
+        'CustomReader declares no VTK class. Declare it as the second argument of its base, '
+        'such as BaseReader[pv.PolyData, vtkSTLReader].'
+    )
+    with pytest.raises(TypeError, match=re.escape(match)):
+        CustomReader(tmp_path / 'mesh.vtp')
+
+
+def test_reader_subclass_invalid_vtk_class(tmp_path):
+    class CustomReader(pv.BaseReader[pv.PolyData, int]): ...  # type: ignore[type-var]
+
+    match = "CustomReader declares 'int', which is not a VTK algorithm class."
+    with pytest.raises(TypeError, match=re.escape(match)):
+        CustomReader(tmp_path / 'mesh.vtp')
 
 
 def test_derive_reader_output_types_raises_for_unparameterized():
@@ -210,23 +333,23 @@ def test_derive_reader_output_types_raises_for_unparameterized():
         _derive_reader_output_types(_UnparameterizedReader)  # type: ignore[arg-type]
 
 
-def test_extract_base_reader_generic_arg_forward_ref_path():
+def test_declared_mesh_type_name_forward_ref_path():
     """The helper resolves the ForwardRef branch used by real reader subclasses."""
-    from pyvista.core.utilities.reader import _extract_base_reader_generic_arg
+    from pyvista.core.utilities.fileio import _declared_mesh_type_name
 
     # Every real *Reader subclass uses ``BaseReader['PolyData']`` (string),
     # which stores a ForwardRef; the helper returns its text.
-    assert _extract_base_reader_generic_arg(pv.XMLPolyDataReader) == 'PolyData'
-    assert _extract_base_reader_generic_arg(pv.DICOMReader) == 'ImageData'
-    assert _extract_base_reader_generic_arg(pv.XMLMultiBlockDataReader) == 'MultiBlock'
+    assert _declared_mesh_type_name(pv.XMLPolyDataReader, pv.BaseReader) == 'PolyData'
+    assert _declared_mesh_type_name(pv.DICOMReader, pv.BaseReader) == 'ImageData'
+    assert _declared_mesh_type_name(pv.XMLMultiBlockDataReader, pv.BaseReader) == 'MultiBlock'
 
 
-def test_extract_base_reader_generic_arg_skips_non_base_reader_generics():
+def test_declared_mesh_type_name_skips_non_base_reader_generics():
     """Generic bases that are not ``BaseReader`` subclasses are skipped."""
     from typing import Generic
     from typing import TypeVar
 
-    from pyvista.core.utilities.reader import _extract_base_reader_generic_arg
+    from pyvista.core.utilities.fileio import _declared_mesh_type_name
 
     _T = TypeVar('_T')
 
@@ -236,21 +359,7 @@ def test_extract_base_reader_generic_arg_skips_non_base_reader_generics():
     class _MixedClass(_UnrelatedGeneric[int]):  # Generic, but not a BaseReader
         pass
 
-    assert _extract_base_reader_generic_arg(_MixedClass) is None  # type: ignore[arg-type]
-
-
-def test_derive_reader_output_types_uses_override_for_multi_output():
-    """``_derive_reader_output_types`` returns the override tuple for multi-output readers."""
-    from pyvista.core.utilities.reader import _derive_reader_output_types
-
-    assert _derive_reader_output_types(pv.GaussianCubeReader) == ('ImageData', 'PolyData')
-    assert _derive_reader_output_types(pv.HDFReader) == (
-        'ImageData',
-        'PolyData',
-        'UnstructuredGrid',
-        'PartitionedDataSet',
-        'MultiBlock',
-    )
+    assert _declared_mesh_type_name(_MixedClass, pv.BaseReader) is None
 
 
 def test_derive_reader_output_types_uses_generic_arg_for_single_output():
@@ -333,12 +442,51 @@ def test_read_exodus_raises(sideset):
             pv.read_exodus(examples.download_mug(load=False), enabled_sidesets=[sideset])
 
 
-def test_get_reader_fail(tmp_path):
+def test_get_reader_fail():
     with pytest.raises(ValueError):  # noqa: PT011
         pv.get_reader('not_a_supported_file.no_data')
-    match = '`pyvista.get_reader` does not support reading from directory:\n\t'
-    with pytest.raises(ValueError, match=match):
-        pv.get_reader(str(tmp_path))
+
+
+@pytest.mark.parametrize('func', [pv.get_reader, pv.read])
+@pytest.mark.parametrize('name', ['plain', 'unknown.no_data', 'mesh.vtp', 'mesh.pv'])
+def test_directory_without_reader_raises(tmp_path, func, name):
+    directory = (tmp_path / name).resolve()
+    directory.mkdir()
+    (directory / 'mesh.stl').touch()
+    match = re.escape(f"Unable to read directory: '{directory}'. Provide a file path instead.")
+    with pytest.raises(IsADirectoryError, match=match):
+        func(directory)
+
+
+@pytest.mark.expect_vtk_output(
+    "DICOMParser couldn't parse",
+    reason='VTK < 9.7 warns about each file it skips',
+)
+@pytest.mark.parametrize('other', ['.DS_Store', '._1-1.dcm', 'notes.txt', '0.stl'])
+def test_read_dicom_directory_ignores_other_files(tmp_path, other):
+    stack = examples.download_dicom_stack(load=False)
+    directory = shutil.copytree(stack, tmp_path / 'stack')
+    (directory / other).write_bytes(b'not a slice')
+    assert pv.read(directory) == pv.read(stack)
+
+
+def test_read_dicom_directory_with_uppercase_extension(tmp_path):
+    stack = examples.download_dicom_stack(load=False)
+    for file in Path(stack).glob('*.dcm'):
+        shutil.copy(file, tmp_path / f'{file.stem}.DCM')
+    assert pv.read(tmp_path) == pv.read(stack)
+
+
+def test_get_reader_directory_of_hidden_dicom_files_raises(tmp_path):
+    (tmp_path / '._slice.dcm').touch()
+    with pytest.raises(IsADirectoryError, match='Unable to read directory'):
+        pv.get_reader(tmp_path)
+
+
+def test_get_reader_directory_with_dicom_named_subdirectory_raises(tmp_path):
+    (tmp_path / 'scan.dcm').mkdir()
+    with pytest.raises(IsADirectoryError, match='Unable to read directory'):
+        pv.get_reader(tmp_path)
 
 
 @pytest.mark.expect_vtk_output(
@@ -393,6 +541,98 @@ def test_reader_invalid_file():
     # cannot use the BaseReader
     with pytest.raises(FileNotFoundError, match='does not exist'):
         pv.DICOMReader('dummy/')
+
+
+@pytest.mark.parametrize(
+    'reader_cls',
+    [
+        pv.POpenFOAMReader,
+        pv.OpenFOAMReader,
+        pv.STLReader,
+        pv.PVDReader,
+        pytest.param(pv.EnSightReader, marks=pytest.mark.needs_io_extra),
+    ],
+)
+def test_reader_directory_not_supported(tmp_path: Path, reader_cls):
+    match = re.escape(
+        f"`{reader_cls.__name__}` does not support reading from a directory: '{tmp_path}'."
+    )
+    with pytest.raises(IsADirectoryError, match=match):
+        reader_cls(tmp_path)
+
+
+def test_reader_directory_path_setter_preserves_state(tmp_path: Path):
+    tmpfile = tmp_path / 'temp.vti'
+    pv.ImageData(dimensions=(2, 2, 2)).save(tmpfile)
+    reader = pv.XMLImageDataReader(tmpfile)
+    directory = tmp_path / 'subdir'
+    directory.mkdir()
+
+    match = re.escape(
+        f"`XMLImageDataReader` does not support reading from a directory: '{directory}'."
+    )
+    with pytest.raises(IsADirectoryError, match=match):
+        reader.path = directory
+    assert reader.path == str(tmpfile)
+    assert reader.read().n_points == 8
+
+
+@pytest.mark.parametrize('func', [pv.get_reader, pv.read])
+def test_empty_directory_raises(tmp_path, func):
+    with pytest.raises(IsADirectoryError, match='Unable to read directory'):
+        func(tmp_path)
+
+
+@pytest.mark.parametrize(
+    ('name', 'slice_name'),
+    [('scan.vtp', 'slice.dcm'), ('scan.vtp', 'slice.DCM'), ('scan.dcm', 'IM0000')],
+)
+def test_get_reader_dicom_directory_named_with_file_extension(tmp_path, name, slice_name):
+    directory = tmp_path / name
+    directory.mkdir()
+    (directory / slice_name).touch()
+    with pv.VtkErrorCatcher():  # the slice is an empty file
+        reader = pv.get_reader(directory)
+    assert isinstance(reader, pv.DICOMReader)
+
+
+@pytest.mark.parametrize('force_ext', ['', '.no_data'])
+@pytest.mark.parametrize('func', [pv.get_reader, pv.read])
+def test_directory_with_unknown_force_ext(tmp_path, func, force_ext):
+    with pytest.raises(IsADirectoryError, match='Unable to read directory'):
+        func(tmp_path, force_ext=force_ext)
+
+    (tmp_path / 'slice.dcm').touch()
+    with pv.VtkErrorCatcher():  # the slice is an empty file
+        assert isinstance(pv.get_reader(tmp_path, force_ext=force_ext), pv.DICOMReader)
+
+
+def test_get_reader_directory_with_file_extension_raises(tmp_path: Path):
+    foam_dir = tmp_path / 'case.foam'
+    foam_dir.mkdir()
+    match = re.escape(f"Unable to read directory: '{foam_dir}'.")
+    with pytest.raises(IsADirectoryError, match=match):
+        pv.get_reader(foam_dir)
+
+    force_match = re.escape(
+        f"`POpenFOAMReader` does not support reading from a directory: '{tmp_path}'."
+    )
+    with pytest.raises(IsADirectoryError, match=force_match):
+        pv.get_reader(tmp_path, force_ext='.foam')
+
+
+def test_read_directory_with_file_extension_raises(tmp_path: Path):
+    foam_dir = tmp_path / 'case.foam'
+    foam_dir.mkdir()
+    match = re.escape(f"Unable to read directory: '{foam_dir.resolve()}'.")
+    with pytest.raises(IsADirectoryError, match=match):
+        pv.read(foam_dir)
+
+    force_match = re.escape(
+        f"`POpenFOAMReader` does not support reading from a directory: '{tmp_path.resolve()}'."
+    )
+    with pytest.raises(IsADirectoryError, match=force_match):
+        pv.read(tmp_path, force_ext='.foam')
 
 
 def test_reader_path_setter_pathlib(tmpdir):
@@ -1135,7 +1375,7 @@ def test_openfoam_case_type():
     assert reader.case_type == 'decomposed'
     reader.case_type = 'reconstructed'
     assert reader.case_type == 'reconstructed'
-    with pytest.raises(ValueError, match=r"Unknown case type 'wrong_value'."):
+    with pytest.raises(ValueError, match="case_type 'wrong_value' is not valid"):
         reader.case_type = 'wrong_value'
 
 
@@ -1383,6 +1623,24 @@ def test_hdf_reader():
     assert mesh.n_cells == 4800
 
 
+def test_xdmf_reader_image_data(tmp_path):
+    path = tmp_path / 'image.xdmf'
+    path.write_text(
+        '<Xdmf Version="2.0"><Domain>'
+        '<Grid GridType="Collection" CollectionType="Temporal"><Grid GridType="Uniform">'
+        '<Time Value="0.5"/><Topology TopologyType="3DCoRectMesh" Dimensions="3 4 5"/>'
+        '<Geometry GeometryType="ORIGIN_DXDYDZ">'
+        '<DataItem Dimensions="3" Format="XML">0 0 0</DataItem>'
+        '<DataItem Dimensions="3" Format="XML">1 1 1</DataItem>'
+        '</Geometry></Grid></Grid></Domain></Xdmf>'
+    )
+    reader = pv.XdmfReader(path)
+    mesh = reader.read()
+    assert isinstance(mesh, pv.ImageData)
+    assert mesh.dimensions == (5, 4, 3)
+    assert_output_type(mesh, reader)
+
+
 def test_xdmf_reader():
     filename = examples.download_meshio_xdmf(load=False)
 
@@ -1447,6 +1705,26 @@ def test_xmlpartitioneddatasetreader(tmpdir):
     for i, new_partition in enumerate(new_partitions):
         assert isinstance(new_partition, pv.ImageData)
         assert new_partition.n_cells == partitions[i].n_cells
+
+
+def test_fluent_reader(tmp_path):
+    path = tmp_path / 'tetra.cas'
+    path.write_text(
+        '(0 "tetra")\n(2 3)\n'
+        '(10 (0 1 4 0 3))\n(13 (0 1 4 0 0))\n(12 (0 1 1 0 0))\n'
+        '(10 (1 1 4 1 3)(\n0 0 0\n1 0 0\n0 1 0\n0 0 1\n))\n'
+        '(13 (3 1 4 3 3)(\n1 2 3 1 0\n1 4 2 1 0\n2 4 3 1 0\n1 3 4 1 0\n))\n'
+        '(12 (2 1 1 1 2))\n'
+        '(45 (2 fluid fluid)())\n(45 (3 wall wall)())\n'
+    )
+    with pv.VtkErrorCatcher():  # the case file has no data file
+        reader = pv.get_reader(path)
+        mesh = reader.read()
+    assert isinstance(reader, pv.FluentReader)
+    assert isinstance(mesh, pv.MultiBlock)
+    assert isinstance(mesh[0], pv.UnstructuredGrid)
+    assert mesh[0].n_cells == 1
+    assert_output_type(mesh, reader)
 
 
 def test_fluentcffreader():
@@ -1532,7 +1810,7 @@ def test_particle_reader():
 
     reader.endian = 'LittleEndian'
 
-    with pytest.raises(ValueError, match='Invalid endian:'):
+    with pytest.raises(ValueError, match="endian 'InvalidEndian' is not valid"):
         reader.endian = 'InvalidEndian'
 
 
@@ -2226,6 +2504,27 @@ def test_forbid_invalid_series_file(tmp_path: Path, files, match):
 
     with pytest.raises(ValueError, match=match):
         pv.get_reader(tmp_path / 'mesh.vtu.series')
+
+
+@pytest.mark.parametrize('series_name', ['mesh.VTP.SERIES', 'mesh.vtp.series'])
+def test_series_reader_uppercase_extension(tmp_path: Path, series_name):
+    """A series reads when its extensions are uppercase."""
+    sphere = pv.Sphere()
+    sphere.save(tmp_path / 'mesh_0.VTP')
+    series = '{"file-series-version": "1.0", "files": [{"name": "mesh_0.VTP", "time": 0.0}]}'
+    (tmp_path / series_name).write_text(series)
+
+    assert pv.read(tmp_path / series_name) == sphere
+
+
+def test_series_reader_non_ascii_dataset_name(tmp_path: Path):
+    """Series files are UTF-8, regardless of the locale encoding."""
+    sphere = pv.Sphere()
+    sphere.save(tmp_path / 'mesh_é.vtp')
+    series = '{"file-series-version": "1.0", "files": [{"name": "mesh_é.vtp", "time": 0.0}]}'
+    (tmp_path / 'mesh.vtp.series').write_text(series, encoding='utf-8')
+
+    assert pv.read(tmp_path / 'mesh.vtp.series') == sphere
 
 
 def test_vrml_reader():

@@ -770,7 +770,7 @@ def test_cube_points_dtype(points_dtype):
         cube = pv.Cube(points_dtype=points_dtype)
         assert cube.points.dtype == points_dtype
     else:
-        with pytest.raises(ValueError, match="Points dtype must be either 'float32' or 'float64'"):
+        with pytest.raises(ValueError, match="points_dtype 'invalid' is not valid"):
             _ = pv.Cube(points_dtype=points_dtype)
 
 

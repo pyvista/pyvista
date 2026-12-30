@@ -279,10 +279,8 @@ def compare_images(
             if img._first_time:  # must be rendered first else segfault
                 img._on_first_render_request()
                 img.render()
-            if img.render_window is None:
-                msg = 'Unable to extract image from Plotter as it has already been closed.'
-                raise RuntimeError(msg)
-            return image_from_window(img.render_window, as_vtk=True, ignore_alpha=True)
+            render_window = img._get_render_window_not_none('Unable to extract an image.')
+            return image_from_window(render_window, as_vtk=True, ignore_alpha=True)
         else:
             msg = (  # type: ignore[unreachable]
                 f'Unsupported data type {type(img)}.  Should be '

@@ -12,6 +12,7 @@ from typing import Literal
 from typing import NamedTuple
 from typing import TypeAlias
 from typing import TypedDict
+from typing import cast
 from typing import get_args
 
 import numpy as np
@@ -56,6 +57,8 @@ if TYPE_CHECKING:
     from pyvista.plotting.camera import Camera
 
 ScaleModeOptions = Literal['default', 'anti_distortion']
+_LabelModeOptions = Literal['2D', '3D']
+_LabelEdgeOptions = Literal['top', 'bottom', 'right', 'left']
 
 # Labels are given one per axis, so a bare string is not a sequence of them
 _LabelSequence: TypeAlias = list[str] | tuple[str, ...]
@@ -91,11 +94,11 @@ class _XYZTuple(NamedTuple):
 def _validate_single_color(color: ColorLike | Sequence[ColorLike]) -> Color:
     """Return a single color, raising if a sequence of multiple colors is given."""
     # ``Color`` accepts any single color and rejects a sequence of colors
-    return Color(color)  # type: ignore[arg-type]
+    return Color(color)  # type: ignore[arg-type, ty:invalid-argument-type]
 
 
 @abstract_class
-class _XYZAssembly(  # numpydoc ignore=PR01
+class _XYZAssembly(  # type: ignore[ty:incompatible-property-override]  # numpydoc ignore=PR01
     _TextReprHTMLMixin,
     _NoNewAttrMixin,
     DisableVtkSnakeCase,
@@ -187,14 +190,14 @@ class _XYZAssembly(  # numpydoc ignore=PR01
 
         self.position = position
         self.orientation = orientation
-        self.scale = scale  # type: ignore[assignment]
+        self.scale = scale  # type: ignore[assignment, ty:invalid-assignment]
         self.origin = origin
         self.user_matrix = user_matrix
 
         self._name = name
 
     @property
-    def parts(self) -> tuple[_vtk.vtkProp, ...]:  # numpydoc ignore=RT01
+    def parts(self) -> tuple[_vtk.vtkProp, ...]:  # type: ignore[ty:incompatible-property-override]  # numpydoc ignore=RT01
         """Return the actors and assemblies this assembly is composed of."""
         collection = self.GetParts()
         collection.InitTraversal()
@@ -606,7 +609,7 @@ class AxesAssembly(_XYZAssembly):
 
         _XYZAssembly.__init__(
             self,
-            xyz_actors=tuple(zip(self._shaft_actors, self._tip_actors, strict=True)),  # type: ignore[arg-type]
+            xyz_actors=tuple(zip(self._shaft_actors, self._tip_actors, strict=True)),  # type: ignore[arg-type, ty:invalid-argument-type]
             xyz_label_actors=self._label_actors,
             x_label=x_label,
             y_label=y_label,
@@ -754,7 +757,7 @@ class AxesAssembly(_XYZAssembly):
     @scale.setter
     @functools.wraps(Prop3D.scale.fset)  # type: ignore[attr-defined]
     def scale(self, scale: float | VectorLikeFloat) -> None:
-        _Prop3DMixin.scale.fset(self, scale)  # type: ignore[attr-defined]
+        _Prop3DMixin.scale.fset(self, scale)  # type: ignore[attr-defined, ty:invalid-argument-type]
         self._update_scale()
 
     @property
@@ -1114,7 +1117,7 @@ class AxesAssembly(_XYZAssembly):
 
         # Validate input as a sequence of values
         if 'color' in name:
-            values = _validate_color_sequence(value, len(actors))  # type: ignore[arg-type]
+            values = _validate_color_sequence(value, len(actors))  # type: ignore[arg-type, ty:invalid-argument-type]
         elif isinstance(value, Sequence) and not isinstance(value, str):
             # Number sequence
             values = value
@@ -1186,7 +1189,7 @@ class AxesAssembly(_XYZAssembly):
         """Position the labels at the given distance along each axis."""
         vectors = self._get_offset_label_position_vectors(position)
         for label, vector in zip(labels, vectors, strict=True):
-            label.relative_position = vector
+            label.relative_position = vector  # type: ignore[ty:invalid-assignment]
 
     def _update_label_positions(self) -> None:
         self._place_labels(self._label_actors, self.label_position)
@@ -1205,9 +1208,9 @@ def _select_members(
     raise ValueError(msg)
 
 
-def _validate_label_mode(mode: Literal['2D', '3D']) -> Literal['2D', '3D']:
+def _validate_label_mode(mode: _LabelModeOptions) -> _LabelModeOptions:
     """Return the label mode, raising if it is not a valid option."""
-    _validation.check_contains(['2D', '3D'], must_contain=mode, name='label_mode')
+    _validation.check_contains(get_args(_LabelModeOptions), must_contain=mode, name='label_mode')
     return mode
 
 
@@ -1454,8 +1457,8 @@ class AxesAssemblySymmetric(AxesAssembly):
 
         _XYZAssembly.__init__(
             self,
-            xyz_actors=tuple(zip(self._shaft_actors, self._tip_actors, strict=True)),  # type: ignore[arg-type]
-            xyz_label_actors=tuple(
+            xyz_actors=tuple(zip(self._shaft_actors, self._tip_actors, strict=True)),  # type: ignore[arg-type, ty:invalid-argument-type]
+            xyz_label_actors=tuple(  # type: ignore[ty:invalid-argument-type]
                 zip(self._label_actors, self._label_actors_symmetric, strict=True)
             ),  # type: ignore[arg-type]
             x_label=x_label,
@@ -1516,7 +1519,7 @@ class AxesAssemblySymmetric(AxesAssembly):
         return *self.x_label, *self.y_label, *self.z_label
 
     @labels.setter
-    def labels(self, labels: _LabelSequence) -> None:
+    def labels(self, labels: _LabelSequence) -> None:  # type: ignore[ty:incompatible-property-override]
         valid_labels = _validate_label_sequence(labels, n_labels=[3, 6], name='labels')
         if len(valid_labels) == 3:
             self.x_label = valid_labels[0]
@@ -1569,7 +1572,7 @@ class AxesAssemblySymmetric(AxesAssembly):
         return self._get_axis_label(_AxisEnum.x)
 
     @x_label.setter
-    def x_label(self, label: str | _LabelSequence) -> None:
+    def x_label(self, label: str | _LabelSequence) -> None:  # type: ignore[ty:incompatible-property-override]
         self._set_axis_label(_AxisEnum.x, label)
 
     @property  # type: ignore[override]
@@ -1601,7 +1604,7 @@ class AxesAssemblySymmetric(AxesAssembly):
         return self._get_axis_label(_AxisEnum.y)
 
     @y_label.setter
-    def y_label(self, label: str | _LabelSequence) -> None:
+    def y_label(self, label: str | _LabelSequence) -> None:  # type: ignore[ty:incompatible-property-override]
         self._set_axis_label(_AxisEnum.y, label)
 
     @property  # type: ignore[override]
@@ -1633,7 +1636,7 @@ class AxesAssemblySymmetric(AxesAssembly):
         return self._get_axis_label(_AxisEnum.z)
 
     @z_label.setter
-    def z_label(self, label: str | _LabelSequence) -> None:
+    def z_label(self, label: str | _LabelSequence) -> None:  # type: ignore[ty:incompatible-property-override]
         self._set_axis_label(_AxisEnum.z, label)
 
     def _update_label_positions(self) -> None:
@@ -1839,10 +1842,10 @@ class PlanesAssembly(_XYZAssembly):
         label_color: ColorLike = 'black',
         show_labels: bool = True,
         label_position: float | VectorLikeFloat = 0.5,
-        label_edge: Literal['top', 'bottom', 'right', 'left'] | _LabelSequence = 'right',
+        label_edge: _LabelEdgeOptions | _LabelSequence = 'right',
         label_offset: float = 0.05,
         label_size: int = 50,
-        label_mode: Literal['2D', '3D'] = '3D',
+        label_mode: _LabelModeOptions = '3D',
         x_color: ColorLike | None = None,
         y_color: ColorLike | None = None,
         z_color: ColorLike | None = None,
@@ -1874,7 +1877,11 @@ class PlanesAssembly(_XYZAssembly):
         self._label_mode = _validate_label_mode(label_mode)
         # Temporary values for the call to the super class, validated and set below
         self._label_offset = 0.05
-        self._label_edge = ('right', 'right', 'right')
+        self._label_edge: tuple[_LabelEdgeOptions, _LabelEdgeOptions, _LabelEdgeOptions] = (
+            'right',
+            'right',
+            'right',
+        )
         self._label_position = 0.5, 0.5, 0.5
 
         _XYZAssembly.__init__(
@@ -1900,7 +1907,7 @@ class PlanesAssembly(_XYZAssembly):
             name=name,
         )
 
-        self.opacity = opacity  # type: ignore[assignment]
+        self.opacity = opacity  # type: ignore[assignment, ty:invalid-assignment]
         self.label_mode = label_mode
         self.label_offset = label_offset
         self.label_edge = label_edge
@@ -2131,7 +2138,9 @@ class PlanesAssembly(_XYZAssembly):
         self._update_label_positions()
 
     @property
-    def label_edge(self) -> tuple[str, str, str]:  # numpydoc ignore=RT01
+    def label_edge(
+        self,
+    ) -> tuple[_LabelEdgeOptions, _LabelEdgeOptions, _LabelEdgeOptions]:  # numpydoc ignore=RT01
         """Edge on which to position each plane's label.
 
         Edge can be ``'top'``, ``'bottom'``, ``'right'``, or ``'left'``, and can be
@@ -2176,7 +2185,7 @@ class PlanesAssembly(_XYZAssembly):
         return self._label_edge
 
     @label_edge.setter
-    def label_edge(self, edge: Literal['top', 'bottom', 'right', 'left'] | _LabelSequence) -> None:
+    def label_edge(self, edge: _LabelEdgeOptions | _LabelSequence) -> None:
         valid_edge = (
             [edge] * 3
             if isinstance(edge, str)
@@ -2184,11 +2193,11 @@ class PlanesAssembly(_XYZAssembly):
         )
         for edge_ in valid_edge:
             _validation.check_contains(
-                ['top', 'bottom', 'right', 'left'],
-                must_contain=edge_,
-                name='label_edge',
+                get_args(_LabelEdgeOptions), must_contain=edge_, name='label_edge'
             )
-        self._label_edge = (valid_edge[0], valid_edge[1], valid_edge[2])
+        self._label_edge = cast(
+            'tuple[_LabelEdgeOptions, _LabelEdgeOptions, _LabelEdgeOptions]', tuple(valid_edge)
+        )
         self._update_label_positions()
 
     @property
@@ -2207,7 +2216,7 @@ class PlanesAssembly(_XYZAssembly):
         self._update_label_positions()
 
     @property
-    def label_mode(self) -> Literal['2D', '3D']:  # numpydoc ignore=RT01
+    def label_mode(self) -> _LabelModeOptions:  # numpydoc ignore=RT01
         """Mode to use for text labels.
 
         Mode must be either ``'2D'`` or ``'3D'``. In 2D mode, the label actors are
@@ -2219,7 +2228,7 @@ class PlanesAssembly(_XYZAssembly):
         return self._label_mode
 
     @label_mode.setter
-    def label_mode(self, mode: Literal['2D', '3D']) -> None:
+    def label_mode(self, mode: _LabelModeOptions) -> None:
         self._label_mode = _validate_label_mode(mode)
         for axis in self._axis_actors:
             axis.SetUse2DMode(mode == '2D')
@@ -2307,7 +2316,7 @@ class PlanesAssembly(_XYZAssembly):
             point: VectorLikeFloat,
         ) -> tuple[float, float, float]:
             """Return the point in the assembly's transformed coordinates."""
-            x, y, z = (transformation_matrix @ (*point, 1))[:3]
+            x, y, z = (transformation_matrix @ (*point, 1))[:3]  # type: ignore[ty:unsupported-operator]
             return float(x), float(y), float(z)
 
         def set_axis_location(  # numpydoc ignore=PR01

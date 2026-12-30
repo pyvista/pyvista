@@ -15,13 +15,13 @@ from cyclopts import Parameter
 from rich.panel import Panel
 
 import pyvista as pv
+from pyvista.plotting.plot_compare import _LabelSizeOptions  # noqa: TC001
+from pyvista.plotting.text import TextPositionOptions  # noqa: TC001
 
 from .app import CLI_APP
 from .utils import HELP_FORMATTER
 from .utils import HELP_KWARGS
 from .utils import Groups
-from .utils import LabelPosition
-from .utils import LabelSize
 from .utils import _kwargs_converter
 from .utils import anti_aliasing
 from .utils import background
@@ -275,10 +275,10 @@ def _compare(
     outline: Annotated[bool, Parameter(help=_HELP_OUTLINE, group=Groups.RENDERING)] = False,
     normalize: Annotated[bool, Parameter(help=_HELP_NORMALIZE, group=Groups.RENDERING)] = False,
     label_size: Annotated[
-        float | LabelSize | None, Parameter(help=_HELP_LABEL_SIZE, group=Groups.RENDERING)
+        float | _LabelSizeOptions | None, Parameter(help=_HELP_LABEL_SIZE, group=Groups.RENDERING)
     ] = None,
     label_position: Annotated[
-        LabelPosition | None, Parameter(help=_HELP_LABEL_POSITION, group=Groups.RENDERING)
+        TextPositionOptions | None, Parameter(help=_HELP_LABEL_POSITION, group=Groups.RENDERING)
     ] = None,
     show_bounds: show_bounds = False,
     show_axes: show_axes = None,
@@ -330,7 +330,7 @@ def _compare(
         # `catch_warnings` saves and restores `showwarning` along with the filter
         # above, so capture whichever one is active now to fall back to, print
         # warnings this command has nothing to add to as it would have anyway.
-        warnings.showwarning = _showwarning_with_advice(warnings.showwarning)
+        warnings.showwarning = _showwarning_with_advice(warnings.showwarning)  # type: ignore[ty:invalid-assignment]
         return call_or_exit(
             pv.plot_compare,
             command='compare',

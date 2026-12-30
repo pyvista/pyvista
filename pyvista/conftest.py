@@ -6,7 +6,7 @@ import os
 from typing import TYPE_CHECKING
 
 import matplotlib as mpl
-import pytest
+import pytest  # type: ignore[ty:import-not-found]
 
 import pyvista as pv
 from pyvista import _vtk
@@ -108,7 +108,7 @@ def skip_show(request: pytest.FixtureRequest) -> Generator[None, None, None]:
 
     def close_instead(self: pv.Plotter, **kwargs: object) -> object:
         if any(kwargs.get(key) for key in needs_render):
-            return show(self, **kwargs)  # type: ignore[arg-type]
+            return show(self, **kwargs)  # type: ignore[arg-type, ty:invalid-argument-type]
         self.close()
         return None
 

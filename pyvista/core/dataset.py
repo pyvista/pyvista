@@ -14,6 +14,7 @@ from typing import NamedTuple
 from typing import Never
 from typing import TypeVar
 from typing import cast
+from typing import get_args
 from typing import overload
 
 import numpy as np
@@ -22,10 +23,10 @@ import pyvista_validation as _validation
 import pyvista as pv
 from pyvista import _vtk
 from pyvista._warn_external import warn_external
-from pyvista.typing.mypy_plugin import promote_type
 
 from ._structured_data import _StructuredDataMixin
 from ._typing_core import BoundsTuple
+from ._vtk_utilities import _VTKDataSetBase
 from .dataobject import DataObject
 from .datasetattributes import DataSetAttributes
 from .datasetattributes import _active_scalars_name
@@ -67,14 +68,16 @@ if TYPE_CHECKING:
     from typing import Self
 
     from numpy.typing import NDArray
-    import pandas
-    import pyarrow
+    import pandas  # type: ignore[ty:import-not-found]
+    import pyarrow  # type: ignore[ty:import-not-found]
 
     from pyvista import Cell
     from pyvista import CellType
     from pyvista import PointSet
     from pyvista import PolyData
     from pyvista import UnstructuredGrid
+    from pyvista.core.celltype import _Dimension
+    from pyvista.core.utilities.fileio import _PointCellField
 
     from ._typing_core import MatrixLikeFloat
     from ._typing_core import VectorLikeFloat
@@ -83,7 +86,8 @@ if TYPE_CHECKING:
     from ._typing_core import _NumericScalar
     from ._typing_core import _VectorSequence
 
-    _Dimensionality = Literal[0, 1, 2, 3]
+
+_CellConnectionsOptions = Literal['points', 'edges', 'faces']
 
 # vector array names
 DEFAULT_VECTOR_KEY = '_vectors'
@@ -137,9 +141,8 @@ class _ActiveArrayExistsInfoTuple(NamedTuple):
     name: str
 
 
-@promote_type(_vtk.vtkDataSet)
 @abstract_class
-class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
+class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  # type: ignore[ty:incompatible-property-override]
     """Methods in common to spatially referenced objects.
 
     Parameters
@@ -647,17 +650,14 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
             An array from the dataset matching ``name``.
 
         """
-        if preference not in [
-            'point',
-            'cell',
-            FieldAssociation.CELL,
-            FieldAssociation.POINT,
-        ]:
-            msg = '``preference`` must be either "point" or "cell"'
-            raise ValueError(msg)
+        _validation.check_contains(
+            (*get_args(PointLiteral), *get_args(CellLiteral)),
+            must_contain=preference,
+            name='preference',
+        )
         if name is None:
-            self.GetCellData().SetActiveScalars(None)
-            self.GetPointData().SetActiveScalars(None)
+            self.GetCellData().SetActiveScalars(None)  # type: ignore[arg-type, ty:invalid-argument-type]
+            self.GetPointData().SetActiveScalars(None)  # type: ignore[arg-type, ty:invalid-argument-type]
             return FieldAssociation.NONE, pyvista_ndarray([])
         field = get_array_association(self, name, preference=preference)
         if field == FieldAssociation.NONE:
@@ -710,8 +710,8 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
 
         """
         if name is None:
-            self.GetCellData().SetActiveVectors(None)
-            self.GetPointData().SetActiveVectors(None)
+            self.GetCellData().SetActiveVectors(None)  # type: ignore[arg-type, ty:invalid-argument-type]
+            self.GetPointData().SetActiveVectors(None)  # type: ignore[arg-type, ty:invalid-argument-type]
             field = FieldAssociation.POINT
         else:
             field = get_array_association(self, name, preference=preference)
@@ -755,8 +755,8 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
 
         """
         if name is None:
-            self.GetCellData().SetActiveTensors(None)
-            self.GetPointData().SetActiveTensors(None)
+            self.GetCellData().SetActiveTensors(None)  # type: ignore[arg-type, ty:invalid-argument-type]
+            self.GetPointData().SetActiveTensors(None)  # type: ignore[arg-type, ty:invalid-argument-type]
             field = FieldAssociation.POINT
         else:
             field = get_array_association(self, name, preference=preference)
@@ -843,7 +843,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
         # Update the array's name before reassigning. This prevents taking a copy of the array in
         # `DataSetAttributes._prepare_array` which can lead to the array being garbage collected.
         # See issue #5244.
-        arr.VTKObject.SetName(new_name)  # type: ignore[union-attr]
+        arr.VTKObject.SetName(new_name)  # type: ignore[union-attr, ty:missing-union-attribute]
         data[new_name] = arr
 
         # Restore active attributes
@@ -910,7 +910,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
             return point_normals
         return self.cell_data.active_normals
 
-    def get_data_range(
+    def get_data_range(  # type: ignore[ty:lost-keyword-for-regular-parameter]
         self: Self,
         arr_var: str | NDArray[np.floating] | None = None,
         preference: PointLiteral | CellLiteral | FieldLiteral = 'cell',
@@ -950,7 +950,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
         if arr.size == 0 or not (arr.dtype == bool or np.issubdtype(arr.dtype, np.number)):
             return (np.nan, np.nan)
         # Use the array range
-        return np.nanmin(arr), np.nanmax(arr)
+        return np.nanmin(arr), np.nanmax(arr)  # type: ignore[ty:invalid-explicit-return]
 
     def copy_meta_from(self: Self, ido: DataSet, *, deep: bool = True) -> None:
         """Copy pyvista meta data onto this object from another object.
@@ -984,7 +984,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
             self._active_tensors_info = ido._active_tensors_info
 
     @property
-    def point_data(self: Self) -> DataSetAttributes:
+    def point_data(self: Self) -> DataSetAttributes:  # type: ignore[ty:incompatible-property-override]
         """Return point data as DataSetAttributes.
 
         Returns
@@ -1166,7 +1166,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
         return self.point_data.__arrow_c_stream__(requested_schema)
 
     @property
-    def cell_data(self: Self) -> DataSetAttributes:
+    def cell_data(self: Self) -> DataSetAttributes:  # type: ignore[ty:incompatible-property-override]
         """Return cell data as DataSetAttributes.
 
         Returns
@@ -1262,7 +1262,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
         return self.GetNumberOfCells()
 
     @property
-    def number_of_points(self: Self) -> int:  # pragma: no cover
+    def number_of_points(self: Self) -> int:  # type: ignore[ty:incompatible-property-override]  # pragma: no cover
         """Return the number of points.
 
         Returns
@@ -1274,7 +1274,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
         return self.GetNumberOfPoints()
 
     @property
-    def number_of_cells(self: Self) -> int:  # pragma: no cover
+    def number_of_cells(self: Self) -> int:  # type: ignore[ty:incompatible-property-override]  # pragma: no cover
         """Return the number of cells.
 
         Returns
@@ -1286,7 +1286,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
         return self.GetNumberOfCells()
 
     @property
-    def bounds(self: Self) -> BoundsTuple:
+    def bounds(self: Self) -> BoundsTuple:  # type: ignore[ty:incompatible-property-override]
         """Return the bounding box of this dataset.
 
         Returns
@@ -1313,7 +1313,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
         return BoundsTuple(*self.GetBounds())
 
     @property
-    def length(self: Self) -> float:
+    def length(self: Self) -> float:  # type: ignore[ty:incompatible-property-override]
         """Return the length of the diagonal of the bounding box.
 
         Returns
@@ -1558,7 +1558,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
 
     def __getitem__(
         self: Self,
-        index: tuple[str, Literal['cell', 'point', 'field']] | str,
+        index: tuple[str, _PointCellField] | str,
     ) -> pyvista_ndarray:
         """Search both point, cell, and field data for an array."""
         if isinstance(index, tuple):
@@ -1837,7 +1837,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
         else:
             self.shallow_copy(mesh)
         if is_pyvista_dataset(mesh):
-            self.copy_meta_from(mesh, deep=deep)
+            self.copy_meta_from(mesh, deep=deep)  # type: ignore[ty:invalid-argument-type]
 
     def cast_to_unstructured_grid(self: Self) -> UnstructuredGrid:
         """Get a new representation of this object as a :class:`~pyvista.UnstructuredGrid`.
@@ -2111,9 +2111,9 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
         locator = self._point_locator
         if n > 1:
             id_list = _vtk.vtkIdList()
-            locator.FindClosestNPoints(n, point, id_list)  # type: ignore[arg-type]
+            locator.FindClosestNPoints(n, point, id_list)  # type: ignore[arg-type, ty:invalid-argument-type]
             return vtk_id_list_to_array(id_list)
-        return locator.FindClosestPoint(point)  # type: ignore[arg-type]
+        return locator.FindClosestPoint(point)  # type: ignore[arg-type, ty:invalid-argument-type]
 
     # fmt: off
     # ruff: disable[E501]
@@ -2257,8 +2257,8 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
             sub_id = _vtk.mutable(0)
             dist2 = _vtk.mutable(0.0)
 
-            locator.FindClosestPoint(node, closest_point, cell, cell_id, sub_id, dist2)  # type: ignore[call-overload]
-            closest_cells.append(int(cell_id))  # type: ignore[call-overload]
+            locator.FindClosestPoint(node, closest_point, cell, cell_id, sub_id, dist2)  # type: ignore[call-overload, ty:invalid-argument-type]
+            closest_cells.append(int(cell_id))  # type: ignore[call-overload, ty:invalid-argument-type]
             closest_points.append(closest_point)
 
         out_cells: int | NDArray[np.int_] = (
@@ -2745,7 +2745,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
         # Note: we have to use vtkGenericCell here since
         # GetCell(vtkIdType cellId, vtkGenericCell* cell) is thread-safe,
         # while GetCell(vtkIdType cellId) is not.
-        cell = pv.Cell()  # type: ignore[abstract]
+        cell = pv.Cell()  # type: ignore[abstract, ty:abstract-class-instantiation]
         self.GetCell(index, cell)
         cell.SetCellType(self.GetCellType(index))
         return cell
@@ -2782,7 +2782,9 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
         for i in range(self.n_cells):
             yield self.get_cell(i)
 
-    def cell_neighbors(self: Self, ind: int, connections: str = 'points') -> list[int]:
+    def cell_neighbors(
+        self: Self, ind: int, connections: _CellConnectionsOptions = 'points'
+    ) -> list[int]:
         """Get the cell neighbors of the ind-th cell.
 
         Concrete implementation of :vtk:`vtkDataSet.GetCellNeighbors`.
@@ -2895,10 +2897,9 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
         if hasattr(self, 'BuildLinks'):
             self.BuildLinks()
 
-        needed = ['points', 'edges', 'faces']
-        if connections not in needed:
-            msg = f'`connections` must be one of: {needed} (got "{connections}")'
-            raise ValueError(msg)
+        _validation.check_contains(
+            get_args(_CellConnectionsOptions), must_contain=connections, name='connections'
+        )
 
         cell = self.get_cell(ind)
 
@@ -2908,16 +2909,15 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
             'faces': range(cell.n_faces),
         }
 
-        def generate_ids(i: int, connections: str) -> _vtk.vtkIdList | None:
+        def generate_ids(i: int, connections: _CellConnectionsOptions) -> _vtk.vtkIdList:
             if connections == 'points':
                 ids = _vtk.vtkIdList()
                 ids.InsertNextId(i)
                 return ids
             elif connections == 'edges':
                 return cell.get_edge(i).GetPointIds()
-            elif connections == 'faces':
+            else:
                 return cell.get_face(i).GetPointIds()
-            return None  # pragma: no cover
 
         neighbors = set()
         for i in iterators[connections]:
@@ -3066,7 +3066,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
     def cell_neighbors_levels(
         self: Self,
         ind: int,
-        connections: str = 'points',
+        connections: _CellConnectionsOptions = 'points',
         n_levels: int = 1,
     ) -> Generator[list[int], None, None]:
         """Get consecutive levels of cell neighbors.
@@ -3333,7 +3333,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
 
         in_cell = np.empty(shape=co_point.shape[0], dtype=np.bool_)
         for i, node in enumerate(co_point):
-            is_inside = cell.EvaluatePosition(node, closest_point, sub_id, pcoords, dist2, weights)
+            is_inside = cell.EvaluatePosition(node, closest_point, sub_id, pcoords, dist2, weights)  # type: ignore[arg-type, ty:invalid-argument-type]
             if not 0 <= is_inside <= 1:
                 msg = f'Computational difficulty encountered for point {node} in cell {ind}'
                 raise RuntimeError(msg)
@@ -3406,7 +3406,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
         return self.n_points == 0 and self.n_cells == 0
 
     @property
-    def dimensionality(self) -> _Dimensionality:
+    def dimensionality(self) -> _Dimension:
         """Return the number of spatial dimensions spanned by this dataset's points.
 
         This is equivalent to computing the matrix rank of the points.
@@ -3477,10 +3477,10 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
 
         # Align points first to make rank computation more robust
         aligned_points = self.align_xyz().points
-        return int(np.linalg.matrix_rank(aligned_points))  # type: ignore[return-value]
+        return int(np.linalg.matrix_rank(aligned_points))  # type: ignore[return-value, ty:invalid-explicit-return]
 
     @property
-    def max_cell_dimensionality(self: Self) -> _Dimensionality:
+    def max_cell_dimensionality(self: Self) -> _Dimension:
         """Return the maximum spatial dimensionality of all cells in this mesh.
 
         .. versionadded:: 0.47
@@ -3585,10 +3585,10 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
         """
         if pv.vtk_version_info < (9, 4, 0):
             return max(self._distinct_cell_dimensions)
-        return self.GetMaxSpatialDimension()
+        return self.GetMaxSpatialDimension()  # type: ignore[return-value, ty:invalid-explicit-return]
 
     @property
-    def min_cell_dimensionality(self) -> _Dimensionality:
+    def min_cell_dimensionality(self) -> _Dimension:
         """Get the minimum spatial dimensionality of all cells in this mesh.
 
         .. versionadded:: 0.47
@@ -3645,7 +3645,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
             return 0
         if pv.vtk_version_info < (9, 5, 0):
             return min(self._distinct_cell_dimensions)
-        return self.GetMinSpatialDimension()
+        return self.GetMinSpatialDimension()  # type: ignore[return-value, ty:invalid-explicit-return]
 
     @property
     def _has_hidden_cells(self) -> bool:
@@ -3656,7 +3656,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
         return bool(np.any(self.cell_data[name] == _vtk.vtkDataSetAttributes.HIDDENCELL))
 
     @property
-    def _distinct_cell_dimensions(self) -> set[_Dimensionality]:
+    def _distinct_cell_dimensions(self) -> set[_Dimension]:
         """Compute distinct dimensions of cells. Only needed for legacy vtk < 9.5."""
         if self.n_cells == 0:
             return {0}
@@ -3664,7 +3664,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject):
             if self._has_hidden_cells:
                 return {cell_type.dimension for cell_type in self.distinct_cell_types}
             dims = np.array(self.dimensions)
-            return {int(3 - (dims == 1).sum())}  # type: ignore[arg-type]
+            return {int(3 - (dims == 1).sum())}  # type: ignore[arg-type, ty:invalid-explicit-return]
         elif isinstance(self, pv.PolyData):
             distinct_dimensions = set()
             if self.n_faces > 0 or self.n_strips > 0:

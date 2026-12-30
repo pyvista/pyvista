@@ -54,7 +54,9 @@ class CompositeFilters(DataObjectFilters):
         .. note::
 
             If an ``inplace`` keyword is used, this ``MultiBlock`` is modified
-            in-place along with all blocks.
+            in-place along with all blocks. Blocks are updated one at a time, so
+            if the filter raises for a block, the blocks before it are already
+            modified.
 
         .. note::
 
@@ -94,6 +96,12 @@ class CompositeFilters(DataObjectFilters):
 
                 The error keeps its own class. Previously every error was replaced by
                 a ``RuntimeError``.
+
+        TypeError
+            If ``inplace=True`` and the filter returns a new dataset for a block
+            instead of updating that block.
+
+            .. versionadded:: 0.50
 
         See Also
         --------
@@ -189,6 +197,19 @@ class CompositeFilters(DataObjectFilters):
 
         skip_none, skip_empty = get_iterator_kwargs(kwargs)
 
+        def describe_block(
+            ids_: tuple[int, ...], name_: str, block_: _TypeMultiBlockLeaf
+        ) -> str:  # numpydoc ignore=PR01
+            """Describe a block by its index, name, and type."""
+            if len(ids_) == 1:
+                nested, index = ' ', str(ids_[0])
+            else:
+                nested, index = ' nested ', _format_nested_index(ids_)
+            return (
+                f'the{nested}block at index {index} with '
+                f"name '{name_}' and type {type(block_).__name__}"
+            )
+
         def apply_filter(  # noqa: PLR0917
             function_: str | Callable[..., _TypeMultiBlockLeaf],
             ids_: tuple[int, ...],
@@ -207,18 +228,9 @@ class CompositeFilters(DataObjectFilters):
                 func_name = (
                     function_.func if isinstance(function_, functools.partial) else function_
                 )
-                obj_name = type(block).__name__
-                index: int | str
-                if len(ids_) == 1:
-                    index = ids_[0]
-                    nested = ' '
-                else:
-                    nested = ' nested '
-                    index = _format_nested_index(ids)
                 msg = (
                     f"The filter '{func_name}'\n"
-                    f'could not be applied to the{nested}block at index {index} with '
-                    f"name '{name_}' and type {obj_name}"
+                    f'could not be applied to {describe_block(ids_, name_, block_)}'
                 )
                 e.args = (f'{msg}:\n{e}' if str(e) else f'{msg}.', *e.args[1:])
                 raise
@@ -228,7 +240,7 @@ class CompositeFilters(DataObjectFilters):
             multi: MultiBlock[Any], *, skip_none_: bool, skip_empty_: bool
         ) -> Iterator[tuple[tuple[int, ...], str, _TypeMultiBlockLeaf]]:
             # `nested_ids` makes every id a tuple, which the overloads cannot prove here
-            return multi.recursive_iterator(  # type: ignore[return-value]
+            return multi.recursive_iterator(  # type: ignore[return-value, ty:invalid-explicit-return]
                 'all', skip_none=skip_none_, skip_empty=skip_empty_, nested_ids=True
             )
 
@@ -238,7 +250,17 @@ class CompositeFilters(DataObjectFilters):
             for ids, name, block in get_iterator(
                 self, skip_none_=skip_none, skip_empty_=skip_empty
             ):
-                apply_filter(function, ids, name, block)
+                block_output = apply_filter(function, ids, name, block)
+                if isinstance(block_output, pv.DataObject) and block_output is not block:
+                    func_name = getattr(function, '__name__', function)
+                    msg = (
+                        f"The filter '{func_name}' returned a new "
+                        f'{type(block_output).__name__} for\n'
+                        f'{describe_block(ids, name, block)}.\n'
+                        f'With `inplace=True` the filter must update the block and return it '
+                        f'or `None`.'
+                    )
+                    raise TypeError(msg)
             return self
 
         # Create a copy and replace all the blocks

@@ -762,7 +762,7 @@ class ScalarBars(_NoNewAttrMixin):
             title=fit['title'],
             label_text=scalar_bar.GetLabelTextProperty(),
             pad=_title_pad(fit, scalar_bar),
-            dpi=self._plotter.render_window.GetDPI(),
+            dpi=self._plotter._get_render_window_not_none().GetDPI(),
             viewport=fit['renderer'],
         )
         scalar_bar.SetWidth(fitted_width)
@@ -787,7 +787,7 @@ class ScalarBars(_NoNewAttrMixin):
         unconstrained: bool,
     ) -> None:
         """Refit a scalar bar's box whenever the window it is drawn in changes."""
-        window = self._plotter.render_window
+        window = self._plotter._get_render_window_not_none()
         fit = {
             'request': _layout_settings(scalar_bar),
             'vertical': vertical,
@@ -817,7 +817,10 @@ class ScalarBars(_NoNewAttrMixin):
                 fit['request'] = tuple(
                     now if now != before else asked
                     for now, before, asked in zip(
-                        settings, fit['applied'], fit['request'], strict=True
+                        settings,
+                        fit['applied'],  # type: ignore[ty:invalid-argument-type]
+                        fit['request'],  # type: ignore[ty:invalid-argument-type]
+                        strict=True,
                     )
                 )
                 fit['state'] = None
@@ -825,8 +828,8 @@ class ScalarBars(_NoNewAttrMixin):
             # so the fit only holds while the viewport, the box it draws and the labels
             # it measures hold
             state = (
-                tuple(fit['renderer'].GetSize()),
-                self._plotter.render_window.GetDPI(),
+                tuple(fit['renderer'].GetSize()),  # type: ignore[ty:missing-union-attribute]
+                self._plotter._get_render_window_not_none().GetDPI(),
                 bool(bar.GetDrawFrame() or bar.GetDrawBackground()),
                 tuple(_label_texts(bar)),
             )
@@ -847,8 +850,8 @@ class ScalarBars(_NoNewAttrMixin):
             # An interactive bar is drawn from its representation, which is built before
             # the bar is laid out and would otherwise put it back where it started
             rep = widget.GetRepresentation()
-            rep.GetPositionCoordinate().SetValue(*scalar_bar.GetPosition())  # type: ignore[attr-defined]
-            rep.GetPosition2Coordinate().SetValue(  # type: ignore[attr-defined]
+            rep.GetPositionCoordinate().SetValue(*scalar_bar.GetPosition())  # type: ignore[attr-defined, ty:missing-attribute]
+            rep.GetPosition2Coordinate().SetValue(  # type: ignore[attr-defined, ty:missing-attribute]
                 scalar_bar.GetWidth(), scalar_bar.GetHeight()
             )
 
@@ -942,7 +945,7 @@ class ScalarBars(_NoNewAttrMixin):
 
         """
         try:
-            mapper = actor.GetMapper()  # type: ignore[attr-defined]
+            mapper = actor.GetMapper()  # type: ignore[attr-defined, ty:missing-attribute]
         except AttributeError:
             return
 
@@ -1539,11 +1542,11 @@ class ScalarBars(_NoNewAttrMixin):
             raise ValueError(msg)
 
         if cmap is not None:
-            lookup_table = pv.LookupTable(cmap=cmap, scalar_range=clim)  # type: ignore[arg-type]
+            lookup_table = pv.LookupTable(cmap=cmap, scalar_range=clim)  # type: ignore[arg-type, ty:invalid-argument-type]
 
         if mapper is None:
             mapper = pv.DataSetMapper(theme=theme)
-            mapper.lookup_table = lookup_table  # type: ignore[assignment]
+            mapper.lookup_table = lookup_table  # type: ignore[assignment, ty:invalid-assignment]
 
         if interactive is None:
             interactive = theme.interactive
@@ -1761,6 +1764,7 @@ class ScalarBars(_NoNewAttrMixin):
         # set color
         title_text.SetColor(color.float_rgb)
 
+        dpi = self._plotter._get_render_window_not_none().GetDPI()
         self._scalar_bar_actors[title] = scalar_bar
         if interactive:
             scalar_widget = _vtk.vtkScalarBarWidget()
@@ -1771,13 +1775,13 @@ class ScalarBars(_NoNewAttrMixin):
 
             scalar_widget.On()
             if vertical is True or vertical is None:
-                rep.SetOrientation(1)  # type: ignore[attr-defined] # 0 = Horizontal, 1 = Vertical
+                rep.SetOrientation(1)  # type: ignore[attr-defined, ty:missing-attribute] # 0 = Horizontal, 1 = Vertical
             else:
                 # y position determined empirically
                 y = -position_y / 2 - height - scalar_bar.GetPosition()[1]
-                rep.GetPositionCoordinate().SetValue(width, y)  # type: ignore[attr-defined]
-                rep.GetPosition2Coordinate().SetValue(height, width)  # type: ignore[attr-defined]
-                rep.SetOrientation(0)  # type: ignore[attr-defined] # 0 = Horizontal, 1 = Vertical
+                rep.GetPositionCoordinate().SetValue(width, y)  # type: ignore[attr-defined, ty:missing-attribute]
+                rep.GetPosition2Coordinate().SetValue(height, width)  # type: ignore[attr-defined, ty:missing-attribute]
+                rep.SetOrientation(0)  # type: ignore[attr-defined, ty:missing-attribute] # 0 = Horizontal, 1 = Vertical
             self._scalar_bar_widgets[title] = scalar_widget
 
         if use_opacity:
@@ -1807,7 +1811,6 @@ class ScalarBars(_NoNewAttrMixin):
         # A turned title is padded off the bar, not the labels, so it goes by its own size
         pad = round(title_pad * title_text.GetFontSize())
         viewport_width, viewport_height = self._plotter.renderer.GetSize()
-        dpi = self._plotter.render_window.GetDPI()
 
         keep_fitted = False
         if unconstrained:

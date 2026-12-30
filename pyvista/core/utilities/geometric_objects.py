@@ -29,6 +29,7 @@ from .geometric_sources import PolygonSource
 from .geometric_sources import SphereSource
 from .geometric_sources import SuperquadricSource
 from .geometric_sources import Text3DSource
+from .geometric_sources import _TessellationOptions
 from .geometric_sources import _translate_and_orient
 from .helpers import wrap
 from .misc import check_valid_vector
@@ -45,6 +46,7 @@ if TYPE_CHECKING:
     from pyvista.core._typing_core import VectorLikeFloat
     from pyvista.core._typing_core import VectorLikeInt
     from pyvista.core._typing_core import _NumericArray
+    from pyvista.core.utilities.geometric_sources import _SourcePointsDtypeOptions
 
 
 def Capsule(
@@ -287,7 +289,7 @@ def CylinderStructured(
     dz = height / (z_resolution - 1)
     zz = np.full((X.size, z_resolution), dz)
     zz *= np.arange(z_resolution)
-    zz = zz.ravel(order='f')  # type: ignore[arg-type, assignment]
+    zz = zz.ravel(order='f')  # type: ignore[arg-type, assignment, ty:invalid-argument-type]
 
     # Create the grid
     grid = pv.StructuredGrid()
@@ -394,7 +396,7 @@ def Sphere(
     end_theta: float = 360.0,
     start_phi: float = 0.0,
     end_phi: float = 180.0,
-    tessellation: Literal['triangle', 'phi_theta'] = 'triangle',
+    tessellation: _TessellationOptions = 'triangle',
     texture_coordinates: bool = False,
 ) -> PolyData:
     """Create a sphere.
@@ -1486,8 +1488,8 @@ def Cube(
     z_length: float = 1.0,
     bounds: VectorLikeFloat | None = None,
     clean: bool = True,
-    point_dtype: str | None = None,
-    points_dtype: str | None = None,
+    point_dtype: _SourcePointsDtypeOptions | None = None,
+    points_dtype: _SourcePointsDtypeOptions | None = None,
 ) -> PolyData:
     """Create a cube.
 
@@ -2041,8 +2043,8 @@ def Wavelet(
 
     """
     wavelet_source = _vtk.vtkRTAnalyticSource()
-    wavelet_source.SetWholeExtent(*extent)
-    wavelet_source.SetCenter(*center)
+    wavelet_source.SetWholeExtent(*extent)  # type: ignore[ty:invalid-argument-type]
+    wavelet_source.SetCenter(*center)  # type: ignore[ty:no-matching-overload]
     wavelet_source.SetMaximum(maximum)
     wavelet_source.SetXFreq(x_freq)
     wavelet_source.SetYFreq(y_freq)
@@ -2136,9 +2138,9 @@ def CircularArc(
     point2[1] -= 1e-10
 
     alg = _vtk.vtkArcSource()
-    alg.SetPoint1(*pointa)
+    alg.SetPoint1(*pointa)  # type: ignore[ty:no-matching-overload]
     alg.SetPoint2(*point2)
-    alg.SetCenter(*center)
+    alg.SetCenter(*center)  # type: ignore[ty:no-matching-overload]
     alg.SetResolution(resolution)
     alg.SetNegative(negative)
     _update_alg(alg)
@@ -2225,13 +2227,13 @@ def CircularArcFromNormal(
     angle_ = 90.0 if angle is None else angle
 
     alg = _vtk.vtkArcSource()
-    alg.SetCenter(*center)
+    alg.SetCenter(*center)  # type: ignore[ty:no-matching-overload]
     alg.SetResolution(resolution)
     alg.UseNormalAndAngleOn()
     check_valid_vector(normal, 'normal')
-    alg.SetNormal(*normal)
+    alg.SetNormal(*normal)  # type: ignore[ty:no-matching-overload]
     check_valid_vector(polar, 'polar')
-    alg.SetPolarVector(*polar)
+    alg.SetPolarVector(*polar)  # type: ignore[ty:no-matching-overload]
     alg.SetAngle(angle_)
     _update_alg(alg)
     angle_ = np.deg2rad(alg.GetAngle())

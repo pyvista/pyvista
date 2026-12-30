@@ -28,7 +28,6 @@ from pyvista._version import _is_deprecation_due
 from pyvista._warn_external import warn_external
 from pyvista.core._vtk_utilities import vtk_version_info
 from pyvista.core.errors import AmbiguousDataError
-from pyvista.core.errors import DeprecationError
 from pyvista.core.errors import MissingDataError
 from pyvista.core.errors import PointSetNotSupported
 from pyvista.core.errors import PyVistaDeprecationWarning
@@ -96,6 +95,21 @@ _SelectInteriorPointsOptions = Literal['signed_distance', 'cell_locator']
 
 _ConnectivityMode = Literal['all', 'largest', 'specified', 'cell_seed', 'point_seed', 'closest']
 _RegionAssignmentMode = Literal['ascending', 'descending', 'unspecified']
+_ThresholdComponentModeOptions = Literal['component', 'all', 'any']
+_ExtractComponentModeOptions = Literal['any', 'all', 'multi']
+_ThresholdMethodOptions = Literal['upper', 'lower']
+_ContourMethodOptions = Literal['contour', 'marching_cubes', 'flying_edges']
+_GlyphColorModeOptions = Literal['scale', 'scalar', 'vector']
+_NullPointsStrategyOptions = Literal['null_value', 'mask_points', 'closest_point']
+_EvenlySpacedIntegratorTypeOptions = Literal[2, 4]
+_IntegratorTypeOptions = Literal[45, _EvenlySpacedIntegratorTypeOptions]
+_IntegrationDirectionOptions = Literal['both', 'backward', 'back', 'forward']
+_StepUnitOptions = Literal['cl', 'l']
+_InterpolatorTypeOptions = Literal['point', 'cell', 'p', 'c']
+_AdjacentCellsModeOptions = Literal['any', 'all']
+_BoxStyleOptions = Literal['frame', 'outline', 'face']
+_ColoringModeOptions = Literal['index', 'cycle']
+_ColorTypeOptions = Literal['int_rgb', 'float_rgb', 'int_rgba', 'float_rgba']
 
 
 _CLIP_SURFACE_SCALARS = '__pyvista_clip_surface_distance'
@@ -1033,9 +1047,9 @@ class DataSetFilters(DataObjectFilters):
     # fmt: off
     # ruff: disable[E501]
     @overload  # PointSet
-    def threshold(self: PointSet, value: float | VectorLikeFloat | None = ..., *, scalars: str | None = ..., invert: bool = ..., continuous: bool = ..., preference: PointLiteral | CellLiteral = ..., all_scalars: bool = ..., component_mode: Literal['component', 'all', 'any'] = ..., component: int = ..., method: Literal['upper', 'lower'] = ..., progress_bar: bool = ...) -> PointSet: ...  # type: ignore[misc, overload-overlap]
+    def threshold(self: PointSet, value: float | VectorLikeFloat | None = ..., *, scalars: str | None = ..., invert: bool = ..., continuous: bool = ..., preference: PointLiteral | CellLiteral = ..., all_scalars: bool = ..., component_mode: _ThresholdComponentModeOptions = ..., component: int = ..., method: _ThresholdMethodOptions = ..., progress_bar: bool = ...) -> PointSet: ...  # type: ignore[misc, overload-overlap]
     @overload  # DataSet
-    def threshold(self: DataSet, value: float | VectorLikeFloat | None = ..., *, scalars: str | None = ..., invert: bool = ..., continuous: bool = ..., preference: PointLiteral | CellLiteral = ..., all_scalars: bool = ..., component_mode: Literal['component', 'all', 'any'] = ..., component: int = ..., method: Literal['upper', 'lower'] = ..., progress_bar: bool = ...) -> UnstructuredGrid: ...  # type: ignore[misc]
+    def threshold(self: DataSet, value: float | VectorLikeFloat | None = ..., *, scalars: str | None = ..., invert: bool = ..., continuous: bool = ..., preference: PointLiteral | CellLiteral = ..., all_scalars: bool = ..., component_mode: _ThresholdComponentModeOptions = ..., component: int = ..., method: _ThresholdMethodOptions = ..., progress_bar: bool = ...) -> UnstructuredGrid: ...  # type: ignore[misc]
     # ruff: enable[E501]
     # fmt: on
     def threshold(  # type: ignore[misc]
@@ -1047,9 +1061,9 @@ class DataSetFilters(DataObjectFilters):
         continuous: bool = False,
         preference: PointLiteral | CellLiteral = 'cell',
         all_scalars: bool = False,
-        component_mode: Literal['component', 'all', 'any'] = 'all',
+        component_mode: _ThresholdComponentModeOptions = 'all',
         component: int = 0,
-        method: Literal['upper', 'lower'] = 'upper',
+        method: _ThresholdMethodOptions = 'upper',
         progress_bar: bool = False,
     ) -> PointSet | UnstructuredGrid:
         """Apply a :vtk:`vtkThreshold` filter to the input dataset.
@@ -1251,6 +1265,11 @@ class DataSetFilters(DataObjectFilters):
 
         _set_threshold_limit(alg, value=value, method=method, invert=invert)
 
+        _validation.check_contains(
+            get_args(_ThresholdComponentModeOptions),
+            must_contain=component_mode,
+            name='component_mode',
+        )
         if component_mode == 'component':
             alg.SetComponentModeToUseSelected()
             dim = arr.shape[1]
@@ -1263,11 +1282,8 @@ class DataSetFilters(DataObjectFilters):
             alg.SetSelectedComponent(component)
         elif component_mode == 'all':
             alg.SetComponentModeToUseAll()
-        elif component_mode == 'any':
-            alg.SetComponentModeToUseAny()
         else:
-            msg = f"component_mode must be 'component', 'all', or 'any' got: {component_mode}"  # type: ignore[unreachable]
-            raise ValueError(msg)
+            alg.SetComponentModeToUseAny()
 
         # Run the threshold
         _update_alg(alg, progress_bar=progress_bar, message='Thresholding')
@@ -1276,9 +1292,9 @@ class DataSetFilters(DataObjectFilters):
     # fmt: off
     # ruff: disable[E501]
     @overload  # PointSet
-    def threshold_percent(self: PointSet, percent: float = ..., *, scalars: str | None = ..., invert: bool = ..., continuous: bool = ..., preference: PointLiteral | CellLiteral = ..., method: Literal['upper', 'lower'] = ..., progress_bar: bool = ...) -> PointSet: ...  # type: ignore[misc, overload-overlap]
+    def threshold_percent(self: PointSet, percent: float = ..., *, scalars: str | None = ..., invert: bool = ..., continuous: bool = ..., preference: PointLiteral | CellLiteral = ..., method: _ThresholdMethodOptions = ..., progress_bar: bool = ...) -> PointSet: ...  # type: ignore[misc, overload-overlap]
     @overload  # DataSet
-    def threshold_percent(self: DataSet, percent: float = ..., *, scalars: str | None = ..., invert: bool = ..., continuous: bool = ..., preference: PointLiteral | CellLiteral = ..., method: Literal['upper', 'lower'] = ..., progress_bar: bool = ...) -> UnstructuredGrid: ...  # type: ignore[misc]
+    def threshold_percent(self: DataSet, percent: float = ..., *, scalars: str | None = ..., invert: bool = ..., continuous: bool = ..., preference: PointLiteral | CellLiteral = ..., method: _ThresholdMethodOptions = ..., progress_bar: bool = ...) -> UnstructuredGrid: ...  # type: ignore[misc]
     # ruff: enable[E501]
     # fmt: on
     def threshold_percent(  # type: ignore[misc]
@@ -1289,7 +1305,7 @@ class DataSetFilters(DataObjectFilters):
         invert: bool = False,
         continuous: bool = False,
         preference: PointLiteral | CellLiteral = 'cell',
-        method: Literal['upper', 'lower'] = 'upper',
+        method: _ThresholdMethodOptions = 'upper',
         progress_bar: bool = False,
     ) -> PointSet | UnstructuredGrid:
         """Threshold the dataset by a percentage of its range on the active scalars array.
@@ -1440,9 +1456,9 @@ class DataSetFilters(DataObjectFilters):
     # fmt: off
     # ruff: disable[E501]
     @overload  # PointSet
-    def remove_nan_cells(self: PointSet, *, scalars: str | None = ..., preference: PointLiteral | CellLiteral = ..., component_mode: Literal['component', 'all', 'any'] = ..., component: int = ..., progress_bar: bool = ...) -> PointSet: ...  # type: ignore[misc, overload-overlap]
+    def remove_nan_cells(self: PointSet, *, scalars: str | None = ..., preference: PointLiteral | CellLiteral = ..., component_mode: _ThresholdComponentModeOptions = ..., component: int = ..., progress_bar: bool = ...) -> PointSet: ...  # type: ignore[misc, overload-overlap]
     @overload  # DataSet
-    def remove_nan_cells(self: DataSet, *, scalars: str | None = ..., preference: PointLiteral | CellLiteral = ..., component_mode: Literal['component', 'all', 'any'] = ..., component: int = ..., progress_bar: bool = ...) -> UnstructuredGrid: ...  # type: ignore[misc]
+    def remove_nan_cells(self: DataSet, *, scalars: str | None = ..., preference: PointLiteral | CellLiteral = ..., component_mode: _ThresholdComponentModeOptions = ..., component: int = ..., progress_bar: bool = ...) -> UnstructuredGrid: ...  # type: ignore[misc]
     # ruff: enable[E501]
     # fmt: on
     def remove_nan_cells(  # type: ignore[misc]
@@ -1450,7 +1466,7 @@ class DataSetFilters(DataObjectFilters):
         *,
         scalars: str | None = None,
         preference: PointLiteral | CellLiteral = 'point',
-        component_mode: Literal['component', 'all', 'any'] = 'all',
+        component_mode: _ThresholdComponentModeOptions = 'all',
         component: int = 0,
         progress_bar: bool = False,
     ) -> PointSet | UnstructuredGrid:
@@ -1825,9 +1841,9 @@ class DataSetFilters(DataObjectFilters):
     # fmt: off
     # ruff: disable[E501]
     @overload  # PointSet, which raises
-    def contour(self: PointSet, isosurfaces: int | Sequence[float] = ..., scalars: str | VectorLikeFloat | None = ..., *, compute_normals: bool = ..., compute_gradients: bool = ..., compute_scalars: bool = ..., rng: VectorLikeFloat | None = ..., preference: PointLiteral | CellLiteral = ..., method: Literal['contour', 'marching_cubes', 'flying_edges'] = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
+    def contour(self: PointSet, isosurfaces: int | Sequence[float] = ..., scalars: str | VectorLikeFloat | None = ..., *, compute_normals: bool = ..., compute_gradients: bool = ..., compute_scalars: bool = ..., rng: VectorLikeFloat | None = ..., preference: PointLiteral | CellLiteral = ..., method: _ContourMethodOptions = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # DataSet
-    def contour(self: DataSet, isosurfaces: int | Sequence[float] = ..., scalars: str | VectorLikeFloat | None = ..., *, compute_normals: bool = ..., compute_gradients: bool = ..., compute_scalars: bool = ..., rng: VectorLikeFloat | None = ..., preference: PointLiteral | CellLiteral = ..., method: Literal['contour', 'marching_cubes', 'flying_edges'] = ..., progress_bar: bool = ...) -> PolyData: ...  # type: ignore[misc]
+    def contour(self: DataSet, isosurfaces: int | Sequence[float] = ..., scalars: str | VectorLikeFloat | None = ..., *, compute_normals: bool = ..., compute_gradients: bool = ..., compute_scalars: bool = ..., rng: VectorLikeFloat | None = ..., preference: PointLiteral | CellLiteral = ..., method: _ContourMethodOptions = ..., progress_bar: bool = ...) -> PolyData: ...  # type: ignore[misc]
     # ruff: enable[E501]
     # fmt: on
     def contour(  # type: ignore[misc]
@@ -1840,7 +1856,7 @@ class DataSetFilters(DataObjectFilters):
         compute_scalars: bool = True,
         rng: VectorLikeFloat | None = None,
         preference: PointLiteral | CellLiteral = 'point',
-        method: Literal['contour', 'marching_cubes', 'flying_edges'] = 'contour',
+        method: _ContourMethodOptions = 'contour',
         progress_bar: bool = False,
     ) -> PolyData:
         """Contour an input self by an array.
@@ -1992,15 +2008,15 @@ class DataSetFilters(DataObjectFilters):
             PointSetNotSupported,
             'Contour and other dimension reducing filters are not supported on PointSets',
         )
+        _validation.check_contains(
+            get_args(_ContourMethodOptions), must_contain=method, name='method'
+        )
         if method == 'contour':
             alg = _vtk.vtkContourFilter()
         elif method == 'marching_cubes':
             alg = _vtk.vtkMarchingCubes()  # type: ignore[assignment]
-        elif method == 'flying_edges':
-            alg = _vtk.vtkFlyingEdges3D()  # type: ignore[assignment]
         else:
-            msg = f"Method '{method}' is not supported"  # type: ignore[unreachable]
-            raise ValueError(msg)
+            alg = _vtk.vtkFlyingEdges3D()  # type: ignore[assignment]
 
         input_mesh = self
         if isinstance(scalars, str):
@@ -2151,9 +2167,9 @@ class DataSetFilters(DataObjectFilters):
                 msg = 'Bad plane definition'
                 raise ValueError(msg)
 
-            alg.SetOrigin(*origin)  # BOTTOM LEFT CORNER
-            alg.SetPoint1(*point_u)  # BOTTOM RIGHT CORNER
-            alg.SetPoint2(*point_v)  # TOP LEFT CORNER
+            alg.SetOrigin(*origin)  # type: ignore[ty:no-matching-overload]  # BOTTOM LEFT CORNER
+            alg.SetPoint1(*point_u)  # type: ignore[ty:no-matching-overload]  # BOTTOM RIGHT CORNER
+            alg.SetPoint2(*point_v)  # type: ignore[ty:no-matching-overload]  # TOP LEFT CORNER
         alg.SetInputDataObject(self)
         _update_alg(alg, progress_bar=progress_bar, message='Texturing Map to Plane')
         output = _get_output(alg, output_type=pv.DataSet)
@@ -2223,7 +2239,7 @@ class DataSetFilters(DataObjectFilters):
             alg.SetAutomaticSphereGeneration(True)
         else:
             alg.SetAutomaticSphereGeneration(False)
-            alg.SetCenter(*center)
+            alg.SetCenter(*center)  # type: ignore[ty:no-matching-overload]
         alg.SetPreventSeam(prevent_seam)
         alg.SetInputDataObject(self)
         _update_alg(alg, progress_bar=progress_bar, message='Mapping texture to sphere')
@@ -2253,7 +2269,7 @@ class DataSetFilters(DataObjectFilters):
         absolute: bool = False,
         clamping: bool = False,
         rng: VectorLikeFloat | None = None,
-        color_mode: Literal['scale', 'scalar', 'vector'] = 'scale',
+        color_mode: _GlyphColorModeOptions = 'scale',
         progress_bar: bool = False,
     ) -> PolyData:
         """Copy a geometric representation (called a glyph) to the input dataset.
@@ -2503,15 +2519,15 @@ class DataSetFilters(DataObjectFilters):
             if orient or scale_by_vector:
                 source_data.set_active_vectors(dataset.active_vectors_name, preference='point')
 
+        _validation.check_contains(
+            get_args(_GlyphColorModeOptions), must_contain=color_mode, name='color_mode'
+        )
         if color_mode == 'scale':
             alg.SetColorModeToColorByScale()
         elif color_mode == 'scalar':
             alg.SetColorModeToColorByScalar()
-        elif color_mode == 'vector':
-            alg.SetColorModeToColorByVector()
         else:
-            msg = f"Invalid color mode '{color_mode}'"  # type: ignore[unreachable]
-            raise ValueError(msg)
+            alg.SetColorModeToColorByVector()
 
         if rng is not None:
             valid_range = _validation.validate_data_range(rng)
@@ -2528,41 +2544,35 @@ class DataSetFilters(DataObjectFilters):
         output = _get_output(alg, output_type=pv.PolyData, keep_pointset=False)
 
         # Storing geom on the algorithm, for later use in legends.
-        output._glyph_geom = geoms
+        output._glyph_geom = geoms  # type: ignore[ty:invalid-assignment]
 
         return output
 
     # fmt: off
     @overload
-    def connectivity(self: PolyData, extraction_mode: _ConnectivityMode = ..., variable_input: float | VectorLikeFloat | None = ..., *, scalar_range: VectorLikeFloat | None = ..., scalars: str | None = ..., label_regions: bool = ..., region_assignment_mode: _RegionAssignmentMode = ..., region_ids: int | VectorLikeInt | None = ..., point_ids: int | VectorLikeInt | VectorLikeBool | None = ..., cell_ids: int | VectorLikeInt | VectorLikeBool | None = ..., closest_point: VectorLikeFloat | None = ..., inplace: bool = ..., progress_bar: bool = ..., **kwargs) -> PolyData: ...  # type: ignore[misc]  # noqa: E501
+    def connectivity(self: PolyData, extraction_mode: _ConnectivityMode = ..., variable_input: float | VectorLikeFloat | None = ..., *, scalar_range: VectorLikeFloat | None = ..., scalars: str | None = ..., label_regions: bool = ..., region_assignment_mode: _RegionAssignmentMode = ..., region_ids: int | VectorLikeInt | None = ..., point_ids: int | VectorLikeInt | VectorLikeBool | None = ..., cell_ids: int | VectorLikeInt | VectorLikeBool | None = ..., closest_point: VectorLikeFloat | None = ..., inplace: bool = ..., progress_bar: bool = ...) -> PolyData: ...  # type: ignore[misc]  # noqa: E501
     @overload
-    def connectivity(self: PointSet, extraction_mode: _ConnectivityMode = ..., variable_input: float | VectorLikeFloat | None = ..., *, scalar_range: VectorLikeFloat | None = ..., scalars: str | None = ..., label_regions: bool = ..., region_assignment_mode: _RegionAssignmentMode = ..., region_ids: int | VectorLikeInt | None = ..., point_ids: int | VectorLikeInt | VectorLikeBool | None = ..., cell_ids: int | VectorLikeInt | VectorLikeBool | None = ..., closest_point: VectorLikeFloat | None = ..., inplace: bool = ..., progress_bar: bool = ..., **kwargs) -> Never: ...  # type: ignore[misc]  # noqa: E501
+    def connectivity(self: PointSet, extraction_mode: _ConnectivityMode = ..., variable_input: float | VectorLikeFloat | None = ..., *, scalar_range: VectorLikeFloat | None = ..., scalars: str | None = ..., label_regions: bool = ..., region_assignment_mode: _RegionAssignmentMode = ..., region_ids: int | VectorLikeInt | None = ..., point_ids: int | VectorLikeInt | VectorLikeBool | None = ..., cell_ids: int | VectorLikeInt | VectorLikeBool | None = ..., closest_point: VectorLikeFloat | None = ..., inplace: bool = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]  # noqa: E501
     @overload
-    def connectivity(self: DataSet, extraction_mode: _ConnectivityMode = ..., variable_input: float | VectorLikeFloat | None = ..., *, scalar_range: VectorLikeFloat | None = ..., scalars: str | None = ..., label_regions: bool = ..., region_assignment_mode: _RegionAssignmentMode = ..., region_ids: int | VectorLikeInt | None = ..., point_ids: int | VectorLikeInt | VectorLikeBool | None = ..., cell_ids: int | VectorLikeInt | VectorLikeBool | None = ..., closest_point: VectorLikeFloat | None = ..., inplace: bool = ..., progress_bar: bool = ..., **kwargs) -> UnstructuredGrid: ...  # type: ignore[misc]  # noqa: E501
+    def connectivity(self: _StructuredDataSet, extraction_mode: _ConnectivityMode = ..., variable_input: float | VectorLikeFloat | None = ..., *, scalar_range: VectorLikeFloat | None = ..., scalars: str | None = ..., label_regions: bool = ..., region_assignment_mode: _RegionAssignmentMode = ..., region_ids: int | VectorLikeInt | None = ..., point_ids: int | VectorLikeInt | VectorLikeBool | None = ..., cell_ids: int | VectorLikeInt | VectorLikeBool | None = ..., closest_point: VectorLikeFloat | None = ..., inplace: Literal[True], progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]  # noqa: E501
+    @overload
+    def connectivity(self: DataSet, extraction_mode: _ConnectivityMode = ..., variable_input: float | VectorLikeFloat | None = ..., *, scalar_range: VectorLikeFloat | None = ..., scalars: str | None = ..., label_regions: bool = ..., region_assignment_mode: _RegionAssignmentMode = ..., region_ids: int | VectorLikeInt | None = ..., point_ids: int | VectorLikeInt | VectorLikeBool | None = ..., cell_ids: int | VectorLikeInt | VectorLikeBool | None = ..., closest_point: VectorLikeFloat | None = ..., inplace: bool = ..., progress_bar: bool = ...) -> UnstructuredGrid: ...  # type: ignore[misc]  # noqa: E501
     # fmt: on
     def connectivity(  # type: ignore[misc]
         self: _DataSetType,
-        extraction_mode: Literal[
-            'all',
-            'largest',
-            'specified',
-            'cell_seed',
-            'point_seed',
-            'closest',
-        ] = 'all',
+        extraction_mode: _ConnectivityMode = 'all',
         variable_input: float | VectorLikeFloat | None = None,
         *,
         scalar_range: VectorLikeFloat | None = None,
         scalars: str | None = None,
         label_regions: bool = True,
-        region_assignment_mode: Literal['ascending', 'descending', 'unspecified'] = 'descending',
+        region_assignment_mode: _RegionAssignmentMode = 'descending',
         region_ids: int | VectorLikeInt | None = None,
         point_ids: int | VectorLikeInt | VectorLikeBool | None = None,
         cell_ids: int | VectorLikeInt | VectorLikeBool | None = None,
         closest_point: VectorLikeFloat | None = None,
         inplace: bool = False,
         progress_bar: bool = False,
-        **kwargs: Any,
     ) -> _OutputDataSet:
         """Find and label connected regions.
 
@@ -2592,9 +2602,10 @@ class DataSetFilters(DataObjectFilters):
            boolean mask, and ``'RegionId'`` is made the active point scalars
            whenever ``label_regions`` is set.
 
-        .. deprecated:: 0.43.0
-           Parameter ``largest`` is deprecated. Use ``'largest'`` or
-           ``extraction_mode='largest'`` instead.
+        .. versionchanged:: 0.50
+           ``inplace=True`` raises ``TypeError`` instead of returning a copy when
+           the input is not :class:`~pyvista.PolyData` or
+           :class:`~pyvista.UnstructuredGrid`.
 
         Parameters
         ----------
@@ -2681,15 +2692,11 @@ class DataSetFilters(DataObjectFilters):
             ``extraction_mode`` is ``closest``.
 
         inplace : bool, default: False
-            If ``True`` the mesh is updated in-place, otherwise a copy
-            is returned. A copy is always returned if the input type is
-            not ``pyvista.PolyData`` or ``pyvista.UnstructuredGrid``.
+            Overwrite the original mesh with the result. Only possible if the input
+            is :class:`~pyvista.PolyData` or :class:`~pyvista.UnstructuredGrid`.
 
         progress_bar : bool, default: False
             Display a progress bar.
-
-        **kwargs : dict, optional
-            Used for handling deprecated parameters.
 
         Returns
         -------
@@ -2780,16 +2787,6 @@ class DataSetFilters(DataObjectFilters):
         >>> pl.show()
 
         """
-        # Deprecated on v0.43.0
-        keep_largest = kwargs.pop('largest', False)
-        if keep_largest:  # pragma: no cover
-            warn_external(
-                "Use of `largest=True` is deprecated. Use 'largest' or "
-                "`extraction_mode='largest'` instead.",
-                PyVistaDeprecationWarning,
-            )
-            extraction_mode = 'largest'
-
         _raise_if_pointset(self)
 
         def _extract_and_cast(mesh: _ExtractedT, **extract_kwargs: Any) -> _ExtractedT:
@@ -2810,13 +2807,9 @@ class DataSetFilters(DataObjectFilters):
             'point_seed': ('point_ids', point_ids),
             'closest': ('closest_point', closest_point),
         }
-        if extraction_mode not in ('all', 'largest', *required_input):
-            msg = (
-                f"Invalid value for `extraction_mode` '{extraction_mode}'. "
-                f"Expected one of the following: 'all', 'largest', 'specified', "
-                f"'cell_seed', 'point_seed', or 'closest'"
-            )
-            raise ValueError(msg)
+        _validation.check_contains(
+            get_args(_ConnectivityMode), must_contain=extraction_mode, name='extraction_mode'
+        )
 
         region_ids_: NDArray[np.signedinteger] = np.empty(0, dtype=int)
         seed_ids: NDArray[np.signedinteger] = np.empty(0, dtype=int)
@@ -2864,13 +2857,11 @@ class DataSetFilters(DataObjectFilters):
                     )
                 )
 
-        assignment_modes = ('ascending', 'descending', 'unspecified')
-        if region_assignment_mode not in assignment_modes:
-            msg = (
-                f"Invalid `region_assignment_mode` '{region_assignment_mode}'. "
-                f'Must be in {list(assignment_modes)}'
-            )
-            raise ValueError(msg)
+        _validation.check_contains(
+            get_args(_RegionAssignmentMode),
+            must_contain=region_assignment_mode,
+            name='region_assignment_mode',
+        )
         if region_assignment_mode == 'unspecified' and extraction_mode == 'specified':
             warn_external(
                 'Using the `unspecified` region assignment mode with the `specified` extraction mode can be unintuitive. Ignore this warning if this was intentional.',  # noqa: E501
@@ -3001,9 +2992,7 @@ class DataSetFilters(DataObjectFilters):
         output.cell_data.pop('vtkOriginalCellIds', None)
         output.point_data.pop('vtkOriginalPointIds', None)
 
-        if inplace and isinstance(self, type(output)):
-            self.copy_from(output, deep=False)
-            output = self
+        output = _apply_inplace(self, output, inplace=inplace)
         # Make sure buggy scalars have been fixed
         _warn_if_invalid_data(output)
         return output
@@ -3013,6 +3002,8 @@ class DataSetFilters(DataObjectFilters):
     def extract_largest(self: PolyData, *, inplace: bool = ..., progress_bar: bool = ...) -> PolyData: ...  # type: ignore[misc, overload-overlap]  # noqa: E501
     @overload
     def extract_largest(self: PointSet, *, inplace: bool = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]  # noqa: E501
+    @overload
+    def extract_largest(self: _StructuredDataSet, *, inplace: Literal[True], progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]  # noqa: E501
     @overload
     def extract_largest(self: DataSet, *, inplace: bool = ..., progress_bar: bool = ...) -> UnstructuredGrid: ...  # type: ignore[misc]  # noqa: E501
     # fmt: on
@@ -3028,10 +3019,16 @@ class DataSetFilters(DataObjectFilters):
         isosurface. Works only if residues are not connected (share
         at least one point with) the main component of the image.
 
+        .. versionchanged:: 0.50
+           ``inplace=True`` raises ``TypeError`` instead of returning a copy when
+           the input is not :class:`~pyvista.PolyData` or
+           :class:`~pyvista.UnstructuredGrid`.
+
         Parameters
         ----------
         inplace : bool, default: False
-            Updates mesh in-place.
+            Overwrite the original mesh with the result. Only possible if the input
+            is :class:`~pyvista.PolyData` or :class:`~pyvista.UnstructuredGrid`.
 
         progress_bar : bool, default: False
             Display a progress bar to indicate progress.
@@ -3248,7 +3245,7 @@ class DataSetFilters(DataObjectFilters):
         )  # args: (idx, port, connection, field, name)
         alg.SetScaleFactor(factor)
         if normal is not None:
-            alg.SetNormal(*normal)
+            alg.SetNormal(*normal)  # type: ignore[ty:no-matching-overload]
             alg.SetUseNormal(True)
         _update_alg(alg, progress_bar=progress_bar, message='Warping by Scalar')
         output = _get_output(alg, output_type=(pv.StructuredGrid, type(self)))
@@ -3702,7 +3699,7 @@ class DataSetFilters(DataObjectFilters):
         *,
         sharpness: float = 2.0,
         radius: float = 1.0,
-        strategy: Literal['null_value', 'mask_points', 'closest_point'] = 'null_value',
+        strategy: _NullPointsStrategyOptions = 'null_value',
         null_value: float = 0.0,
         n_points: int | None = None,
         pass_cell_data: bool = True,
@@ -3862,15 +3859,15 @@ class DataSetFilters(DataObjectFilters):
         interpolator.SetSourceData(target_)
         interpolator.SetKernel(gaussian_kernel)
         interpolator.SetNullValue(null_value)
+        _validation.check_contains(
+            get_args(_NullPointsStrategyOptions), must_contain=strategy, name='strategy'
+        )
         if strategy == 'null_value':
             interpolator.SetNullPointsStrategyToNullValue()
         elif strategy == 'mask_points':
             interpolator.SetNullPointsStrategyToMaskPoints()
-        elif strategy == 'closest_point':
-            interpolator.SetNullPointsStrategyToClosestPoint()
         else:
-            msg = f'strategy `{strategy}` not supported.'  # type: ignore[unreachable]
-            raise ValueError(msg)
+            interpolator.SetNullPointsStrategyToClosestPoint()
         interpolator.SetPassPointArrays(pass_point_data)
         interpolator.SetPassCellArrays(pass_cell_data)
         _update_alg(interpolator, progress_bar=progress_bar, message='Interpolating')
@@ -3983,13 +3980,13 @@ class DataSetFilters(DataObjectFilters):
             raise ValueError(msg)
         elif pointa is not None and pointb is not None:
             line_source = _vtk.vtkLineSource()
-            line_source.SetPoint1(*pointa)
-            line_source.SetPoint2(*pointb)
+            line_source.SetPoint1(*pointa)  # type: ignore[ty:no-matching-overload]
+            line_source.SetPoint2(*pointb)  # type: ignore[ty:no-matching-overload]
             line_source.SetResolution(n_points)
             alg = line_source
         else:
             point_source = _vtk.vtkPointSource()
-            point_source.SetCenter(*source_center)
+            point_source.SetCenter(*source_center)  # type: ignore[ty:no-matching-overload]
             point_source.SetRadius(source_radius)
             point_source.SetNumberOfPoints(n_points)
             alg = point_source
@@ -4010,9 +4007,9 @@ class DataSetFilters(DataObjectFilters):
     # fmt: off
     # ruff: disable[E501]
     @overload  # PointSet, which raises
-    def streamlines_from_source(self: PointSet, source: DataSet | _vtk.vtkDataSet, vectors: str | None = ..., *, integrator_type: Literal[45, 2, 4] = ..., integration_direction: Literal['both', 'backward', 'forward'] = ..., surface_streamlines: bool = ..., initial_step_length: float = ..., step_unit: Literal['cl', 'l'] = ..., min_step_length: float = ..., max_step_length: float = ..., max_steps: int = ..., terminal_speed: float = ..., max_error: float = ..., max_time: float | None = ..., compute_vorticity: bool = ..., rotation_scale: float = ..., interpolator_type: Literal['point', 'cell', 'p', 'c'] = ..., progress_bar: bool = ..., max_length: float | None = ...) -> Never: ...  # type: ignore[misc]
+    def streamlines_from_source(self: PointSet, source: DataSet | _vtk.vtkDataSet, vectors: str | None = ..., *, integrator_type: _IntegratorTypeOptions = ..., integration_direction: _IntegrationDirectionOptions = ..., surface_streamlines: bool = ..., initial_step_length: float = ..., step_unit: _StepUnitOptions = ..., min_step_length: float = ..., max_step_length: float = ..., max_steps: int = ..., terminal_speed: float = ..., max_error: float = ..., compute_vorticity: bool = ..., rotation_scale: float = ..., interpolator_type: _InterpolatorTypeOptions = ..., progress_bar: bool = ..., max_length: float | None = ...) -> Never: ...  # type: ignore[misc]
     @overload  # DataSet
-    def streamlines_from_source(self: DataSet, source: DataSet | _vtk.vtkDataSet, vectors: str | None = ..., *, integrator_type: Literal[45, 2, 4] = ..., integration_direction: Literal['both', 'backward', 'forward'] = ..., surface_streamlines: bool = ..., initial_step_length: float = ..., step_unit: Literal['cl', 'l'] = ..., min_step_length: float = ..., max_step_length: float = ..., max_steps: int = ..., terminal_speed: float = ..., max_error: float = ..., max_time: float | None = ..., compute_vorticity: bool = ..., rotation_scale: float = ..., interpolator_type: Literal['point', 'cell', 'p', 'c'] = ..., progress_bar: bool = ..., max_length: float | None = ...) -> PolyData: ...  # type: ignore[misc]
+    def streamlines_from_source(self: DataSet, source: DataSet | _vtk.vtkDataSet, vectors: str | None = ..., *, integrator_type: _IntegratorTypeOptions = ..., integration_direction: _IntegrationDirectionOptions = ..., surface_streamlines: bool = ..., initial_step_length: float = ..., step_unit: _StepUnitOptions = ..., min_step_length: float = ..., max_step_length: float = ..., max_steps: int = ..., terminal_speed: float = ..., max_error: float = ..., compute_vorticity: bool = ..., rotation_scale: float = ..., interpolator_type: _InterpolatorTypeOptions = ..., progress_bar: bool = ..., max_length: float | None = ...) -> PolyData: ...  # type: ignore[misc]
     # ruff: enable[E501]
     # fmt: on
     def streamlines_from_source(  # type: ignore[misc]
@@ -4020,20 +4017,19 @@ class DataSetFilters(DataObjectFilters):
         source: DataSet | _vtk.vtkDataSet,
         vectors: str | None = None,
         *,
-        integrator_type: Literal[45, 2, 4] = 45,
-        integration_direction: Literal['both', 'backward', 'forward'] = 'both',
+        integrator_type: _IntegratorTypeOptions = 45,
+        integration_direction: _IntegrationDirectionOptions = 'both',
         surface_streamlines: bool = False,
         initial_step_length: float = 0.5,
-        step_unit: Literal['cl', 'l'] = 'cl',
+        step_unit: _StepUnitOptions = 'cl',
         min_step_length: float = 0.01,
         max_step_length: float = 1.0,
         max_steps: int = 2000,
         terminal_speed: float = 1e-12,
         max_error: float = 1e-6,
-        max_time: float | None = None,
         compute_vorticity: bool = True,
         rotation_scale: float = 1.0,
-        interpolator_type: Literal['point', 'cell', 'p', 'c'] = 'point',
+        interpolator_type: _InterpolatorTypeOptions = 'point',
         progress_bar: bool = False,
         max_length: float | None = None,
     ) -> PolyData:
@@ -4063,7 +4059,8 @@ class DataSetFilters(DataObjectFilters):
         integration_direction : str, default: "both"
             Specify whether the streamline is integrated in the upstream or
             downstream directions (or both). Options are ``'both'``,
-            ``'backward'``, or ``'forward'``.
+            ``'backward'``, or ``'forward'``. ``'back'`` is accepted as
+            shorthand for ``'backward'``.
 
         surface_streamlines : bool, default: False
             Compute streamlines on a surface.
@@ -4095,13 +4092,6 @@ class DataSetFilters(DataObjectFilters):
 
         max_error : float, 1e-6
             Maximum error tolerated throughout streamline integration.
-
-        max_time : float, optional
-            Specify the maximum length of a streamline expressed in physical length.
-
-            .. deprecated:: 0.45.0
-               ``max_time`` parameter is deprecated. Use ``max_length`` instead.
-                It will be removed in v0.48. Default for ``max_time`` changed in v0.45.0.
 
         compute_vorticity : bool, default: True
             Vorticity computation at streamline points. Necessary for generating
@@ -4137,26 +4127,22 @@ class DataSetFilters(DataObjectFilters):
 
         """
         _raise_if_pointset(self)
-        integration_direction_lower = str(integration_direction).strip().lower()
-        if integration_direction_lower not in ['both', 'back', 'backward', 'forward']:
-            msg = (
-                "Integration direction must be one of:\n 'backward', "
-                f"'forward', or 'both' - not '{integration_direction_lower}'."
-            )
-            raise ValueError(msg)
-        else:
-            integration_direction_ = cast(
-                'Literal["both", "back", "backward", "forward"]', integration_direction
-            )
-        if integrator_type not in [2, 4, 45]:
-            msg = 'Integrator type must be one of `2`, `4`, or `45`.'  # type: ignore[unreachable]
-            raise ValueError(msg)
-        if interpolator_type not in ['c', 'cell', 'p', 'point']:
-            msg = "Interpolator type must be either 'cell' or 'point'"  # type: ignore[unreachable]
-            raise ValueError(msg)
-        if step_unit not in ['l', 'cl']:
-            msg = "Step unit must be either 'l' or 'cl'"  # type: ignore[unreachable]
-            raise ValueError(msg)
+        integration_direction_ = _validation.check_contains(
+            get_args(_IntegrationDirectionOptions),
+            must_contain=str(integration_direction).strip().lower(),
+            name='integration_direction',
+        )
+        _validation.check_contains(
+            get_args(_IntegratorTypeOptions), must_contain=integrator_type, name='integrator_type'
+        )
+        _validation.check_contains(
+            get_args(_InterpolatorTypeOptions),
+            must_contain=interpolator_type,
+            name='interpolator_type',
+        )
+        _validation.check_contains(
+            get_args(_StepUnitOptions), must_contain=step_unit, name='step_unit'
+        )
         step_unit_val = {
             'cl': _vtk.vtkStreamTracer.CELL_LENGTH_UNIT,
             'l': _vtk.vtkStreamTracer.LENGTH_UNIT,
@@ -4168,13 +4154,6 @@ class DataSetFilters(DataObjectFilters):
             input_mesh.set_active_vectors(vectors)
         elif vectors is None:
             set_default_active_vectors(input_mesh)
-
-        if max_time is not None:
-            msg = (
-                '``max_time`` parameter is deprecated and no longer supported. '
-                'Use ``max_length`` instead.'
-            )
-            raise DeprecationError(msg)
 
         if max_length is None:
             max_length = 4.0 * self.GetLength()
@@ -4236,9 +4215,9 @@ class DataSetFilters(DataObjectFilters):
     # fmt: off
     # ruff: disable[E501]
     @overload  # PointSet, which raises
-    def streamlines_evenly_spaced_2D(self: PointSet, vectors: str | None = ..., *, start_position: VectorLikeFloat | None = ..., integrator_type: Literal[2, 4] = ..., step_length: float = ..., step_unit: Literal['cl', 'l'] = ..., max_steps: int = ..., terminal_speed: float = ..., interpolator_type: Literal['point', 'cell', 'p', 'c'] = ..., separating_distance: float = ..., separating_distance_ratio: float = ..., closed_loop_maximum_distance: float = ..., loop_angle: float = ..., minimum_number_of_loop_points: int = ..., compute_vorticity: bool = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
+    def streamlines_evenly_spaced_2D(self: PointSet, vectors: str | None = ..., *, start_position: VectorLikeFloat | None = ..., integrator_type: _EvenlySpacedIntegratorTypeOptions = ..., step_length: float = ..., step_unit: _StepUnitOptions = ..., max_steps: int = ..., terminal_speed: float = ..., interpolator_type: _InterpolatorTypeOptions = ..., separating_distance: float = ..., separating_distance_ratio: float = ..., closed_loop_maximum_distance: float = ..., loop_angle: float = ..., minimum_number_of_loop_points: int = ..., compute_vorticity: bool = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # DataSet
-    def streamlines_evenly_spaced_2D(self: DataSet, vectors: str | None = ..., *, start_position: VectorLikeFloat | None = ..., integrator_type: Literal[2, 4] = ..., step_length: float = ..., step_unit: Literal['cl', 'l'] = ..., max_steps: int = ..., terminal_speed: float = ..., interpolator_type: Literal['point', 'cell', 'p', 'c'] = ..., separating_distance: float = ..., separating_distance_ratio: float = ..., closed_loop_maximum_distance: float = ..., loop_angle: float = ..., minimum_number_of_loop_points: int = ..., compute_vorticity: bool = ..., progress_bar: bool = ...) -> PolyData: ...  # type: ignore[misc]
+    def streamlines_evenly_spaced_2D(self: DataSet, vectors: str | None = ..., *, start_position: VectorLikeFloat | None = ..., integrator_type: _EvenlySpacedIntegratorTypeOptions = ..., step_length: float = ..., step_unit: _StepUnitOptions = ..., max_steps: int = ..., terminal_speed: float = ..., interpolator_type: _InterpolatorTypeOptions = ..., separating_distance: float = ..., separating_distance_ratio: float = ..., closed_loop_maximum_distance: float = ..., loop_angle: float = ..., minimum_number_of_loop_points: int = ..., compute_vorticity: bool = ..., progress_bar: bool = ...) -> PolyData: ...  # type: ignore[misc]
     # ruff: enable[E501]
     # fmt: on
     def streamlines_evenly_spaced_2D(  # type: ignore[misc]  # noqa: N802
@@ -4246,12 +4225,12 @@ class DataSetFilters(DataObjectFilters):
         vectors: str | None = None,
         *,
         start_position: VectorLikeFloat | None = None,
-        integrator_type: Literal[2, 4] = 2,
+        integrator_type: _EvenlySpacedIntegratorTypeOptions = 2,
         step_length: float = 0.5,
-        step_unit: Literal['cl', 'l'] = 'cl',
+        step_unit: _StepUnitOptions = 'cl',
         max_steps: int = 2000,
         terminal_speed: float = 1e-12,
-        interpolator_type: Literal['point', 'cell', 'p', 'c'] = 'point',
+        interpolator_type: _InterpolatorTypeOptions = 'point',
         separating_distance: float = 10.0,
         separating_distance_ratio: float = 0.5,
         closed_loop_maximum_distance: float = 0.5,
@@ -4365,15 +4344,19 @@ class DataSetFilters(DataObjectFilters):
 
         """
         _raise_if_pointset(self)
-        if integrator_type not in [2, 4]:
-            msg = 'Integrator type must be one of `2` or `4`.'  # type: ignore[unreachable]
-            raise ValueError(msg)
-        if interpolator_type not in ['c', 'cell', 'p', 'point']:
-            msg = "Interpolator type must be either 'cell' or 'point'"  # type: ignore[unreachable]
-            raise ValueError(msg)
-        if step_unit not in ['l', 'cl']:
-            msg = "Step unit must be either 'l' or 'cl'"  # type: ignore[unreachable]
-            raise ValueError(msg)
+        _validation.check_contains(
+            get_args(_EvenlySpacedIntegratorTypeOptions),
+            must_contain=integrator_type,
+            name='integrator_type',
+        )
+        _validation.check_contains(
+            get_args(_InterpolatorTypeOptions),
+            must_contain=interpolator_type,
+            name='interpolator_type',
+        )
+        _validation.check_contains(
+            get_args(_StepUnitOptions), must_contain=step_unit, name='step_unit'
+        )
         bounds = self.bounds
         # vtkEvenlySpacedStreamlines2D compares the z bounds with this same tolerance.
         if abs(bounds.z_max - bounds.z_min) >= np.finfo(float).eps:
@@ -4403,7 +4386,7 @@ class DataSetFilters(DataObjectFilters):
 
         # Seed for starting position
         if start_position is not None:
-            alg.SetStartPosition(*start_position)
+            alg.SetStartPosition(*start_position)  # type: ignore[ty:no-matching-overload]
 
         # Integrator controls
         if integrator_type == 2:
@@ -5534,19 +5517,19 @@ class DataSetFilters(DataObjectFilters):
     # fmt: off
     # ruff: disable[E501]
     @overload  # PolyData
-    def remove_points(self: PolyData, ind: int | VectorLikeInt | VectorLikeBool, mode: Literal['any', 'all'] = ..., *, invert: bool = ..., pass_point_ids: bool = ..., pass_cell_ids: bool = ..., inplace: bool = ..., progress_bar: bool = ...) -> PolyData: ...  # type: ignore[misc, overload-overlap]
+    def remove_points(self: PolyData, ind: int | VectorLikeInt | VectorLikeBool, mode: _AdjacentCellsModeOptions = ..., *, invert: bool = ..., pass_point_ids: bool = ..., pass_cell_ids: bool = ..., inplace: bool = ..., progress_bar: bool = ...) -> PolyData: ...  # type: ignore[misc, overload-overlap]
     @overload  # PointSet
-    def remove_points(self: PointSet, ind: int | VectorLikeInt | VectorLikeBool, mode: Literal['any', 'all'] = ..., *, invert: bool = ..., pass_point_ids: bool = ..., pass_cell_ids: bool = ..., inplace: bool = ..., progress_bar: bool = ...) -> PointSet: ...  # type: ignore[misc, overload-overlap]
+    def remove_points(self: PointSet, ind: int | VectorLikeInt | VectorLikeBool, mode: _AdjacentCellsModeOptions = ..., *, invert: bool = ..., pass_point_ids: bool = ..., pass_cell_ids: bool = ..., inplace: bool = ..., progress_bar: bool = ...) -> PointSet: ...  # type: ignore[misc, overload-overlap]
     @overload  # a structured dataset in place, which raises
-    def remove_points(self: _StructuredDataSet, ind: int | VectorLikeInt | VectorLikeBool, mode: Literal['any', 'all'] = ..., *, invert: bool = ..., pass_point_ids: bool = ..., pass_cell_ids: bool = ..., inplace: Literal[True], progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
+    def remove_points(self: _StructuredDataSet, ind: int | VectorLikeInt | VectorLikeBool, mode: _AdjacentCellsModeOptions = ..., *, invert: bool = ..., pass_point_ids: bool = ..., pass_cell_ids: bool = ..., inplace: Literal[True], progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # DataSet
-    def remove_points(self: DataSet, ind: int | VectorLikeInt | VectorLikeBool, mode: Literal['any', 'all'] = ..., *, invert: bool = ..., pass_point_ids: bool = ..., pass_cell_ids: bool = ..., inplace: bool = ..., progress_bar: bool = ...) -> UnstructuredGrid: ...  # type: ignore[misc]
+    def remove_points(self: DataSet, ind: int | VectorLikeInt | VectorLikeBool, mode: _AdjacentCellsModeOptions = ..., *, invert: bool = ..., pass_point_ids: bool = ..., pass_cell_ids: bool = ..., inplace: bool = ..., progress_bar: bool = ...) -> UnstructuredGrid: ...  # type: ignore[misc]
     # ruff: enable[E501]
     # fmt: on
     def remove_points(  # type: ignore[misc]
         self: _DataSetType,
         ind: int | VectorLikeInt | VectorLikeBool,
-        mode: Literal['any', 'all'] = 'any',
+        mode: _AdjacentCellsModeOptions = 'any',
         *,
         invert: bool = False,
         pass_point_ids: bool = True,
@@ -5637,7 +5620,9 @@ class DataSetFilters(DataObjectFilters):
         [1, 2, 3]
 
         """
-        _validation.check_contains(['any', 'all'], must_contain=mode, name='mode')
+        _validation.check_contains(
+            get_args(_AdjacentCellsModeOptions), must_contain=mode, name='mode'
+        )
         output = self.extract_points(
             ind,
             adjacent_cells=mode == 'all',
@@ -5670,7 +5655,7 @@ class DataSetFilters(DataObjectFilters):
         | None = None,
         scalars: str | None = None,
         preference: PointLiteral | CellLiteral = 'point',
-        component_mode: Literal['any', 'all', 'multi'] | int = 'all',
+        component_mode: _ExtractComponentModeOptions | int = 'all',
         **kwargs: Any,
     ) -> MultiBlock:
         """Split mesh into separate sub-meshes using point or cell data.
@@ -5809,7 +5794,7 @@ class DataSetFilters(DataObjectFilters):
 
         """
         if values is None and ranges is None:
-            values = '_unique'  # type: ignore[assignment]
+            values = '_unique'  # type: ignore[assignment, ty:invalid-assignment]
         return self.extract_values(
             values=values,
             ranges=ranges,
@@ -5823,17 +5808,17 @@ class DataSetFilters(DataObjectFilters):
     # fmt: off
     # ruff: disable[E501]
     @overload  # PointSet, split=False
-    def extract_values(self: PointSet, values: float | VectorLikeFloat | MatrixLikeFloat | dict[str, float] | dict[float, str] | None = ..., *, ranges: VectorLikeFloat | MatrixLikeFloat | dict[str, VectorLikeFloat] | dict[tuple[float, float], str] | None = ..., scalars: str | None = ..., preference: PointLiteral | CellLiteral = ..., component_mode: Literal['any', 'all', 'multi'] | int = ..., invert: bool = ..., adjacent_cells: bool = ..., include_cells: bool | None = ..., split: Literal[False] = ..., pass_point_ids: bool = ..., pass_cell_ids: bool = ..., progress_bar: bool = ...) -> PointSet: ...  # type: ignore[misc, overload-overlap]
+    def extract_values(self: PointSet, values: float | VectorLikeFloat | MatrixLikeFloat | dict[str, float] | dict[float, str] | None = ..., *, ranges: VectorLikeFloat | MatrixLikeFloat | dict[str, VectorLikeFloat] | dict[tuple[float, float], str] | None = ..., scalars: str | None = ..., preference: PointLiteral | CellLiteral = ..., component_mode: _ExtractComponentModeOptions | int = ..., invert: bool = ..., adjacent_cells: bool = ..., include_cells: bool | None = ..., split: Literal[False] = ..., pass_point_ids: bool = ..., pass_cell_ids: bool = ..., progress_bar: bool = ...) -> PointSet: ...  # type: ignore[misc, overload-overlap]
     @overload  # PointSet, split=True
-    def extract_values(self: PointSet, values: float | VectorLikeFloat | MatrixLikeFloat | dict[str, float] | dict[float, str] | None = ..., *, ranges: VectorLikeFloat | MatrixLikeFloat | dict[str, VectorLikeFloat] | dict[tuple[float, float], str] | None = ..., scalars: str | None = ..., preference: PointLiteral | CellLiteral = ..., component_mode: Literal['any', 'all', 'multi'] | int = ..., invert: bool = ..., adjacent_cells: bool = ..., include_cells: bool | None = ..., split: Literal[True] = ..., pass_point_ids: bool = ..., pass_cell_ids: bool = ..., progress_bar: bool = ...) -> MultiBlock: ...  # type: ignore[misc, overload-overlap]
+    def extract_values(self: PointSet, values: float | VectorLikeFloat | MatrixLikeFloat | dict[str, float] | dict[float, str] | None = ..., *, ranges: VectorLikeFloat | MatrixLikeFloat | dict[str, VectorLikeFloat] | dict[tuple[float, float], str] | None = ..., scalars: str | None = ..., preference: PointLiteral | CellLiteral = ..., component_mode: _ExtractComponentModeOptions | int = ..., invert: bool = ..., adjacent_cells: bool = ..., include_cells: bool | None = ..., split: Literal[True] = ..., pass_point_ids: bool = ..., pass_cell_ids: bool = ..., progress_bar: bool = ...) -> MultiBlock: ...  # type: ignore[misc, overload-overlap]
     @overload  # PointSet, split not known
-    def extract_values(self: PointSet, values: float | VectorLikeFloat | MatrixLikeFloat | dict[str, float] | dict[float, str] | None = ..., *, ranges: VectorLikeFloat | MatrixLikeFloat | dict[str, VectorLikeFloat] | dict[tuple[float, float], str] | None = ..., scalars: str | None = ..., preference: PointLiteral | CellLiteral = ..., component_mode: Literal['any', 'all', 'multi'] | int = ..., invert: bool = ..., adjacent_cells: bool = ..., include_cells: bool | None = ..., split: bool = ..., pass_point_ids: bool = ..., pass_cell_ids: bool = ..., progress_bar: bool = ...) -> PointSet | MultiBlock: ...  # type: ignore[misc, overload-overlap]
+    def extract_values(self: PointSet, values: float | VectorLikeFloat | MatrixLikeFloat | dict[str, float] | dict[float, str] | None = ..., *, ranges: VectorLikeFloat | MatrixLikeFloat | dict[str, VectorLikeFloat] | dict[tuple[float, float], str] | None = ..., scalars: str | None = ..., preference: PointLiteral | CellLiteral = ..., component_mode: _ExtractComponentModeOptions | int = ..., invert: bool = ..., adjacent_cells: bool = ..., include_cells: bool | None = ..., split: bool = ..., pass_point_ids: bool = ..., pass_cell_ids: bool = ..., progress_bar: bool = ...) -> PointSet | MultiBlock: ...  # type: ignore[misc, overload-overlap]
     @overload  # DataSet, split=False
-    def extract_values(self: DataSet, values: float | VectorLikeFloat | MatrixLikeFloat | dict[str, float] | dict[float, str] | None = ..., *, ranges: VectorLikeFloat | MatrixLikeFloat | dict[str, VectorLikeFloat] | dict[tuple[float, float], str] | None = ..., scalars: str | None = ..., preference: PointLiteral | CellLiteral = ..., component_mode: Literal['any', 'all', 'multi'] | int = ..., invert: bool = ..., adjacent_cells: bool = ..., include_cells: bool | None = ..., split: Literal[False] = ..., pass_point_ids: bool = ..., pass_cell_ids: bool = ..., progress_bar: bool = ...) -> UnstructuredGrid: ...  # type: ignore[misc]
+    def extract_values(self: DataSet, values: float | VectorLikeFloat | MatrixLikeFloat | dict[str, float] | dict[float, str] | None = ..., *, ranges: VectorLikeFloat | MatrixLikeFloat | dict[str, VectorLikeFloat] | dict[tuple[float, float], str] | None = ..., scalars: str | None = ..., preference: PointLiteral | CellLiteral = ..., component_mode: _ExtractComponentModeOptions | int = ..., invert: bool = ..., adjacent_cells: bool = ..., include_cells: bool | None = ..., split: Literal[False] = ..., pass_point_ids: bool = ..., pass_cell_ids: bool = ..., progress_bar: bool = ...) -> UnstructuredGrid: ...  # type: ignore[misc]
     @overload  # DataSet, split=True
-    def extract_values(self: DataSet, values: float | VectorLikeFloat | MatrixLikeFloat | dict[str, float] | dict[float, str] | None = ..., *, ranges: VectorLikeFloat | MatrixLikeFloat | dict[str, VectorLikeFloat] | dict[tuple[float, float], str] | None = ..., scalars: str | None = ..., preference: PointLiteral | CellLiteral = ..., component_mode: Literal['any', 'all', 'multi'] | int = ..., invert: bool = ..., adjacent_cells: bool = ..., include_cells: bool | None = ..., split: Literal[True] = ..., pass_point_ids: bool = ..., pass_cell_ids: bool = ..., progress_bar: bool = ...) -> MultiBlock: ...  # type: ignore[misc]
+    def extract_values(self: DataSet, values: float | VectorLikeFloat | MatrixLikeFloat | dict[str, float] | dict[float, str] | None = ..., *, ranges: VectorLikeFloat | MatrixLikeFloat | dict[str, VectorLikeFloat] | dict[tuple[float, float], str] | None = ..., scalars: str | None = ..., preference: PointLiteral | CellLiteral = ..., component_mode: _ExtractComponentModeOptions | int = ..., invert: bool = ..., adjacent_cells: bool = ..., include_cells: bool | None = ..., split: Literal[True] = ..., pass_point_ids: bool = ..., pass_cell_ids: bool = ..., progress_bar: bool = ...) -> MultiBlock: ...  # type: ignore[misc]
     @overload  # DataSet, split not known
-    def extract_values(self: DataSet, values: float | VectorLikeFloat | MatrixLikeFloat | dict[str, float] | dict[float, str] | None = ..., *, ranges: VectorLikeFloat | MatrixLikeFloat | dict[str, VectorLikeFloat] | dict[tuple[float, float], str] | None = ..., scalars: str | None = ..., preference: PointLiteral | CellLiteral = ..., component_mode: Literal['any', 'all', 'multi'] | int = ..., invert: bool = ..., adjacent_cells: bool = ..., include_cells: bool | None = ..., split: bool = ..., pass_point_ids: bool = ..., pass_cell_ids: bool = ..., progress_bar: bool = ...) -> UnstructuredGrid | MultiBlock: ...  # type: ignore[misc]
+    def extract_values(self: DataSet, values: float | VectorLikeFloat | MatrixLikeFloat | dict[str, float] | dict[float, str] | None = ..., *, ranges: VectorLikeFloat | MatrixLikeFloat | dict[str, VectorLikeFloat] | dict[tuple[float, float], str] | None = ..., scalars: str | None = ..., preference: PointLiteral | CellLiteral = ..., component_mode: _ExtractComponentModeOptions | int = ..., invert: bool = ..., adjacent_cells: bool = ..., include_cells: bool | None = ..., split: bool = ..., pass_point_ids: bool = ..., pass_cell_ids: bool = ..., progress_bar: bool = ...) -> UnstructuredGrid | MultiBlock: ...  # type: ignore[misc]
     # ruff: enable[E501]
     # fmt: on
     def extract_values(  # type: ignore[misc]
@@ -5850,7 +5835,7 @@ class DataSetFilters(DataObjectFilters):
         | None = None,
         scalars: str | None = None,
         preference: PointLiteral | CellLiteral = 'point',
-        component_mode: Literal['any', 'all', 'multi'] | int = 'all',
+        component_mode: _ExtractComponentModeOptions | int = 'all',
         invert: bool = False,
         adjacent_cells: bool = True,
         include_cells: bool | None = None,
@@ -6181,7 +6166,7 @@ class DataSetFilters(DataObjectFilters):
         ranges: Any,
         scalars: str | None,
         preference: PointLiteral | CellLiteral,
-        component_mode: Literal['any', 'all', 'multi'] | int,
+        component_mode: _ExtractComponentModeOptions | int,
         split: bool,
         mesh_type: type[DataSet] | None = None,
     ) -> _ExtractValuesInputs | DataSet | MultiBlock:
@@ -6212,11 +6197,9 @@ class DataSetFilters(DataObjectFilters):
                     raise ValueError(msg)
                 array_ = array_[:, component_mode_] if num_components > 1 else array_
                 component_logic_function = None
-            elif isinstance(component_mode_, str) and component_mode_ in [
-                'any',
-                'all',
-                'multi',
-            ]:
+            elif isinstance(component_mode_, str) and component_mode_ in get_args(
+                _ExtractComponentModeOptions
+            ):
                 if array_.ndim == 1:
                     component_logic_function = None
                 elif component_mode_ == 'any':
@@ -7463,20 +7446,20 @@ class DataSetFilters(DataObjectFilters):
     # fmt: off
     # ruff: disable[E501]
     @overload  # as_composite=True, return_meta=False
-    def oriented_bounding_box(self: _DataSetType, box_style: Literal['frame', 'outline', 'face'] = ..., *, axis_0_direction: VectorLikeFloat | str | None = ..., axis_1_direction: VectorLikeFloat | str | None = ..., axis_2_direction: VectorLikeFloat | str | None = ..., frame_width: float = ..., return_meta: Literal[False] = ..., as_composite: Literal[True] = ...) -> MultiBlock[PolyData]: ...  # type: ignore[misc]
+    def oriented_bounding_box(self: _DataSetType, box_style: _BoxStyleOptions = ..., *, axis_0_direction: VectorLikeFloat | str | None = ..., axis_1_direction: VectorLikeFloat | str | None = ..., axis_2_direction: VectorLikeFloat | str | None = ..., frame_width: float = ..., return_meta: Literal[False] = ..., as_composite: Literal[True] = ...) -> MultiBlock[PolyData]: ...  # type: ignore[misc]
     @overload  # as_composite=True, return_meta=True
-    def oriented_bounding_box(self: _DataSetType, box_style: Literal['frame', 'outline', 'face'] = ..., *, axis_0_direction: VectorLikeFloat | str | None = ..., axis_1_direction: VectorLikeFloat | str | None = ..., axis_2_direction: VectorLikeFloat | str | None = ..., frame_width: float = ..., return_meta: Literal[True] = ..., as_composite: Literal[True] = ...) -> tuple[MultiBlock[PolyData], NDArray[np.floating], NDArray[np.float64]]: ...  # type: ignore[misc]
+    def oriented_bounding_box(self: _DataSetType, box_style: _BoxStyleOptions = ..., *, axis_0_direction: VectorLikeFloat | str | None = ..., axis_1_direction: VectorLikeFloat | str | None = ..., axis_2_direction: VectorLikeFloat | str | None = ..., frame_width: float = ..., return_meta: Literal[True] = ..., as_composite: Literal[True] = ...) -> tuple[MultiBlock[PolyData], NDArray[np.floating], NDArray[np.float64]]: ...  # type: ignore[misc]
     @overload  # as_composite=False, return_meta=False
-    def oriented_bounding_box(self: _DataSetType, box_style: Literal['frame', 'outline', 'face'] = ..., *, axis_0_direction: VectorLikeFloat | str | None = ..., axis_1_direction: VectorLikeFloat | str | None = ..., axis_2_direction: VectorLikeFloat | str | None = ..., frame_width: float = ..., return_meta: Literal[False] = ..., as_composite: Literal[False] = ...) -> PolyData: ...  # type: ignore[misc]
+    def oriented_bounding_box(self: _DataSetType, box_style: _BoxStyleOptions = ..., *, axis_0_direction: VectorLikeFloat | str | None = ..., axis_1_direction: VectorLikeFloat | str | None = ..., axis_2_direction: VectorLikeFloat | str | None = ..., frame_width: float = ..., return_meta: Literal[False] = ..., as_composite: Literal[False] = ...) -> PolyData: ...  # type: ignore[misc]
     @overload  # as_composite=False, return_meta=True
-    def oriented_bounding_box(self: _DataSetType, box_style: Literal['frame', 'outline', 'face'] = ..., *, axis_0_direction: VectorLikeFloat | str | None = ..., axis_1_direction: VectorLikeFloat | str | None = ..., axis_2_direction: VectorLikeFloat | str | None = ..., frame_width: float = ..., return_meta: Literal[True] = ..., as_composite: Literal[False] = ...) -> tuple[PolyData, NDArray[np.floating], NDArray[np.float64]]: ...  # type: ignore[misc]
+    def oriented_bounding_box(self: _DataSetType, box_style: _BoxStyleOptions = ..., *, axis_0_direction: VectorLikeFloat | str | None = ..., axis_1_direction: VectorLikeFloat | str | None = ..., axis_2_direction: VectorLikeFloat | str | None = ..., frame_width: float = ..., return_meta: Literal[True] = ..., as_composite: Literal[False] = ...) -> tuple[PolyData, NDArray[np.floating], NDArray[np.float64]]: ...  # type: ignore[misc]
     @overload  # flags not known
-    def oriented_bounding_box(self: _DataSetType, box_style: Literal['frame', 'outline', 'face'] = ..., *, axis_0_direction: VectorLikeFloat | str | None = ..., axis_1_direction: VectorLikeFloat | str | None = ..., axis_2_direction: VectorLikeFloat | str | None = ..., frame_width: float = ..., return_meta: bool = ..., as_composite: bool = ...) -> MultiBlock[PolyData] | PolyData | tuple[MultiBlock[PolyData], NDArray[np.floating], NDArray[np.float64]] | tuple[PolyData, NDArray[np.floating], NDArray[np.float64]]: ...  # type: ignore[misc]
+    def oriented_bounding_box(self: _DataSetType, box_style: _BoxStyleOptions = ..., *, axis_0_direction: VectorLikeFloat | str | None = ..., axis_1_direction: VectorLikeFloat | str | None = ..., axis_2_direction: VectorLikeFloat | str | None = ..., frame_width: float = ..., return_meta: bool = ..., as_composite: bool = ...) -> MultiBlock[PolyData] | PolyData | tuple[MultiBlock[PolyData], NDArray[np.floating], NDArray[np.float64]] | tuple[PolyData, NDArray[np.floating], NDArray[np.float64]]: ...  # type: ignore[misc]
     # ruff: enable[E501]
     # fmt: on
     def oriented_bounding_box(  # type: ignore[misc]
         self: _DataSetType,
-        box_style: Literal['frame', 'outline', 'face'] = 'face',
+        box_style: _BoxStyleOptions = 'face',
         *,
         axis_0_direction: VectorLikeFloat | str | None = None,
         axis_1_direction: VectorLikeFloat | str | None = None,
@@ -7661,20 +7644,20 @@ class DataSetFilters(DataObjectFilters):
     # fmt: off
     # ruff: disable[E501]
     @overload  # as_composite=True, return_meta=False
-    def bounding_box(self: _DataSetType, box_style: Literal['frame', 'outline', 'face'] = ..., *, oriented: bool = ..., frame_width: float = ..., return_meta: Literal[False] = ..., as_composite: Literal[True] = ...) -> MultiBlock[PolyData]: ...  # type: ignore[misc]
+    def bounding_box(self: _DataSetType, box_style: _BoxStyleOptions = ..., *, oriented: bool = ..., frame_width: float = ..., return_meta: Literal[False] = ..., as_composite: Literal[True] = ...) -> MultiBlock[PolyData]: ...  # type: ignore[misc]
     @overload  # as_composite=True, return_meta=True
-    def bounding_box(self: _DataSetType, box_style: Literal['frame', 'outline', 'face'] = ..., *, oriented: bool = ..., frame_width: float = ..., return_meta: Literal[True] = ..., as_composite: Literal[True] = ...) -> tuple[MultiBlock[PolyData], NDArray[np.floating], NDArray[np.float64]]: ...  # type: ignore[misc]
+    def bounding_box(self: _DataSetType, box_style: _BoxStyleOptions = ..., *, oriented: bool = ..., frame_width: float = ..., return_meta: Literal[True] = ..., as_composite: Literal[True] = ...) -> tuple[MultiBlock[PolyData], NDArray[np.floating], NDArray[np.float64]]: ...  # type: ignore[misc]
     @overload  # as_composite=False, return_meta=False
-    def bounding_box(self: _DataSetType, box_style: Literal['frame', 'outline', 'face'] = ..., *, oriented: bool = ..., frame_width: float = ..., return_meta: Literal[False] = ..., as_composite: Literal[False] = ...) -> PolyData: ...  # type: ignore[misc]
+    def bounding_box(self: _DataSetType, box_style: _BoxStyleOptions = ..., *, oriented: bool = ..., frame_width: float = ..., return_meta: Literal[False] = ..., as_composite: Literal[False] = ...) -> PolyData: ...  # type: ignore[misc]
     @overload  # as_composite=False, return_meta=True
-    def bounding_box(self: _DataSetType, box_style: Literal['frame', 'outline', 'face'] = ..., *, oriented: bool = ..., frame_width: float = ..., return_meta: Literal[True] = ..., as_composite: Literal[False] = ...) -> tuple[PolyData, NDArray[np.floating], NDArray[np.float64]]: ...  # type: ignore[misc]
+    def bounding_box(self: _DataSetType, box_style: _BoxStyleOptions = ..., *, oriented: bool = ..., frame_width: float = ..., return_meta: Literal[True] = ..., as_composite: Literal[False] = ...) -> tuple[PolyData, NDArray[np.floating], NDArray[np.float64]]: ...  # type: ignore[misc]
     @overload  # flags not known
-    def bounding_box(self: _DataSetType, box_style: Literal['frame', 'outline', 'face'] = ..., *, oriented: bool = ..., frame_width: float = ..., return_meta: bool = ..., as_composite: bool = ...) -> MultiBlock[PolyData] | PolyData | tuple[MultiBlock[PolyData], NDArray[np.floating], NDArray[np.float64]] | tuple[PolyData, NDArray[np.floating], NDArray[np.float64]]: ...  # type: ignore[misc]
+    def bounding_box(self: _DataSetType, box_style: _BoxStyleOptions = ..., *, oriented: bool = ..., frame_width: float = ..., return_meta: bool = ..., as_composite: bool = ...) -> MultiBlock[PolyData] | PolyData | tuple[MultiBlock[PolyData], NDArray[np.floating], NDArray[np.float64]] | tuple[PolyData, NDArray[np.floating], NDArray[np.float64]]: ...  # type: ignore[misc]
     # ruff: enable[E501]
     # fmt: on
     def bounding_box(  # type: ignore[misc]
         self: _DataSetType,
-        box_style: Literal['frame', 'outline', 'face'] = 'face',
+        box_style: _BoxStyleOptions = 'face',
         *,
         oriented: bool = False,
         frame_width: float = 0.1,
@@ -7839,7 +7822,7 @@ class DataSetFilters(DataObjectFilters):
         *,
         matrix: NDArray[np.float64] | None,
         inverse_matrix: NDArray[np.float64] | None,
-        box_style: Literal['frame', 'outline', 'face'],
+        box_style: _BoxStyleOptions,
         oriented: bool,
         frame_width: float,
         return_meta: bool,
@@ -7856,7 +7839,9 @@ class DataSetFilters(DataObjectFilters):
             )
 
         # Validate style
-        _validation.check_contains(['frame', 'outline', 'face'], must_contain=box_style)
+        _validation.check_contains(
+            get_args(_BoxStyleOptions), must_contain=box_style, name='box_style'
+        )
 
         # Create box
         source = pv.CubeFacesSource(bounds=self.bounds)
@@ -7915,7 +7900,7 @@ class DataSetFilters(DataObjectFilters):
                 point_id = box_poly.find_closest_point(point)
                 point = box_poly.points[point_id]
 
-            return alg_output, point, axes  # type: ignore[return-value]
+            return alg_output, point, axes  # type: ignore[return-value, ty:invalid-explicit-return]
         return alg_output
 
     # fmt: off
@@ -8327,11 +8312,11 @@ class DataSetFilters(DataObjectFilters):
     # fmt: off
     # ruff: disable[E501]
     @overload  # return_dict=False
-    def color_labels(self: _DataSetType, colors: str | ColorLike | Sequence[ColorLike] | dict[float | str, ColorLike] | ColormapOptions = ..., *, coloring_mode: Literal['index', 'cycle'] | None = ..., color_type: Literal['int_rgb', 'float_rgb', 'int_rgba', 'float_rgba'] = ..., negative_indexing: bool = ..., scalars: str | None = ..., preference: PointLiteral | CellLiteral = ..., output_scalars: str | None = ..., return_dict: Literal[False] = ..., inplace: bool = ...) -> _DataSetType: ...  # type: ignore[misc]
+    def color_labels(self: _DataSetType, colors: str | ColorLike | Sequence[ColorLike] | dict[float | str, ColorLike] | ColormapOptions = ..., *, coloring_mode: _ColoringModeOptions | None = ..., color_type: _ColorTypeOptions = ..., negative_indexing: bool = ..., scalars: str | None = ..., preference: PointLiteral | CellLiteral = ..., output_scalars: str | None = ..., return_dict: Literal[False] = ..., inplace: bool = ...) -> _DataSetType: ...  # type: ignore[misc]
     @overload  # return_dict=True
-    def color_labels(self: _DataSetType, colors: str | ColorLike | Sequence[ColorLike] | dict[float | str, ColorLike] | ColormapOptions = ..., *, coloring_mode: Literal['index', 'cycle'] | None = ..., color_type: Literal['int_rgb', 'float_rgb', 'int_rgba', 'float_rgba'] = ..., negative_indexing: bool = ..., scalars: str | None = ..., preference: PointLiteral | CellLiteral = ..., output_scalars: str | None = ..., return_dict: Literal[True] = ..., inplace: bool = ...) -> tuple[_DataSetType, dict[float | np.integer | np.floating, ColorLike]]: ...  # type: ignore[misc]
+    def color_labels(self: _DataSetType, colors: str | ColorLike | Sequence[ColorLike] | dict[float | str, ColorLike] | ColormapOptions = ..., *, coloring_mode: _ColoringModeOptions | None = ..., color_type: _ColorTypeOptions = ..., negative_indexing: bool = ..., scalars: str | None = ..., preference: PointLiteral | CellLiteral = ..., output_scalars: str | None = ..., return_dict: Literal[True] = ..., inplace: bool = ...) -> tuple[_DataSetType, dict[float | np.integer | np.floating, ColorLike]]: ...  # type: ignore[misc]
     @overload  # return_dict not known
-    def color_labels(self: _DataSetType, colors: str | ColorLike | Sequence[ColorLike] | dict[float | str, ColorLike] | ColormapOptions = ..., *, coloring_mode: Literal['index', 'cycle'] | None = ..., color_type: Literal['int_rgb', 'float_rgb', 'int_rgba', 'float_rgba'] = ..., negative_indexing: bool = ..., scalars: str | None = ..., preference: PointLiteral | CellLiteral = ..., output_scalars: str | None = ..., return_dict: bool = ..., inplace: bool = ...) -> _DataSetType | tuple[_DataSetType, dict[float | np.integer | np.floating, ColorLike]]: ...  # type: ignore[misc]
+    def color_labels(self: _DataSetType, colors: str | ColorLike | Sequence[ColorLike] | dict[float | str, ColorLike] | ColormapOptions = ..., *, coloring_mode: _ColoringModeOptions | None = ..., color_type: _ColorTypeOptions = ..., negative_indexing: bool = ..., scalars: str | None = ..., preference: PointLiteral | CellLiteral = ..., output_scalars: str | None = ..., return_dict: bool = ..., inplace: bool = ...) -> _DataSetType | tuple[_DataSetType, dict[float | np.integer | np.floating, ColorLike]]: ...  # type: ignore[misc]
     # ruff: enable[E501]
     # fmt: on
     def color_labels(  # type: ignore[misc]
@@ -8342,8 +8327,8 @@ class DataSetFilters(DataObjectFilters):
         | dict[float | str, ColorLike]
         | ColormapOptions = 'glasbey_category10',
         *,
-        coloring_mode: Literal['index', 'cycle'] | None = None,
-        color_type: Literal['int_rgb', 'float_rgb', 'int_rgba', 'float_rgba'] = 'int_rgb',
+        coloring_mode: _ColoringModeOptions | None = None,
+        color_type: _ColorTypeOptions = 'int_rgb',
         negative_indexing: bool = False,
         scalars: str | None = None,
         preference: PointLiteral | CellLiteral = 'cell',
@@ -8658,9 +8643,7 @@ class DataSetFilters(DataObjectFilters):
             return (array_ == np.floor(array_)) & (array_ >= min_value) & (array_ < n_colors_)
 
         _validation.check_contains(
-            ['int_rgb', 'float_rgb', 'int_rgba', 'float_rgba'],
-            must_contain=color_type,
-            name='color_type',
+            get_args(_ColorTypeOptions), must_contain=color_type, name='color_type'
         )
 
         if 'rgba' in color_type:
@@ -8760,7 +8743,7 @@ class DataSetFilters(DataObjectFilters):
             if not _is_rgb_sequence:
                 color_rgb_sequence = [
                     getattr(c, color_type)
-                    for c in _local_validate_color_sequence(colors)  # type: ignore[arg-type]
+                    for c in _local_validate_color_sequence(colors)  # type: ignore[arg-type, ty:invalid-argument-type]
                 ]
                 if len(color_rgb_sequence) == 1:
                     # Optimization: build the color table from the one row before the list is
@@ -8776,7 +8759,7 @@ class DataSetFilters(DataObjectFilters):
                 coloring_mode = 'index' if index_like else 'cycle'
 
             _validation.check_contains(
-                ['index', 'cycle'], must_contain=coloring_mode, name='coloring_mode'
+                get_args(_ColoringModeOptions), must_contain=coloring_mode, name='coloring_mode'
             )
             # Optimization: color every point with one array lookup instead of scanning the
             # array once per label
@@ -8829,7 +8812,7 @@ class DataSetFilters(DataObjectFilters):
         output_mesh.set_active_scalars(colors_name)
 
         if return_dict:
-            return output_mesh, mapping
+            return output_mesh, mapping  # type: ignore[ty:invalid-explicit-return]
         return output_mesh
 
     # fmt: off
@@ -9771,8 +9754,8 @@ def _stencil_binary_mask(
         slab_surface = pv.PolyData.from_regular_faces(surface.points, faces[crossing])
         poly_to_stencil = _vtk.vtkPolyDataToImageStencil()
         poly_to_stencil.SetInputData(slab_surface)
-        poly_to_stencil.SetOutputSpacing(*spacing)
-        poly_to_stencil.SetOutputOrigin(*origin)
+        poly_to_stencil.SetOutputSpacing(*spacing)  # type: ignore[ty:no-matching-overload]
+        poly_to_stencil.SetOutputOrigin(*origin)  # type: ignore[ty:no-matching-overload]
         poly_to_stencil.SetOutputWholeExtent(x_min, x_max, y_min, y_max, k_min, k_max)
         stencil_to_image = _vtk.vtkImageStencilToImage()
         stencil_to_image.SetInputConnection(poly_to_stencil.GetOutputPort())
@@ -9909,7 +9892,7 @@ def _set_threshold_limit(
     alg: _vtk.vtkThreshold,
     *,
     value: float | VectorLikeFloat,
-    method: str,
+    method: _ThresholdMethodOptions,
     invert: bool,
 ) -> None:
     """Set ``vtkThreshold`` limits and function.
@@ -9946,15 +9929,16 @@ def _set_threshold_limit(
         alg.SetLowerThreshold(float(value[0]))
         alg.SetUpperThreshold(float(value[1]))
     # Single value
-    elif method.lower() == 'lower':
-        alg.SetLowerThreshold(value)
-        alg.SetThresholdFunction(_vtk.vtkThreshold.THRESHOLD_LOWER)
-    elif method.lower() == 'upper':
-        alg.SetUpperThreshold(value)
-        alg.SetThresholdFunction(_vtk.vtkThreshold.THRESHOLD_UPPER)
     else:
-        msg = 'Invalid method choice. Either `lower` or `upper`'
-        raise ValueError(msg)
+        method_ = _validation.check_contains(
+            get_args(_ThresholdMethodOptions), must_contain=method.lower(), name='method'
+        )
+        if method_ == 'lower':
+            alg.SetLowerThreshold(value)
+            alg.SetThresholdFunction(_vtk.vtkThreshold.THRESHOLD_LOWER)
+        else:
+            alg.SetUpperThreshold(value)
+            alg.SetThresholdFunction(_vtk.vtkThreshold.THRESHOLD_UPPER)
 
 
 def _swap_axes(vectors: NDArray[_FloatingT], values: VectorLikeFloat) -> NDArray[_FloatingT]:

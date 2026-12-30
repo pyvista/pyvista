@@ -166,7 +166,7 @@ class Example(Generic[_DatasetT_co, _ReadersT_co]):
         return loader
 
     @functools.cached_property
-    def readers(self) -> _ReadersT_co:
+    def readers(self) -> _ReadersT_co:  # type: ignore[ty:invalid-generic-class]
         """Return a reader for each file which has one.
 
         The readers report which reader PyVista resolves for each file. They are not
@@ -235,19 +235,19 @@ def _get_dataset_loader(
 ) -> tuple[_DatasetLoader, str, Callable[..., Any]]:
     """Return the loader, name, and public function for an example."""
     if callable(name):
-        dataset_name = name.__name__.removeprefix('download_').removeprefix('load_')
+        dataset_name = name.__name__.removeprefix('download_').removeprefix('load_')  # type: ignore[ty:missing-attribute]
         module = sys.modules[name.__module__]
         loader = _example_loader(module, dataset_name)
         if loader is None:
-            msg = f'Function {name.__name__!r} does not have an example dataset.'
+            msg = f'Function {name.__name__!r} does not have an example dataset.'  # type: ignore[ty:missing-attribute]
             raise ValueError(msg)
         # Several names can share a stem, and only one of them owns the dataset:
         # `planets` has both `download_saturn_rings` and a deprecated `load_saturn_rings`
         canonical = _public_function(module, dataset_name)
         if canonical is not name:
             msg = (
-                f'Function {name.__name__!r} is not the function for example '
-                f'{dataset_name!r}; that is {canonical.__name__!r}.'
+                f'Function {name.__name__!r} is not the function for example '  # type: ignore[ty:missing-attribute]
+                f'{dataset_name!r}; that is {canonical.__name__!r}.'  # type: ignore[ty:missing-attribute]
             )
             raise ValueError(msg)
         return loader, dataset_name, name

@@ -56,6 +56,8 @@ from pyvista.core.utilities._reflection import _mirror_cells
 from pyvista.core.utilities._reflection import _mirror_structured
 from pyvista.core.utilities._reflection import _reorder_structured_arrays
 from pyvista.core.utilities._reflection import _warn_reflected_strips
+from pyvista.core.utilities.helpers import _AxisIndexOptions
+from pyvista.core.utilities.helpers import _AxisNameOptions
 from pyvista.core.utilities.helpers import _NormalsLiteral
 from pyvista.core.utilities.helpers import _validate_plane_origin_and_normal
 from pyvista.core.utilities.helpers import generate_plane
@@ -75,6 +77,7 @@ if TYPE_CHECKING:
 
     from pyvista import DataSet
     from pyvista import DataSetAttributes
+    from pyvista import ExplicitStructuredGrid
     from pyvista import Grid
     from pyvista import ImageData
     from pyvista import MultiBlock
@@ -82,6 +85,7 @@ if TYPE_CHECKING:
     from pyvista import PointSet
     from pyvista import PolyData
     from pyvista import RectilinearGrid
+    from pyvista import StructuredGrid
     from pyvista import UnstructuredGrid
     from pyvista import pyvista_ndarray
     from pyvista.core._typing_core import RotationLike
@@ -98,7 +102,6 @@ if TYPE_CHECKING:
     from pyvista.core.utilities.arrays import PointLiteral
     from pyvista.core.utilities.cell_quality import _CellQualityLiteral
 
-    _MeshType_co = TypeVar('_MeshType_co', DataSet, MultiBlock, covariant=True)
     _T = TypeVar('_T')
     _RectilinearComponents = tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.intp]]
 
@@ -336,7 +339,10 @@ _ExtractSurfaceOptions = Literal['geometry', 'dataset_surface', None]  # noqa: P
 _NestedStrings = str | Sequence['_NestedStrings']
 
 _ActionOptions = Literal['warn', 'error']
+_ResampleMethodOptions = Literal['sample', 'interpolate']
 _ReportBodyOptions = Literal['fields', 'message']
+_AxisOptions = Literal[_AxisIndexOptions, _AxisNameOptions]
+_AllQualityOptions = Literal['all', 'all_valid']
 _DataFields = Literal[
     'cell_data_wrong_length',
     'point_data_wrong_length',
@@ -521,8 +527,8 @@ class _MeshValidator(Generic[_DataSetOrMultiBlockType]):
                             f'validation fields.'
                         )
                         raise ValueError(msg)
-                output.extend(out)  # type: ignore[attr-defined]
-            return tuple(tuple(fields) for fields in output_fields)  # type: ignore[return-value]
+                output.extend(out)  # type: ignore[attr-defined, ty:invalid-argument-type]
+            return tuple(tuple(fields) for fields in output_fields)  # type: ignore[return-value, ty:invalid-explicit-return]
 
         elif (
             requested := validation_fields if validation_fields is not None else exclude_fields
@@ -608,7 +614,7 @@ class _MeshValidator(Generic[_DataSetOrMultiBlockType]):
                 category=pv.InvalidMeshWarning,
             )
             if isinstance(mesh, pv.DataSet):
-                return _MeshValidator._validate_dataset(  # type: ignore[return-value]
+                return _MeshValidator._validate_dataset(  # type: ignore[return-value, ty:invalid-explicit-return]
                     mesh,
                     name=name,
                     data_fields=data_fields,
@@ -618,7 +624,7 @@ class _MeshValidator(Generic[_DataSetOrMultiBlockType]):
                     **cell_validator_kwargs,
                 )
             else:
-                return _MeshValidator._validate_multiblock(  # type: ignore[return-value]
+                return _MeshValidator._validate_multiblock(  # type: ignore[return-value, ty:invalid-explicit-return]
                     mesh,
                     name=name,
                     data_fields=data_fields,
@@ -682,7 +688,7 @@ class _MeshValidator(Generic[_DataSetOrMultiBlockType]):
             _message=message_structure,
             _subreports=None,
             _report_body=None,
-            **dataclass_fields,  # type: ignore[arg-type]
+            **dataclass_fields,  # type: ignore[arg-type, ty:invalid-argument-type]
         )
 
     @staticmethod
@@ -717,7 +723,7 @@ class _MeshValidator(Generic[_DataSetOrMultiBlockType]):
                 reports.append(report)
                 validated_mesh.replace(i, report.mesh)
 
-                if msg := report._message:  # type: ignore[attr-defined]
+                if msg := report._message:  # type: ignore[attr-defined, ty:missing-attribute]
                     msg = copylib.copy(msg)
                     msg[0] = f'Block id {i} {validated_mesh.get_block_name(i)!r} ' + msg[0]
                     message_body.append(msg)
@@ -746,7 +752,7 @@ class _MeshValidator(Generic[_DataSetOrMultiBlockType]):
             _message=message,
             _subreports=tuple(reports),
             _report_body=None,
-            **dataclass_fields,  # type: ignore[arg-type]
+            **dataclass_fields,  # type: ignore[arg-type, ty:invalid-argument-type]
         )
 
     @staticmethod
@@ -839,7 +845,7 @@ class _MeshValidator(Generic[_DataSetOrMultiBlockType]):
             before = ' '
             after = f' with {name_norm}'
         s = 's' if len(array) > 1 else ''
-        celltype = f'{cell_type.name} ' if cell_type else ''  # type: ignore[union-attr]
+        celltype = f'{cell_type.name} ' if cell_type else ''  # type: ignore[union-attr, ty:missing-union-attribute]
         return (
             f'{_MeshValidator._MESH_HAS} {len(array)}{before}{celltype}cell{s}{after}. '
             f'Invalid cell id{s}: {reprlib.repr(array)}'
@@ -1096,12 +1102,12 @@ class _MeshValidationReport(_NoNewAttrMixin, Generic[_DataSetOrMultiBlockType]):
     @property
     def name(self) -> str | None:
         """Return the name of the validated mesh."""
-        return self._name  # type: ignore[attr-defined]
+        return self._name  # type: ignore[attr-defined, ty:missing-attribute]
 
     @property
     def mesh(self) -> _DataSetOrMultiBlockType:
         """Return the validated mesh."""
-        return self._mesh  # type: ignore[attr-defined]
+        return self._mesh  # type: ignore[attr-defined, ty:missing-attribute]
 
     @property
     def message(self) -> str | None:
@@ -1137,7 +1143,7 @@ class _MeshValidationReport(_NoNewAttrMixin, Generic[_DataSetOrMultiBlockType]):
 
         if self.is_valid:
             return None
-        return render(self._message)  # type: ignore[attr-defined]
+        return render(self._message)  # type: ignore[attr-defined, ty:missing-attribute]
 
     @property
     def is_valid(self) -> bool:  # numpydoc ignore=RT01
@@ -1151,14 +1157,14 @@ class _MeshValidationReport(_NoNewAttrMixin, Generic[_DataSetOrMultiBlockType]):
 
     def _set_body(self, val: _ReportBodyOptions | None) -> None:
         object.__setattr__(self, '_report_body', val)
-        if self._subreports is not None:  # type: ignore[attr-defined]
-            for subreport in self._subreports:  # type: ignore[attr-defined]
+        if self._subreports is not None:  # type: ignore[attr-defined, ty:missing-attribute]
+            for subreport in self._subreports:  # type: ignore[attr-defined, ty:missing-attribute]
                 if subreport is not None:
                     subreport._set_body(val)
 
     def __getitem__(self, index: int) -> _MeshValidationReport[_DataSetType] | None:
         subreports: tuple[_MeshValidationReport[_DataSetType] | None, ...] | None = (
-            self._subreports  # type: ignore[attr-defined]
+            self._subreports  # type: ignore[attr-defined, ty:missing-attribute]
         )
         if subreports is None:
             msg = 'Indexing mesh validation reports is only supported for composite meshes.'
@@ -1166,7 +1172,7 @@ class _MeshValidationReport(_NoNewAttrMixin, Generic[_DataSetOrMultiBlockType]):
         return subreports[index]
 
     def __len__(self) -> int:
-        subreports: tuple[_MeshValidationReport[DataSet] | None, ...] | None = self._subreports  # type: ignore[attr-defined]
+        subreports: tuple[_MeshValidationReport[DataSet] | None, ...] | None = self._subreports  # type: ignore[attr-defined, ty:missing-attribute]
         if subreports is None:
             msg = 'Length of mesh validation report is only defined for composite meshes.'
             raise TypeError(msg)
@@ -1176,7 +1182,7 @@ class _MeshValidationReport(_NoNewAttrMixin, Generic[_DataSetOrMultiBlockType]):
         """Include all validation results in a printable string."""
         summary_fields = ['is_valid', 'invalid_fields']
         report_fields = summary_fields.copy()
-        if self._report_body == 'fields':  # type: ignore[attr-defined]
+        if self._report_body == 'fields':  # type: ignore[attr-defined, ty:missing-attribute]
             dataset_fields = [f.name for f in fields(self)]
             report_fields.extend(dataset_fields)
 
@@ -1269,11 +1275,11 @@ class _MeshValidationReport(_NoNewAttrMixin, Generic[_DataSetOrMultiBlockType]):
 
         emit_mesh_info()
         emit_group('Report summary', summary_fields)
-        if self._report_body == 'fields':  # type: ignore[attr-defined]
+        if self._report_body == 'fields':  # type: ignore[attr-defined, ty:missing-attribute]
             emit_group(data_text, _MeshValidator._allowed_data_fields)
             emit_group(point_text, _MeshValidator._allowed_point_fields)
             emit_group(cell_text, _MeshValidator._allowed_cell_fields)
-        elif self._report_body == 'message' and self.message is not None:  # type: ignore[attr-defined]
+        elif self._report_body == 'message' and self.message is not None:  # type: ignore[attr-defined, ty:missing-attribute]
             append_group_name('Error message')
             lines.extend(f'{indent}{line}' for line in self.message.split('\n'))
 
@@ -1689,7 +1695,7 @@ class DataObjectFilters:
                     else field
                     for field in fields
                 ]
-            return fields
+            return fields  # type: ignore[ty:invalid-explicit-return]
 
         if action is not None:
             allowed = get_args(_ActionOptions)
@@ -2102,17 +2108,17 @@ class DataObjectFilters:
             state[is_invalid] |= CellStatus.INVALID_POINT_REFERENCES
             return
 
-        post_process(output)
-        return cast('_DataSetOrMultiBlockType', output)
+        post_process(output)  # type: ignore[ty:invalid-argument-type]
+        return cast('_DataSetOrMultiBlockType', output)  # type: ignore[ty:redundant-cast]
 
     def transform(  # type: ignore[misc]
-        self: _MeshType_co,
+        self: _DataSetOrMultiBlockType,
         trans: TransformLike,
         *,
         transform_all_input_vectors: bool = False,
         inplace: bool | None = None,
         progress_bar: bool = False,
-    ) -> _MeshType_co:
+    ) -> _DataSetOrMultiBlockType:
         """Transform this mesh with a 4x4 transform.
 
         .. warning::
@@ -2266,7 +2272,7 @@ class DataObjectFilters:
             raise DeprecationError(msg)
 
         if isinstance(self, pv.MultiBlock):
-            return self.generic_filter(
+            return self.generic_filter(  # type: ignore[return-value, ty:invalid-explicit-return]
                 'transform',
                 trans=trans,
                 transform_all_input_vectors=transform_all_input_vectors,
@@ -2393,14 +2399,14 @@ class DataObjectFilters:
         return output
 
     def reflect(  # type: ignore[misc]
-        self: _MeshType_co,
+        self: _DataSetOrMultiBlockType,
         normal: VectorLikeFloat,
         *,
         point: VectorLikeFloat | None = None,
         inplace: bool = False,
         transform_all_input_vectors: bool = False,
         progress_bar: bool = False,
-    ) -> _MeshType_co:
+    ) -> _DataSetOrMultiBlockType:
         """Reflect a dataset across a plane.
 
         .. warning::
@@ -2451,7 +2457,7 @@ class DataObjectFilters:
 
         """
         t = Transform().reflect(normal, point=point)
-        return self.transform(
+        return self.transform(  # type: ignore[return-value]
             t,
             transform_all_input_vectors=transform_all_input_vectors,
             inplace=inplace,
@@ -2459,13 +2465,13 @@ class DataObjectFilters:
         )
 
     def rotate_x(  # type: ignore[misc]
-        self: _MeshType_co,
+        self: _DataSetOrMultiBlockType,
         angle: float,
         *,
         point: VectorLikeFloat | None = None,
         transform_all_input_vectors: bool = False,
         inplace: bool = False,
-    ) -> _MeshType_co:
+    ) -> _DataSetOrMultiBlockType:
         """Rotate mesh about the x-axis.
 
         .. note::
@@ -2516,20 +2522,20 @@ class DataObjectFilters:
 
         """
         t = Transform().rotate_x(angle, point=point)
-        return self.transform(
+        return self.transform(  # type: ignore[return-value]
             t,
             transform_all_input_vectors=transform_all_input_vectors,
             inplace=inplace,
         )
 
     def rotate_y(  # type: ignore[misc]
-        self: _MeshType_co,
+        self: _DataSetOrMultiBlockType,
         angle: float,
         *,
         point: VectorLikeFloat | None = None,
         transform_all_input_vectors: bool = False,
         inplace: bool = False,
-    ) -> _MeshType_co:
+    ) -> _DataSetOrMultiBlockType:
         """Rotate mesh about the y-axis.
 
         .. note::
@@ -2579,20 +2585,20 @@ class DataObjectFilters:
 
         """
         t = Transform().rotate_y(angle, point=point)
-        return self.transform(
+        return self.transform(  # type: ignore[return-value]
             t,
             transform_all_input_vectors=transform_all_input_vectors,
             inplace=inplace,
         )
 
     def rotate_z(  # type: ignore[misc]
-        self: _MeshType_co,
+        self: _DataSetOrMultiBlockType,
         angle: float,
         *,
         point: VectorLikeFloat | None = None,
         transform_all_input_vectors: bool = False,
         inplace: bool = False,
-    ) -> _MeshType_co:
+    ) -> _DataSetOrMultiBlockType:
         """Rotate mesh about the z-axis.
 
         .. note::
@@ -2643,21 +2649,21 @@ class DataObjectFilters:
 
         """
         t = Transform().rotate_z(angle, point=point)
-        return self.transform(
+        return self.transform(  # type: ignore[return-value]
             t,
             transform_all_input_vectors=transform_all_input_vectors,
             inplace=inplace,
         )
 
     def rotate_vector(  # type: ignore[misc]
-        self: _MeshType_co,
+        self: _DataSetOrMultiBlockType,
         vector: VectorLikeFloat,
         angle: float,
         *,
         point: VectorLikeFloat | None = None,
         transform_all_input_vectors: bool = False,
         inplace: bool = False,
-    ) -> _MeshType_co:
+    ) -> _DataSetOrMultiBlockType:
         """Rotate mesh about a vector.
 
         .. note::
@@ -2711,20 +2717,20 @@ class DataObjectFilters:
 
         """
         t = Transform().rotate_vector(vector, angle, point=point)
-        return self.transform(
+        return self.transform(  # type: ignore[return-value]
             t,
             transform_all_input_vectors=transform_all_input_vectors,
             inplace=inplace,
         )
 
     def rotate(  # type: ignore[misc]
-        self: _MeshType_co,
+        self: _DataSetOrMultiBlockType,
         rotation: RotationLike,
         *,
         point: VectorLikeFloat | None = None,
         transform_all_input_vectors: bool = False,
         inplace: bool = False,
-    ) -> _MeshType_co:
+    ) -> _DataSetOrMultiBlockType:
         """Rotate mesh about a point with a rotation matrix or ``Rotation`` object.
 
         .. note::
@@ -2785,18 +2791,18 @@ class DataObjectFilters:
 
         """
         t = Transform().rotate(rotation, point=point)
-        return self.transform(
+        return self.transform(  # type: ignore[return-value]
             t,
             transform_all_input_vectors=transform_all_input_vectors,
             inplace=inplace,
         )
 
     def translate(  # type: ignore[misc]
-        self: _MeshType_co,
+        self: _DataSetOrMultiBlockType,
         xyz: VectorLikeFloat,
         transform_all_input_vectors: bool = False,  # noqa: FBT001, FBT002
         inplace: bool = False,  # noqa: FBT001, FBT002
-    ) -> _MeshType_co:
+    ) -> _DataSetOrMultiBlockType:
         """Translate the mesh.
 
         .. note::
@@ -2840,20 +2846,20 @@ class DataObjectFilters:
 
         """
         transform = Transform().translate(xyz)
-        return self.transform(
+        return self.transform(  # type: ignore[return-value]
             transform,
             transform_all_input_vectors=transform_all_input_vectors,
             inplace=inplace,
         )
 
     def scale(  # type: ignore[misc]
-        self: _MeshType_co,
+        self: _DataSetOrMultiBlockType,
         xyz: float | VectorLikeFloat,
         *,
         transform_all_input_vectors: bool = False,
         inplace: bool = False,
         point: VectorLikeFloat | None = None,
-    ) -> _MeshType_co:
+    ) -> _DataSetOrMultiBlockType:
         """Scale the mesh.
 
         .. note::
@@ -2913,14 +2919,14 @@ class DataObjectFilters:
 
         """
         transform = Transform().scale(xyz, point=point)
-        return self.transform(
+        return self.transform(  # type: ignore[return-value]
             transform,
             transform_all_input_vectors=transform_all_input_vectors,
             inplace=inplace,
         )
 
     def resize(  # type: ignore[misc]
-        self: _MeshType_co,
+        self: _DataSetOrMultiBlockType,
         *,
         bounds: VectorLikeFloat | None = None,
         bounds_size: float | VectorLikeFloat | None = None,
@@ -2929,7 +2935,7 @@ class DataObjectFilters:
         preserve_aspect_ratio: bool | None = None,
         transform_all_input_vectors: bool = False,
         inplace: bool = False,
-    ) -> _MeshType_co:
+    ) -> _DataSetOrMultiBlockType:
         """Resize the dataset's bounds.
 
         This filter rescales and translates the mesh to fit specified bounds. This is useful for
@@ -3089,7 +3095,7 @@ class DataObjectFilters:
 
         """
         if self.is_empty:
-            return self.copy()
+            return self if inplace else self.copy()  # type: ignore[return-value]
         bounds_set = bounds is not None
         length_set = length is not None
         bounds_size_set = bounds_size is not None
@@ -3161,17 +3167,17 @@ class DataObjectFilters:
         transform.translate(-current_center)
         transform.scale(scale_factors)
         transform.translate(target_center)
-        return self.transform(
+        return self.transform(  # type: ignore[return-value]
             transform, transform_all_input_vectors=transform_all_input_vectors, inplace=inplace
         )
 
     def flip_x(  # type: ignore[misc]
-        self: _MeshType_co,
+        self: _DataSetOrMultiBlockType,
         *,
         point: VectorLikeFloat | None = None,
         transform_all_input_vectors: bool = False,
         inplace: bool = False,
-    ) -> _MeshType_co:
+    ) -> _DataSetOrMultiBlockType:
         """Flip mesh about the x-axis.
 
         .. note::
@@ -3221,19 +3227,19 @@ class DataObjectFilters:
         if point is None:
             point = self.center
         t = Transform().reflect((1, 0, 0), point=point)
-        return self.transform(
+        return self.transform(  # type: ignore[return-value]
             t,
             transform_all_input_vectors=transform_all_input_vectors,
             inplace=inplace,
         )
 
     def flip_y(  # type: ignore[misc]
-        self: _MeshType_co,
+        self: _DataSetOrMultiBlockType,
         *,
         point: VectorLikeFloat | None = None,
         transform_all_input_vectors: bool = False,
         inplace: bool = False,
-    ) -> _MeshType_co:
+    ) -> _DataSetOrMultiBlockType:
         """Flip mesh about the y-axis.
 
         .. note::
@@ -3283,19 +3289,19 @@ class DataObjectFilters:
         if point is None:
             point = self.center
         t = Transform().reflect((0, 1, 0), point=point)
-        return self.transform(
+        return self.transform(  # type: ignore[return-value]
             t,
             transform_all_input_vectors=transform_all_input_vectors,
             inplace=inplace,
         )
 
     def flip_z(  # type: ignore[misc]
-        self: _MeshType_co,
+        self: _DataSetOrMultiBlockType,
         *,
         point: VectorLikeFloat | None = None,
         transform_all_input_vectors: bool = False,
         inplace: bool = False,
-    ) -> _MeshType_co:
+    ) -> _DataSetOrMultiBlockType:
         """Flip mesh about the z-axis.
 
         .. note::
@@ -3345,20 +3351,20 @@ class DataObjectFilters:
         if point is None:
             point = self.center
         t = Transform().reflect((0, 0, 1), point=point)
-        return self.transform(
+        return self.transform(  # type: ignore[return-value]
             t,
             transform_all_input_vectors=transform_all_input_vectors,
             inplace=inplace,
         )
 
     def flip_normal(  # type: ignore[misc]
-        self: _MeshType_co,
+        self: _DataSetOrMultiBlockType,
         normal: VectorLikeFloat,
         *,
         point: VectorLikeFloat | None = None,
         transform_all_input_vectors: bool = False,
         inplace: bool = False,
-    ) -> _MeshType_co:
+    ) -> _DataSetOrMultiBlockType:
         """Flip mesh about the normal.
 
         .. note::
@@ -3411,7 +3417,7 @@ class DataObjectFilters:
         if point is None:
             point = self.center
         t = Transform().reflect(normal, point=point)
-        return self.transform(
+        return self.transform(  # type: ignore[return-value]
             t,
             transform_all_input_vectors=transform_all_input_vectors,
             inplace=inplace,
@@ -4458,6 +4464,7 @@ class DataObjectFilters:
                 z=z,
                 generate_triangles=generate_triangles,
                 contour=contour,
+                progress_bar=progress_bar,
             )
         output = pv.MultiBlock()
         output.append(
@@ -4495,21 +4502,21 @@ class DataObjectFilters:
     # fmt: off
     # ruff: disable[E501]
     @overload  # MultiBlock
-    def slice_along_axis(self: MultiBlock, n: int = ..., axis: Literal['x', 'y', 'z', 0, 1, 2] = ..., *, tolerance: float | None = ..., generate_triangles: bool = ..., contour: bool = ..., bounds: VectorLikeFloat | None = ..., center: VectorLikeFloat | None = ..., progress_bar: bool = ...) -> MultiBlock: ...  # type: ignore[misc]
+    def slice_along_axis(self: MultiBlock, n: int = ..., axis: _AxisOptions = ..., *, tolerance: float | None = ..., generate_triangles: bool = ..., contour: bool = ..., bounds: VectorLikeFloat | None = ..., center: VectorLikeFloat | None = ..., progress_bar: bool = ...) -> MultiBlock: ...  # type: ignore[misc]
     @overload  # MultiBlock[PointSet | None], which raises
-    def slice_along_axis(self: MultiBlock[PointSet | None], n: int = ..., axis: Literal['x', 'y', 'z', 0, 1, 2] = ..., *, tolerance: float | None = ..., generate_triangles: bool = ..., contour: bool = ..., bounds: VectorLikeFloat | None = ..., center: VectorLikeFloat | None = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
+    def slice_along_axis(self: MultiBlock[PointSet | None], n: int = ..., axis: _AxisOptions = ..., *, tolerance: float | None = ..., generate_triangles: bool = ..., contour: bool = ..., bounds: VectorLikeFloat | None = ..., center: VectorLikeFloat | None = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # MultiBlock[PointSet], which raises
-    def slice_along_axis(self: MultiBlock[PointSet], n: int = ..., axis: Literal['x', 'y', 'z', 0, 1, 2] = ..., *, tolerance: float | None = ..., generate_triangles: bool = ..., contour: bool = ..., bounds: VectorLikeFloat | None = ..., center: VectorLikeFloat | None = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
+    def slice_along_axis(self: MultiBlock[PointSet], n: int = ..., axis: _AxisOptions = ..., *, tolerance: float | None = ..., generate_triangles: bool = ..., contour: bool = ..., bounds: VectorLikeFloat | None = ..., center: VectorLikeFloat | None = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # PointSet, which raises
-    def slice_along_axis(self: PointSet, n: int = ..., axis: Literal['x', 'y', 'z', 0, 1, 2] = ..., *, tolerance: float | None = ..., generate_triangles: bool = ..., contour: bool = ..., bounds: VectorLikeFloat | None = ..., center: VectorLikeFloat | None = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
+    def slice_along_axis(self: PointSet, n: int = ..., axis: _AxisOptions = ..., *, tolerance: float | None = ..., generate_triangles: bool = ..., contour: bool = ..., bounds: VectorLikeFloat | None = ..., center: VectorLikeFloat | None = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # DataSet or MultiBlock
-    def slice_along_axis(self: _DataSetOrMultiBlockType, n: int = ..., axis: Literal['x', 'y', 'z', 0, 1, 2] = ..., *, tolerance: float | None = ..., generate_triangles: bool = ..., contour: bool = ..., bounds: VectorLikeFloat | None = ..., center: VectorLikeFloat | None = ..., progress_bar: bool = ...) -> MultiBlock: ...  # type: ignore[misc]
+    def slice_along_axis(self: _DataSetOrMultiBlockType, n: int = ..., axis: _AxisOptions = ..., *, tolerance: float | None = ..., generate_triangles: bool = ..., contour: bool = ..., bounds: VectorLikeFloat | None = ..., center: VectorLikeFloat | None = ..., progress_bar: bool = ...) -> MultiBlock: ...  # type: ignore[misc]
     # ruff: enable[E501]
     # fmt: on
     def slice_along_axis(  # type: ignore[misc]
         self: _DataSetOrMultiBlockType,
         n: int = 5,
-        axis: Literal['x', 'y', 'z', 0, 1, 2] = 'x',
+        axis: _AxisOptions = 'x',
         *,
         tolerance: float | None = None,
         generate_triangles: bool = False,
@@ -4608,9 +4615,8 @@ class DataObjectFilters:
         """
         _raise_if_pointset(self, PointSetDimensionReductionError)
         # parse axis input
-        XYZLiteral = Literal['x', 'y', 'z']
-        labels: list[XYZLiteral] = ['x', 'y', 'z']
-        label_to_index: dict[Literal['x', 'y', 'z'], Literal[0, 1, 2]] = {
+        labels: tuple[_AxisNameOptions, ...] = get_args(_AxisNameOptions)
+        label_to_index: dict[_AxisNameOptions, _AxisIndexOptions] = {
             'x': 0,
             'y': 1,
             'z': 2,
@@ -4619,13 +4625,11 @@ class DataObjectFilters:
             ax_index = axis
             ax_label = labels[ax_index]
         elif isinstance(axis, str):
-            ax_str = axis.lower()
-            if ax_str in labels:
-                ax_label = ax_str
-                ax_index = label_to_index[ax_label]
-            else:
-                msg = f'Axis ({axis!r}) not understood. Choose one of {labels}.'
-                raise ValueError(msg) from None
+            ax_label = cast(
+                '_AxisNameOptions',
+                _validation.check_contains(labels, must_contain=axis.lower(), name='axis'),
+            )
+            ax_index = label_to_index[ax_label]
         # get the locations along that axis
         if bounds is None:
             bounds = self.bounds
@@ -4649,6 +4653,7 @@ class DataObjectFilters:
                 contour=contour,
                 bounds=bounds,
                 center=origin,
+                progress_bar=progress_bar,
             )
         output = pv.MultiBlock()
         for i in range(n):
@@ -4840,7 +4845,7 @@ class DataObjectFilters:
         Parameters
         ----------
         use_all_points : bool, optional
-            .. deprecated:: 0.44.0
+            .. deprecated:: 0.47.0
                Parameter ``use_all_points`` is deprecated since VTK < 9.2 is no
                longer supported. This parameter has no effect and is always ``True``.
 
@@ -4880,12 +4885,16 @@ class DataObjectFilters:
 
         """
         _raise_if_pointset(self)
+        # Deprecated on v0.47.0, error on v0.50.0, remove on v0.51.0
         if use_all_points is not None:
-            warn_external(
+            if _is_deprecation_due((0, 51)):  # pragma: no cover
+                msg = 'Remove the `use_all_points` parameter.'
+                raise RuntimeError(msg)
+            msg = (
                 "Parameter 'use_all_points' is deprecated since VTK < 9.2 is no longer "
-                'supported. This parameter has no effect and is always `True`.',
-                PyVistaDeprecationWarning,
+                'supported. This parameter has no effect and is always `True`.'
             )
+            raise DeprecationError(msg)
 
         # Extract block by block so each block takes the path for its own type
         if isinstance(self, pv.MultiBlock):
@@ -5103,7 +5112,7 @@ class DataObjectFilters:
             pass_pointid=pass_pointid,
             pass_cellid=pass_cellid,
             nonlinear_subdivision=nonlinear_subdivision,
-            algorithm=algorithm,  # type: ignore[arg-type]
+            algorithm=algorithm,  # type: ignore[arg-type, ty:invalid-argument-type]
             progress_bar=progress_bar,
         )
 
@@ -5881,6 +5890,22 @@ class DataObjectFilters:
     def triangulate(self: MultiBlock[PointSet | None], *, inplace: bool = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # MultiBlock[PointSet], which raises
     def triangulate(self: MultiBlock[PointSet], *, inplace: bool = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
+    @overload  # MultiBlock[ImageData | None] in place, which raises
+    def triangulate(self: MultiBlock[ImageData | None], *, inplace: Literal[True], progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
+    @overload  # MultiBlock[ImageData] in place, which raises
+    def triangulate(self: MultiBlock[ImageData], *, inplace: Literal[True], progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
+    @overload  # MultiBlock[RectilinearGrid | None] in place, which raises
+    def triangulate(self: MultiBlock[RectilinearGrid | None], *, inplace: Literal[True], progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
+    @overload  # MultiBlock[RectilinearGrid] in place, which raises
+    def triangulate(self: MultiBlock[RectilinearGrid], *, inplace: Literal[True], progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
+    @overload  # MultiBlock[StructuredGrid | None] in place, which raises
+    def triangulate(self: MultiBlock[StructuredGrid | None], *, inplace: Literal[True], progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
+    @overload  # MultiBlock[StructuredGrid] in place, which raises
+    def triangulate(self: MultiBlock[StructuredGrid], *, inplace: Literal[True], progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
+    @overload  # MultiBlock[ExplicitStructuredGrid | None] in place, which raises
+    def triangulate(self: MultiBlock[ExplicitStructuredGrid | None], *, inplace: Literal[True], progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
+    @overload  # MultiBlock[ExplicitStructuredGrid] in place, which raises
+    def triangulate(self: MultiBlock[ExplicitStructuredGrid], *, inplace: Literal[True], progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # MultiBlock[PolyData | None]
     def triangulate(self: MultiBlock[PolyData | None], *, inplace: bool = ..., progress_bar: bool = ...) -> MultiBlock[PolyData | None]: ...  # type: ignore[misc]
     @overload  # MultiBlock[PolyData]
@@ -6197,20 +6222,20 @@ class DataObjectFilters:
     # fmt: off
     # ruff: disable[E501]
     @overload  # MultiBlock
-    def cell_quality(self: MultiBlock, quality_measure: Literal['all', 'all_valid'] | _CellQualityLiteral | Sequence[_CellQualityLiteral] = ..., *, null_value: float = ..., progress_bar: bool = ...) -> MultiBlock: ...  # type: ignore[misc]
+    def cell_quality(self: MultiBlock, quality_measure: _AllQualityOptions | _CellQualityLiteral | Sequence[_CellQualityLiteral] = ..., *, null_value: float = ..., progress_bar: bool = ...) -> MultiBlock: ...  # type: ignore[misc]
     @overload  # MultiBlock[PointSet | None], which raises
-    def cell_quality(self: MultiBlock[PointSet | None], quality_measure: Literal['all', 'all_valid'] | _CellQualityLiteral | Sequence[_CellQualityLiteral] = ..., *, null_value: float = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
+    def cell_quality(self: MultiBlock[PointSet | None], quality_measure: _AllQualityOptions | _CellQualityLiteral | Sequence[_CellQualityLiteral] = ..., *, null_value: float = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # MultiBlock[PointSet], which raises
-    def cell_quality(self: MultiBlock[PointSet], quality_measure: Literal['all', 'all_valid'] | _CellQualityLiteral | Sequence[_CellQualityLiteral] = ..., *, null_value: float = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
+    def cell_quality(self: MultiBlock[PointSet], quality_measure: _AllQualityOptions | _CellQualityLiteral | Sequence[_CellQualityLiteral] = ..., *, null_value: float = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # PointSet, which raises
-    def cell_quality(self: PointSet, quality_measure: Literal['all', 'all_valid'] | _CellQualityLiteral | Sequence[_CellQualityLiteral] = ..., *, null_value: float = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
+    def cell_quality(self: PointSet, quality_measure: _AllQualityOptions | _CellQualityLiteral | Sequence[_CellQualityLiteral] = ..., *, null_value: float = ..., progress_bar: bool = ...) -> Never: ...  # type: ignore[misc]
     @overload  # DataSet or MultiBlock
-    def cell_quality(self: _DataSetOrMultiBlockType, quality_measure: Literal['all', 'all_valid'] | _CellQualityLiteral | Sequence[_CellQualityLiteral] = ..., *, null_value: float = ..., progress_bar: bool = ...) -> _DataSetOrMultiBlockType: ...  # type: ignore[misc]
+    def cell_quality(self: _DataSetOrMultiBlockType, quality_measure: _AllQualityOptions | _CellQualityLiteral | Sequence[_CellQualityLiteral] = ..., *, null_value: float = ..., progress_bar: bool = ...) -> _DataSetOrMultiBlockType: ...  # type: ignore[misc]
     # ruff: enable[E501]
     # fmt: on
     def cell_quality(  # type: ignore[misc]
         self: _DataSetOrMultiBlockType,
-        quality_measure: Literal['all', 'all_valid']
+        quality_measure: _AllQualityOptions
         | _CellQualityLiteral
         | Sequence[_CellQualityLiteral] = 'scaled_jacobian',
         *,
@@ -6319,7 +6344,7 @@ class DataObjectFilters:
         measures_available_names = cast(
             'list[_CellQualityLiteral]', list(measures_available.keys())
         )
-        if quality_measure in ['all', 'all_valid']:
+        if quality_measure in get_args(_AllQualityOptions):
             measures_requested = measures_available_names
         else:
             measures = [quality_measure] if isinstance(quality_measure, str) else quality_measure
@@ -6338,7 +6363,7 @@ class DataObjectFilters:
             progress_bar=progress_bar,
         )
         return (
-            self.generic_filter(cell_quality)  # type: ignore[return-value]
+            self.generic_filter(cell_quality)  # type: ignore[return-value, ty:invalid-explicit-return]
             if isinstance(self, pv.MultiBlock)
             else cell_quality(self)
         )
@@ -6409,7 +6434,7 @@ class DataObjectFilters:
         rounding_func: Callable[[VectorLikeFloat], VectorLikeInt] | None = None,
         cell_length_percentile: float | None = None,
         cell_length_sample_size: int | None = None,
-        method: Literal['sample', 'interpolate'] | None = None,
+        method: _ResampleMethodOptions | None = None,
         null_value: float | None = None,
         mark_blank: bool = False,
         tolerance: float | None = None,
@@ -6728,7 +6753,7 @@ class DataObjectFilters:
             chosen = 'sample' if source.max_cell_dimensionality == 3 else 'interpolate'
         else:
             _validation.check_contains(
-                ['sample', 'interpolate'], must_contain=chosen, name='method'
+                get_args(_ResampleMethodOptions), must_contain=chosen, name='method'
             )
         chosen_for = '' if method is not None else ', chosen for this input'
         unused = (
@@ -7796,7 +7821,7 @@ class _Crinkler:
         copied: _DataSetOrMultiBlockType
         if isinstance(dataset, pv.MultiBlock):
             composite = dataset.generic_filter(lambda block: block.copy(deep=False))
-            blocks: Iterable[DataSet] = composite.recursive_iterator(
+            blocks: Iterable[DataSet] = composite.recursive_iterator(  # type: ignore[ty:no-matching-overload]
                 'blocks',
                 **_Crinkler.ITER_KWARGS,  # type: ignore[call-overload]
             )

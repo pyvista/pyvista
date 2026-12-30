@@ -1048,12 +1048,12 @@ class Light(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkLight):
 
         if deep and self.transform_matrix is not None:
             new_light.transform_matrix = _vtk.vtkMatrix4x4()
-            new_light.transform_matrix.DeepCopy(self.transform_matrix)
+            new_light.transform_matrix.DeepCopy(self.transform_matrix)  # type: ignore[ty:missing-union-attribute]
         else:
             new_light.transform_matrix = self.transform_matrix
 
         # light actors are private, always copy, but copy visibility state as well
-        new_light.actor.SetVisibility(self.actor.GetVisibility())  # type: ignore[union-attr]
+        new_light.actor.SetVisibility(self.actor.GetVisibility())  # type: ignore[union-attr, ty:missing-union-attribute]
 
         return new_light
 
@@ -1188,7 +1188,7 @@ class Light(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkLight):
         """
         if not self.positional or self.cone_angle >= 90:
             return
-        self.actor.VisibilityOn()  # type: ignore[union-attr]
+        self.actor.VisibilityOn()  # type: ignore[union-attr, ty:missing-union-attribute]
 
     def hide_actor(self) -> None:
         """Hide the actor for a positional light that depicts the geometry of the beam.
@@ -1204,7 +1204,7 @@ class Light(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkLight):
         """
         if not self.positional:
             return
-        self.actor.VisibilityOff()  # type: ignore[union-attr]
+        self.actor.VisibilityOff()  # type: ignore[union-attr, ty:missing-union-attribute]
 
     @property
     def renderers(self) -> list[Renderer]:  # numpydoc ignore=RT01

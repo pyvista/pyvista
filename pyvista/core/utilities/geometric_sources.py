@@ -48,6 +48,10 @@ if TYPE_CHECKING:
     from pyvista.core.dataset import DataSet
     from pyvista.core.pointset import PolyData
 
+_SourcePointsDtypeOptions = Literal['float32', 'float64']
+_NormalSignOptions = Literal['+', '-']
+_TessellationOptions = Literal['triangle', 'phi_theta']
+
 
 def _warn_point_dtype_deprecated() -> None:
     """Warn that the ``point_dtype`` spelling has been renamed."""
@@ -63,7 +67,9 @@ def _warn_point_dtype_deprecated() -> None:
     warn_external(msg, PyVistaDeprecationWarning)
 
 
-def _resolve_points_dtype_kwarg(point_dtype: str | None, points_dtype: str | None) -> str | None:
+def _resolve_points_dtype_kwarg(
+    point_dtype: _SourcePointsDtypeOptions | None, points_dtype: _SourcePointsDtypeOptions | None
+) -> _SourcePointsDtypeOptions | None:
     """Fold the deprecated ``point_dtype`` spelling into ``points_dtype``."""
     if point_dtype is None:
         return points_dtype
@@ -89,7 +95,7 @@ class _AlgorithmSource(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkAlgorithm):
 
     """
 
-    def Update(self, *args: Any) -> Any:  # noqa: N802
+    def Update(self, *args: Any) -> Any:  # type: ignore[ty:incompatible-method-override]  # noqa: N802
         """Update the source, requesting the configured points dtype.
 
         Parameters
@@ -254,7 +260,7 @@ class ConeSource(_AlgorithmSource, _vtk.vtkConeSource):
             point.
 
         """
-        self.SetCenter(*center)
+        self.SetCenter(*center)  # type: ignore[ty:no-matching-overload]
 
     @property
     def direction(self: ConeSource) -> tuple[float, float, float]:
@@ -280,7 +286,7 @@ class ConeSource(_AlgorithmSource, _vtk.vtkConeSource):
             cone.
 
         """
-        self.SetDirection(*direction)
+        self.SetDirection(*direction)  # type: ignore[ty:no-matching-overload]
 
     @property
     def height(self: ConeSource) -> float:
@@ -407,7 +413,7 @@ class ConeSource(_AlgorithmSource, _vtk.vtkConeSource):
         self.SetResolution(resolution)
 
     @property
-    def output(self: ConeSource) -> PolyData:
+    def output(self: ConeSource) -> PolyData:  # type: ignore[ty:incompatible-property-override]
         """Get the output data object for a port on this algorithm.
 
         Returns
@@ -669,7 +675,7 @@ class CylinderSource(_AlgorithmSource, _vtk.vtkCylinderSource):
         self.SetCapsuleCap(capsule_cap)
 
     @property
-    def output(self: CylinderSource) -> PolyData:
+    def output(self: CylinderSource) -> PolyData:  # type: ignore[ty:incompatible-property-override]
         """Get the output data object for a port on this algorithm.
 
         Returns
@@ -727,7 +733,7 @@ class MultipleLinesSource(_AlgorithmSource, _vtk.vtkLineSource):
         self.SetPoints(pv.vtk_points(points))
 
     @property
-    def output(self: MultipleLinesSource) -> PolyData:
+    def output(self: MultipleLinesSource) -> PolyData:  # type: ignore[ty:incompatible-property-override]
         """Get the output data object for a port on this algorithm.
 
         Returns
@@ -823,7 +829,7 @@ class Text3DSource(_NoNewAttrMixin):
         self._depth = depth
         self._modified = True
 
-    def __setattr__(self: Text3DSource, name: str, value: Any) -> None:
+    def __setattr__(self: Text3DSource, name: str, value: Any) -> None:  # type: ignore[ty:lost-keyword-for-regular-parameter]
         """Override to set modified flag and disable setting new attributes."""
         if hasattr(self, name) and name != '_modified':
             # Set modified flag
@@ -1099,8 +1105,8 @@ class CubeSource(_AlgorithmSource, _vtk.vtkCubeSource):
         y_length: float = 1.0,
         z_length: float = 1.0,
         bounds: VectorLikeFloat | None = None,
-        point_dtype: str | None = None,
-        points_dtype: str | None = None,
+        point_dtype: _SourcePointsDtypeOptions | None = None,
+        points_dtype: _SourcePointsDtypeOptions | None = None,
     ) -> None:
         """Initialize the cube source class."""
         super().__init__()
@@ -1129,7 +1135,7 @@ class CubeSource(_AlgorithmSource, _vtk.vtkCubeSource):
                 '(x_min, x_max, y_min, y_max, z_min, z_max)'
             )
             raise TypeError(msg)
-        self.SetBounds(bounds)  # type: ignore[arg-type]
+        self.SetBounds(bounds)  # type: ignore[arg-type, ty:invalid-argument-type]
 
     @property
     def center(self: CubeSource) -> tuple[float, float, float]:
@@ -1153,7 +1159,7 @@ class CubeSource(_AlgorithmSource, _vtk.vtkCubeSource):
             Center in ``[x, y, z]``.
 
         """
-        self.SetCenter(*center)
+        self.SetCenter(*center)  # type: ignore[ty:no-matching-overload]
 
     @property
     def x_length(self: CubeSource) -> float:
@@ -1228,7 +1234,7 @@ class CubeSource(_AlgorithmSource, _vtk.vtkCubeSource):
         self.SetZLength(z_length)
 
     @property
-    def output(self: CubeSource) -> PolyData:
+    def output(self: CubeSource) -> PolyData:  # type: ignore[ty:incompatible-property-override]
         """Get the output data object for a port on this algorithm.
 
         Returns
@@ -1240,7 +1246,7 @@ class CubeSource(_AlgorithmSource, _vtk.vtkCubeSource):
         return self._update_and_wrap_output()
 
     @property
-    def points_dtype(self: CubeSource) -> str:
+    def points_dtype(self: CubeSource) -> _SourcePointsDtypeOptions:
         """Return or set the dtype of the points this source generates.
 
         It must be either ``'float32'`` or ``'float64'``. Setting
@@ -1256,18 +1262,19 @@ class CubeSource(_AlgorithmSource, _vtk.vtkCubeSource):
 
         """
         precision = self.GetOutputPointsPrecision()
-        return {
+        dtypes: dict[int, _SourcePointsDtypeOptions] = {
             # A source has no input to match, so VTK's default is single precision
             DEFAULT_PRECISION: 'float32',
             SINGLE_PRECISION: 'float32',
             DOUBLE_PRECISION: 'float64',
-        }[precision]  # type: ignore[index]
+        }
+        return dtypes[precision]
 
     @points_dtype.setter
-    def points_dtype(self: CubeSource, points_dtype: str) -> None:
-        if points_dtype not in ['float32', 'float64']:
-            msg = "Points dtype must be either 'float32' or 'float64'"
-            raise ValueError(msg)
+    def points_dtype(self: CubeSource, points_dtype: _SourcePointsDtypeOptions) -> None:
+        _validation.check_contains(
+            get_args(_SourcePointsDtypeOptions), must_contain=points_dtype, name='points_dtype'
+        )
         precision = {
             'float32': SINGLE_PRECISION,
             'float64': DOUBLE_PRECISION,
@@ -1275,7 +1282,7 @@ class CubeSource(_AlgorithmSource, _vtk.vtkCubeSource):
         self.SetOutputPointsPrecision(precision)
 
     @property
-    def point_dtype(self: CubeSource) -> str:  # numpydoc ignore=RT01
+    def point_dtype(self: CubeSource) -> _SourcePointsDtypeOptions:  # numpydoc ignore=RT01
         """Return or set the dtype of the points this source generates.
 
         .. deprecated:: 0.49
@@ -1287,7 +1294,7 @@ class CubeSource(_AlgorithmSource, _vtk.vtkCubeSource):
         return self.points_dtype
 
     @point_dtype.setter
-    def point_dtype(self: CubeSource, point_dtype: str) -> None:
+    def point_dtype(self: CubeSource, point_dtype: _SourcePointsDtypeOptions) -> None:
         _warn_point_dtype_deprecated()
         self.points_dtype = point_dtype
 
@@ -1364,7 +1371,7 @@ class DiscSource(_AlgorithmSource, _vtk.vtkDiskSource):
             Center in ``[x, y, z]``.
 
         """
-        self.SetCenter(*center)
+        self.SetCenter(*center)  # type: ignore[ty:no-matching-overload]
 
     @property
     def inner(self: DiscSource) -> float:
@@ -1463,7 +1470,7 @@ class DiscSource(_AlgorithmSource, _vtk.vtkDiskSource):
         self.SetCircumferentialResolution(c_res)
 
     @property
-    def output(self: DiscSource) -> PolyData:
+    def output(self: DiscSource) -> PolyData:  # type: ignore[ty:incompatible-property-override]
         """Get the output data object for a port on this algorithm.
 
         Returns
@@ -1527,7 +1534,7 @@ class LineSource(_AlgorithmSource, _vtk.vtkLineSource):
             Location in ``[x, y, z]``.
 
         """
-        self.SetPoint1(*pointa)
+        self.SetPoint1(*pointa)  # type: ignore[ty:no-matching-overload]
 
     @property
     def pointb(self: LineSource) -> tuple[float, float, float]:
@@ -1551,7 +1558,7 @@ class LineSource(_AlgorithmSource, _vtk.vtkLineSource):
             Location in ``[x, y, z]``.
 
         """
-        self.SetPoint2(*pointb)
+        self.SetPoint2(*pointb)  # type: ignore[ty:no-matching-overload]
 
     @property
     def resolution(self: LineSource) -> int:
@@ -1581,7 +1588,7 @@ class LineSource(_AlgorithmSource, _vtk.vtkLineSource):
         self.SetResolution(resolution)
 
     @property
-    def output(self: LineSource) -> PolyData:
+    def output(self: LineSource) -> PolyData:  # type: ignore[ty:incompatible-property-override]
         """Get the output data object for a port on this algorithm.
 
         Returns
@@ -1681,7 +1688,7 @@ class SphereSource(_AlgorithmSource, _vtk.vtkSphereSource):
         end_theta: float = 360.0,
         start_phi: float = 0.0,
         end_phi: float = 180.0,
-        tessellation: Literal['triangle', 'phi_theta'] = 'triangle',
+        tessellation: _TessellationOptions = 'triangle',
         texture_coordinates: bool = False,
     ) -> None:
         """Initialize the sphere source class."""
@@ -1720,7 +1727,7 @@ class SphereSource(_AlgorithmSource, _vtk.vtkSphereSource):
             Center in ``[x, y, z]``.
 
         """
-        self.SetCenter(*center)
+        self.SetCenter(*center)  # type: ignore[ty:no-matching-overload]
 
     @property
     def radius(self: SphereSource) -> float:
@@ -1893,12 +1900,12 @@ class SphereSource(_AlgorithmSource, _vtk.vtkSphereSource):
     @property
     def tessellation(
         self: SphereSource,
-    ) -> Literal['triangle', 'phi_theta']:  # numpydoc ignore: RT01
+    ) -> _TessellationOptions:  # numpydoc ignore: RT01
         """Configure the tessellation of the sphere."""
         return 'phi_theta' if self.GetLatLongTessellation() else 'triangle'
 
     @tessellation.setter
-    def tessellation(self: SphereSource, tessellation: Literal['triangle', 'phi_theta']) -> None:
+    def tessellation(self: SphereSource, tessellation: _TessellationOptions) -> None:
         self.SetLatLongTessellation(tessellation == 'phi_theta')
 
     @property
@@ -1911,7 +1918,7 @@ class SphereSource(_AlgorithmSource, _vtk.vtkSphereSource):
         self._texture_coordinates = texture_coordinates
 
     @property
-    def output(self: SphereSource) -> PolyData:
+    def output(self: SphereSource) -> PolyData:  # type: ignore[ty:incompatible-property-override]
         """Get the output data object for a port on this algorithm.
 
         Returns
@@ -2063,7 +2070,7 @@ class PolygonSource(_AlgorithmSource, _vtk.vtkRegularPolygonSource):
             Center in ``[x, y, z]``.
 
         """
-        self.SetCenter(*center)
+        self.SetCenter(*center)  # type: ignore[ty:no-matching-overload]
 
     @property
     def radius(self: PolygonSource) -> float:
@@ -2111,7 +2118,7 @@ class PolygonSource(_AlgorithmSource, _vtk.vtkRegularPolygonSource):
             Normal in ``[x, y, z]``.
 
         """
-        self.SetNormal(*normal)
+        self.SetNormal(*normal)  # type: ignore[ty:no-matching-overload]
 
     @property
     def n_sides(self: PolygonSource) -> int:
@@ -2162,7 +2169,7 @@ class PolygonSource(_AlgorithmSource, _vtk.vtkRegularPolygonSource):
         self.SetGeneratePolygon(fill)
 
     @property
-    def output(self: PolygonSource) -> PolyData:
+    def output(self: PolygonSource) -> PolyData:  # type: ignore[ty:incompatible-property-override]
         """Get the output data object for a port on this algorithm.
 
         Returns
@@ -2262,7 +2269,7 @@ class PlatonicSolidSource(_AlgorithmSource, _vtk.vtkPlatonicSolidSource):
         raise ValueError(msg)
 
     @property
-    def output(self: PlatonicSolidSource) -> PolyData:
+    def output(self: PlatonicSolidSource) -> PolyData:  # type: ignore[ty:incompatible-property-override]
         """Get the output data object for a port on this algorithm.
 
         Returns
@@ -2398,7 +2405,7 @@ class PlaneSource(_AlgorithmSource, _vtk.vtkPlaneSource):
             Center in ``[x, y, z]``.
 
         """
-        self.SetCenter(*center)
+        self.SetCenter(*center)  # type: ignore[ty:no-matching-overload]
 
     @property
     def origin(self: PlaneSource) -> tuple[float, float, float]:
@@ -2422,7 +2429,7 @@ class PlaneSource(_AlgorithmSource, _vtk.vtkPlaneSource):
             Origin in ``[x, y, z]``.
 
         """
-        self.SetOrigin(*origin)
+        self.SetOrigin(*origin)  # type: ignore[ty:no-matching-overload]
 
     @property
     def point_a(self: PlaneSource) -> tuple[float, float, float]:
@@ -2446,7 +2453,7 @@ class PlaneSource(_AlgorithmSource, _vtk.vtkPlaneSource):
             Location in ``[x, y, z]``.
 
         """
-        self.SetPoint1(*point_a)
+        self.SetPoint1(*point_a)  # type: ignore[ty:no-matching-overload]
 
     @property
     def point_b(self: PlaneSource) -> tuple[float, float, float]:
@@ -2470,10 +2477,10 @@ class PlaneSource(_AlgorithmSource, _vtk.vtkPlaneSource):
             Location in ``[x, y, z]``.
 
         """
-        self.SetPoint2(point_b)  # type: ignore[call-overload]
+        self.SetPoint2(point_b)  # type: ignore[call-overload, ty:invalid-argument-type]
 
     @property
-    def output(self: PlaneSource) -> PolyData:
+    def output(self: PlaneSource) -> PolyData:  # type: ignore[ty:incompatible-property-override]
         """Get the output data object for a port on this algorithm.
 
         Returns
@@ -2485,7 +2492,7 @@ class PlaneSource(_AlgorithmSource, _vtk.vtkPlaneSource):
         return self._update_and_wrap_output()
 
     @property
-    def normal(
+    def normal(  # type: ignore[ty:incompatible-property-override]
         self: PlaneSource,
     ) -> tuple[float, float, float]:  # numpydoc ignore: RT01
         """Get the plane's normal vector."""
@@ -2674,7 +2681,7 @@ class ArrowSource(_AlgorithmSource, _vtk.vtkArrowSource):
         self.SetShaftRadius(shaft_radius)
 
     @property
-    def output(self: ArrowSource) -> PolyData:
+    def output(self: ArrowSource) -> PolyData:  # type: ignore[ty:incompatible-property-override]
         """Get the output data object for a port on this algorithm.
 
         Returns
@@ -2732,7 +2739,7 @@ class BoxSource(_AlgorithmSource, _vtk.vtkTessellatedBoxSource):
                 '(x_min, x_max, y_min, y_max, z_min, z_max)'
             )
             raise TypeError(msg)
-        self.SetBounds(bounds)  # type: ignore[arg-type]
+        self.SetBounds(bounds)  # type: ignore[arg-type, ty:invalid-argument-type]
 
     @property
     def level(self: BoxSource) -> int:
@@ -2785,7 +2792,7 @@ class BoxSource(_AlgorithmSource, _vtk.vtkTessellatedBoxSource):
         self.SetQuads(quads)
 
     @property
-    def output(self: BoxSource) -> PolyData:
+    def output(self: BoxSource) -> PolyData:  # type: ignore[ty:incompatible-property-override]
         """Get the output data object for a port on this algorithm.
 
         Returns
@@ -2886,7 +2893,7 @@ class SuperquadricSource(_AlgorithmSource, _vtk.vtkSuperquadricSource):
             Center of the superquadric in ``[x, y, z]``.
 
         """
-        self.SetCenter(*center)
+        self.SetCenter(*center)  # type: ignore[ty:no-matching-overload]
 
     @property
     def scale(self: SuperquadricSource) -> tuple[float, float, float]:
@@ -2910,7 +2917,7 @@ class SuperquadricSource(_AlgorithmSource, _vtk.vtkSuperquadricSource):
            Scale factors of the superquadric in ``[x, y, z]``.
 
         """
-        self.SetScale(*scale)
+        self.SetScale(*scale)  # type: ignore[ty:no-matching-overload]
 
     @property
     def size(self: SuperquadricSource) -> float:
@@ -3043,7 +3050,7 @@ class SuperquadricSource(_AlgorithmSource, _vtk.vtkSuperquadricSource):
             or ellipsoidal (``False``).
 
         """
-        return self.GetToroidal()  # type: ignore[return-value]
+        return self.GetToroidal()  # type: ignore[return-value, ty:invalid-explicit-return]
 
     @toroidal.setter
     def toroidal(self: SuperquadricSource, toroidal: bool) -> None:
@@ -3083,7 +3090,7 @@ class SuperquadricSource(_AlgorithmSource, _vtk.vtkSuperquadricSource):
         self.SetThickness(thickness)
 
     @property
-    def output(self: SuperquadricSource) -> PolyData:
+    def output(self: SuperquadricSource) -> PolyData:  # type: ignore[ty:incompatible-property-override]
         """Get the output data object for a port on this algorithm.
 
         Returns
@@ -3849,7 +3856,7 @@ class OrthogonalPlanesSource(_NoNewAttrMixin):
         bounds: VectorLikeFloat = (-1.0, 1.0, -1.0, 1.0, -1.0, 1.0),
         *,
         resolution: int | VectorLikeInt = 2,
-        normal_sign: Literal['+', '-'] | Sequence[str] = '+',
+        normal_sign: _NormalSignOptions | Sequence[str] = '+',
         names: Sequence[str] = ('yz', 'zx', 'xy'),
     ) -> None:
         # Init sources and the output dataset
@@ -3871,11 +3878,12 @@ class OrthogonalPlanesSource(_NoNewAttrMixin):
 
     @normal_sign.setter
     def normal_sign(
-        self: OrthogonalPlanesSource, sign: Literal['+', '-'] | Sequence[str] = '+'
+        self: OrthogonalPlanesSource, sign: _NormalSignOptions | Sequence[str] = '+'
     ) -> None:
         def _check_sign(sign_: str) -> None:
-            allowed = ['+', '-']
-            _validation.check_contains(allowed, must_contain=sign_, name='normal sign')
+            _validation.check_contains(
+                get_args(_NormalSignOptions), must_contain=sign_, name='normal sign'
+            )
 
         valid_sign: Sequence[str]
         _validation.check_instance(sign, (tuple, list, str), name='normal sign')
@@ -4207,8 +4215,8 @@ class CubeFacesSource(CubeSource):
         shrink_factor: float | None = None,
         explode_factor: float | None = None,
         names: Sequence[str] = ('+X', '-X', '+Y', '-Y', '+Z', '-Z'),
-        point_dtype: str | None = None,
-        points_dtype: str | None = None,
+        point_dtype: _SourcePointsDtypeOptions | None = None,
+        points_dtype: _SourcePointsDtypeOptions | None = None,
     ) -> None:
         # Init CubeSource
         super().__init__(
@@ -4226,7 +4234,7 @@ class CubeFacesSource(CubeSource):
         self.frame_width = frame_width
         self.shrink_factor = shrink_factor
         self.explode_factor = explode_factor
-        self.names = names  # type: ignore[assignment]
+        self.names = names  # type: ignore[assignment, ty:invalid-assignment]
 
     @property
     def frame_width(self: CubeFacesSource) -> float | None:  # numpydoc ignore=RT01
@@ -4516,7 +4524,7 @@ class CubeFacesSource(CubeSource):
                 face_poly.faces = frame_faces
 
     @property
-    def output(self: CubeFacesSource) -> MultiBlock[PolyData]:  # type: ignore[override]
+    def output(self: CubeFacesSource) -> MultiBlock[PolyData]:  # type: ignore[override, ty:incompatible-property-override]
         """Get the output of the source.
 
         The output is a :class:`pyvista.MultiBlock` with six blocks: one for each

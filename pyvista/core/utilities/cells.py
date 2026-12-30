@@ -374,7 +374,7 @@ def create_mixed_cells(
             types, arr = _fixed_size_cells(
                 elem_t,
                 nr_points_per_elem,
-                cells_arr,  # type: ignore[arg-type]
+                cells_arr,  # type: ignore[arg-type, ty:invalid-argument-type]
                 nr_points=nr_points,
             )
         else:

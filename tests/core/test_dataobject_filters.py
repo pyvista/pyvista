@@ -24,7 +24,6 @@ import numpy as np
 import pytest
 
 import pyvista as pv
-from pyvista import PyVistaDeprecationWarning
 from pyvista import _vtk
 from pyvista import examples
 from pyvista.core.cell import _get_connectivity_array
@@ -1624,7 +1623,7 @@ def test_slice_along_axis(datasets_no_pointset):
         for slc in slices:
             assert isinstance(slc, pv.PolyData)
     dataset = examples.load_uniform()
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ValueError, match="axis 'u' is not valid"):
         dataset.slice_along_axis(axis='u')
 
 
@@ -1633,21 +1632,29 @@ def test_slice_along_axis_composite(multiblock_all_no_pointset):
     assert output.n_blocks == multiblock_all_no_pointset.n_blocks
 
 
+@pytest.mark.parametrize(('name', 'n_slices'), [('slice_orthogonal', 3), ('slice_along_axis', 5)])
+@pytest.mark.parametrize(('kwargs', 'expected'), [({}, False), ({'progress_bar': True}, True)])
+def test_slice_composite_progress_bar(mocker, name, n_slices, kwargs, expected):
+    """Test a MultiBlock forwards ``progress_bar`` to every slice of every block."""
+    multi = pv.MultiBlock([pv.Sphere(), pv.Cube()])
+    update_alg = mocker.patch(
+        'pyvista.core.filters.data_object._update_alg',
+        side_effect=lambda alg, **_: alg.Update(),
+    )
+    getattr(multi, name)(**kwargs)
+    assert update_alg.call_count == multi.n_blocks * n_slices
+    assert all(call.kwargs['progress_bar'] is expected for call in update_alg.call_args_list)
+
+
 def test_extract_all_edges(datasets_no_pointset):
     for dataset in datasets_no_pointset:
         edges = dataset.extract_all_edges()
         assert edges is not None
         assert isinstance(edges, pv.PolyData)
 
-    # Test that use_all_points parameter raises a deprecation warning
-    with pytest.warns(PyVistaDeprecationWarning, match='use_all_points.*deprecated'):
-        edges = datasets_no_pointset[0].extract_all_edges(use_all_points=True)
-    assert edges.n_lines
-
-    # Test that use_all_points=False also raises a deprecation warning
-    with pytest.warns(PyVistaDeprecationWarning, match='use_all_points.*deprecated'):
-        edges = datasets_no_pointset[0].extract_all_edges(use_all_points=False)
-    assert edges.n_lines
+    for use_all_points in (True, False):
+        with pytest.raises(DeprecationError, match=r'use_all_points.*deprecated'):
+            datasets_no_pointset[0].extract_all_edges(use_all_points=use_all_points)
 
 
 def test_extract_all_edges_no_data():
@@ -4520,6 +4527,17 @@ def test_resize_bounds(sphere, bounds, inplace):
 
     assert np.allclose(resized.bounds, bounds, atol=1e-10)
     assert (sphere is resized) == inplace
+
+
+@pytest.mark.parametrize('inplace', [True, False])
+def test_resize_empty_inplace(inplace):
+    mesh = pv.PolyData()
+    resized = mesh.resize(bounds_size=2.0, inplace=inplace)
+    assert (resized is mesh) == inplace
+    assert resized.is_empty
+
+    multi = pv.MultiBlock([pv.Sphere(), mesh])
+    assert (multi.generic_filter('resize', bounds_size=2.0, inplace=inplace) is multi) == inplace
 
 
 def test_resize_bounds_preserve_aspect_ratio(sphere):

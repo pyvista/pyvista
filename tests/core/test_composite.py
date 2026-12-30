@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections import deque
 from collections.abc import Generator
+import contextlib
 import itertools
 from pathlib import Path
 import re
@@ -263,6 +264,39 @@ def test_del_slice(sphere):
     del multi[5:2:-1]
     assert len(multi) == 7
     assert all(f'{i}' in multi.keys() for i in [0, 1, 2, 6, 7, 8, 9])
+
+
+@pytest.mark.parametrize(
+    ('index', 'expected_keys'),
+    [
+        (-1, ['0', '1', '2']),
+        (-2, ['0', '1', '3']),
+        (-4, ['1', '2', '3']),
+        (np.int64(-1), ['0', '1', '2']),
+    ],
+)
+def test_del_negative_index(index, expected_keys):
+    blocks = {f'{i}': pv.Sphere(phi_resolution=i + 3) for i in range(4)}
+    multi = MultiBlock(blocks)
+
+    del multi[index]
+
+    assert multi.keys() == expected_keys
+    assert [multi[k] for k in expected_keys] == [blocks[k] for k in expected_keys]
+    assert set(multi._refs) == {blocks[k].memory_address for k in expected_keys}
+
+
+@pytest.mark.parametrize('index', [3, -4])
+def test_del_index_out_of_range(index):
+    blocks = {f'{i}': pv.Sphere(phi_resolution=i + 3) for i in range(3)}
+    multi = MultiBlock(blocks)
+    refs_before = dict(multi._refs)
+
+    with pytest.raises(IndexError):
+        del multi[index]
+
+    assert multi.keys() == ['0', '1', '2']
+    assert multi._refs == refs_before
 
 
 def test_slicing_multiple_in_setitem(sphere):
@@ -579,14 +613,41 @@ def test_multi_block_hdf_invalid_block_types_vtk94(tmpdir):
 def test_multi_block_hdf_invalid_block_type(tmpdir):
     filename = tmpdir / 'multi.vtkhdf'
 
-    multi = pv.MultiBlock([pv.ImageData()])
+    multi = pv.MultiBlock([pv.PointSet()])
+    supported = ['PolyData', 'UnstructuredGrid', 'NoneType', 'MultiBlock', 'PartitionedDataSet']
+    if pv.vtk_version_info >= (9, 7):
+        supported += ['ImageData', 'RectilinearGrid', 'StructuredGrid']
     match = (
-        "Block at index [0] with name 'Block-00' has type 'ImageData' which cannot be saved to "
-        "the VTKHDF format.\nSupported types are: ['PolyData', 'UnstructuredGrid', 'NoneType', "
-        "'MultiBlock', 'PartitionedDataSet']."
+        "Block at index [0] with name 'Block-00' has type 'PointSet' which cannot be saved to "
+        f'the VTKHDF format.\nSupported types are: {supported}.'
     )
     with pytest.raises(TypeError, match=re.escape(match)):
         multi.save(filename)
+
+
+@pytest.mark.needs_vtk_version(at_least=(9, 4, 0), less_than=(9, 7, 0))
+def test_multi_block_hdf_grid_block_needs_vtk_9_7(tmpdir):
+    multi = pv.MultiBlock([pv.ImageData()])
+    with pytest.raises(TypeError, match=re.escape('Upgrade to VTK>=9.7 for this functionality.')):
+        multi.save(tmpdir / 'multi.vtkhdf')
+
+
+@pytest.mark.needs_vtk_version(at_least=(9, 7, 0))
+def test_multi_block_hdf_grid_blocks(tmp_path):
+    image = pv.ImageData(dimensions=(3, 3, 3))
+    image['data'] = np.arange(image.n_points, dtype=float)
+    multi = pv.MultiBlock(
+        [image, pv.RectilinearGrid([0.0, 1.0], [0.0, 1.0]), image.cast_to_structured_grid()]
+    )
+    filename = tmp_path / 'multi.vtkhdf'
+    multi.save(filename)
+    assert pv.read(filename) == multi
+
+    multi[0].field_data['field'] = [1, 2]
+    match = "Block at index [0] with name 'Block-00' has field data which will not be saved"
+    with pytest.warns(UserWarning, match=re.escape(match)) as warnings:
+        multi.save(filename)
+    assert len(warnings) == 1
 
 
 @pytest.mark.needs_vtk_version(at_least=(9, 5, 0))
@@ -600,6 +661,196 @@ def test_multi_block_hdf_invalid_nested_block(tmpdir):
     )
     with pytest.raises(TypeError, match=re.escape(match)):
         multi.save(filename)
+
+
+def _mesh_with_field_data(mesh):
+    """Return the mesh with a field data array added."""
+    mesh.field_data['field'] = [1, 2]
+    return mesh
+
+
+def _field_data_keys(mesh):
+    """Return the field data keys of a mesh and of every block of a multiblock."""
+    keys = list(mesh.field_data.keys())
+    if isinstance(mesh, pv.MultiBlock):
+        for node_type in ('parent', 'child'):
+            for block in mesh.recursive_iterator(node_type=node_type):
+                keys.extend(block.field_data.keys())
+    return keys
+
+
+_XML_REMEDY = 'Save to a VTK XML format instead to keep it.'
+
+
+@pytest.mark.needs_vtk_version(at_least=(9, 5, 0))
+@pytest.mark.parametrize(
+    ('mesh', 'description', 'remedy', 'extension'),
+    [
+        (
+            _mesh_with_field_data(pv.MultiBlock([pv.Triangle()])),
+            'MultiBlock',
+            _XML_REMEDY,
+            '.vtm',
+        ),
+        pytest.param(
+            pv.MultiBlock([_mesh_with_field_data(pv.Triangle())]),
+            "Block at index [0] with name 'Block-00'",
+            _XML_REMEDY,
+            '.vtm',
+            marks=pytest.mark.needs_vtk_version(at_least=(9, 6, 0)),
+        ),
+        (
+            pv.MultiBlock([_mesh_with_field_data(pv.MultiBlock([pv.Triangle()]))]),
+            "Nested MultiBlock at index [0] with name 'Block-00'",
+            'Save to the `.pv` format instead to keep it.',
+            '.pv',
+        ),
+        (
+            _mesh_with_field_data(pv.PartitionedDataSet([pv.Triangle()])),
+            'PartitionedDataSet',
+            _XML_REMEDY,
+            '.vtpd',
+        ),
+    ],
+)
+def test_hdf_warns_field_data(mesh, description, remedy, extension, tmp_path):
+    match = f'{description} has field data which will not be saved to the VTKHDF format.\n{remedy}'
+    with pytest.warns(UserWarning, match=re.escape(match)):
+        mesh.save(tmp_path / 'mesh.vtkhdf')
+    assert _field_data_keys(pv.read(tmp_path / 'mesh.vtkhdf')) == []
+
+    mesh.save(tmp_path / f'mesh{extension}')
+    assert _field_data_keys(pv.read(tmp_path / f'mesh{extension}')) == ['field']
+
+
+@pytest.mark.needs_vtk_version(at_least=(9, 5, 0), less_than=(9, 6, 0))
+def test_multi_block_hdf_keeps_block_field_data(tmp_path):
+    multi = pv.MultiBlock([_mesh_with_field_data(pv.Triangle())])
+    multi.save(tmp_path / 'multi.vtkhdf')
+    assert pv.read(tmp_path / 'multi.vtkhdf')[0].field_data.keys() == ['field']
+
+
+@pytest.mark.needs_vtk_version(at_least=(9, 4, 0))
+@pytest.mark.parametrize('container', [None, pv.PartitionedDataSet])
+def test_hdf_keeps_field_data(container, tmp_path):
+    mesh = _mesh_with_field_data(pv.Triangle())
+    filename = tmp_path / 'mesh.vtkhdf'
+    (mesh if container is None else container([mesh])).save(filename)
+    assert pv.read(filename).field_data.keys() == ['field']
+
+
+@pytest.mark.needs_vtk_version(at_least=(9, 5, 0))
+@pytest.mark.parametrize(
+    ('container', 'description'),
+    [
+        (None, 'PolyData'),
+        (pv.MultiBlock, "Block at index [0] with name 'Block-00'"),
+        (pv.PartitionedDataSet, 'Partition at index 0'),
+    ],
+)
+def test_hdf_raises_string_array(container, description, tmp_path):
+    mesh = pv.Triangle()
+    mesh.point_data['names'] = ['a', 'b', 'c']
+    match = (
+        f'{description} has a string array in its point or cell data, which cannot be '
+        'saved to the VTKHDF format.\n'
+        'Remove the array or save to a VTK XML format instead.'
+    )
+    with pytest.raises(TypeError, match=re.escape(match)):
+        (mesh if container is None else container([mesh])).save(tmp_path / 'mesh.vtkhdf')
+    assert not (tmp_path / 'mesh.vtkhdf').exists()
+    mesh.save(tmp_path / 'mesh.vtp')
+    assert pv.read(tmp_path / 'mesh.vtp').point_data['names'].tolist() == ['a', 'b', 'c']
+
+
+@pytest.mark.needs_vtk_version(at_least=(9, 5, 0))
+@pytest.mark.parametrize('name', ['a/b', '.', ''])
+def test_multi_block_hdf_raises_block_name(name, tmp_path):
+    multi = pv.MultiBlock({name: pv.Triangle()})
+    match = (
+        f"Block at index [0] with name '{name}' cannot be saved to the VTKHDF format. "
+        "A block name cannot be empty, be '.' or contain '/'.\n"
+        'Rename the block or save to the `.vtm` format instead.'
+    )
+    with pytest.raises(ValueError, match=re.escape(match)):
+        multi.save(tmp_path / 'multi.vtkhdf')
+    assert not (tmp_path / 'multi.vtkhdf').exists()
+    if name:
+        multi.save(tmp_path / 'multi.vtm')
+        assert pv.read(tmp_path / 'multi.vtm') == multi
+
+
+def _meshes_vtk_cannot_write_to_hdf():
+    """Return the meshes which HDFWriter refuses, keyed by the reason."""
+    string_array = pv.Triangle()
+    string_array.point_data['names'] = ['a', 'b', 'c']
+    return {
+        'string_array': string_array,
+        'block_name': pv.MultiBlock({'a/b': pv.Triangle()}),
+        'grid_partition': pv.PartitionedDataSet(
+            [pv.Triangle(), pv.ImageData(dimensions=(2, 2, 2))]
+        ),
+    }
+
+
+@pytest.mark.needs_vtk_version(at_least=(9, 7, 0))
+@pytest.mark.skip_vtk_output_check(
+    reason='VTK logs errors, which differ by version, for some of the meshes it cannot write'
+)
+@pytest.mark.parametrize(
+    'mesh', _meshes_vtk_cannot_write_to_hdf().values(), ids=_meshes_vtk_cannot_write_to_hdf()
+)
+def test_hdf_vtk_cannot_write(mesh, tmp_path):
+    """Fail once VTK writes a mesh which HDFWriter refuses, so that its error can be removed."""
+    writer = pv.HDFWriter(tmp_path / 'mesh.vtkhdf', mesh)
+    writer.writer.Write()
+    saved = None
+    with contextlib.suppress(Exception):
+        saved = pv.read(tmp_path / 'mesh.vtkhdf')
+    assert saved != mesh
+
+
+@pytest.mark.needs_vtk_version(at_least=(9, 5, 0))
+def test_multi_block_hdf_blocks_without_name(tmp_path):
+    vtk_multi = _vtk.vtkMultiBlockDataSet()
+    vtk_multi.SetBlock(0, pv.Triangle())
+    vtk_multi.SetBlock(1, pv.Sphere())
+    multi = pv.wrap(vtk_multi)
+    assert multi.keys() == [None, None]
+
+    multi.save(tmp_path / 'multi.vtkhdf')
+    saved = pv.read(tmp_path / 'multi.vtkhdf')
+    assert [block.n_points for block in saved] == [block.n_points for block in multi]
+
+
+@pytest.mark.needs_vtk_version(at_least=(9, 5, 0))
+@pytest.mark.parametrize(
+    ('nested', 'description'),
+    [(False, 'MultiBlock'), (True, "Nested MultiBlock at index [0] with name 'Block-00'")],
+)
+@pytest.mark.expect_vtk_output(
+    "Can't write vtkDataObjectTree",
+    reason='VTK before 9.7 logs an error for the blocks after the first which share its name',
+)
+def test_multi_block_hdf_warns_same_block_names(nested, description, tmp_path):
+    multi = pv.MultiBlock()
+    multi.append(pv.Triangle(), 'name')
+    multi.append(pv.Sphere(), 'name')
+    multi = pv.MultiBlock([multi]) if nested else multi
+    match = (
+        f'{description} has blocks with the same name, and only the first of them '
+        'will be saved to the VTKHDF format.\n'
+        'Rename the blocks or save to the `.vtm` format instead.'
+    )
+    with pytest.warns(UserWarning, match=re.escape(match)):
+        multi.save(tmp_path / 'multi.vtkhdf')
+    saved = pv.read(tmp_path / 'multi.vtkhdf')
+    saved = saved[0] if nested else saved
+    assert saved.keys() == ['name']
+    assert saved[0] == pv.Triangle()
+
+    multi.save(tmp_path / 'multi.vtm')
+    assert pv.read(tmp_path / 'multi.vtm') == multi
 
 
 @pytest.mark.parametrize('binary', [True, False])
@@ -1759,7 +2010,8 @@ def test_generic_filter_inplace(multiblock_all_no_pointset_with_nested_and_none,
     )
 
     output = multiblock_all_no_pointset_with_nested_and_none.generic_filter(
-        'extract_largest',
+        'translate',
+        (0, 0, 0),
         inplace=inplace,
     )
     flat_output = output.flatten(copy=False, check_duplicate_keys=False)
@@ -1773,6 +2025,34 @@ def test_generic_filter_inplace(multiblock_all_no_pointset_with_nested_and_none,
     # Test nested MultiBlock container
     nested_index = next(i for i, block in enumerate(input_) if isinstance(block, pv.MultiBlock))
     assert (input_[nested_index] is output[nested_index]) == inplace
+
+
+def test_generic_filter_inplace_not_updated():
+    def update_then_copy(block, **_):
+        block.field_data['updated'] = [1]
+        return block.copy() if isinstance(block, pv.ImageData) else block
+
+    nested = pv.MultiBlock([pv.ImageData(dimensions=(2, 2, 2))])
+    multi = pv.MultiBlock([pv.Sphere(), nested])
+    match = (
+        "The filter 'update_then_copy' returned a new ImageData for\n"
+        "the nested block at index [1][0] with name 'Block-00' and type ImageData.\n"
+        'With `inplace=True` the filter must update the block and return it or `None`.'
+    )
+    with pytest.raises(TypeError, match=re.escape(match)):
+        multi.generic_filter(update_then_copy, inplace=True)
+    assert 'updated' in multi[0].field_data
+
+
+@pytest.mark.parametrize('output', [None, 'self', 'tuple'])
+def test_generic_filter_inplace_allowed_outputs(output):
+    def update_block(block, **_):
+        block.field_data['updated'] = [1]
+        return {None: None, 'self': block, 'tuple': (block, 0)}[output]
+
+    multi = pv.MultiBlock([pv.Sphere(), pv.ImageData(dimensions=(2, 2, 2))])
+    assert multi.generic_filter(update_block, inplace=True) is multi
+    assert all('updated' in block.field_data for block in multi)
 
 
 def test_generic_filter_raises(multiblock_all_with_nested_and_none):

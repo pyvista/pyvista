@@ -10,8 +10,10 @@ import html
 from typing import TYPE_CHECKING
 from typing import Any
 from typing import ClassVar
+from typing import Literal
 from typing import TypeVar
 from typing import cast
+from typing import get_args
 from typing import overload
 import weakref
 
@@ -25,7 +27,6 @@ from pyvista import vtk_version_info
 from pyvista._warn_external import warn_external
 from pyvista.core._typing_core import BoundsTuple
 from pyvista.core._vtk_utilities import DisableVtkSnakeCase
-from pyvista.core.errors import PyVistaDeprecationWarning
 from pyvista.core.errors import VTKVersionError
 from pyvista.core.formatting_html import _copy_btn
 from pyvista.core.formatting_html import _load_css
@@ -33,9 +34,9 @@ from pyvista.core.formatting_html import _metadata_html
 from pyvista.core.utilities.helpers import wrap
 from pyvista.core.utilities.misc import _BoundsSizeMixin
 from pyvista.core.utilities.misc import _NoNewAttrMixin
-from pyvista.core.utilities.misc import assert_empty_kwargs
 from pyvista.core.utilities.misc import try_callback
 
+from ._property import CullingOptions
 from .actor import Actor
 from .camera import Camera
 from .colors import Color
@@ -69,16 +70,21 @@ if TYPE_CHECKING:
     from ._typing import ColorLike
     from .charts import Charts
     from .cube_axes_actor import CubeAxesActor
+    from .cube_axes_actor import _FlyModeOptions
+    from .cube_axes_actor import _GridOptions
+    from .cube_axes_actor import _TickLocationOptions
     from .lights import Light
     from .plotter import BasePlotter
     from .texture import Texture
+
+_RendererAntiAliasingOptions = Literal['ssaa', 'fxaa']
 
 _PropT = TypeVar('_PropT', bound=_vtk.vtkProp)
 _ActorT = TypeVar('_ActorT', bound=_vtk.vtkActor)
 _VolumeT = TypeVar('_VolumeT', bound=_vtk.vtkVolume)
 _Actor2DT = TypeVar('_Actor2DT', bound=_vtk.vtkActor2D)
 
-ACTOR_LOC_MAP = [
+_ActorLocOptions = Literal[
     'upper right',
     'upper left',
     'lower left',
@@ -89,6 +95,7 @@ ACTOR_LOC_MAP = [
     'upper center',
     'center',
 ]
+ACTOR_LOC_MAP = list(get_args(_ActorLocOptions))
 
 # Floor for the diffuse irradiance map: below 32 the diffuse term degrades
 # visibly on rough surfaces for little further speed-up.
@@ -788,7 +795,7 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
         return pv.Box(self.bounds).length
 
     @property
-    def center(self) -> tuple[float, float, float]:
+    def center(self) -> tuple[float, float, float]:  # type: ignore[ty:incompatible-property-override]
         """Return the center of the bounding box around all data present in the scene.
 
         Returns
@@ -811,7 +818,7 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
     def _place_ruler(self, ruler: _vtk.vtkAxisActor2D) -> None:
         """Put a ruler's end points where the renderer scale moves the scene."""
         scale = np.array(self.scale, dtype=float)
-        point_a, point_b = ruler._unscaled_points  # type: ignore[attr-defined]
+        point_a, point_b = ruler._unscaled_points  # type: ignore[attr-defined, ty:missing-attribute]
         ruler.GetPositionCoordinate().SetValue(*(point_a * scale))
         ruler.GetPosition2Coordinate().SetValue(*(point_b * scale))
 
@@ -875,7 +882,7 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
         self.SetUseDepthPeeling(False)
         self.Modified()
 
-    def enable_anti_aliasing(self, aa_type: str = 'ssaa') -> None:
+    def enable_anti_aliasing(self, aa_type: _RendererAntiAliasingOptions = 'ssaa') -> None:
         """Enable anti-aliasing.
 
         Parameters
@@ -885,9 +892,11 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
 
         """
         _validation.check_instance(aa_type, str, name='`aa_type`')
-        aa_type = aa_type.lower()
+        aa_type_ = _validation.check_contains(
+            get_args(_RendererAntiAliasingOptions), must_contain=aa_type.lower(), name='aa_type'
+        )
 
-        if aa_type == 'fxaa':
+        if aa_type_ == 'fxaa':
             if uses_egl():  # pragma: no cover
                 # only display the warning when not building documentation
                 if not pv.BUILDING_GALLERY:
@@ -899,12 +908,8 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
                 return
             self._enable_fxaa()
 
-        elif aa_type == 'ssaa':
-            self._render_passes.enable_ssaa_pass()
-
         else:
-            msg = f'Invalid `aa_type` "{aa_type}". Should be either "fxaa" or "ssaa"'
-            raise ValueError(msg)
+            self._render_passes.enable_ssaa_pass()
 
     def disable_anti_aliasing(self) -> None:
         """Disable all anti-aliasing."""
@@ -1016,7 +1021,7 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
     def border_color(self) -> Color | None:  # numpydoc ignore=RT01
         """Return the border color."""
         if self.has_border:
-            return Color(self._border_actor.GetProperty().GetColor())  # type: ignore[union-attr]
+            return Color(self._border_actor.GetProperty().GetColor())  # type: ignore[union-attr, ty:missing-union-attribute]
         return None
 
     def _drop_border_actor(self) -> None:
@@ -1183,7 +1188,7 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
             cast('Charts', self._charts).remove_chart(chart_or_index)
 
     @property
-    def actors(self) -> dict[str, _vtk.vtkProp]:  # numpydoc ignore=RT01
+    def actors(self) -> dict[str, _vtk.vtkProp]:  # type: ignore[ty:incompatible-property-override]  # numpydoc ignore=RT01
         """Return a dictionary of actors assigned to this renderer.
 
         .. note::
@@ -1201,15 +1206,15 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
     # fmt: off
     # ruff: disable[E501]
     @overload
-    def add_actor(self: Any, actor: _vtk.vtkMapper, *, reset_camera: bool | None = ..., name: str | None = ..., culling: str | bool = ..., pickable: bool = ..., render: bool = ..., remove_existing_actor: bool = ...) -> tuple[Actor, Property]: ...
+    def add_actor(self: Any, actor: _vtk.vtkMapper, *, reset_camera: bool | None = ..., name: str | None = ..., culling: CullingOptions = ..., pickable: bool = ..., render: bool = ..., remove_existing_actor: bool = ...) -> tuple[Actor, Property]: ...
     @overload
-    def add_actor(self: Any, actor: _ActorT, *, reset_camera: bool | None = ..., name: str | None = ..., culling: str | bool = ..., pickable: bool = ..., render: bool = ..., remove_existing_actor: bool = ...) -> tuple[_ActorT, _vtk.vtkProperty]: ...
+    def add_actor(self: Any, actor: _ActorT, *, reset_camera: bool | None = ..., name: str | None = ..., culling: CullingOptions = ..., pickable: bool = ..., render: bool = ..., remove_existing_actor: bool = ...) -> tuple[_ActorT, _vtk.vtkProperty]: ...
     @overload
-    def add_actor(self: Any, actor: _VolumeT, *, reset_camera: bool | None = ..., name: str | None = ..., culling: str | bool = ..., pickable: bool = ..., render: bool = ..., remove_existing_actor: bool = ...) -> tuple[_VolumeT, _vtk.vtkVolumeProperty]: ...
+    def add_actor(self: Any, actor: _VolumeT, *, reset_camera: bool | None = ..., name: str | None = ..., culling: CullingOptions = ..., pickable: bool = ..., render: bool = ..., remove_existing_actor: bool = ...) -> tuple[_VolumeT, _vtk.vtkVolumeProperty]: ...
     @overload
-    def add_actor(self: Any, actor: _Actor2DT, *, reset_camera: bool | None = ..., name: str | None = ..., culling: str | bool = ..., pickable: bool = ..., render: bool = ..., remove_existing_actor: bool = ...) -> tuple[_Actor2DT, _vtk.vtkProperty2D]: ...
+    def add_actor(self: Any, actor: _Actor2DT, *, reset_camera: bool | None = ..., name: str | None = ..., culling: CullingOptions = ..., pickable: bool = ..., render: bool = ..., remove_existing_actor: bool = ...) -> tuple[_Actor2DT, _vtk.vtkProperty2D]: ...
     @overload
-    def add_actor(self: Any, actor: _PropT, *, reset_camera: bool | None = ..., name: str | None = ..., culling: str | bool = ..., pickable: bool = ..., render: bool = ..., remove_existing_actor: bool = ...) -> tuple[_PropT, _vtk.vtkProperty | _vtk.vtkVolumeProperty | _vtk.vtkProperty2D | None]: ...
+    def add_actor(self: Any, actor: _PropT, *, reset_camera: bool | None = ..., name: str | None = ..., culling: CullingOptions = ..., pickable: bool = ..., render: bool = ..., remove_existing_actor: bool = ...) -> tuple[_PropT, _vtk.vtkProperty | _vtk.vtkVolumeProperty | _vtk.vtkProperty2D | None]: ...
     # ruff: enable[E501]
     # fmt: on
     def add_actor(
@@ -1218,7 +1223,7 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
         *,
         reset_camera: bool | None = False,
         name: str | None = None,
-        culling: str | bool = False,
+        culling: CullingOptions = False,
         pickable: bool = True,
         render: bool = True,
         remove_existing_actor: bool = True,
@@ -1280,17 +1285,17 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
             actor = Actor(mapper=actor, name=name)
 
         if name is None:
-            name = (
+            name = (  # type: ignore[ty:invalid-assignment]
                 actor.name
                 if (hasattr(actor, 'name') and actor.name)
                 else f'{type(actor).__name__}({actor.GetAddressAsString("")})'
             )
         # Every kind of prop carries its name as a dynamic attribute
-        actor.name = name  # type: ignore[attr-defined]
+        actor.name = name  # type: ignore[attr-defined, ty:invalid-assignment]
         actor.SetPickable(pickable)
         # Apply this renderer's scale to the actor (which can be further scaled)
         if isinstance(actor, _vtk.vtkProp3D):
-            actor.SetScale(np.array(actor.GetScale()) * np.array(self.scale))
+            actor.SetScale(np.array(actor.GetScale()) * np.array(self.scale))  # type: ignore[ty:no-matching-overload]
         self.AddActor(actor)  # must add actor before resetting camera
 
         if reset_camera or (not self.camera_set and reset_camera is None and not rv):
@@ -1300,19 +1305,18 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
 
         self.update_bounds_axes()
 
-        if isinstance(culling, str):
-            culling = culling.lower()
+        culling_ = culling.lower() if isinstance(culling, str) else culling
 
-        prop = actor.GetProperty() if hasattr(actor, 'GetProperty') else None
+        prop = actor.GetProperty() if hasattr(actor, 'GetProperty') else None  # type: ignore[ty:not-callable]
 
-        if culling and culling != 'none':
-            if culling in [True, 'back', 'backface', 'b']:
+        if culling_ and culling_ != 'none':
+            _validation.check_contains(
+                get_args(CullingOptions), must_contain=culling_, name='culling'
+            )
+            if culling_ in [True, 'back', 'backface', 'b']:
                 enable_culling = getattr(prop, 'BackfaceCullingOn', None)
-            elif culling in ['front', 'frontface', 'f']:
-                enable_culling = getattr(prop, 'FrontfaceCullingOn', None)
             else:
-                msg = f'Culling option ({culling}) not understood.'
-                raise ValueError(msg)
+                enable_culling = getattr(prop, 'FrontfaceCullingOn', None)
             if enable_culling is not None:
                 enable_culling()
 
@@ -2005,9 +2009,9 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
         n_ylabels: int = 5,
         n_zlabels: int = 5,
         use_2d: bool = False,
-        grid: bool | str | None = None,
-        location: str = 'closest',
-        ticks: str | None = None,
+        grid: bool | _GridOptions | None = None,
+        location: _FlyModeOptions = 'closest',
+        ticks: _TickLocationOptions | None = None,
         all_edges: bool = False,
         corner_factor: float = 0.5,
         fmt: str | None = None,
@@ -2015,7 +2019,6 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
         padding: float = 0.0,
         use_3d_text: bool | None = None,
         render: bool = False,
-        **kwargs: str,
     ) -> CubeAxesActor:
         """Add bounds axes.
 
@@ -2116,8 +2119,9 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
 
         grid : bool or str, optional
             Add grid lines to the backface (``True``, ``'back'``, or
-            ``'backface'``) or to the frontface (``'front'``,
-            ``'frontface'``) of the axes actor.
+            ``'backface'``), to the frontface (``'front'``,
+            ``'frontface'``), or to both (``'both'``, ``'all'``) of the
+            axes actor.
 
         location : str, default: "closest"
             Set how the axes are drawn: either static (``'all'``), closest
@@ -2167,9 +2171,6 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
         render : bool, default: False
             If the render window is being shown, trigger a render
             after showing bounds.
-
-        **kwargs : dict, optional
-            Deprecated keyword arguments.
 
         Returns
         -------
@@ -2248,23 +2249,6 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
             fmt = self._theme.font.fmt
         if fmt is None:
             fmt = '%.1f' if vtk_less_than_96 else '{0:.1f}'  # fallback
-
-        if 'xlabel' in kwargs:  # pragma: no cover
-            xtitle = kwargs.pop('xlabel')
-            warn_external(
-                '`xlabel` is deprecated. Use `xtitle` instead.', PyVistaDeprecationWarning
-            )
-        if 'ylabel' in kwargs:  # pragma: no cover
-            ytitle = kwargs.pop('ylabel')
-            warn_external(
-                '`ylabel` is deprecated. Use `ytitle` instead.', PyVistaDeprecationWarning
-            )
-        if 'zlabel' in kwargs:  # pragma: no cover
-            ztitle = kwargs.pop('zlabel')
-            warn_external(
-                '`zlabel` is deprecated. Use `ztitle` instead.', PyVistaDeprecationWarning
-            )
-        assert_empty_kwargs(**kwargs)
 
         color = Color(color, default_color=self._theme.font.color)
 
@@ -2396,7 +2380,7 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
         lighting: bool | None = None,
         reset_camera: bool | None = None,
         outline: bool = True,
-        culling: str | bool = 'front',
+        culling: CullingOptions = 'front',
     ) -> Actor:
         """Add an unlabeled and unticked box at the boundaries of plot.
 
@@ -2773,7 +2757,7 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
         pv_light.add_renderer(self)
 
     @property
-    def lights(self) -> list[_vtk.vtkLight]:  # numpydoc ignore=RT01
+    def lights(self) -> list[_vtk.vtkLight]:  # type: ignore[ty:incompatible-property-override]  # numpydoc ignore=RT01
         """Return a list of all lights in the renderer.
 
         Returns
@@ -2793,7 +2777,7 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
          <Light (Camera Light) at 0x7f1dd8155f40>]
 
         """
-        return list(self.GetLights())  # type: ignore[call-overload]
+        return list(self.GetLights())  # type: ignore[call-overload, ty:invalid-argument-type]
 
     def remove_all_lights(self) -> None:
         """Remove all lights from the renderer."""
@@ -3177,7 +3161,7 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
             if isinstance(actor, _vtk.vtkAxisActor2D) and hasattr(actor, '_unscaled_points'):
                 self._place_ruler(actor)
             elif hasattr(actor, 'SetScale'):
-                actor.SetScale(self.scale)
+                actor.SetScale(self.scale)  # type: ignore[ty:not-callable]
 
         self._plotter.render()
         if reset_camera:
@@ -4113,7 +4097,7 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
             )
             self.SetEnvironmentRotationMatrix(pv.vtkmatrix_from_array(rotation_matrix))
 
-        self.SetBackgroundTexture(texture if show_background else None)  # type: ignore[arg-type]
+        self.SetBackgroundTexture(texture if show_background else None)  # type: ignore[arg-type, ty:invalid-argument-type]
         self.Modified()
 
     def remove_environment_texture(self) -> None:
@@ -4134,7 +4118,7 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
         """
         self.UseImageBasedLightingOff()
         self.SetEnvironmentTexture(None)
-        self.SetBackgroundTexture(None)  # type: ignore[arg-type]
+        self.SetBackgroundTexture(None)  # type: ignore[arg-type, ty:invalid-argument-type]
         self.Modified()
 
     def close(self) -> None:
@@ -4302,7 +4286,7 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
         border: bool = False,
         size: Sequence[float] = (0.2, 0.2),
         name: str | None = None,
-        loc: str = 'upper right',
+        loc: _ActorLocOptions | None = 'upper right',
         face: str | PolyData | None = None,
         font_family: str | None = None,
         background_opacity: float = 1.0,
@@ -4362,7 +4346,8 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
             rendering window, it will be replaced by the new actor.
 
         loc : str, default: "upper right"
-            Location string. One of the following:
+            Location string, or ``None`` to leave the legend's position
+            unset. One of the following:
 
             * ``'upper right'``
             * ``'upper left'``
@@ -4505,14 +4490,11 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
                     msg = f'The object passed to the legend ({type(args)}) is not valid.'
                     raise TypeError(msg)
 
-                legend_face = make_legend_face(face_ or face)
+                legend_face = make_legend_face(face_ or face)  # type: ignore[ty:invalid-argument-type]
                 self._legend.SetEntry(i, legend_face, str(text), list(Color(color).float_rgb))
 
         if loc is not None:
-            if loc not in ACTOR_LOC_MAP:
-                allowed = '\n'.join([f'\t * "{item}"' for item in ACTOR_LOC_MAP])
-                msg = f'Invalid loc "{loc}".  Expected one of the following:\n{allowed}'
-                raise ValueError(msg)
+            _validation.check_contains(get_args(_ActorLocOptions), must_contain=loc, name='loc')
             x, y, legend_size = map_loc_to_pos(loc, size, border=0.05)
             self._legend.SetPosition(x, y)
             self._legend.SetPosition2(float(legend_size[0]), float(legend_size[1]))
@@ -4720,14 +4702,14 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
 
         ruler.GetPositionCoordinate().SetCoordinateSystemToWorld()
         ruler.GetPosition2Coordinate().SetCoordinateSystemToWorld()
-        ruler.GetPositionCoordinate().SetReferenceCoordinate(None)  # type: ignore[arg-type]
+        ruler.GetPositionCoordinate().SetReferenceCoordinate(None)  # type: ignore[arg-type, ty:invalid-argument-type]
         point_a = _validation.validate_array3(pointa, dtype_out=float, name='pointa')
         point_b = _validation.validate_array3(pointb, dtype_out=float, name='pointb')
         if flip_side:
             # VTK draws to the right of the axis direction
             point_a, point_b = point_b, point_a
             flip_range = not flip_range
-        ruler._unscaled_points = (point_a, point_b)  # type: ignore[attr-defined]
+        ruler._unscaled_points = (point_a, point_b)  # type: ignore[attr-defined, ty:missing-attribute]
         self._place_ruler(ruler)
 
         distance = np.linalg.norm(point_a - point_b)
@@ -4907,7 +4889,7 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
             if pv.vtk_version_info >= (9, 4):
                 legend_scale.SetLabelModeToCoordinates()
             else:
-                legend_scale.SetLabelModeToXYCoordinates()  # type: ignore[attr-defined]
+                legend_scale.SetLabelModeToXYCoordinates()  # type: ignore[attr-defined, ty:missing-attribute]
         else:
             legend_scale.SetLabelModeToDistance()
         legend_scale.SetBottomAxisVisibility(bottom_axis_visibility)

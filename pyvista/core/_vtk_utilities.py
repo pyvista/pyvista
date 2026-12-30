@@ -6,7 +6,6 @@ import functools
 import sys
 from typing import TYPE_CHECKING
 from typing import Any
-from typing import Literal
 from typing import NamedTuple
 
 from pyvista import _vtk
@@ -17,6 +16,16 @@ from pyvista.core.errors import VTKVersionError
 
 if TYPE_CHECKING:
     from typing_extensions import TypeIs
+
+    from pyvista.core.utilities.state_manager import _VtkSnakeCaseOptions
+
+# Abstract PyVista classes cannot inherit from abstract VTK classes, but their concrete
+# subclasses do, so the VTK base is declared to type checkers only.
+if TYPE_CHECKING:
+    _VTKDataObjectBase = _vtk.vtkDataObject
+    _VTKDataSetBase = _vtk.vtkDataSet
+else:
+    _VTKDataObjectBase = _VTKDataSetBase = object
 
 # A wrapped VTK class' ``__module__`` is rooted at the active backend; accept both.
 _VTK_MODULE_PREFIXES = tuple({'vtkmodules.', f'{_vtk._VTK_ROOT}.'})
@@ -147,11 +156,11 @@ class vtkPyVistaOverride:  # noqa: N801
                     # resolved, we will entirely remove the overrides.
                     # See https://gitlab.kitware.com/vtk/vtk/-/merge_requests/11698
                     # See https://gitlab.kitware.com/vtk/vtk/-/issues/19550#note_1598883
-                    base.override(None)
+                    base.override(None)  # type: ignore[ty:not-callable]
                     break
 
 
-_VTK_SNAKE_CASE_STATE: Literal['allow', 'warning', 'error'] = 'error'
+_VTK_SNAKE_CASE_STATE: _VtkSnakeCaseOptions = 'error'
 
 # VTK only exposes the snake_case API from 9.4 on, so below that there is nothing
 # to check for. `check_attribute` runs on every attribute access, so bind it once here.

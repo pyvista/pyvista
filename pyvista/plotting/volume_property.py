@@ -3,7 +3,12 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+from typing import Literal
+from typing import cast
+from typing import get_args
 import weakref
+
+import pyvista_validation as _validation
 
 import pyvista as pv
 from pyvista import _vtk
@@ -13,6 +18,8 @@ from pyvista.core.utilities.misc import _NoNewAttrMixin
 
 if TYPE_CHECKING:
     from pyvista import LookupTable
+
+_InterpolationTypeOptions = Literal['linear', 'nearest']
 
 
 class VolumeProperty(
@@ -93,7 +100,7 @@ class VolumeProperty(
         self,
         *,
         lookup_table: LookupTable | None = None,
-        interpolation_type: str | None = None,
+        interpolation_type: _InterpolationTypeOptions | None = None,
         ambient: float | None = None,
         diffuse: float | None = None,
         specular: float | None = None,
@@ -205,7 +212,7 @@ class VolumeProperty(
         self._lookup_table_ = None
 
     @property
-    def interpolation_type(self) -> str:  # numpydoc ignore=RT01
+    def interpolation_type(self) -> _InterpolationTypeOptions:  # numpydoc ignore=RT01
         """Return or set the interpolation type.
 
         Value must be either ``'linear'`` or ``'nearest'``.
@@ -251,17 +258,18 @@ class VolumeProperty(
             >>> pl.show()
 
         """
-        return self.GetInterpolationTypeAsString().split()[0].lower()
+        interpolation = self.GetInterpolationTypeAsString().split()[0].lower()
+        return cast('_InterpolationTypeOptions', interpolation)
 
     @interpolation_type.setter
-    def interpolation_type(self, value: str) -> None:
+    def interpolation_type(self, value: _InterpolationTypeOptions) -> None:
+        _validation.check_contains(
+            get_args(_InterpolationTypeOptions), must_contain=value, name='interpolation_type'
+        )
         if value == 'linear':
             self.SetInterpolationTypeToLinear()
-        elif value == 'nearest':
-            self.SetInterpolationTypeToNearest()
         else:
-            msg = '`interpolation_type` must be either "linear" or "nearest"'
-            raise ValueError(msg)
+            self.SetInterpolationTypeToNearest()
 
     @property
     def opacity_unit_distance(self) -> float:  # numpydoc ignore=RT01

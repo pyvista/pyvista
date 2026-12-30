@@ -24,7 +24,6 @@ import pytest
 
 import pyvista as pv
 from pyvista import _vtk
-from pyvista.core.errors import DeprecationError
 from pyvista.core.errors import MissingDataError
 from pyvista.core.errors import VTKVersionError
 from pyvista.plotting.errors import RenderWindowUnavailable
@@ -69,10 +68,66 @@ def test_plotter_image_before_show_subclass_getattr():
 def test_has_render_window_fail():
     pl = pv.Plotter()
     pl.close()
-    with pytest.raises(RenderWindowUnavailable, match='not available'):
+    with pytest.raises(RenderWindowUnavailable, match=r'^This plotter has been closed\.$'):
         pl._check_has_ren_win()
-    with pytest.raises(RenderWindowUnavailable, match='not available'):
+    with pytest.raises(RenderWindowUnavailable, match=r'^This plotter has been closed\.$'):
         pl._make_render_window_current()
+
+
+def test_render_window_unavailable_not_closed():
+    pl = pv.Plotter()
+    render_window, pl._render_window = pl._render_window, None
+    try:
+        with pytest.raises(
+            RenderWindowUnavailable,
+            match=r'^Render window is not available\. Unable to export the scene\.$',
+        ):
+            pl._get_render_window_not_none('Unable to export the scene.')
+    finally:
+        pl._render_window = render_window
+
+
+@pytest.mark.parametrize(
+    'use_render_window',
+    [
+        lambda pl: pl.window_size,
+        lambda pl: setattr(pl, 'window_size', (200, 200)),
+        lambda pl: pl.enable_anti_aliasing('fxaa'),
+        lambda pl: pl.enable_anti_aliasing('msaa'),
+        lambda pl: pl.disable_anti_aliasing(),
+        lambda pl: pl.add_background_image(pv.examples.mapfile),
+        lambda pl: pl.add_scalar_bar(mapper=pv.DataSetMapper(pv.Sphere())),
+        lambda pl: pl.add_scalar_bar(mapper=pv.DataSetMapper(pv.Sphere()), interactive=True),
+    ],
+    ids=[
+        'get_size',
+        'set_size',
+        'enable_fxaa',
+        'enable_msaa',
+        'disable_aa',
+        'background_image',
+        'scalar_bar',
+        'interactive_scalar_bar',
+    ],
+)
+def test_closed_plotter_render_window_unavailable(use_render_window):
+    pl = pv.Plotter()
+    pl.close()
+    with pytest.raises(RenderWindowUnavailable, match=r'^This plotter has been closed\.$'):
+        use_render_window(pl)
+
+
+@pytest.mark.parametrize('scene_format', ['gltf', 'vrml', '3ds', 'obj'])
+def test_closed_plotter_import_raises(scene_format, tmp_path):
+    filename = tmp_path / 'scene'
+    filename.touch()
+    pl = pv.Plotter()
+    pl.close()
+    with pytest.raises(
+        RenderWindowUnavailable,
+        match=r'^This plotter has been closed\. Unable to import the scene\.$',
+    ):
+        getattr(pl, f'import_{scene_format}')(filename)
 
 
 def test_ren_win_deprecated():
@@ -228,19 +283,6 @@ def test_plotter_theme_raises():
     with pytest.raises(ValueError, match='Theme "not-a-real-theme" not found'):
         pv.Plotter(theme='not-a-real-theme')
 
-    pl = pv.Plotter()
-    with pytest.raises(
-        pv.core.errors.DeprecationError,
-        match=r'Assigning a theme for a plotter instance is deprecated',
-    ):
-        pl.theme = pv.themes.DarkTheme()
-
-
-@pytest.mark.parametrize('name', ['check_math_text_support', 'check_matplotlib_vtk_compatibility'])
-def test_moved_check_shims_raise(name):
-    with pytest.raises(DeprecationError, match=f'`pyvista.plotting.{name}`'):
-        getattr(tools_mod, name)()
-
 
 @pytest.mark.parametrize('theme', pv.plotting.themes._NATIVE_THEMES)
 def test_plotter_theme_by_name(theme):
@@ -257,14 +299,8 @@ def test_plotter_anti_aliasing_raises():
     pl = pv.Plotter()
     pl.close()
     with pytest.raises(
-        AttributeError,
-        match=r'The render window has been closed.',
-    ):
-        pl.enable_anti_aliasing(aa_type='msaa')
-
-    with pytest.raises(
         ValueError,
-        match=re.escape('Invalid `aa_type` "foo". Should be either "fxaa", "ssaa", or "msaa"'),
+        match="aa_type 'foo' is not valid",
     ):
         pl.enable_anti_aliasing(aa_type='foo')
 
@@ -532,7 +568,8 @@ def test_save_graphic_raises():
     pl.close()
 
     with pytest.raises(
-        AttributeError, match=r'This plotter is closed and unable to save a screenshot.'
+        RenderWindowUnavailable,
+        match=r'^This plotter has been closed\. Unable to save the graphic\.$',
     ):
         pl.save_graphic(filename='foo.svg')
 
@@ -889,7 +926,7 @@ def test_remove_blurring():
 
 def test_add_points_invalid_style(sphere):
     pl = pv.Plotter()
-    with pytest.raises(ValueError, match='Should be either "points"'):
+    with pytest.raises(ValueError, match="style 'wireframe' is not valid"):
         pl.add_points(sphere, style='wireframe')
 
 
@@ -949,10 +986,11 @@ def test_anti_aliasing_multiplot():
     assert 'vtkSSAAPass' not in pl.renderers[1]._render_passes._passes
 
 
-def test_anti_aliasing_invalid():
+@pytest.mark.parametrize('aa_type', ['invalid', 'msaa'])
+def test_anti_aliasing_invalid(aa_type):
     pl = pv.Plotter()
-    with pytest.raises(ValueError, match='Should be either "fxaa" or "ssaa"'):
-        pl.renderer.enable_anti_aliasing('invalid')
+    with pytest.raises(ValueError, match=f"aa_type '{aa_type}' is not valid"):
+        pl.renderer.enable_anti_aliasing(aa_type)
 
 
 def test_plot_return_img_without_cpos(sphere: pv.PolyData):

@@ -30,7 +30,7 @@ from .opts import PickerType
 
 if TYPE_CHECKING:
     from collections.abc import Callable
-    from collections.abc import Iterator
+    from collections.abc import Generator
 
     from numpy.typing import NDArray
 
@@ -119,7 +119,7 @@ class RenderWindowInteractor(_NoNewAttrMixin):
         """Initialize."""
         if interactor is None:
             interactor = _vtk.vtkRenderWindowInteractor()
-        self.interactor = interactor
+        self.interactor: _vtk.vtkRenderWindowInteractor = interactor
         self.interactor.SetDesiredUpdateRate(desired_update_rate)
         if not light_follow_camera:
             self.interactor.LightFollowCameraOff()
@@ -296,7 +296,7 @@ class RenderWindowInteractor(_NoNewAttrMixin):
             # See https://github.com/pyvista/pyvista/issues/4976
             observer = self.style.add_observer(event, call)
         else:
-            observer = self.interactor.AddObserver(event, call)  # type: ignore[arg-type]
+            observer = self.interactor.AddObserver(event, call)  # type: ignore[arg-type, ty:invalid-argument-type]
             self._observers[observer] = event
         return observer
 
@@ -505,7 +505,7 @@ class RenderWindowInteractor(_NoNewAttrMixin):
 
         Called when setting :meth:`style` attribute.
         """
-        self.interactor.SetInteractorStyle(self.style)  # type: ignore[arg-type]
+        self.interactor.SetInteractorStyle(self.style)  # type: ignore[arg-type, ty:invalid-argument-type]
 
     @property
     def style(
@@ -744,22 +744,23 @@ class RenderWindowInteractor(_NoNewAttrMixin):
         >>> pl.show()  # doctest:+SKIP
 
         """
-        self.style = InteractorStyleTrackballCamera(self)
+        style = InteractorStyleTrackballCamera(self)
+        self.style = style
 
         start_action_map = {
-            'environment_rotate': self.style.StartEnvRotate,
-            'rotate': self.style.StartRotate,
-            'pan': self.style.StartPan,
-            'spin': self.style.StartSpin,
-            'dolly': self.style.StartDolly,
+            'environment_rotate': style.StartEnvRotate,
+            'rotate': style.StartRotate,
+            'pan': style.StartPan,
+            'spin': style.StartSpin,
+            'dolly': style.StartDolly,
         }
 
         end_action_map = {
-            'environment_rotate': self.style.EndEnvRotate,
-            'rotate': self.style.EndRotate,
-            'pan': self.style.EndPan,
-            'spin': self.style.EndSpin,
-            'dolly': self.style.EndDolly,
+            'environment_rotate': style.EndEnvRotate,
+            'rotate': style.EndRotate,
+            'pan': style.EndPan,
+            'spin': style.EndSpin,
+            'dolly': style.EndDolly,
         }
 
         for p in [
@@ -778,14 +779,14 @@ class RenderWindowInteractor(_NoNewAttrMixin):
                 raise ValueError(msg)
 
         button_press_map = {
-            'left': self.style.OnLeftButtonDown,
-            'middle': self.style.OnMiddleButtonDown,
-            'right': self.style.OnRightButtonDown,
+            'left': style.OnLeftButtonDown,
+            'middle': style.OnMiddleButtonDown,
+            'right': style.OnRightButtonDown,
         }
         button_release_map = {
-            'left': self.style.OnLeftButtonUp,
-            'middle': self.style.OnMiddleButtonUp,
-            'right': self.style.OnRightButtonUp,
+            'left': style.OnLeftButtonUp,
+            'middle': style.OnMiddleButtonUp,
+            'right': style.OnRightButtonUp,
         }
 
         def _setup_callbacks(
@@ -837,8 +838,8 @@ class RenderWindowInteractor(_NoNewAttrMixin):
             control=control_left,
             shift=shift_left,
         )
-        self.style.add_observer('LeftButtonPressEvent', _left_button_press_callback)
-        self.style.add_observer('LeftButtonReleaseEvent', _left_button_release_callback)
+        style.add_observer('LeftButtonPressEvent', _left_button_press_callback)
+        style.add_observer('LeftButtonReleaseEvent', _left_button_release_callback)
 
         _middle_button_press_callback, _middle_button_release_callback = _setup_callbacks(
             button='middle',
@@ -846,8 +847,8 @@ class RenderWindowInteractor(_NoNewAttrMixin):
             control=control_middle,
             shift=shift_middle,
         )
-        self.style.add_observer('MiddleButtonPressEvent', _middle_button_press_callback)
-        self.style.add_observer('MiddleButtonReleaseEvent', _middle_button_release_callback)
+        style.add_observer('MiddleButtonPressEvent', _middle_button_press_callback)
+        style.add_observer('MiddleButtonReleaseEvent', _middle_button_release_callback)
 
         _right_button_press_callback, _right_button_release_callback = _setup_callbacks(
             button='right',
@@ -855,8 +856,8 @@ class RenderWindowInteractor(_NoNewAttrMixin):
             control=control_right,
             shift=shift_right,
         )
-        self.style.add_observer('RightButtonPressEvent', _right_button_press_callback)
-        self.style.add_observer('RightButtonReleaseEvent', _right_button_release_callback)
+        style.add_observer('RightButtonPressEvent', _right_button_press_callback)
+        style.add_observer('RightButtonReleaseEvent', _right_button_release_callback)
 
     def enable_2d_style(self) -> None:
         """Set the interactive style to 2D.
@@ -1132,7 +1133,8 @@ class RenderWindowInteractor(_NoNewAttrMixin):
         >>> pl.show()  # doctest:+SKIP
 
         """
-        self.style = InteractorStyleTerrain(self)
+        style = InteractorStyleTerrain(self)
+        self.style = style
 
         if mouse_wheel_zooms:
             factor = 1.05 if isinstance(mouse_wheel_zooms, bool) else mouse_wheel_zooms
@@ -1162,27 +1164,25 @@ class RenderWindowInteractor(_NoNewAttrMixin):
             callback = functools.partial(try_callback, wheel_zoom_callback)
 
             for event in 'MouseWheelForwardEvent', 'MouseWheelBackwardEvent':
-                self.style.add_observer(event, callback)
+                style.add_observer(event, callback)
 
         if shift_pans:
 
-            def pan_on_shift_callback(
-                _obj: _vtk.vtkObject, event: str
-            ) -> None:  # pragma: no cover
+            def pan_on_shift_callback(obj: InteractorStyleTerrain, event: str) -> None:
                 """Trigger left mouse panning if shift is pressed."""
                 if event == 'LeftButtonPressEvent':
                     if self.interactor.GetShiftKey():
-                        self.style.StartPan()  # type: ignore[union-attr]
-                    self.style.OnLeftButtonDown()  # type: ignore[union-attr]
-                elif event == 'LeftButtonReleaseEvent':
+                        obj.StartPan()
+                    obj.OnLeftButtonDown()
+                else:
                     # always stop panning on release
-                    self.style.EndPan()  # type: ignore[union-attr]
-                    self.style.OnLeftButtonUp()  # type: ignore[union-attr]
+                    obj.EndPan()
+                    obj.OnLeftButtonUp()
 
             callback = functools.partial(try_callback, pan_on_shift_callback)
 
             for event in 'LeftButtonPressEvent', 'LeftButtonReleaseEvent':
-                self.style.add_observer(event, callback)
+                style.add_observer(event, callback)
 
     def enable_rubber_band_style(self) -> None:
         """Set the interactive style to Rubber Band Picking.
@@ -1499,7 +1499,7 @@ class RenderWindowInteractor(_NoNewAttrMixin):
         raise RuntimeError(msg)
 
     @contextlib.contextmanager
-    def poked_subplot(self) -> Iterator[None]:
+    def poked_subplot(self) -> Generator[None]:
         """Activate the subplot that was last interacted."""
         plotter = self._get_plotter_not_none()
         active_renderer_index = plotter.renderers._active_index
@@ -1653,7 +1653,7 @@ class RenderWindowInteractor(_NoNewAttrMixin):
                 raise KeyError(msg)
             # Set default tolerance for internal configurations
             if hasattr(picker, 'SetTolerance'):
-                picker.SetTolerance(0.025)
+                picker.SetTolerance(0.025)  # type: ignore[ty:not-callable]
         self.interactor.SetPicker(picker)
 
     def add_pick_observer(self, observer: Callable[..., None]) -> None:
@@ -1686,7 +1686,7 @@ class RenderWindowInteractor(_NoNewAttrMixin):
             The point to fly to.
 
         """
-        self.interactor.FlyTo(renderer, *point)
+        self.interactor.FlyTo(renderer, *point)  # type: ignore[ty:no-matching-overload]
 
     def terminate_app(self) -> None:
         """Terminate the app."""
@@ -1704,12 +1704,12 @@ class RenderWindowInteractor(_NoNewAttrMixin):
             self._set_context_style(None)  # Disable context interactor style first
         if self.style is not None:
             if hasattr(self.style, 'remove_observers'):
-                self.style.remove_observers()
+                self.style.remove_observers()  # type: ignore[ty:not-callable]
             self.style = None
 
         self.terminate_app()
-        self.interactor = None  # type: ignore[assignment]
-        self._click_event_callbacks = None  # type: ignore[assignment]
+        self.interactor = None  # type: ignore[assignment, ty:invalid-assignment]
+        self._click_event_callbacks = None  # type: ignore[assignment, ty:invalid-assignment]
         self._timer_event = None
 
 
@@ -1736,31 +1736,40 @@ class InteractorStyleCaptureMixin(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtk
         # Ignore typing.
         self._observers: list[int] = []
         self._observers.append(
-            self.AddObserver('LeftButtonPressEvent', functools.partial(try_callback, self._press)),  # type: ignore[arg-type]
+            self.AddObserver('LeftButtonPressEvent', functools.partial(try_callback, self._press)),  # type: ignore[arg-type, ty:invalid-argument-type]
         )
         self._observers.append(
             self.AddObserver(
-                'LeftButtonReleaseEvent',  # type: ignore[arg-type]
+                'LeftButtonReleaseEvent',  # type: ignore[arg-type, ty:invalid-argument-type]
                 functools.partial(try_callback, self._release),
             ),
         )
+
+    def _get_parent_not_none(self) -> RenderWindowInteractor:
+        """Return the interactor this style is bound to, raising if it no longer exists."""
+        parent = self._parent()
+        if parent is None:
+            msg = 'The interactor this style is bound to no longer exists.'
+            raise RuntimeError(msg)
+        return parent
 
     def _press(self, *_) -> None:
         # Figure out which renderer has the event and disable the
         # others
         self.OnLeftButtonDown()
-        parent = self._parent()
-        if len(parent._plotter.renderers) > 1:  # type: ignore[union-attr]
-            click_pos = parent.get_event_position()  # type: ignore[union-attr]
-            for renderer in parent._plotter.renderers:  # type: ignore[union-attr]
+        parent = self._get_parent_not_none()
+        renderers = parent._get_plotter_not_none().renderers
+        if len(renderers) > 1:
+            click_pos = parent.get_event_position()
+            for renderer in renderers:
                 interact = renderer.IsInViewport(*click_pos)
                 renderer.SetInteractive(interact)
 
     def _release(self, *_) -> None:
         self.OnLeftButtonUp()
-        parent = self._parent()
-        if len(parent._plotter.renderers) > 1:  # type: ignore[union-attr]
-            for renderer in parent._plotter.renderers:  # type: ignore[union-attr]
+        renderers = self._get_parent_not_none()._get_plotter_not_none().renderers
+        if len(renderers) > 1:
+            for renderer in renderers:
                 renderer.SetInteractive(True)
 
     def add_observer(self, event: str, callback: Callable[..., None]) -> int:
@@ -1779,7 +1788,7 @@ class InteractorStyleCaptureMixin(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtk
             The identifier of the added observer.
 
         """
-        observer = self.AddObserver(event, callback)  # type: ignore[arg-type]
+        observer = self.AddObserver(event, callback)  # type: ignore[arg-type, ty:invalid-argument-type]
         self._observers.append(observer)
         return observer
 

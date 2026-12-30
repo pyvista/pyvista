@@ -64,7 +64,7 @@ def _get_vtk_id_type() -> type[np.int32 | np.longlong]:
     return np.int32
 
 
-class Cell(_BoundsSizeMixin, DataObject, _vtk.vtkGenericCell):
+class Cell(_BoundsSizeMixin, DataObject, _vtk.vtkGenericCell):  # type: ignore[misc, ty:incompatible-method-override]
     """Wrapping of :vtk:`vtkCell`.
 
     This class provides the capability to access a given cell topology and can
@@ -159,9 +159,9 @@ class Cell(_BoundsSizeMixin, DataObject, _vtk.vtkGenericCell):
                 else vtk_cell
             )
             if deep:
-                self.DeepCopy(source_cell)
+                _vtk.vtkGenericCell.DeepCopy(self, source_cell)
             else:
-                self.ShallowCopy(source_cell)
+                _vtk.vtkGenericCell.ShallowCopy(self, source_cell)
                 # vtkGenericCell.ShallowCopy updates the internal cell's PointIds
                 # pointer but leaves the outer vtkGenericCell.PointIds pointer stale.
                 # Call SetPointIds to synchronize both pointers.
@@ -418,7 +418,7 @@ class Cell(_BoundsSizeMixin, DataObject, _vtk.vtkGenericCell):
         return self.GetNumberOfEdges()
 
     @property
-    def point_ids(self: Self) -> list[int]:
+    def point_ids(self: Self) -> list[int]:  # type: ignore[ty:incompatible-property-override]
         """Get the point IDs composing the cell.
 
         Returns
@@ -438,7 +438,7 @@ class Cell(_BoundsSizeMixin, DataObject, _vtk.vtkGenericCell):
         return [point_ids.GetId(i) for i in range(point_ids.GetNumberOfIds())]
 
     @property
-    def points(self: Self) -> NDArray[np.float64]:
+    def points(self: Self) -> NDArray[np.float64]:  # type: ignore[ty:incompatible-property-override]
         """Get the point coordinates of the cell.
 
         Returns
@@ -490,7 +490,7 @@ class Cell(_BoundsSizeMixin, DataObject, _vtk.vtkGenericCell):
 
         # must deep copy here as multiple sequental calls to GetEdge overwrite
         # the underlying pointer
-        return Cell(self.GetEdge(index), deep=True)  # type: ignore[abstract]
+        return Cell(self.GetEdge(index), deep=True)  # type: ignore[abstract, ty:abstract-class-instantiation]
 
     @property
     def edges(self: Self) -> list[Cell]:
@@ -567,10 +567,10 @@ class Cell(_BoundsSizeMixin, DataObject, _vtk.vtkGenericCell):
         # must deep copy here as multiple sequental calls to GetFace overwrite
         # the underlying pointer
         cell = self.GetFace(index)
-        return Cell(cell, deep=True, cell_type=cast('CellType', cell.GetCellType()))  # type: ignore[abstract]
+        return Cell(cell, deep=True, cell_type=cast('CellType', cell.GetCellType()))  # type: ignore[abstract, ty:abstract-class-instantiation]
 
     @property
-    def bounds(self: Self) -> BoundsTuple:
+    def bounds(self: Self) -> BoundsTuple:  # type: ignore[ty:incompatible-property-override]
         """Get the cell bounds in ``(x_min, x_max, y_min, y_max, z_min, z_max)``.
 
         Returns
@@ -619,7 +619,7 @@ class Cell(_BoundsSizeMixin, DataObject, _vtk.vtkGenericCell):
         # center and weights are returned from EvaluateLocation
         center = [0.0, 0.0, 0.0]
         weights = [0.0] * self.n_points
-        self.EvaluateLocation(sub_id, para_center, center, weights)
+        self.EvaluateLocation(sub_id, para_center, center, weights)  # type: ignore[ty:invalid-argument-type]
         return cast('tuple[float, float, float]', tuple(center))
 
     def _get_attrs(self: Self) -> list[tuple[str, Any, str]]:
@@ -941,7 +941,7 @@ class CellArray(
         _set_cell_array_data(self, self.cell_offsets, connectivity)
 
     @property
-    def connectivity_array(self: Self) -> NDArray[np.signedinteger]:
+    def connectivity_array(self: Self) -> NDArray[np.signedinteger]:  # type: ignore[ty:incompatible-property-override]
         """Return the array with the point ids that define the cells' connectivity.
 
         .. deprecated:: 0.49

@@ -2255,7 +2255,7 @@ class Color(_NoNewAttrMixin):
             return NotImplemented
         try:
             # Any color-like value is comparable, and anything else is not
-            other_color = Color(other)  # type: ignore[arg-type]
+            other_color = Color(other)  # type: ignore[arg-type, ty:invalid-argument-type]
         except (TypeError, ValueError):
             return NotImplemented
         return self.int_rgba == other_color.int_rgba
@@ -2313,13 +2313,13 @@ def _validate_color_sequence(
     """
     try:
         # Assume we have one color; a sequence raises and is handled below.
-        color_list = [Color(color)]  # type: ignore[arg-type]
+        color_list = [Color(color)]  # type: ignore[arg-type, ty:invalid-argument-type]
         n_colors = 1 if n_colors is None else n_colors
         return tuple(color_list * n_colors)
     except ValueError:
         if isinstance(color, (tuple, list, np.ndarray)):
             try:
-                color_list = [_validate_color_sequence(c, n_colors=1)[0] for c in color]
+                color_list = [_validate_color_sequence(c, n_colors=1)[0] for c in color]  # type: ignore[ty:invalid-argument-type]
                 if len(color_list) == 1:
                     n_colors = 1 if n_colors is None else n_colors
                     color_list = color_list * n_colors
@@ -2343,7 +2343,7 @@ def _validate_color_sequence(
 def _get_matplotlib_cmap(name: str) -> colors.Colormap:
     """Fetch a matplotlib colormap by name, keeping one built instance per name."""
     try:
-        cmap_obj = colormaps[name]
+        cmap_obj = colormaps[name]  # type: ignore[ty:not-subscriptable]
     except KeyError:
         msg = f"Invalid colormap '{name}'"
         raise ValueError(msg) from None

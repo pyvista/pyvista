@@ -548,7 +548,8 @@ class WidgetComponent(_NoNewAttrMixin):
             order.
 
         normal : str | VectorLikeFloat
-            The starting normal vector of the plane.
+            The starting normal vector of the plane. A string must be
+            one of ``'x'``, ``'y'``, ``'z'``, ``'-x'``, ``'-y'`` or ``'-z'``.
 
         origin : VectorLikeFloat
             The starting coordinate of the center of the plane.
@@ -804,7 +805,8 @@ class WidgetComponent(_NoNewAttrMixin):
             produces said mesh.
 
         normal : str | VectorLikeFloat, optional
-            The starting normal vector of the plane.
+            The starting normal vector of the plane. A string must be
+            one of ``'x'``, ``'y'``, ``'z'``, ``'-x'``, ``'-y'`` or ``'-z'``.
 
         invert : bool, optional
             Flag on whether to flip/invert the clip.
@@ -996,7 +998,8 @@ class WidgetComponent(_NoNewAttrMixin):
             :class:`pyvista.plotting.volume.Volume` from :func:`pyvista.Plotter.add_volume`.
 
         normal : str | VectorLikeFloat, optional
-            The starting normal vector of the plane.
+            The starting normal vector of the plane. A string must be
+            one of ``'x'``, ``'y'``, ``'z'``, ``'-x'``, ``'-y'`` or ``'-z'``.
 
         invert : bool, optional
             Flag on whether to flip/invert the clip.
@@ -1039,8 +1042,10 @@ class WidgetComponent(_NoNewAttrMixin):
             rotating the normal. This is forced to ``False`` when
             ``assign_to_axis`` is set.
 
-        interaction_event : :vtk:`vtkCommand.EventIds`, optional
-            The VTK interaction event to use for triggering the callback.
+        interaction_event : InteractionEventType, optional
+            The VTK interaction event to use for triggering the
+            callback. Accepts either the strings ``'start'``, ``'end'``,
+            ``'always'`` or a :vtk:`vtkCommand.EventIds`.
 
         origin : VectorLikeFloat, optional
             The starting coordinate of the center of the plane.
@@ -1082,8 +1087,8 @@ class WidgetComponent(_NoNewAttrMixin):
             plane_normal: VectorLikeFloat, plane_origin: VectorLikeFloat
         ) -> None:  # numpydoc ignore=PR01
             """Update the plane used to clip the volume."""
-            plane.SetNormal(*plane_normal)
-            plane.SetOrigin(*plane_origin)
+            plane.SetNormal(*plane_normal)  # type: ignore[ty:no-matching-overload]
+            plane.SetOrigin(*plane_origin)  # type: ignore[ty:no-matching-overload]
 
         widget = self.add_plane_widget(
             callback=callback,
@@ -1141,7 +1146,8 @@ class WidgetComponent(_NoNewAttrMixin):
             produces said mesh.
 
         normal : str | VectorLikeFloat, optional
-            The starting normal vector of the plane.
+            The starting normal vector of the plane. A string must be
+            one of ``'x'``, ``'y'``, ``'z'``, ``'-x'``, ``'-y'`` or ``'-z'``.
 
         generate_triangles : bool, optional
             If this is enabled (``False`` by default), the output will be
@@ -1526,9 +1532,9 @@ class WidgetComponent(_NoNewAttrMixin):
                accepts either strings or :vtk:`vtkCommand.EventIds`.
 
         style : str, optional
-            The name of the slider style. The list of available styles
-            are in ``pyvista.global_theme.slider_styles``. Defaults to
-            ``None``.
+            The name of the slider style, either ``'classic'`` or
+            ``'modern'``. The styles are configured in
+            ``pyvista.global_theme.slider_styles``. Defaults to ``None``.
 
 
         Returns
@@ -1654,9 +1660,9 @@ class WidgetComponent(_NoNewAttrMixin):
                either strings or :vtk:`vtkCommand.EventIds`.
 
         style : str, optional
-            The name of the slider style. The list of available styles
-            are in ``pyvista.global_theme.slider_styles``. Defaults to
-            ``None``.
+            The name of the slider style, either ``'classic'`` or
+            ``'modern'``. The styles are configured in
+            ``pyvista.global_theme.slider_styles``. Defaults to ``None``.
 
         title_height : float, optional
             Relative height of the title as compared to the length of
@@ -1732,7 +1738,7 @@ class WidgetComponent(_NoNewAttrMixin):
         slider_rep.SetMinimumValue(rng_[0])
         slider_rep.SetMaximumValue(rng_[1])
         slider_rep.SetValue(slider_value)
-        slider_rep.SetTitleText(title)  # type: ignore[arg-type] # VTK accepts a null title
+        slider_rep.SetTitleText(title)  # type: ignore[arg-type, ty:invalid-argument-type] # VTK accepts a null title
         slider_rep.GetTitleProperty().SetColor(slider_color.float_rgb)
         slider_rep.GetSliderProperty().SetColor(slider_color.float_rgb)
         slider_rep.GetCapProperty().SetColor(slider_color.float_rgb)
@@ -2631,7 +2637,7 @@ class WidgetComponent(_NoNewAttrMixin):
 
         def _the_callback(widget: _vtk.vtkSphereWidget, _event: str | None) -> None:
             point = widget.GetCenter()
-            index = widget.WIDGET_INDEX  # type: ignore[attr-defined]
+            index = widget.WIDGET_INDEX  # type: ignore[attr-defined, ty:missing-attribute]
             if callable(callback):
                 args: list[Any] = [point, index] if num > 1 else [point]
                 if pass_widget:
@@ -2646,7 +2652,7 @@ class WidgetComponent(_NoNewAttrMixin):
         for i in range(num):
             loc = centers[i] if centers.ndim > 1 else centers
             sphere_widget = _vtk.vtkSphereWidget()
-            sphere_widget.WIDGET_INDEX = indices[i]  # type: ignore[attr-defined] # Monkey patch the index
+            sphere_widget.WIDGET_INDEX = indices[i]  # type: ignore[attr-defined, ty:missing-attribute] # Monkey patch the index
             if style == 'wireframe':
                 sphere_widget.SetRepresentationToWireframe()
             else:
@@ -3252,8 +3258,8 @@ class WidgetComponent(_NoNewAttrMixin):
 
         representation = _vtk.vtkLogoRepresentation()
         representation.SetImage(logo)
-        representation.SetPosition(*position)
-        representation.SetPosition2(*size)
+        representation.SetPosition(*position)  # type: ignore[ty:no-matching-overload]
+        representation.SetPosition2(*size)  # type: ignore[ty:no-matching-overload]
         representation.GetImageProperty().SetOpacity(opacity)
         widget = _vtk.vtkLogoWidget()
         widget.SetInteractor(self._plotter._get_iren_not_none(_CLOSED_PLOTTER_MSG).interactor)

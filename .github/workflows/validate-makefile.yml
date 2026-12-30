@@ -91,7 +91,7 @@ jobs:
       - name: Check tox env names
         run: |
           uv run tox list | tee tox-envs.txt
-          for env in test test-core test-plotting mypy docs-build docs-test-build \
+          for env in test test-core test-plotting mypy ty docs-build docs-test-build \
                      docs-test-images integration-trame integration-geovista \
                      integration-mne integration-pyvistaqt doctest-modules \
                      doctest-names; do

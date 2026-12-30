@@ -27,7 +27,6 @@ from pyvista.core.celltype import CellType
 from pyvista.core.errors import DeprecationError
 from pyvista.core.errors import MissingDataError
 from pyvista.core.errors import NotAllTrianglesError
-from pyvista.core.errors import PyVistaDeprecationWarning
 from pyvista.core.filters import _get_output
 from pyvista.core.filters.data_set import _CONNECTIVITY_SCALARS
 from pyvista.core.filters.data_set import _rebuild_point_region_ids
@@ -129,7 +128,7 @@ def test_wrap_by_vector_raises(mocker: MockerFixture):
     strategy=st.text().filter(lambda x: x not in ['null_value', 'mask_points', 'closest_point'])
 )
 def test_interpolate_raises(strategy):
-    with pytest.raises(ValueError, match=re.escape(f'strategy `{strategy}` not supported.')):
+    with pytest.raises(ValueError, match=re.escape(f"strategy '{strategy}' is not valid")):
         pv.Sphere().interpolate(pv.Sphere(), strategy=strategy)
 
 
@@ -536,7 +535,7 @@ def test_threshold(datasets):
     with pytest.raises(ValueError):  # noqa: PT011
         dataset.threshold([10, 100, 300], progress_bar=True)
 
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ValueError, match="method 'between' is not valid"):
         dataset.threshold(100, method='between')
 
     with pytest.raises(ValueError):  # noqa: PT011
@@ -594,7 +593,7 @@ def test_threshold_multicomponent():
     thresh = mesh.threshold(value=0.5, scalars='data', component_mode='any')
     assert thresh.n_cells == 4
 
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ValueError, match="component_mode 'not a mode' is not valid"):
         mesh.threshold(value=0.5, scalars='data', component_mode='not a mode')
 
     with pytest.raises(ValueError):  # noqa: PT011
@@ -1132,7 +1131,7 @@ def test_contour_errors(uniform, airplane):
 
     with pytest.raises(ValueError):  # noqa: PT011
         airplane.contour()
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ValueError, match="method 'invalid method' is not valid"):
         airplane.contour(method='invalid method')
     with pytest.raises(TypeError, match='Invalid type for `scalars`'):
         airplane.contour(scalars=1)
@@ -1577,7 +1576,7 @@ def test_glyph_color_mode(sphere, color_mode):
 
 
 def test_glyph_raises(sphere):
-    with pytest.raises(ValueError, match="Invalid color mode 'foo'"):
+    with pytest.raises(ValueError, match="color_mode 'foo' is not valid"):
         sphere.glyph(color_mode='foo', scale=False, orient=False)
 
 
@@ -1676,17 +1675,46 @@ def test_connectivity_inplace_and_output_type(
     conn = dataset.connectivity(inplace=False, **common_args)
     assert conn is not dataset
 
-    conn = dataset.connectivity(inplace=True, **common_args)
-    if isinstance(dataset, (pv.UnstructuredGrid, pv.PolyData)):
-        assert conn is dataset
-    else:
-        assert conn is not dataset
-
     # test correct output type
     if isinstance(dataset, pv.PolyData):
         assert isinstance(conn, pv.PolyData)
     else:
         assert isinstance(conn, pv.UnstructuredGrid)
+
+    if isinstance(dataset, (pv.UnstructuredGrid, pv.PolyData)):
+        assert dataset.connectivity(inplace=True, **common_args) is dataset
+    else:
+        match = f'Cannot update {type(dataset).__name__} in-place'
+        with pytest.raises(TypeError, match=match):
+            dataset.connectivity(inplace=True, **common_args)
+
+
+@pytest.mark.parametrize('method', ['connectivity', 'extract_largest'])
+@pytest.mark.parametrize(
+    'load',
+    [
+        examples.load_uniform,
+        examples.load_rectilinear,
+        examples.load_structured,
+        examples.load_explicit_structured,
+    ],
+)
+def test_connectivity_inplace_structured_raises(load, method):
+    mesh = load()
+    expected = mesh.copy()
+    match = f'Cannot update {type(mesh).__name__} in-place, the output is UnstructuredGrid.'
+    with pytest.raises(TypeError, match=match):
+        getattr(mesh, method)(inplace=True)
+    assert mesh == expected
+
+
+@pytest.mark.parametrize('method', ['connectivity', 'extract_largest'])
+@pytest.mark.parametrize('load', [examples.load_airplane, examples.load_hexbeam])
+def test_connectivity_inplace_returns_self(load, method):
+    mesh = load()
+    expected = getattr(mesh, method)()
+    assert getattr(mesh, method)(inplace=True) is mesh
+    assert mesh == expected
 
 
 @pytest.mark.parametrize('dataset_index', list(range(5)))
@@ -1751,7 +1779,7 @@ def test_connectivity_raises(
     with pytest.raises(ValueError, match='`scalars` is only used when `scalar_range`'):
         dataset.connectivity(scalars='data')
 
-    with pytest.raises(ValueError, match='Invalid value for `extraction_mode`'):
+    with pytest.raises(ValueError, match="extraction_mode 'foo' is not valid"):
         dataset.connectivity(extraction_mode='foo')
 
     with pytest.raises(ValueError, match='`closest_point` must be specified'):
@@ -1789,10 +1817,7 @@ def test_connectivity_raises(
     with pytest.raises(ValueError, match='point_ids has shape'):
         dataset.connectivity(extraction_mode='point_seed', point_ids=[[0, 1], [2, 3]])
 
-    match = re.escape(
-        "Invalid `region_assignment_mode` 'bar'. Must be in ['ascending', 'descending', 'unspecified']"  # noqa: E501
-    )
-    with pytest.raises(ValueError, match=match):
+    with pytest.raises(ValueError, match="region_assignment_mode 'bar' is not valid"):
         dataset.connectivity(extraction_mode='all', region_assignment_mode='bar')
 
 
@@ -2385,6 +2410,27 @@ def test_streamlines_dir(uniform_vec, integration_direction):
     assert all([stream.n_points, stream.n_cells])
 
 
+@pytest.mark.parametrize(
+    ('integration_direction', 'expected'),
+    [('FORWARD', 'forward'), ('BACK', 'backward'), (' Both ', 'both')],
+)
+def test_streamlines_dir_normalized(integration_direction, expected):
+    mesh = pv.ImageData(dimensions=(10, 10, 10))
+    vectors = np.zeros((mesh.n_points, 3))
+    vectors[:, 0] = 1
+    mesh['vectors'] = vectors
+    source = pv.PolyData([[4.5, 4.5, 4.5]])
+
+    def x_bounds(direction):
+        stream = mesh.streamlines_from_source(source, 'vectors', integration_direction=direction)
+        return stream.bounds.x_min, stream.bounds.x_max
+
+    forward, backward, both = x_bounds('forward'), x_bounds('backward'), x_bounds('both')
+    assert len({forward, backward, both}) == 3
+    expected_bounds = {'forward': forward, 'backward': backward, 'both': both}[expected]
+    assert x_bounds(integration_direction) == expected_bounds
+
+
 @pytest.mark.parametrize('integrator_type', [2, 4, 45])
 def test_streamlines_type(uniform_vec, integrator_type):
     stream = uniform_vec.streamlines('vectors', integrator_type=integrator_type, progress_bar=True)
@@ -2451,36 +2497,18 @@ def test_streamlines_max_length():
         )
         assert np.isclose(stream.length, 1)
 
-    with pytest.raises(DeprecationError, match='``max_time`` parameter is deprecated'):
-        mesh.streamlines(
-            vectors='vel',
-            start_position=(0, 0, 0),
-            integration_direction='forward',
-            max_time=1,
-            max_step_length=0.1,
-        )
-
-    with pytest.raises(DeprecationError, match='``max_time`` parameter is deprecated'):
-        mesh.streamlines(
-            vectors='vel',
-            start_position=(0, 0, 0),
-            integration_direction='forward',
-            max_time=5,
-            max_length=1,
-        )
-
 
 def test_streamlines_errors(uniform_vec):
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ValueError, match="integration_direction 'not valid' is not valid"):
         uniform_vec.streamlines('vectors', integration_direction='not valid')
 
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ValueError, match="integrator_type '42' is not valid"):
         uniform_vec.streamlines('vectors', integrator_type=42)
 
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ValueError, match="interpolator_type 'not valid' is not valid"):
         uniform_vec.streamlines('vectors', interpolator_type='not valid')
 
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ValueError, match="step_unit 'not valid' is not valid"):
         uniform_vec.streamlines('vectors', step_unit='not valid')
 
     with pytest.raises(ValueError):  # noqa: PT011
@@ -2601,13 +2629,13 @@ def test_streamlines_evenly_spaced_2d_interpolator_type():
 def test_streamlines_evenly_spaced_2d_errors():
     mesh = mesh_2d_velocity()
 
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ValueError, match="integrator_type '45' is not valid"):
         mesh.streamlines_evenly_spaced_2D(integrator_type=45)
 
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ValueError, match="interpolator_type 'not valid' is not valid"):
         mesh.streamlines_evenly_spaced_2D(interpolator_type='not valid')
 
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ValueError, match="step_unit 'not valid' is not valid"):
         mesh.streamlines_evenly_spaced_2D(step_unit='not valid')
 
     with pytest.raises(ValueError, match='requires a 2D dataset in the XY plane'):
@@ -4434,6 +4462,36 @@ def test_extract_subset(uniform, rebase_coordinates):
     assert cropped == voi
 
 
+@pytest.mark.parametrize('rebase_coordinates', [True, False])
+def test_extract_subset_rate_nonzero_origin_and_rotation(rebase_coordinates):
+    origin = (10.1, -20.2, 30.3)
+    spacing = (2.0, 3.0, 4.0)
+    direction_matrix = pv.Transform().rotate_x(30.0).rotate_y(21.0).matrix[:3, :3]
+    grid = pv.ImageData(
+        dimensions=(20, 20, 20),
+        spacing=spacing,
+        origin=origin,
+        offset=(-6, -6, -6),
+    )
+    grid.direction_matrix = direction_matrix
+    grid['id'] = np.arange(grid.n_points)
+
+    voi = (-6, 6, -4, 8, 2, 10)
+    rate = (3, 2, 2)
+    subset = grid.extract_subset(voi, rate=rate, rebase_coordinates=rebase_coordinates)
+
+    assert np.allclose(subset.spacing, np.multiply(spacing, rate))
+    assert np.allclose(subset.direction_matrix, direction_matrix)
+    assert np.allclose(subset.points, grid.points[subset['id']])
+
+    if rebase_coordinates:
+        assert subset.offset == (0, 0, 0)
+        assert np.allclose(subset.origin, subset.points[0])
+    else:
+        assert np.allclose(subset.origin, origin)
+        assert subset.offset == (-2, -2, 1)
+
+
 @pytest.mark.parametrize(
     'voi',
     [(-5, 5, 0, 5, 0, 5), (0, 100, 0, 5, 0, 5), (0, 5, 0, 5, 0, 100)],
@@ -4444,6 +4502,56 @@ def test_extract_subset_voi_outside_extent_raises(uniform, voi):
     )
     with pytest.raises(ValueError, match=re.escape(match)):
         uniform.extract_subset(voi)
+
+
+@pytest.mark.parametrize(
+    ('voi', 'rate'),
+    [
+        ((1, 9, 0, 9, 0, 9), (3, 1, 1)),
+        ((0, 9, -5, 9, 0, 9), (1, 2, 1)),
+        ((0, 9, 0, 9, 4, 9), (2, 2, 3)),
+    ],
+)
+def test_extract_subset_rate_voi_not_multiple_raises(voi, rate):
+    image = pv.ImageData(dimensions=(16, 16, 16), offset=(-6, -6, -6))
+    match = (
+        f'The minimum indices {voi[::2]} of the volume of interest must be multiples of the '
+        f'sampling rate {rate} when `rebase_coordinates` is False.'
+    )
+    with pytest.raises(ValueError, match=re.escape(match)):
+        image.extract_subset(voi, rate=np.array(rate), rebase_coordinates=False)
+
+    image['id'] = np.arange(image.n_points)
+    subset = image.extract_subset(voi, rate=rate)
+    assert np.allclose(subset.points, image.points[subset['id']])
+
+
+@pytest.mark.parametrize(
+    ('rate', 'match'),
+    [
+        ((2, 1), 'rate has shape (2,) which is not allowed.'),
+        (2, 'rate has shape () which is not allowed.'),
+        ((2.5, 1, 1), 'rate must have integer-like values.'),
+        ((0, 1, 1), 'rate values must all be greater than or equal to 1.0.'),
+        ((1, -2, 1), 'rate values must all be greater than or equal to 1.0.'),
+    ],
+)
+@pytest.mark.parametrize('rebase_coordinates', [True, False])
+def test_extract_subset_rate_invalid_raises(uniform, rate, match, rebase_coordinates):
+    with pytest.raises(ValueError, match=re.escape(match)):
+        uniform.extract_subset(uniform.extent, rate=rate, rebase_coordinates=rebase_coordinates)
+
+
+@pytest.mark.parametrize(
+    ('voi', 'rate'),
+    [((-6, 9, -4, 9, 3, 9), (3, 2, 1)), ((1, 9, -5, 9, 4, 9), (1, 1, 1))],
+)
+def test_extract_subset_rate_voi_multiple(voi, rate):
+    image = pv.ImageData(dimensions=(16, 16, 16), offset=(-6, -6, -6))
+    image['id'] = np.arange(image.n_points)
+    subset = image.extract_subset(voi, rate=rate, rebase_coordinates=False)
+    assert subset.origin == image.origin
+    assert np.allclose(subset.points, image.points[subset['id']])
 
 
 def test_gaussian_smooth_output_type():
@@ -4525,71 +4633,10 @@ def test_median_smooth_outlier():
     )
 
 
-def test_image_dilate_erode_output_type():
-    point_data = np.zeros((10, 10, 10))
-    point_data[4, 4, 4] = 1
+def test_image_dilate_erode_raises():
     volume = pv.ImageData(dimensions=(10, 10, 10))
-    volume.point_data['point_data'] = point_data.flatten(order='F')
-    with pytest.warns(PyVistaDeprecationWarning, match='image_dilate_erode is deprecated'):
-        volume_dilate_erode = volume.image_dilate_erode()
-    assert isinstance(volume_dilate_erode, pv.ImageData)
-    with pytest.warns(PyVistaDeprecationWarning, match='image_dilate_erode is deprecated'):
-        volume_dilate_erode = volume.image_dilate_erode(scalars='point_data')
-    assert isinstance(volume_dilate_erode, pv.ImageData)
-
-
-def test_image_dilate_erode_dilation():
-    point_data = np.zeros((10, 10, 10))
-    point_data[4, 4, 4] = 1
-    point_data_dilated = point_data.copy()
-    point_data_dilated[3:6, 3:6, 4] = 1  # "activate" all voxels within diameter 3 around (4,4,4)
-    point_data_dilated[3:6, 4, 3:6] = 1
-    point_data_dilated[4, 3:6, 3:6] = 1
-    volume = pv.ImageData(dimensions=(10, 10, 10))
-    volume.point_data['point_data'] = point_data.flatten(order='F')
-    with pytest.warns(PyVistaDeprecationWarning, match='image_dilate_erode is deprecated'):
-        volume_dilated = volume.image_dilate_erode()  # default is binary dilation
-    assert np.array_equal(
-        volume_dilated.point_data['point_data'],
-        point_data_dilated.flatten(order='F'),
-    )
-
-
-def test_image_dilate_erode_erosion():
-    point_data = np.zeros((10, 10, 10))
-    point_data[4, 4, 4] = 1
-    point_data_eroded = np.zeros((10, 10, 10))
-    volume = pv.ImageData(dimensions=(10, 10, 10))
-    volume.point_data['point_data'] = point_data.flatten(order='F')
-    with pytest.warns(PyVistaDeprecationWarning, match='image_dilate_erode is deprecated'):
-        volume_eroded = volume.image_dilate_erode(0, 1)  # binary erosion
-    assert np.array_equal(
-        volume_eroded.point_data['point_data'],
-        point_data_eroded.flatten(order='F'),
-    )
-
-
-def test_image_dilate_erode_cell_data_specified():
-    point_data = np.zeros((10, 10, 10))
-    cell_data = np.zeros((9, 9, 9))
-    volume = pv.ImageData(dimensions=(10, 10, 10))
-    volume.point_data['point_data'] = point_data.flatten(order='F')
-    volume.cell_data['cell_data'] = cell_data.flatten(order='F')
-    with pytest.warns(PyVistaDeprecationWarning, match='image_dilate_erode is deprecated'):
-        with pytest.raises(ValueError):  # noqa: PT011
-            volume.image_dilate_erode(scalars='cell_data')
-
-
-def test_image_dilate_erode_cell_data_active():
-    point_data = np.zeros((10, 10, 10))
-    cell_data = np.zeros((9, 9, 9))
-    volume = pv.ImageData(dimensions=(10, 10, 10))
-    volume.point_data['point_data'] = point_data.flatten(order='F')
-    volume.cell_data['cell_data'] = cell_data.flatten(order='F')
-    volume.set_active_scalars('cell_data')
-    with pytest.warns(PyVistaDeprecationWarning, match='image_dilate_erode is deprecated'):
-        with pytest.raises(ValueError):  # noqa: PT011
-            volume.image_dilate_erode()
+    with pytest.raises(DeprecationError, match='image_dilate_erode is deprecated'):
+        volume.image_dilate_erode()
 
 
 def test_image_threshold_output_type(uniform):
@@ -5076,6 +5123,41 @@ def test_reconstruct_surface_poly(sphere):
     assert surf.is_all_triangles
 
 
+@pytest.mark.parametrize(
+    ('points', 'estimate'),
+    [
+        (pv.Sphere().points, (np.prod(pv.Sphere().bounds_size) / pv.Sphere().n_points) ** (1 / 3)),
+        (pv.Plane().points, (1 / 121) ** (1 / 2)),
+        (pv.Plane().points + np.linspace([0, 0, 0], [0, 0, 1e-12], 121), (1 / 121) ** (1 / 2)),
+        (pv.ImageData(dimensions=(5, 1, 5)).points, (4 * 4 / 25) ** (1 / 2)),
+        ([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [2.0, 0.0, 0.0]], 2 / 3),
+    ],
+    ids=['sphere', 'plane', 'thin_plane', 'image_2d', 'line'],
+)
+def test_reconstruct_surface_estimate_sample_spacing(points, estimate):
+    mesh = pv.PolyData(points)
+    surf = mesh.reconstruct_surface()
+    expected = mesh.reconstruct_surface(sample_spacing=estimate)
+    assert surf.n_cells
+    assert surf.n_cells == expected.n_cells
+    assert np.allclose(surf.points, expected.points)
+
+
+@pytest.mark.parametrize('sample_spacing', [0, -1])
+def test_reconstruct_surface_sample_spacing_raises(sphere, sample_spacing):
+    match = 'sample_spacing values must all be greater than 0'
+    with pytest.raises(ValueError, match=match):
+        sphere.reconstruct_surface(sample_spacing=sample_spacing)
+
+
+def test_reconstruct_surface_coincident_points():
+    mesh = pv.PolyData([[1.0, 2.0, 3.0]] * 3)
+    match = 'all points are coincident'
+    with pytest.raises(ValueError, match=match):
+        mesh.reconstruct_surface()
+    assert mesh.reconstruct_surface(sample_spacing=0.05).n_cells
+
+
 def test_is_manifold(sphere, plane):
     assert sphere.is_manifold
     assert not plane.is_manifold
@@ -5261,6 +5343,12 @@ def test_oriented_bounding_box():
     box_mesh.transform(rotation, inplace=True)
     obb = box_mesh.oriented_bounding_box()
     np.testing.assert_allclose(obb.bounds, box_mesh.bounds)
+
+
+@pytest.mark.parametrize('method', ['bounding_box', 'oriented_bounding_box'])
+def test_bounding_box_invalid_box_style(sphere, method):
+    with pytest.raises(ValueError, match="box_style 'invalid' is not valid"):
+        getattr(sphere, method)('invalid')
 
 
 @pytest.mark.parametrize('oriented', [True, False])

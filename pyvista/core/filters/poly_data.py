@@ -14,6 +14,7 @@ import pyvista_validation as _validation
 
 import pyvista as pv
 from pyvista import _vtk
+from pyvista._version import _is_deprecation_due
 from pyvista._warn_external import warn_external
 from pyvista.core.errors import DeprecationError
 from pyvista.core.errors import MissingDataError
@@ -24,6 +25,7 @@ from pyvista.core.filters import _get_output
 from pyvista.core.filters import _update_alg
 from pyvista.core.filters.data_object import _copy_active_attributes
 from pyvista.core.filters.data_set import DataSetFilters
+from pyvista.core.filters.data_set import _AdjacentCellsModeOptions
 from pyvista.core.utilities._strip import _StripTrace
 from pyvista.core.utilities.arrays import CellLiteral
 from pyvista.core.utilities.arrays import FieldAssociation
@@ -65,6 +67,7 @@ if TYPE_CHECKING:
 _BooleanOperationOptions = Literal['union', 'intersection', 'difference']
 _CurvatureOptions = Literal['mean', 'gaussian', 'maximum', 'minimum']
 _BandedScalarModeOptions = Literal['value', 'index']
+_SubdivisionFilterOptions = Literal['butterfly', 'loop', 'linear']
 # VTK numbers each strategy in the order the options are listed here
 _ExtrusionOptions = Literal['boundary_edges', 'all_edges']
 _CappingOptions = Literal[
@@ -127,7 +130,7 @@ def _bin_to_target(
         last = (edge, n_points)
         # Scale the edge so the next pass predicts the target
         edge *= (n_points / target) ** (1 / exponent)
-    return cast('PolyData', best)
+    return cast('PolyData', best)  # type: ignore[ty:redundant-cast]
 
 
 def _check_all_triangles(*meshes: PolyData, operation: str) -> None:
@@ -484,7 +487,7 @@ class PolyDataFilters(DataSetFilters):
         """Merge these two meshes."""
         return self.merge(dataset)
 
-    def __iadd__(  # type: ignore[misc, override]
+    def __iadd__(  # type: ignore[misc, override, ty:incompatible-method-override]
         self: PolyData,
         dataset: DataSet | _vtk.vtkDataSet | MultiBlock[Any] | Sequence[DataSet | _vtk.vtkDataSet],
     ) -> PolyData:
@@ -945,8 +948,8 @@ class PolyDataFilters(DataSetFilters):
         kwargs.setdefault('scalar_bar_args', {'title': f'{curv_type.capitalize()} Curvature'})
         return self.plot(scalars=self.curvature(curv_type), **kwargs)
 
-    def triangulate(  # type: ignore[override]
-        self,
+    def triangulate(  # type: ignore[misc, override]
+        self: PolyData,
         *,
         pass_verts: bool = False,
         pass_lines: bool = False,
@@ -1003,8 +1006,8 @@ class PolyDataFilters(DataSetFilters):
 
         mesh = _get_output(trifilter, output_type=pv.PolyData)
         if inplace:
-            self.copy_from(mesh, deep=False)  # type: ignore[attr-defined]
-            return cast('PolyData', self)
+            self.copy_from(mesh, deep=False)
+            return self
         return mesh
 
     def smooth(  # type: ignore[misc]
@@ -1552,7 +1555,7 @@ class PolyDataFilters(DataSetFilters):
 
         preference : str, default: 'point'
             The field preference when searching for the scalars array by
-            name.
+            name. Either ``'point'`` or ``'cell'``.
 
         inplace : bool, default: False
             Whether to update the mesh in-place.
@@ -1731,7 +1734,7 @@ class PolyDataFilters(DataSetFilters):
     def subdivide(  # type: ignore[misc]
         self: PolyData,
         nsub: int,
-        subfilter: Literal['butterfly', 'loop', 'linear'] = 'linear',
+        subfilter: _SubdivisionFilterOptions = 'linear',
         *,
         inplace: bool = False,
         progress_bar: bool = False,
@@ -1809,18 +1812,15 @@ class PolyDataFilters(DataSetFilters):
         """
         _check_all_triangles(self, operation='subdivision')
 
-        subdivision = subfilter.lower()
+        subdivision = _validation.check_contains(
+            get_args(_SubdivisionFilterOptions), must_contain=subfilter.lower(), name='subfilter'
+        )
         if subdivision == 'linear':
             sfilter = _vtk.vtkLinearSubdivisionFilter()
         elif subdivision == 'butterfly':
             sfilter = _vtk.vtkButterflySubdivisionFilter()  # type: ignore[assignment]
-        elif subdivision == 'loop':
-            sfilter = _vtk.vtkLoopSubdivisionFilter()  # type: ignore[assignment]
         else:
-            msg = (
-                "Subdivision filter must be one of the following: 'butterfly', 'loop', or 'linear'"
-            )
-            raise ValueError(msg)
+            sfilter = _vtk.vtkLoopSubdivisionFilter()  # type: ignore[assignment]
 
         # Subdivide
         sfilter.SetCheckForTriangles(False)  # we already check for this
@@ -1978,16 +1978,12 @@ class PolyDataFilters(DataSetFilters):
         volume_preservation : bool, default: False
             Decide whether to activate volume preservation which greatly
             reduces errors in triangle normal direction. If ``False``,
-            volume preservation is disabled and if ``attribute_error``
+            volume preservation is disabled and if ``enable_all_attribute_error``
             is active, these errors can be large.
 
-        attribute_error : bool, default: False
-            Decide whether to include data attributes in the error metric. If
-            ``False``, then only geometric error is used to control the
-            decimation. If ``True``, the following flags are used to specify
-            which attributes are to be included in the error calculation.
-
+        attribute_error : bool, optional
             .. deprecated:: 0.45.0
+               Use ``enable_all_attribute_error=True`` and ``normals=False`` instead.
 
         scalars : bool, default: False
             This flags control specifically if the **scalar** attributes
@@ -2091,18 +2087,18 @@ class PolyDataFilters(DataSetFilters):
         ... )
 
         """
-        _check_all_triangles(self, operation='decimation')
-
-        has_attribute_error = False if attribute_error is None else attribute_error
-        if has_attribute_error:  # pragma: no cover
-            warn_external(
-                'Since 0.45, use of `attribute_error=True` is deprecated.'
-                "Use 'enable_all_attribute_error' instead.",
-                PyVistaDeprecationWarning,
+        # Deprecated on v0.45.0, error on v0.50.0, remove on v0.51.0
+        if attribute_error:
+            if _is_deprecation_due((0, 51)):  # pragma: no cover
+                msg = 'Remove the `attribute_error` parameter.'
+                raise RuntimeError(msg)
+            msg = (
+                'Since 0.45, use of `attribute_error=True` is deprecated. '
+                "Use 'enable_all_attribute_error' instead."
             )
-            enable_all_attribute_error = True
-            if normals is None:
-                normals = False
+            raise DeprecationError(msg)
+
+        _check_all_triangles(self, operation='decimation')
 
         # Get each attributes if defined, otherwise fallback to the
         # enable_all_attribute_error value
@@ -3448,7 +3444,7 @@ class PolyDataFilters(DataSetFilters):
     def remove_points(  # type: ignore[misc, override]
         self: PolyData,
         remove: VectorLikeBool | VectorLikeInt | None = None,
-        mode: Literal['any', 'all'] = 'any',
+        mode: _AdjacentCellsModeOptions = 'any',
         *,
         keep_scalars: bool | None = None,
         inplace: bool = False,
@@ -3617,32 +3613,6 @@ class PolyDataFilters(DataSetFilters):
             self.copy_from(newmesh, deep=False)
             return self, ridx
         return newmesh, ridx
-
-    def flip_normals(self: PolyData) -> None:  # type: ignore[misc]
-        """Flip normals of a triangular mesh by reversing the point ordering.
-
-        .. deprecated:: 0.45
-
-            This filter is deprecated. Use ``flip_faces(inplace=True)`` instead.
-
-        Examples
-        --------
-        Flip the normals of a sphere and plot the normals before and
-        after the flip.
-
-        >>> import pyvista as pv
-        >>> sphere = pv.Sphere()
-        >>> sphere.plot_normals(mag=0.1)
-        >>> sphere.flip_normals()  # doctest:+SKIP
-        >>> sphere.plot_normals(mag=0.1, opacity=0.5)  # doctest:+SKIP
-
-        """
-        # Deprecated on v0.45.0, error on v0.49.0
-        msg = (
-            '`flip_normals` is deprecated. Use `flip_faces` instead. '
-            'Note that `inplace` is now `False` by default for the new filter.'
-        )
-        raise DeprecationError(msg)
 
     def _reverse_sense(  # type: ignore[misc]
         self: PolyData,
@@ -4123,9 +4093,9 @@ class PolyDataFilters(DataSetFilters):
             ribbon. This can also be specified to generate the texture
             coordinates with either ``'length'`` or ``'normalized'``.
 
-        preference : str, optional
+        preference : str, default: 'point'
             The field preference when searching for the scalars array by
-            name.
+            name. Either ``'point'`` or ``'cell'``.
 
         progress_bar : bool, default: False
             Display a progress bar to indicate progress.
@@ -4164,7 +4134,7 @@ class PolyDataFilters(DataSetFilters):
         alg.SetWidth(width)
         if normal is not None:
             alg.SetUseDefaultNormal(True)
-            alg.SetDefaultNormal(*_validation.validate_array3(normal, name='normal'))
+            alg.SetDefaultNormal(*_validation.validate_array3(normal, name='normal'))  # type: ignore[ty:no-matching-overload]
         alg.SetAngle(angle)
         if scalars is not None:
             alg.SetVaryWidth(True)
@@ -4278,7 +4248,7 @@ class PolyDataFilters(DataSetFilters):
 
         alg = _vtk.vtkLinearExtrusionFilter()
         alg.SetExtrusionTypeToVectorExtrusion()
-        alg.SetVector(*vector)
+        alg.SetVector(*vector)  # type: ignore[ty:no-matching-overload]
         alg.SetInputData(self)
         alg.SetCapping(capping)
         _update_alg(alg, progress_bar=progress_bar, message='Extruding')
@@ -4435,7 +4405,7 @@ class PolyDataFilters(DataSetFilters):
         alg.SetDeltaRadius(dradius)
         alg.SetCapping(capping)
         alg.SetAngle(angle)
-        alg.SetRotationAxis(*axis)
+        alg.SetRotationAxis(*axis)  # type: ignore[ty:no-matching-overload]
 
         _update_alg(alg, progress_bar=progress_bar, message='Extruding')
         output = _get_output(alg, output_type=pv.PolyData)
@@ -4524,7 +4494,7 @@ class PolyDataFilters(DataSetFilters):
 
         alg = _vtk.vtkTrimmedExtrusionFilter()
         alg.SetInputData(self)
-        alg.SetExtrusionDirection(*extrusion_direction)
+        alg.SetExtrusionDirection(*extrusion_direction)  # type: ignore[ty:no-matching-overload]
         alg.SetTrimSurfaceData(trim_surface)
         alg.SetExtrusionStrategy(extrusions.index(extrusion))
         alg.SetCappingStrategy(cappings.index(capping))
@@ -5017,8 +4987,20 @@ class PolyDataFilters(DataSetFilters):
             errors on sharp boundaries.
 
         sample_spacing : float, optional
-            The spacing of the 3D sampling grid. If not set, a
-            reasonable guess will be made.
+            The spacing of the 3D sampling grid. Must be positive. If
+            not set, the spacing is estimated from the bounds of the
+            points and the number of points ``n``. With the bounds
+            sizes sorted as ``a >= b >= c``, the estimate is the
+            largest of:
+
+            - ``(a * b * c / n) ** (1 / 3)``, for points that fill a volume.
+            - ``(a * b / n) ** (1 / 2)``, for points that lie near a plane.
+            - ``a / n``, for points that lie near a line.
+
+            .. versionchanged:: 0.50
+                The estimate also considers points that lie near a
+                plane or a line, and a value that is not positive
+                raises an error.
 
         progress_bar : bool, default: False
             Display a progress bar to indicate progress.
@@ -5046,6 +5028,23 @@ class PolyDataFilters(DataSetFilters):
         >>> pl.show()
 
         """
+        if sample_spacing is not None:
+            sample_spacing = _validation.validate_number(
+                sample_spacing,
+                must_be_in_range=[0, np.inf],
+                strict_lower_bound=True,
+                name='sample_spacing',
+            )
+        elif self.n_points:
+            a, b, c = sorted(self.bounds_size, reverse=True)
+            n = self.n_points
+            sample_spacing = max((a * b * c / n) ** (1 / 3), (a * b / n) ** (1 / 2), a / n)
+            if sample_spacing == 0:
+                msg = (
+                    'The sample spacing cannot be estimated because all points are '
+                    'coincident.\nSet `sample_spacing` to a positive value.'
+                )
+                raise ValueError(msg)
         alg = _vtk.vtkSurfaceReconstructionFilter()
         alg.SetInputDataObject(self)
         if nbr_sz is not None:
@@ -5233,7 +5232,7 @@ class PolyDataFilters(DataSetFilters):
         alg.SetInputData(self)
         if resolution is not None:
             _validation.validate_array(resolution, must_have_shape=2, must_have_dtype=int)
-            alg.SetResolution(resolution)  # type: ignore[arg-type]
+            alg.SetResolution(resolution)  # type: ignore[arg-type, ty:invalid-argument-type]
         _update_alg(alg, progress_bar=progress_bar, message='Generating ruled surface')
         return _get_output(alg, output_type=pv.PolyData)
 

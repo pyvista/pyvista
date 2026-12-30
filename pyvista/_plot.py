@@ -13,7 +13,6 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 from typing import Any
-from typing import Literal
 
 import numpy as np
 from pyvista_validation.check import _is_real
@@ -30,6 +29,7 @@ if TYPE_CHECKING:
     from pyvista.plotting._typing import ColorLike
     from pyvista.plotting._typing import PlottableType
     from pyvista.plotting._typing import ThemeOptions
+    from pyvista.plotting._typing import _AntiAliasingOptions
     from pyvista.plotting.renderer import Renderer
     from pyvista.plotting.themes import Theme
 
@@ -73,7 +73,7 @@ def _apply_render_options(
     pl: Plotter,
     renderers: Iterable[Renderer],
     *,
-    anti_aliasing: Literal['ssaa', 'msaa', 'fxaa'] | bool | None,
+    anti_aliasing: _AntiAliasingOptions | bool | None,
     eye_dome_lighting: bool,
     parallel_projection: bool,
     ssao: bool,
@@ -126,7 +126,7 @@ def plot(  # noqa: ANN202
     return_cpos: bool = False,
     jupyter_kwargs: dict[str, Any] | None = None,
     theme: Theme | ThemeOptions | str | None = None,
-    anti_aliasing: Literal['ssaa', 'msaa', 'fxaa'] | bool | None = None,
+    anti_aliasing: _AntiAliasingOptions | bool | None = None,
     zoom: str | float | None = None,
     border: bool | None = None,
     border_color: ColorLike | None = None,
@@ -361,15 +361,15 @@ def plot(  # noqa: ANN202
 
         for item in var_item:
             if volume or (isinstance(item, np.ndarray) and item.ndim == 3):
-                pl.add_volume(item, **kwargs)  # type: ignore[arg-type]
+                pl.add_volume(item, **kwargs)  # type: ignore[arg-type, ty:no-matching-overload]
             else:
                 pl.add_mesh(item, **kwargs)
 
     if isinstance(var_item, list):
-        _handle_list(var_item=var_item)
+        _handle_list(var_item=var_item)  # type: ignore[ty:invalid-argument-type]
 
     elif volume or (isinstance(var_item, np.ndarray) and var_item.ndim == 3):
-        pl.add_volume(var_item, **kwargs)  # type: ignore[arg-type]
+        pl.add_volume(var_item, **kwargs)  # type: ignore[arg-type, ty:no-matching-overload]
 
     elif isinstance(var_item, pv.MultiBlock):
         pl.add_composite(var_item, **kwargs)

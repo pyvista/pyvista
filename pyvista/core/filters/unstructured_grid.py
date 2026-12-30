@@ -28,16 +28,20 @@ class UnstructuredGridFilters(DataSetFilters):
     """An internal class to manage filters/algorithms for unstructured grid datasets."""
 
     @_wraps(PolyDataFilters.delaunay_2d)
-    def delaunay_2d(self, *args, **kwargs) -> PolyData:  # numpydoc ignore=PR01,RT01
+    def delaunay_2d(
+        self: UnstructuredGrid, *args, **kwargs
+    ) -> PolyData:  # numpydoc ignore=PR01,RT01
         """Wrap ``PolyDataFilters.delaunay_2d``."""
-        return PolyDataFilters.delaunay_2d(self, *args, **kwargs)  # type: ignore[arg-type]
+        return PolyDataFilters.delaunay_2d(self, *args, **kwargs)  # type: ignore[arg-type, ty:invalid-argument-type]
 
     @_wraps(PolyDataFilters.reconstruct_surface)
-    def reconstruct_surface(self, *args, **kwargs) -> PolyData:  # numpydoc ignore=PR01,RT01
+    def reconstruct_surface(
+        self: UnstructuredGrid, *args, **kwargs
+    ) -> PolyData:  # numpydoc ignore=PR01,RT01
         """Wrap ``PolyDataFilters.reconstruct_surface``."""
-        return PolyDataFilters.reconstruct_surface(self, *args, **kwargs)  # type: ignore[arg-type]
+        return PolyDataFilters.reconstruct_surface(self, *args, **kwargs)  # type: ignore[arg-type, ty:invalid-argument-type]
 
-    def subdivide_tetra(self) -> UnstructuredGrid:
+    def subdivide_tetra(self: UnstructuredGrid) -> UnstructuredGrid:  # type: ignore[misc]
         """Subdivide each tetrahedron into twelve tetrahedrons.
 
         Returns
@@ -64,8 +68,8 @@ class UnstructuredGridFilters(DataSetFilters):
         _update_alg(alg)
         return _get_output(alg, output_type=pv.UnstructuredGrid)
 
-    def clean(
-        self,
+    def clean(  # type: ignore[misc]
+        self: UnstructuredGrid,
         *,
         tolerance: float = 0,
         remove_unused_points: bool = True,
@@ -159,10 +163,10 @@ class UnstructuredGridFilters(DataSetFilters):
         """
         alg = _vtk.vtkStaticCleanUnstructuredGrid()
         # https://github.com/pyvista/pyvista/pull/6337
-        alg.SetInputDataObject(self.copy())  # type: ignore[attr-defined]
+        alg.SetInputDataObject(self.copy())
         alg.SetAbsoluteTolerance(True)
         alg.SetTolerance(tolerance)
-        alg.SetMergingArray(merging_array_name)  # type: ignore[arg-type]
+        alg.SetMergingArray(merging_array_name)  # type: ignore[arg-type, ty:invalid-argument-type]
         alg.SetRemoveUnusedPoints(remove_unused_points)
         alg.SetProduceMergeMap(produce_merge_map)
         alg.SetAveragePointData(average_point_data)
