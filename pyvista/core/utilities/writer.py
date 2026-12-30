@@ -28,6 +28,7 @@ from pyvista.core._vtk_utilities import vtk_version_info
 from pyvista.core.filters.composite import _format_nested_index
 from pyvista.core.utilities import _file_formats as _formats
 from pyvista.core.utilities.fileio import _CompressionOptions
+from pyvista.core.utilities.fileio import _declared_vtk_class
 from pyvista.core.utilities.fileio import _FileIOBase
 from pyvista.core.utilities.fileio import _generic_arg
 from pyvista.core.utilities.fileio import _GenericArg
@@ -174,7 +175,7 @@ class BaseWriter(_FileIOBase, Generic[_DataObjectType, _T_Writer_co]):
 
     def __init__(self, path: str | Path, data_object: _DataObjectType) -> None:
         """Initialize writer."""
-        if (vtk_class := self._vtk_class) is None:
+        if (vtk_class := _declared_vtk_class(type(self))) is None:
             msg = (
                 f'{type(self).__name__} declares no VTK class. Declare it as the second '
                 f'argument of its base, such as BaseWriter[pv.PolyData, vtkSTLWriter].'
