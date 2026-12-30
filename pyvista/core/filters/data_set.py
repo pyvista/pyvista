@@ -103,7 +103,7 @@ _GlyphColorModeOptions = Literal['scale', 'scalar', 'vector']
 _NullPointsStrategyOptions = Literal['null_value', 'mask_points', 'closest_point']
 _IntegratorTypeOptions = Literal[45, 2, 4]
 _EvenlySpacedIntegratorTypeOptions = Literal[2, 4]
-_IntegrationDirectionOptions = Literal['both', 'backward', 'forward']
+_IntegrationDirectionOptions = Literal['both', 'backward', 'back', 'forward']
 _StepUnitOptions = Literal['cl', 'l']
 _InterpolatorTypeOptions = Literal['point', 'cell', 'p', 'c']
 _AdjacentCellsModeOptions = Literal['any', 'all']
@@ -4059,7 +4059,8 @@ class DataSetFilters(DataObjectFilters):
         integration_direction : str, default: "both"
             Specify whether the streamline is integrated in the upstream or
             downstream directions (or both). Options are ``'both'``,
-            ``'backward'``, or ``'forward'``.
+            ``'backward'``, or ``'forward'``. ``'back'`` is accepted as
+            shorthand for ``'backward'``.
 
         surface_streamlines : bool, default: False
             Compute streamlines on a surface.
@@ -4127,7 +4128,7 @@ class DataSetFilters(DataObjectFilters):
         """
         _raise_if_pointset(self)
         integration_direction_ = _validation.check_contains(
-            (*get_args(_IntegrationDirectionOptions), 'back'),
+            get_args(_IntegrationDirectionOptions),
             must_contain=str(integration_direction).strip().lower(),
             name='integration_direction',
         )
