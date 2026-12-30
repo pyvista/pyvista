@@ -1744,13 +1744,14 @@ class _BaseVolumeMapper(_BaseMapper):
     def blend_mode(self) -> _BlendModeOptions:  # numpydoc ignore=RT01
         """Return or set the blend mode.
 
-        One of the following:
+        One of the following. The getter returns the first name of each line, and
+        the setter also accepts the shorthands after it:
 
-        * ``"composite"``
-        * ``"maximum"``
-        * ``"minimum"``
-        * ``"average"``
-        * ``"additive"``
+        * ``"composite"`` or ``"comp"``
+        * ``"maximum"``, ``"max"`` or ``"maximum_intensity"``
+        * ``"minimum"``, ``"min"`` or ``"minimum_intensity"``
+        * ``"average"``, ``"avg"`` or ``"average_intensity"``
+        * ``"additive"``, ``"add"`` or ``"sum"``
 
         Also accepts integer values corresponding to
         :vtk:`vtkVolumeMapper.BlendModes`. For example

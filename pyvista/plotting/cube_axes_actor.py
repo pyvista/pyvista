@@ -223,8 +223,9 @@ class CubeAxesActor(
         .. versionadded:: 0.49
 
     grid : bool | str, optional
-        Add grid lines to the backface (``True``, ``'back'``, or ``'backface'``) or to
-        the frontface (``'front'``, ``'frontface'``) of the axes actor.
+        Add grid lines to the backface (``True``, ``'back'``, or ``'backface'``),
+        the frontface (``'front'``, ``'frontface'``), or both (``'both'``, ``'all'``)
+        of the axes actor.
 
         .. versionadded:: 0.49
 

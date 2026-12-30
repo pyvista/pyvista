@@ -2119,8 +2119,9 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
 
         grid : bool or str, optional
             Add grid lines to the backface (``True``, ``'back'``, or
-            ``'backface'``) or to the frontface (``'front'``,
-            ``'frontface'``) of the axes actor.
+            ``'backface'``), to the frontface (``'front'``,
+            ``'frontface'``), or to both (``'both'``, ``'all'``) of the
+            axes actor.
 
         location : str, default: "closest"
             Set how the axes are drawn: either static (``'all'``), closest
