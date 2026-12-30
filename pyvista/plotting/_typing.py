@@ -21,7 +21,9 @@ from pyvista.core._typing_core import VectorLikeFloat
 from pyvista.core._typing_core import _MeshLike
 
 from ._property import CullingOptions as CullingOptions  # noqa: TC001
+from .helpers import _ViewOptions
 from .renderer import CameraPosition
+from .renderer import _RendererAntiAliasingOptions
 
 if TYPE_CHECKING:
     from pyvista.plotting.themes import Theme
@@ -110,7 +112,7 @@ LightingOptions = Literal['light kit', 'three lights', 'none']
 TrameModeOptions = Literal['trame', 'server', 'client']
 BorderOptions = Literal[True, False, 'interior', 'exterior']
 _TransparentBackgroundOptions = Literal[True, False, 'straight', 'premultiplied']
-_AntiAliasingOptions = Literal['ssaa', 'msaa', 'fxaa']
+_AntiAliasingOptions = Literal[_RendererAntiAliasingOptions, 'msaa']
 _ColorbarOrientationOptions = Literal['vertical', 'horizontal']
 _VolumeMapperOptions = Literal['fixed_point', 'gpu', 'open_gl', 'smart']
 _AddVolumeMapperOptions = Literal[_VolumeMapperOptions, 'ugrid']
@@ -124,7 +126,7 @@ ThemeOptions = Literal[
     'document_pro',
     'paraview',
 ]
-_CameraViewOptions = Literal['xy', 'xz', 'yz', 'yx', 'zx', 'zy', 'iso']
+_CameraViewOptions = Literal[_ViewOptions, 'iso']
 CameraPositionOptions = (
     _CameraViewOptions
     | VectorLikeFloat

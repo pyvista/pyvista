@@ -1425,7 +1425,7 @@ class CasesPlot:
     def case_anti_aliasing_raises(self):
         return '--anti-aliasing=foo', [
             'Invalid value "foo" for --anti-aliasing. Choose from: "ssaa",',
-            '"msaa", "fxaa".',
+            '"fxaa", "msaa".',
         ]
 
     @case(tags='raises')
