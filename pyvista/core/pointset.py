@@ -4418,7 +4418,10 @@ class ExplicitStructuredGrid(_StructuredDataMixin, PointGrid, _vtk.vtkExplicitSt
 
         """
         dims = _validation.validate_array3(dims, must_be_integer=True, dtype_out=int, name='dims')
-        n_cells = np.prod(dims - 1)
+        n_cells = int(np.prod(dims - 1))
+        if n_cells < 0:
+            msg = f'dims {tuple(dims.tolist())} give a negative number of cells.'
+            raise ValueError(msg)
 
         if isinstance(cells, dict):
             celltypes = list(cells)
@@ -4429,7 +4432,7 @@ class ExplicitStructuredGrid(_StructuredDataMixin, PointGrid, _vtk.vtkExplicitSt
 
             regular_cells = _validation.validate_array(
                 cells[celltypes[0]],  # type: ignore[ty:invalid-argument-type]
-                must_have_shape=(max(int(n_cells), 0), 8),
+                must_have_shape=(n_cells, 8),
                 name='cells',
             )
 

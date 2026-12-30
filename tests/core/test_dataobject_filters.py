@@ -4187,9 +4187,15 @@ def test_apply_transformation_to_points_array_like(size):
     points = rng.random((5, 3))
     trans = np.eye(size)
     trans[:3, :3] = rng.random((3, 3))
+    if size == 4:
+        trans[:3, 3] = rng.random(3)
+        trans[3, 3] = 2.0
+        expected = (points @ trans[:3, :3].T + trans[:3, 3]) / 2.0
+    else:
+        expected = points @ trans.T
     trans_copy = trans.copy()
     apply = pv.core.utilities.transformations.apply_transformation_to_points
-    expected = apply(trans, points)
+    assert np.allclose(apply(trans, points), expected)
     actual = apply(trans.tolist(), points.tolist())
     assert np.allclose(actual, expected)
     assert np.array_equal(trans, trans_copy)
