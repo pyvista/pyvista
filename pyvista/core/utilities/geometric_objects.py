@@ -2123,8 +2123,8 @@ def CircularArc(
     pointb = _validation.validate_array3(pointb, name='pointb')
     center = _validation.validate_array3(center, name='center')
     if not np.isclose(
-        np.linalg.norm(np.array(pointa) - np.array(center)),
-        np.linalg.norm(np.array(pointb) - np.array(center)),
+        np.linalg.norm(pointa - center),
+        np.linalg.norm(pointb - center),
     ):
         msg = 'pointa and pointb are not equidistant from center'
         raise ValueError(msg)
@@ -2667,7 +2667,7 @@ def PlatonicSolid(
     solid.cell_data['FaceIndex'] = cell_data
     # scale and translate
     solid.scale(radius, inplace=True)
-    solid.points += np.asanyarray(center) - solid.center
+    solid.points += center - solid.center
     return solid
 
 

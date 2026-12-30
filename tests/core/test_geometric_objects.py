@@ -954,6 +954,23 @@ def test_circular_arc_nested_points():
     expected = pv.CircularArcFromNormal(center=[1, 2, 3], normal=[0, 0, 1], polar=[1, 0, 0])
     actual = pv.CircularArcFromNormal(center=[[1, 2, 3]], normal=[[0, 0, 1]], polar=[[1, 0, 0]])
     assert actual == expected
+    actual = pv.CircularArcFromNormal(center=[[1], [2], [3]], normal=[0, 0, 1], polar=[1, 0, 0])
+    assert actual == expected
+    assert pv.PlatonicSolid('cube', center=[[1], [2], [3]]) == pv.PlatonicSolid(
+        'cube', center=[1, 2, 3]
+    )
+
+
+def test_bool_vector_raises():
+    with pytest.raises(TypeError, match='center must have real numbers'):
+        pv.CircularArcFromNormal(center=[True, False, True])
+    with pytest.raises(TypeError, match='center must have real numbers'):
+        pv.PlatonicSolid('cube', center=[True, False, True])
+
+
+def test_triangle_tuple_of_tuples():
+    points = ((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0))
+    assert pv.Triangle(points) == pv.Triangle(np.array(points))
 
 
 def test_pyramid():
