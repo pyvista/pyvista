@@ -44,7 +44,7 @@ if TYPE_CHECKING:
     from pyvista import ExplicitStructuredGrid  # noqa: F401
     from pyvista import ImageData
     from pyvista import MultiBlock
-    from pyvista import PartitionedDataSet  # noqa: F401
+    from pyvista import PartitionedDataSet
     from pyvista import PointSet  # noqa: F401
     from pyvista import PolyData  # noqa: F401
     from pyvista import RectilinearGrid
@@ -404,27 +404,24 @@ class HDFWriter(_HDFWriterBase):
     _vtk_class_name = 'vtkHDFWriter'
     _format = _formats.VTKHDF
 
+    _xml_remedy = 'Save to a VTK XML format instead to keep it.'
+
     @staticmethod
-    def _check_unsaved_data(mesh: DataObject | None, description: str, *, is_block: bool) -> None:
-        """Warn or raise for data of a mesh which VTK does not write to the VTKHDF format."""
-        if mesh is None:
-            return
-        is_composite = isinstance(mesh, (pv.MultiBlock, pv.PartitionedDataSet))
-        xml_remedy = 'Save to a VTK XML format instead to keep it.'
-        if (is_block or is_composite) and mesh.field_data.keys():
-            if is_block and isinstance(mesh, pv.MultiBlock):
-                remedy = 'Save to the `.pv` format instead to keep it.'
-            else:
-                remedy = xml_remedy
+    def _warn_field_data(mesh: DataObject, description: str, remedy: str) -> None:
+        """Warn if a mesh has field data, for a mesh whose field data VTK does not write."""
+        if mesh.field_data.keys():
             _warn_unsaved_data(description, 'field data', format_name='VTKHDF', remedy=remedy)
+
+    @classmethod
+    def _check_dataset(cls, mesh: DataObject | None, description: str) -> None:
+        """Warn for an offset and raise for a string array of a mesh which is not composite."""
+        if not isinstance(mesh, pv.DataSet):
+            return
         # See https://gitlab.kitware.com/vtk/vtk/-/issues/20093
         if isinstance(mesh, (pv.RectilinearGrid, pv.StructuredGrid)):
-            _warn_unsaved_offset(mesh, description, format_name='VTKHDF', remedy=xml_remedy)
-        if not is_composite and any(
-            array.dtype.kind in 'SU'
-            for data in (mesh.point_data, mesh.cell_data)
-            for array in data.values()
-        ):
+            _warn_unsaved_offset(mesh, description, format_name='VTKHDF', remedy=cls._xml_remedy)
+        arrays = (*mesh.point_data.values(), *mesh.cell_data.values())
+        if any(array.dtype.kind in 'SU' for array in arrays):
             msg = (
                 f'{description} has a string array in its point or cell data, which cannot be '
                 f'saved to the VTKHDF format.\n'
@@ -432,24 +429,38 @@ class HDFWriter(_HDFWriterBase):
             )
             raise TypeError(msg)
 
-    def _execute_before_write(self) -> None:
-        mesh = self.data_object
-        self._check_unsaved_data(mesh, type(mesh).__name__, is_block=False)
-        if isinstance(mesh, pv.PartitionedDataSet):
-            grid_types = (pv.ImageData, pv.RectilinearGrid, pv.StructuredGrid)
-            for index, partition in enumerate(mesh):
-                description = f'Partition at index {index}'
-                if len(mesh) > 1 and isinstance(partition, grid_types):
-                    msg = (
-                        f'{description} has type {type(partition).__name__!r}, which cannot be '
-                        f'saved to the VTKHDF format with other partitions.\n'
-                        f'Save to the `.vtpd` format instead.'
-                    )
-                    raise TypeError(msg)
-                self._check_unsaved_data(partition, description, is_block=False)
-        if not isinstance(mesh, pv.MultiBlock):
-            return
-        # Check multiblock block types
+    @classmethod
+    def _check_partitions(cls, mesh: PartitionedDataSet) -> None:
+        """Check a partitioned dataset and each of its partitions."""
+        cls._warn_field_data(mesh, 'PartitionedDataSet', cls._xml_remedy)
+        grid_types = (pv.ImageData, pv.RectilinearGrid, pv.StructuredGrid)
+        for index, partition in enumerate(mesh):
+            description = f'Partition at index {index}'
+            if len(mesh) > 1 and isinstance(partition, grid_types):
+                msg = (
+                    f'{description} has type {type(partition).__name__!r}, which cannot be '
+                    f'saved to the VTKHDF format with other partitions.\n'
+                    f'Save to the `.vtpd` format instead.'
+                )
+                raise TypeError(msg)
+            cls._check_dataset(partition, description)
+
+    @classmethod
+    def _check_multiblock(cls, mesh: MultiBlock, description: str, remedy: str) -> None:
+        """Warn for the field data and the same block names of a multiblock."""
+        cls._warn_field_data(mesh, description, remedy)
+        names = mesh.keys()
+        if len(set(names)) < len(names):
+            msg = (
+                f'{description} has blocks with the same name, and only the first of them '
+                f'will be saved to the VTKHDF format.\n'
+                f'Rename the blocks or save to the `.vtm` format instead.'
+            )
+            warn_external(msg)
+
+    @classmethod
+    def _check_blocks(cls, mesh: MultiBlock) -> None:
+        """Check a multiblock and each of its blocks, nested ones included."""
         if pv.vtk_version_info < (9, 5, 0):
             if mesh.is_nested:
                 msg = (
@@ -464,6 +475,7 @@ class HDFWriter(_HDFWriterBase):
                 )
                 raise TypeError(msg)
 
+        cls._check_multiblock(mesh, 'MultiBlock', cls._xml_remedy)
         supported_block_types: list[type] = [
             pv.PolyData,
             pv.UnstructuredGrid,
@@ -490,21 +502,21 @@ class HDFWriter(_HDFWriterBase):
                     f"contains '/'.\nRename the block or save to the `.vtm` format instead."
                 )
                 raise ValueError(msg)
-            self._check_unsaved_data(block, description, is_block=True)
-        nodes: list[tuple[str, MultiBlock]] = [('MultiBlock', mesh)]
-        nodes += [
-            (f"Block at index {_format_nested_index(id_)} with name '{name}'", nested)
-            for id_, name, nested in mesh.recursive_iterator('all', node_type='parent')
-        ]
-        for description, node in nodes:
-            names = node.keys()
-            if len(set(names)) < len(names):
-                msg = (
-                    f'{description} has blocks with the same name, and only the first of them '
-                    f'will be saved to the VTKHDF format.\n'
-                    f'Rename the blocks or save to the `.vtm` format instead.'
-                )
-                warn_external(msg)
+            if isinstance(block, pv.MultiBlock):
+                pv_remedy = 'Save to the `.pv` format instead to keep it.'
+                cls._check_multiblock(block, description, pv_remedy)
+            elif block is not None:
+                cls._warn_field_data(block, description, cls._xml_remedy)
+                cls._check_dataset(block, description)
+
+    def _execute_before_write(self) -> None:
+        mesh = self.data_object
+        if isinstance(mesh, pv.MultiBlock):
+            self._check_blocks(mesh)
+        elif isinstance(mesh, pv.PartitionedDataSet):
+            self._check_partitions(mesh)
+        else:
+            self._check_dataset(mesh, type(mesh).__name__)
 
 
 # HDFWriter where the installed VTK can write VTKHDF, for splatting into a _WRITERS table
