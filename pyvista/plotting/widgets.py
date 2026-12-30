@@ -55,6 +55,7 @@ if TYPE_CHECKING:
     from pyvista.core._typing_core import MatrixLikeFloat
     from pyvista.core._typing_core import VectorLikeFloat
     from pyvista.core._typing_core import _VectorSequence
+    from pyvista.core.filters.data_set import _ThresholdMethodOptions
     from pyvista.core.utilities.arrays import CellLiteral
     from pyvista.core.utilities.arrays import PointLiteral
     from pyvista.core.utilities.helpers import _NormalsLiteral
@@ -1828,7 +1829,7 @@ class WidgetComponent(_NoNewAttrMixin):
         pointb: VectorLikeFloat = (0.9, 0.9),
         continuous: bool = False,
         all_scalars: bool = False,
-        method: Literal['upper', 'lower'] = 'upper',
+        method: _ThresholdMethodOptions = 'upper',
         **kwargs: Any,
     ) -> Actor:
         """Apply a threshold on a mesh with a slider.

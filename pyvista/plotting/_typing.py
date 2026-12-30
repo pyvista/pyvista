@@ -20,11 +20,13 @@ from pyvista.core._typing_core import MatrixLikeFloat
 from pyvista.core._typing_core import VectorLikeFloat
 from pyvista.core._typing_core import _MeshLike
 
+from ._property import CullingOptions as CullingOptions
 from .renderer import CameraPosition
 
 if TYPE_CHECKING:
     from pyvista.plotting.themes import Theme
 
+    from ._property import PropertyCullingOptions as PropertyCullingOptions
     from .charts import Chart2D as Chart2D
     from .charts import ChartBox as ChartBox
     from .charts import ChartMPL as ChartMPL
@@ -103,9 +105,6 @@ OpacityOptions = Literal[
 _InterpolationKind = Literal[
     'linear', 'nearest', 'zero', 'slinear', 'quadratic', 'cubic', 'previous', 'next'
 ]
-CullingOptions = Literal['front', 'back', 'frontface', 'backface', 'f', 'b']
-# `Property` also takes bools and disables culling by name
-PropertyCullingOptions = CullingOptions | Literal['none'] | bool
 RepresentationOptions = Literal['surface', 'wireframe', 'points']
 StyleOptions = RepresentationOptions | Literal['points_gaussian']
 LightingOptions = Literal['light kit', 'three lights', 'none']

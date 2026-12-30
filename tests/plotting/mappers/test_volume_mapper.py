@@ -29,7 +29,7 @@ def test_volume_mapper_blend_mode(volume_mapper):
         volume_mapper.blend_mode = mode
         assert volume_mapper.blend_mode == mode
 
-    with pytest.raises(ValueError, match='Please choose either "additive"'):
+    with pytest.raises(ValueError, match="blend_mode 'not a mode' is not valid"):
         volume_mapper.blend_mode = 'not a mode'
 
     with pytest.raises(TypeError, match='blend_mode must be an instance of'):

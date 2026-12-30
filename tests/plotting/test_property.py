@@ -254,7 +254,7 @@ def test_property_culling(prop, value, expected):
 
     assert pv.Property(culling=value).culling == expected
 
-    with pytest.raises(ValueError, match='Invalid culling'):
+    with pytest.raises(ValueError, match="culling 'foo' is not valid"):
         prop.culling = 'foo'
 
 

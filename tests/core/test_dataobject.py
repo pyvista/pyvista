@@ -823,7 +823,7 @@ def test_pickle_format_deprecated():
 
 
 def test_pickle_invalid_format(sphere):
-    match = 'Unsupported pickle format `invalid_format`.'
+    match = "pickle format 'invalid_format' is not valid"
     with pytest.warns(PyVistaDeprecationWarning), pytest.raises(ValueError, match=match):
         pv.set_pickle_format('invalid_format')
 

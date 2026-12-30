@@ -41,6 +41,7 @@ if TYPE_CHECKING:
     from pyvista.plotting._typing import ColorLike
     from pyvista.plotting._typing import PlottableType
     from pyvista.plotting._typing import ThemeOptions
+    from pyvista.plotting._typing import _AntiAliasingOptions
     from pyvista.plotting.text import TextPositionOptions
     from pyvista.plotting.themes import Theme
 
@@ -583,7 +584,7 @@ def plot_compare(  # noqa: ANN201
     show_axes: bool | None = None,
     show_bounds: bool = False,
     background: ColorLike | None = None,
-    anti_aliasing: Literal['ssaa', 'msaa', 'fxaa'] | bool | None = None,
+    anti_aliasing: _AntiAliasingOptions | bool | None = None,
     eye_dome_lighting: bool = False,
     parallel_projection: bool = False,
     ssao: bool = False,
