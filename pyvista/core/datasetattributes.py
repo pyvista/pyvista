@@ -846,8 +846,8 @@ class DataSetAttributes(_NoNewAttrMixin, DisableVtkSnakeCase, VTKObjectWrapperCh
                     # the early returns below skip the bookkeeping further down, so
                     # clear stale bool/complex records and update for the new array
                     kind = data.dtype.kind
-                    bool_names = dataset._association_bitarray_names[association.name]  # type: ignore[union-attr]
-                    cplx_names = dataset._association_complex_names[association.name]  # type: ignore[union-attr]
+                    bool_names = dataset._association_bitarray_names[association.name]  # type: ignore[union-attr, ty:missing-attribute]
+                    cplx_names = dataset._association_complex_names[association.name]  # type: ignore[union-attr, ty:missing-attribute]
                     bool_names.discard(name)
                     cplx_names.discard(name)
                     if kind == 'b':
