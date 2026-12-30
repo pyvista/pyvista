@@ -317,7 +317,7 @@ class BaseReader(_FileIOBase, Generic[_T_Output_co, _T_Reader_co]):
     :meth:`read` returns :class:`~pyvista.PolyData` under static analysis
     without each subclass needing its own ``read`` override. A reader which
     returns one of several types declares all of them, such as
-    ``BaseReader[ImageData | PolyData]``. The VTK class a subclass wraps is
+    ``BaseReader['ImageData | PolyData']``. The VTK class a subclass wraps is
     the second argument, as a class or as its name:
     ``BaseReader[pv.PolyData, vtkSTLReader]``.
 
@@ -3440,7 +3440,7 @@ class ThreeDSReader(BaseReader['MultiBlock']):  # numpydoc ignore=PR02
 
 class XdmfReader(
     BaseReader[
-        'MultiBlock | UnstructuredGrid | StructuredGrid | RectilinearGrid',
+        'MultiBlock | UnstructuredGrid | StructuredGrid | RectilinearGrid | ImageData',
         '_vtk.vtkXdmfReader',
     ],
     PointCellDataSelection,

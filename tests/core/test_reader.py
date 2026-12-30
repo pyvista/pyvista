@@ -192,6 +192,7 @@ def test_reader_output_type_derived_from_union():
         'UnstructuredGrid',
         'StructuredGrid',
         'RectilinearGrid',
+        'ImageData',
     )
 
 
@@ -1581,6 +1582,24 @@ def test_hdf_reader():
     assert mesh.n_points == 6724
     assert 'VEL' in mesh.point_data
     assert mesh.n_cells == 4800
+
+
+def test_xdmf_reader_image_data(tmp_path):
+    path = tmp_path / 'image.xdmf'
+    path.write_text(
+        '<Xdmf Version="2.0"><Domain>'
+        '<Grid GridType="Collection" CollectionType="Temporal"><Grid GridType="Uniform">'
+        '<Time Value="0.5"/><Topology TopologyType="3DCoRectMesh" Dimensions="3 4 5"/>'
+        '<Geometry GeometryType="ORIGIN_DXDYDZ">'
+        '<DataItem Dimensions="3" Format="XML">0 0 0</DataItem>'
+        '<DataItem Dimensions="3" Format="XML">1 1 1</DataItem>'
+        '</Geometry></Grid></Grid></Domain></Xdmf>'
+    )
+    reader = pv.XdmfReader(path)
+    mesh = reader.read()
+    assert isinstance(mesh, pv.ImageData)
+    assert mesh.dimensions == (5, 4, 3)
+    assert_output_type(mesh, reader)
 
 
 def test_xdmf_reader():
