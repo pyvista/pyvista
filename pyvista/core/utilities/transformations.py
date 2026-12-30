@@ -339,13 +339,11 @@ def apply_transformation_to_points(
 
     """
     transformation_shape = transformation.shape
-    if transformation_shape not in ((3, 3), (4, 4)):
-        msg = '`transformation` must be of shape (3, 3) or (4, 4).'
-        raise ValueError(msg)
+    _validation.check_shape(transformation, [(3, 3), (4, 4)], name='transformation')
 
     _validation.check_shape(points, (-1, 3), name='points')
 
-    if transformation_shape[0] == 4:  # type: ignore[comparison-overlap]
+    if transformation_shape[0] == 4:
         # Divide by scale factor when homogeneous
         transformation /= transformation[3, 3]
 

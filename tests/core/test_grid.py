@@ -3430,7 +3430,7 @@ def test_explicit_structured_grid_raise_init():
             np.random.default_rng().random((8, 3)),
         )
 
-    with pytest.raises(ValueError, match='Expected cells to be of shape'):
+    with pytest.raises(ValueError, match='cells has shape'):
         pv.ExplicitStructuredGrid(
             (2, 3, 4),
             {CellType.HEXAHEDRON: np.random.default_rng().integers(10, size=(10, 8))},
