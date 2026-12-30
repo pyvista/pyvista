@@ -23,6 +23,7 @@ from .colors import get_cycler
 from .mapper import _BaseMapper
 from .mapper import _clim_has_no_bounds
 from .mapper import _default_scalar_range
+from .mapper import _validate_clim
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -869,6 +870,8 @@ class CompositePolyDataMapper(_BaseMapper, _vtk.vtkCompositePolyDataMapper):  # 
                     below_range_color=bool(below_color)
                     or self.lookup_table.below_range_color is not None,
                 )
+            else:
+                clim = _validate_clim(clim)
             scalar_range = (float(clim[0]), float(clim[1]))
         if log_scale and scalar_range[0] <= 0:
             scalar_range = (sys.float_info.min, scalar_range[1])

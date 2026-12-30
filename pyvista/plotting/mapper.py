@@ -147,6 +147,13 @@ def _default_scalar_range(
     return low, high
 
 
+def _validate_clim(clim: float | VectorLikeFloat) -> tuple[float, float]:
+    """Return a scalar range as a validated ``(min, max)`` tuple."""
+    if isinstance(clim, (int, float)):
+        clim = (-clim, clim)
+    return _validation.validate_data_range(clim, dtype_out=float, name='clim')
+
+
 def _clim_has_no_bounds(clim: float | VectorLikeFloat | None) -> bool:
     """Return whether a scalar range was given as a pair of ``None`` bounds."""
     if isinstance(clim, np.ndarray):
@@ -1237,10 +1244,8 @@ class _BaseDataSetMapper(_TextReprHTMLMixin, _BaseMapper):
                 below_range_color=bool(below_color)
                 or self.lookup_table.below_range_color is not None,
             )
-        elif isinstance(clim, (int, float)):
-            scalar_range = (-float(clim), float(clim))
         else:
-            scalar_range = (float(clim[0]), float(clim[1]))
+            scalar_range = _validate_clim(clim)
 
         if log_scale and scalar_range[0] <= 0:
             scalar_range = (sys.float_info.min, scalar_range[1])

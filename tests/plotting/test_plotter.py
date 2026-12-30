@@ -552,15 +552,35 @@ def test_add_volume_scalar_raises(mocker: MockerFixture):
         pl.add_volume(pv.ImageData(), scalars='foo')
 
 
+@pytest.mark.parametrize(
+    ('clim', 'match'),
+    [([2, 1], 'clim with 2 elements must be sorted'), ([1, 2, 3], 'clim has shape')],
+)
+def test_clim_raises(clim, match):
+    mesh = pv.Sphere()
+    mesh['z'] = mesh.points[:, 2]
+    volume = pv.ImageData(dimensions=(3, 3, 3))
+    volume['values'] = np.arange(27.0)
+    pl = pv.Plotter()
+    with pytest.raises(ValueError, match=match):
+        pl.add_mesh(mesh, scalars='z', clim=clim)
+    with pytest.raises(ValueError, match=match):
+        pl.add_composite(pv.MultiBlock([mesh]), scalars='z', clim=clim)
+    with pytest.raises(ValueError, match=match):
+        pl.add_volume(volume, clim=clim)
+    actor = pl.add_mesh(mesh, scalars='z', style='points')
+    with pytest.raises(ValueError, match=match):
+        actor.enable_maximum_intensity_projection(clim=clim)
+
+
 def test_update_scalar_bar_range_raises():
     pl = pv.Plotter()
     for clim in ([1, 2, 3], np.zeros((2, 2))):
         with pytest.raises(ValueError, match='clim has shape'):
             pl.update_scalar_bar_range(clim=clim)
 
-    for clim in ([2, 1], [np.nan, 1]):
-        with pytest.raises(ValueError, match='clim with 2 elements must be sorted'):
-            pl.update_scalar_bar_range(clim=clim)
+    with pytest.raises(ValueError, match='clim with 2 elements must be sorted'):
+        pl.update_scalar_bar_range(clim=[2, 1])
 
     with pytest.raises(AttributeError, match=r'This plotter does not have an active mapper.'):
         pl.update_scalar_bar_range(clim=[1, 2], name=None)

@@ -94,6 +94,7 @@ from .mapper import _default_scalar_range
 from .mapper import _mapper_get_data_set_input
 from .mapper import _mapper_has_data_set_input
 from .mapper import _PolyDataMapper
+from .mapper import _validate_clim
 from .opts import StereoType
 from .picking import PickingComponent
 from .prop_collection import _PropCollection
@@ -5523,8 +5524,8 @@ class BasePlotter(_BoundsSizeMixin):
         # Set scalars range
         if clim is None:
             clim = _default_scalar_range(np.nanmin(scalars), np.nanmax(scalars), scalars.dtype)
-        elif isinstance(clim, (float, int)):
-            clim = (-clim, clim)
+        else:
+            clim = _validate_clim(clim)
 
         if log_scale and clim[0] <= 0:
             clim = (sys.float_info.min, clim[1])
@@ -5739,9 +5740,7 @@ class BasePlotter(_BoundsSizeMixin):
         >>> pl.show()
 
         """
-        if isinstance(clim, (float, int)):
-            clim = (-clim, clim)
-        clim = _validation.validate_data_range(clim, name='clim')
+        clim = _validate_clim(clim)
         if name is None:
             if self.mapper is None:
                 msg = 'This plotter does not have an active mapper.'

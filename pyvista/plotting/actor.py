@@ -20,6 +20,7 @@ from pyvista.plotting.utilities.algorithms import set_algorithm_input
 from ._property import _HAS_NATIVE_POINT_SHAPES
 from ._property import Property
 from .mapper import _PolyDataMapper
+from .mapper import _validate_clim
 from .opts import PointSpriteShape
 from .opts import ShaderType
 from .prop3d import Prop3D
@@ -1031,7 +1032,7 @@ class Actor(_TextReprHTMLMixin, Prop3D, _vtk.vtkActor):  # type: ignore[ty:incom
 
         """
         if clim is not None:
-            min_val, max_val = float(clim[0]), float(clim[1])
+            min_val, max_val = _validate_clim(clim)
         else:
             # The mapper property is typed as _BaseMapper (never None) but can
             # be None at runtime when no mapper has been assigned.
