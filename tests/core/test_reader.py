@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 import shutil
 from typing import TYPE_CHECKING
+from typing import get_args
 
 from hypothesis import HealthCheck
 from hypothesis import given
@@ -24,6 +25,7 @@ from pyvista.core.utilities.reader import _CLASS_READER_PATTERNS
 from pyvista.core.utilities.reader import _CLASS_READER_RETURN_TYPE
 from pyvista.core.utilities.reader import _CLASS_READERS
 from pyvista.core.utilities.reader import _REPLACED_READERS
+from pyvista.core.utilities.reader import _mesh_types
 from pyvista.core.utilities.reader import _PVDReader
 from pyvista.core.utilities.reader import _registered_readers
 from pyvista.examples.downloads import download_file
@@ -168,8 +170,13 @@ def test_reader_output_type_derived_from_generic():
     assert _CLASS_READER_RETURN_TYPE[pv.XMLUnstructuredGridReader] == 'UnstructuredGrid'
 
 
-def test_reader_output_type_override_for_multi_output():
-    """Readers that emit more than one concrete type use the override list."""
+def test_reader_output_type_any_mesh_type():
+    series_types = _CLASS_READER_RETURN_TYPE[pv.SeriesReader]
+    assert series_types == get_args(_mesh_types)
+
+
+def test_reader_output_type_derived_from_union():
+    """Readers that emit more than one concrete type declare each of them."""
     assert _CLASS_READER_RETURN_TYPE[pv.GaussianCubeReader] == ('ImageData', 'PolyData')
     assert _CLASS_READER_RETURN_TYPE[pv.XdmfReader] == (
         'MultiBlock',
@@ -304,20 +311,6 @@ def test_declared_mesh_type_name_skips_non_base_reader_generics():
         pass
 
     assert _declared_mesh_type_name(_MixedClass, pv.BaseReader) is None
-
-
-def test_derive_reader_output_types_uses_override_for_multi_output():
-    """``_derive_reader_output_types`` returns the override tuple for multi-output readers."""
-    from pyvista.core.utilities.reader import _derive_reader_output_types
-
-    assert _derive_reader_output_types(pv.GaussianCubeReader) == ('ImageData', 'PolyData')
-    assert _derive_reader_output_types(pv.HDFReader) == (
-        'ImageData',
-        'PolyData',
-        'UnstructuredGrid',
-        'PartitionedDataSet',
-        'MultiBlock',
-    )
 
 
 def test_derive_reader_output_types_uses_generic_arg_for_single_output():

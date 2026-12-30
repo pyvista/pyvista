@@ -11,7 +11,6 @@ import json
 from pathlib import Path
 from typing import TYPE_CHECKING
 from typing import Any
-from typing import ClassVar
 from typing import Generic
 from typing import Literal
 from typing import Never
@@ -59,12 +58,11 @@ if TYPE_CHECKING:
     # so the imports are required at type-check time even though Ruff
     # cannot see the reference inside a string literal.
     from pyvista import DataObject
-    from pyvista import DataSet
     from pyvista import ExplicitStructuredGrid  # noqa: F401
-    from pyvista import ImageData  # noqa: F401
+    from pyvista import ImageData
     from pyvista import MultiBlock
     from pyvista import PartitionedDataSet  # noqa: F401
-    from pyvista import PolyData  # noqa: F401
+    from pyvista import PolyData
     from pyvista import RectilinearGrid  # noqa: F401
     from pyvista import StructuredGrid  # noqa: F401
     from pyvista import Table
@@ -103,13 +101,6 @@ _mesh_types = Literal[
     'PointSet',
     'PartitionedDataSet',
     'ExplicitStructuredGrid',
-]
-_legacy_dataset_types = Literal[  # no PointSet
-    'UnstructuredGrid',
-    'ImageData',
-    'PolyData',
-    'RectilinearGrid',
-    'StructuredGrid',
 ]
 
 
@@ -319,13 +310,17 @@ class BaseReader(_FileIOBase, Generic[_T_Output_co, _T_Reader_co]):
     :class:`XMLPolyDataReader` is declared as
     ``class XMLPolyDataReader(BaseReader[PolyData, vtkXMLPolyDataReader], ...)`` so
     :meth:`read` returns :class:`~pyvista.PolyData` under static analysis
-    without each subclass needing its own ``read`` override. The VTK class a
-    subclass wraps is the second argument, as a class or as its name:
+    without each subclass needing its own ``read`` override. A reader which
+    returns one of several types declares all of them, such as
+    ``BaseReader[ImageData | PolyData]``. The VTK class a subclass wraps is
+    the second argument, as a class or as its name:
     ``BaseReader[pv.PolyData, vtkSTLReader]``.
 
     .. versionchanged:: 0.50
 
-        Add the VTK class a reader wraps as an optional second argument.
+        Add the VTK class a reader wraps as an optional second argument. A
+        reader which returns one of several mesh types declares each of them
+        instead of a common parent class.
 
     Parameters
     ----------
@@ -336,13 +331,6 @@ class BaseReader(_FileIOBase, Generic[_T_Output_co, _T_Reader_co]):
 
     _class_reader: Any = None
     _reader: Any
-
-    # Override on subclasses whose VTK reader can emit more than one
-    # concrete :class:`~pyvista.DataObject` subclass. The ``BaseReader[X]``
-    # generic parameter on such a class is the narrowest common supertype
-    # the VTK format allows (e.g. ``BaseReader['DataSet']``), so docs and
-    # tests that need the exact list consult this attribute.
-    _output_types: ClassVar[tuple[_mesh_types, ...] | None] = None
 
     def __init__(self, path: str | Path) -> None:
         """Initialize Reader by setting path."""
@@ -1536,7 +1524,12 @@ class TecplotReader(BaseReader['MultiBlock', '_vtk.vtkTecplotReader']):
     _format = _formats.TECPLOT
 
 
-class VTKDataSetReader(BaseReader['DataSet', '_vtk.vtkDataSetReader']):
+class VTKDataSetReader(
+    BaseReader[
+        'UnstructuredGrid | ImageData | PolyData | RectilinearGrid | StructuredGrid',
+        '_vtk.vtkDataSetReader',
+    ]
+):
     """Reader for the Legacy VTK format (``.vtk``).
 
     Wraps :vtk:`vtkDataSetReader`.
@@ -1563,7 +1556,6 @@ class VTKDataSetReader(BaseReader['DataSet', '_vtk.vtkDataSetReader']):
     """
 
     _format = _formats.LEGACY_VTK
-    _output_types = get_args(_legacy_dataset_types)
 
     def _set_defaults_post(self) -> None:
         self.reader.ReadAllScalarsOn()
@@ -1575,7 +1567,12 @@ class VTKDataSetReader(BaseReader['DataSet', '_vtk.vtkDataSetReader']):
         self.reader.ReadAllTensorsOn()
 
 
-class VTKPDataSetReader(BaseReader['DataSet', '_vtk.vtkPDataSetReader']):
+class VTKPDataSetReader(
+    BaseReader[
+        'UnstructuredGrid | ImageData | PolyData | RectilinearGrid | StructuredGrid',
+        '_vtk.vtkPDataSetReader',
+    ]
+):
     """Reader for the Legacy VTK (partitioned) format (``.pvtk``).
 
     Wraps :vtk:`vtkPDataSetReader`.
@@ -1583,7 +1580,6 @@ class VTKPDataSetReader(BaseReader['DataSet', '_vtk.vtkPDataSetReader']):
     """
 
     _format = _formats.LEGACY_VTK_PARTITIONED
-    _output_types = get_args(_legacy_dataset_types)
 
 
 class BYUReader(BaseReader['PolyData', '_vtk.vtkBYUReader']):
@@ -2892,7 +2888,14 @@ class AVSucdReader(BaseReader['UnstructuredGrid', '_vtk.vtkAVSucdReader']):
     _format = _formats.AVS_UCD
 
 
-class HDFReader(BaseReader['DataObject', '_vtk.vtkHDFReader'], PointCellDataSelection, TimeReader):
+class HDFReader(
+    BaseReader[
+        'ImageData | PolyData | UnstructuredGrid | PartitionedDataSet | MultiBlock',
+        '_vtk.vtkHDFReader',
+    ],
+    PointCellDataSelection,
+    TimeReader,
+):
     """Reader for the VTKHDF format (``.hdf``, ``.vtkhdf``).
 
     Wraps :vtk:`vtkHDFReader`.
@@ -2938,13 +2941,6 @@ class HDFReader(BaseReader['DataObject', '_vtk.vtkHDFReader'], PointCellDataSele
     """
 
     _format = _formats.VTKHDF
-    _output_types = (
-        'ImageData',
-        'PolyData',
-        'UnstructuredGrid',
-        'PartitionedDataSet',
-        'MultiBlock',
-    )
 
     def _update_information(self) -> None:
         """Reset the time selection when opening a file."""
@@ -3173,7 +3169,7 @@ class MFIXReader(BaseReader['UnstructuredGrid', '_vtk.vtkMFIXReader']):
     _format = _formats.MFIX
 
 
-class SegYReader(BaseReader['DataSet', '_vtk.vtkSegYReader']):
+class SegYReader(BaseReader['StructuredGrid | ImageData', '_vtk.vtkSegYReader']):
     """Reader for the SEG-Y format (``.segy``, ``.sgy``).
 
     Wraps :vtk:`vtkSegYReader`.
@@ -3181,7 +3177,6 @@ class SegYReader(BaseReader['DataSet', '_vtk.vtkSegYReader']):
     """
 
     _format = _formats.SEGY
-    _output_types = ('StructuredGrid', 'ImageData')
 
 
 class _GRDECLReader(BaseVTKReader):
@@ -3449,7 +3444,12 @@ class ThreeDSReader(BaseReader['MultiBlock']):  # numpydoc ignore=PR02
 
 
 class XdmfReader(
-    BaseReader['DataObject', '_vtk.vtkXdmfReader'], PointCellDataSelection, TimeReader
+    BaseReader[
+        'MultiBlock | UnstructuredGrid | StructuredGrid | RectilinearGrid',
+        '_vtk.vtkXdmfReader',
+    ],
+    PointCellDataSelection,
+    TimeReader,
 ):  # numpydoc ignore=PR02
     """Reader for the XDMF format (``.xdmf``).
 
@@ -3475,7 +3475,6 @@ class XdmfReader(
     """
 
     _format = _formats.XDMF
-    _output_types = ('MultiBlock', 'UnstructuredGrid', 'StructuredGrid', 'RectilinearGrid')
 
     @property
     def number_grids(self) -> int:
@@ -3617,7 +3616,7 @@ class GambitReader(BaseReader['UnstructuredGrid', '_vtk.vtkGAMBITReader']):
     _format = _formats.GAMBIT
 
 
-class GaussianCubeReader(BaseReader['DataSet', '_vtk.vtkGaussianCubeReader']):
+class GaussianCubeReader(BaseReader['ImageData | PolyData', '_vtk.vtkGaussianCubeReader']):
     """Reader for the Gaussian Cube format (``.cube``).
 
     Wraps :vtk:`vtkGaussianCubeReader`.
@@ -3635,14 +3634,13 @@ class GaussianCubeReader(BaseReader['DataSet', '_vtk.vtkGaussianCubeReader']):
     """
 
     _format = _formats.GAUSSIAN_CUBE
-    _output_types = ('ImageData', 'PolyData')
 
     def read(
         self,
         *,
         grid: bool = True,
         validate: bool | None = None,
-    ) -> DataSet:
+    ) -> ImageData | PolyData:
         """Read the file and return the output.
 
         Parameters
@@ -3657,8 +3655,8 @@ class GaussianCubeReader(BaseReader['DataSet', '_vtk.vtkGaussianCubeReader']):
 
         Returns
         -------
-        pyvista.DataSet
-            PyVista dataset read from the file.
+        pyvista.ImageData | pyvista.PolyData
+            Mesh read from the file.
 
         """
         _update_alg(self.reader, progress_bar=self._progress_bar, message=self._progress_msg)
@@ -3674,7 +3672,7 @@ class GaussianCubeReader(BaseReader['DataSet', '_vtk.vtkGaussianCubeReader']):
 
         # check for any pyvista metadata
         data._restore_metadata()
-        return data
+        return cast('ImageData | PolyData', data)
 
     @property
     def hb_scale(self) -> float:
@@ -4717,7 +4715,6 @@ class SeriesReader(BaseReader['DataObject'], TimeReader, Generic[_SeriesEachRead
 
     _class_reader: type[_SeriesReader[_SeriesEachReader]] = _SeriesReader[_SeriesEachReader]
     _format = _formats.VTK_FILE_SERIES
-    _output_types = get_args(_mesh_types)
 
     @property
     def active_reader(self) -> BaseReader[Any]:
@@ -4841,30 +4838,22 @@ def __getattr__(name: str) -> Any:
 def _derive_reader_output_types(
     cls: type[BaseReader[Any]],
 ) -> _mesh_types | tuple[_mesh_types, ...]:
-    """Return the output types declared by a reader class.
-
-    Uses the ``_output_types`` class attribute when a reader's ``BaseReader[X]``
-    generic parameter is a widened common supertype (multi-output readers);
-    otherwise returns the generic parameter as a ``_mesh_types`` literal.
-    Raises :class:`TypeError` if neither source supplies a type.
-    """
-    override = getattr(cls, '_output_types', None)
-    if override is not None:
-        return override
-    name = _declared_mesh_type_name(cls, BaseReader)
-    if name is None:
+    """Return the mesh types a reader class declares as the first argument of its base."""
+    declared = _declared_mesh_type_name(cls, BaseReader)
+    if declared is None:
         msg = (
             f'Cannot derive output type for reader {cls.__name__!r}: '
-            f'it does not parameterize BaseReader[X] and does not define '
-            f'an `_output_types` class attribute.'
+            f'it does not parameterize BaseReader[X].'
         )
         raise TypeError(msg)
-    return cast('_mesh_types', name)
+    if declared == 'DataObject':
+        return get_args(_mesh_types)
+    names = tuple(name.strip() for name in declared.split('|'))
+    return cast('_mesh_types | tuple[_mesh_types, ...]', names[0] if len(names) == 1 else names)
 
 
 # Define reader output types. Primarily used for testing and documentation.
-# The mapping is derived from each reader's ``BaseReader[X]`` parameterization
-# (with a per-class ``_output_types`` attribute on multi-output readers), so
+# The mapping is derived from each reader's ``BaseReader[X]`` parameterization, so
 # adding a new reader automatically produces the right entry here. We seed the
 # iteration from :data:`_CLASS_READERS` and :data:`_CLASS_READER_PATTERNS`.
 _CLASS_READER_RETURN_TYPE: dict[type[BaseReader[Any]], _mesh_types | tuple[_mesh_types, ...]] = {
