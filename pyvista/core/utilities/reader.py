@@ -34,7 +34,7 @@ from pyvista.core.errors import PyVistaDeprecationWarning
 from pyvista.core.filters import _update_alg
 
 from . import _file_formats as _formats
-from .fileio import _extract_generic_arg
+from .fileio import _declared_mesh_type_name
 from .fileio import _FileIOBase
 from .fileio import _get_ext_force
 from .fileio import _map_extensions
@@ -4852,7 +4852,7 @@ def _derive_reader_output_types(
     override = getattr(cls, '_output_types', None)
     if override is not None:
         return override
-    name = _extract_generic_arg(cls, BaseReader)
+    name = _declared_mesh_type_name(cls, BaseReader)
     if name is None:
         msg = (
             f'Cannot derive output type for reader {cls.__name__!r}: '
