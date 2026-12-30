@@ -5740,7 +5740,9 @@ class BasePlotter(_BoundsSizeMixin):
         """
         if isinstance(clim, (float, int)):
             clim = (-clim, clim)
-        clim = _validation.validate_data_range(clim, name='clim')
+        if len(clim) != 2:
+            msg = 'clim argument must be a length 2 iterable of values: (min, max).'
+            raise TypeError(msg)
         if name is None:
             if self.mapper is None:
                 msg = 'This plotter does not have an active mapper.'
