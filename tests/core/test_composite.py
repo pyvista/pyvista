@@ -649,15 +649,17 @@ _XML_REMEDY = 'Save to a VTK XML format instead to keep it.'
     ('mesh', 'description', 'remedy'),
     [
         (_mesh_with_field_data(pv.MultiBlock([pv.Triangle()])), 'MultiBlock', _XML_REMEDY),
-        (
+        pytest.param(
             pv.MultiBlock([_mesh_with_field_data(pv.Triangle())]),
             "Block at index [0] with name 'Block-00'",
             _XML_REMEDY,
+            marks=pytest.mark.needs_vtk_version(at_least=(9, 6, 0)),
         ),
-        (
+        pytest.param(
             pv.MultiBlock([_mesh_with_field_data(pv.Triangle().cast_to_unstructured_grid())]),
             "Block at index [0] with name 'Block-00'",
             _XML_REMEDY,
+            marks=pytest.mark.needs_vtk_version(at_least=(9, 6, 0)),
         ),
         (
             pv.MultiBlock([_mesh_with_field_data(pv.MultiBlock([pv.Triangle()]))]),
@@ -680,6 +682,14 @@ def test_hdf_warns_field_data(mesh, description, remedy, tmp_path):
     assert not saved.field_data.keys()
     if isinstance(saved, pv.MultiBlock):
         assert not any(block.field_data.keys() for block in saved.recursive_iterator())
+
+
+@pytest.mark.needs_vtk_version(at_least=(9, 5, 0), less_than=(9, 6, 0))
+@pytest.mark.parametrize('mesh', [pv.Triangle(), pv.Triangle().cast_to_unstructured_grid()])
+def test_multi_block_hdf_keeps_block_field_data(mesh, tmp_path):
+    multi = pv.MultiBlock([_mesh_with_field_data(mesh.copy())])
+    multi.save(tmp_path / 'multi.vtkhdf')
+    assert pv.read(tmp_path / 'multi.vtkhdf')[0].field_data.keys() == ['field']
 
 
 @pytest.mark.needs_vtk_version(at_least=(9, 4, 0))
@@ -751,14 +761,17 @@ def test_multi_block_hdf_blocks_without_name(tmp_path):
 
     multi.save(tmp_path / 'multi.vtkhdf')
     saved = pv.read(tmp_path / 'multi.vtkhdf')
-    assert saved.n_blocks == 2
-    assert saved[1] == pv.Sphere()
+    assert [block.n_points for block in saved] == [block.n_points for block in multi]
 
 
 @pytest.mark.needs_vtk_version(at_least=(9, 5, 0))
 @pytest.mark.parametrize(
     ('nested', 'description'),
     [(False, 'MultiBlock'), (True, "Block at index [0] with name 'Block-00'")],
+)
+@pytest.mark.expect_vtk_output(
+    "Can't write vtkDataObjectTree",
+    reason='VTK before 9.7 logs an error for the blocks after the first which share its name',
 )
 def test_multi_block_hdf_warns_same_block_names(nested, description, tmp_path):
     multi = pv.MultiBlock()

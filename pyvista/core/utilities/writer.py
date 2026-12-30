@@ -381,9 +381,11 @@ class HDFWriter(_HDFWriterBase):
     :class:`~pyvista.StructuredGrid` requires VTK 9.7 or later.
 
     .. warning::
-        Field data of a :class:`~pyvista.MultiBlock`, of any of its blocks, of a
-        :class:`~pyvista.PartitionedDataSet`, and of an :class:`~pyvista.ImageData`,
-        :class:`~pyvista.RectilinearGrid` or :class:`~pyvista.StructuredGrid` is not saved.
+        Field data of a :class:`~pyvista.MultiBlock`, of a nested
+        :class:`~pyvista.MultiBlock`, of a :class:`~pyvista.PartitionedDataSet`, and of an
+        :class:`~pyvista.ImageData`, :class:`~pyvista.RectilinearGrid` or
+        :class:`~pyvista.StructuredGrid` is not saved. With VTK 9.6 or later, field data
+        of the other blocks of a :class:`~pyvista.MultiBlock` is not saved either.
 
     .. warning::
         A non-zero offset of a :class:`~pyvista.RectilinearGrid` or
@@ -513,7 +515,8 @@ class HDFWriter(_HDFWriterBase):
                 pv_remedy = 'Save to the `.pv` format instead to keep it.'
                 cls._check_multiblock(block, description, pv_remedy)
             elif block is not None:
-                cls._warn_field_data(block, description, cls._xml_remedy)
+                if pv.vtk_version_info >= (9, 6):
+                    cls._warn_field_data(block, description, cls._xml_remedy)
                 cls._check_dataset(block, description)
 
     def _execute_before_write(self) -> None:
