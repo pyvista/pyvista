@@ -2465,13 +2465,27 @@ def test_returned_mesh_types_third_party_mesh():
 
     class NameReader(pv.BaseReader['_ThirdPartyMesh']): ...
 
+    class BlockTypeReader(pv.BaseReader[pv.MultiBlock[_ThirdPartyMesh]]): ...
+
     class NotAMeshReader(pv.BaseReader['Path']): ...  # type: ignore[type-var]
+
+    class UnknownNameReader(pv.BaseReader['pv.PolyData']): ...
 
     assert ClassReader.returned_mesh_types() == (_ThirdPartyMesh,)
     assert NameReader.returned_mesh_types() == (_ThirdPartyMesh,)
-    match = 'NotAMeshReader declares'
-    with pytest.raises(TypeError, match=match):
+    assert BlockTypeReader.returned_mesh_types() == (pv.MultiBlock,)
+    match = (
+        "NotAMeshReader declares <class 'pathlib.Path'>, which is not a mesh type. Declare "
+        'DataObject subclasses, such as BaseReader[pv.PolyData].'
+    )
+    with pytest.raises(TypeError, match=re.escape(match)):
         NotAMeshReader.returned_mesh_types()
+    match = (
+        f"UnknownNameReader declares 'pv.PolyData', which is not defined in {__name__} or "
+        f'pyvista. Declare the name of a class defined there, or the class itself.'
+    )
+    with pytest.raises(TypeError, match=re.escape(match)):
+        UnknownNameReader.returned_mesh_types()
 
 
 def test_returned_mesh_types_warns_none_declared():

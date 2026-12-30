@@ -95,10 +95,8 @@ class _GenericArg(IntEnum):
 
 def _declared_mesh_types(cls: type, generic: type) -> tuple[type[DataObject], ...]:
     """Return the mesh types declared as the first argument of a ``generic`` base, as classes."""
-    if not issubclass(cls, generic):
-        return ()
-    arg, owner, _ = _base_arg(cls, _GenericArg.MESH_TYPE)
-    return _resolve_mesh_types(arg, owner, generic)
+    arg, owner, explicit = _base_arg(cls, _GenericArg.MESH_TYPE)
+    return _resolve_mesh_types(arg, owner, generic) if explicit else ()
 
 
 def _without_block_types(declared: str) -> str:
@@ -115,19 +113,24 @@ def _without_block_types(declared: str) -> str:
 
 def _resolve_mesh_types(arg: Any, klass: type, generic: type) -> tuple[type[DataObject], ...]:
     """Return the mesh types which ``klass`` declares with ``arg``, as classes."""
-    # A plain string is the default of a type variable, filled in for an omitted argument
-    if arg is None or arg is Any or isinstance(arg, (str, TypeVar)):
-        return ()
     # A name is looked up where the class is defined, then in PyVista
     namespace = {**vars(pv), **vars(sys.modules.get(klass.__module__, pv))}
     mesh_types: list[Any] = []
     for member in get_args(arg) if get_origin(arg) in (Union, UnionType) else (arg,):
         if isinstance(member, ForwardRef):
             declared = _without_block_types(member.__forward_arg__)
-            names = [name.strip() for name in declared.split('|')]
-            mesh_types.extend(namespace.get(name, name) for name in names)
+            for name in (name.strip() for name in declared.split('|')):
+                if name not in namespace:
+                    msg = (
+                        f'{klass.__name__} declares {name!r}, which is not defined in '
+                        f'{klass.__module__} or pyvista. Declare the name of a class defined '
+                        f'there, or the class itself.'
+                    )
+                    raise TypeError(msg)
+                mesh_types.append(namespace[name])
         else:
-            mesh_types.append(member)
+            # A class with block types, such as MultiBlock[PolyData], is the class alone
+            mesh_types.append(get_origin(member) or member)
     for mesh_type in mesh_types:
         if not (isinstance(mesh_type, type) and issubclass(mesh_type, pv.DataObject)):
             msg = (

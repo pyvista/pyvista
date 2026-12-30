@@ -420,8 +420,9 @@ class BaseReader(_FileIOBase, Generic[_T_Output_co, _T_Reader_co]):
         Returns
         -------
         tuple[type[DataObject], ...]
-            Mesh types the reader returns. Empty, with a warning, if the reader
-            declares none.
+            Mesh types the reader returns. An abstract type, such as
+            :class:`~pyvista.DataObject`, means any of its subclasses. Empty, with a
+            warning, if the reader declares none.
 
         Examples
         --------

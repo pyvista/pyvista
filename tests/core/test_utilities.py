@@ -4187,15 +4187,15 @@ def test_writer_subclass_inherits_mesh_types(tmp_path):
 @pytest.mark.parametrize(
     ('declared', 'invalid'),
     [
-        ('PolyDat', "'PolyDat'"),
-        ('pv.PolyData', "'pv.PolyData'"),
-        (pv.PolyData | int, "<class 'int'>"),
+        ('PolyDat', "'PolyDat', which is not defined in"),
+        ('pv.PolyData', "'pv.PolyData', which is not defined in"),
+        (pv.PolyData | int, "<class 'int'>, which is not a mesh type."),
     ],
 )
 def test_writer_raises_invalid_mesh_type_declaration(declared, invalid, tmp_path):
     class InvalidWriter(pv.BaseWriter[declared, _vtk.vtkXMLPolyDataWriter]): ...
 
-    match = f'InvalidWriter declares {invalid}, which is not a mesh type.'
+    match = f'InvalidWriter declares {invalid}'
     with pytest.raises(TypeError, match=re.escape(match)):
         InvalidWriter(tmp_path / 'mesh.vtp', pv.PolyData())
 
