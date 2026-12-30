@@ -2484,6 +2484,61 @@ def test_save_legacy_warns_extent_start(grid, extension, tmp_path):
     assert pv.read(tmp_path / f'grid{extension}').extent == grid.extent
 
 
+def test_save_legacy_warns_extent_start_subclass(tmp_path):
+    class CustomImage(pv.ImageData): ...
+
+    grid = CustomImage(dimensions=(2, 2, 2), offset=(0, 0, -3))
+    match = (
+        'CustomImage has a non-zero extent start which will not be saved to the '
+        'Legacy VTK format.\nUse the `.vti` extension instead to keep it.'
+    )
+    with pytest.warns(UserWarning, match=re.escape(match)):
+        grid.save(tmp_path / 'grid.vtk')
+
+
+def test_save_legacy_direction_matrix_and_extent_start(tmp_path):
+    grid = pv.ImageData(dimensions=(2, 2, 2), offset=(1, 2, 3))
+    grid.direction_matrix = np.diag((-1, 1, -1))
+    with pytest.raises(ValueError, match='The direction matrix for ImageData cannot be saved'):
+        grid.save(tmp_path / 'grid.vtk')
+
+
+@pytest.mark.needs_vtk_version(at_least=(9, 7, 0))
+@pytest.mark.parametrize('grid', _grids_with_extent_start()[1:], ids=_GRID_IDS[1:])
+@pytest.mark.parametrize('partition', [True, False])
+def test_hdf_warns_extent_start(grid, partition, tmp_path):
+    description = 'Partition at index 0' if partition else type(grid).__name__
+    match = (
+        f'{description} has a non-zero extent start which will not be saved to the '
+        'VTKHDF format.\nSave to a VTK XML format instead to keep it.'
+    )
+    mesh = pv.PartitionedDataSet([grid]) if partition else grid
+    with pytest.warns(UserWarning, match=re.escape(match)):
+        pv.HDFWriter(tmp_path / 'grid.vtkhdf', mesh).write()
+    assert pv.read(tmp_path / 'grid.vtkhdf').extent == (0, 2, 0, 3, 0, 4)
+
+
+@pytest.mark.needs_vtk_version(at_least=(9, 7, 0))
+def test_hdf_keeps_image_extent_start(tmp_path):
+    grid = _grids_with_extent_start()[0]
+    pv.HDFWriter(tmp_path / 'grid.vtkhdf', grid).write()
+    assert pv.read(tmp_path / 'grid.vtkhdf').extent == grid.extent
+
+
+@pytest.mark.needs_vtk_version(at_least=(9, 7, 0))
+@pytest.mark.parametrize('grid', _grids_with_extent_start(), ids=_GRID_IDS)
+def test_hdf_raises_grid_with_other_partitions(grid, tmp_path):
+    match = (
+        f'Partition at index 1 has type {type(grid).__name__!r}, which cannot be saved to the '
+        'VTKHDF format with other partitions.\nSave to the `.vtpd` format instead.'
+    )
+    mesh = pv.PartitionedDataSet([pv.Triangle(), grid])
+    with pytest.raises(TypeError, match=re.escape(match)):
+        pv.HDFWriter(tmp_path / 'grid.vtkhdf', mesh).write()
+    mesh.save(tmp_path / 'grid.vtpd')
+    assert pv.read(tmp_path / 'grid.vtpd') == mesh
+
+
 @pytest.mark.parametrize('grid', _grids_with_extent_start(), ids=_GRID_IDS)
 def test_save_legacy_zero_extent_start(grid, tmp_path):
     grid.offset = (0, 0, 0)

@@ -719,6 +719,50 @@ def test_hdf_raises_string_array(container, description, association, tmp_path):
     )
 
 
+@pytest.mark.needs_vtk_version(at_least=(9, 5, 0))
+@pytest.mark.parametrize('nested', [True, False])
+def test_multi_block_hdf_raises_block_name_with_slash(nested, tmp_path):
+    multi = pv.MultiBlock({'a/b': pv.Triangle()})
+    index = '[0]'
+    if nested:
+        multi = pv.MultiBlock([multi])
+        index = '[0][0]'
+    match = (
+        f"Block at index {index} with name 'a/b' cannot be saved to the VTKHDF format "
+        "because its name contains '/'.\nRename the block or save to the `.vtm` format instead."
+    )
+    with pytest.raises(ValueError, match=re.escape(match)):
+        multi.save(tmp_path / 'multi.vtkhdf')
+    multi.save(tmp_path / 'multi.vtm')
+    assert pv.read(tmp_path / 'multi.vtm') == multi
+
+
+@pytest.mark.needs_vtk_version(at_least=(9, 5, 0))
+@pytest.mark.parametrize(
+    ('nested', 'description'),
+    [(False, 'MultiBlock'), (True, "Block at index [0] with name 'Block-00'")],
+)
+def test_multi_block_hdf_warns_same_block_names(nested, description, tmp_path):
+    multi = pv.MultiBlock()
+    multi.append(pv.Triangle(), 'name')
+    multi.append(pv.Sphere(), 'name')
+    multi = pv.MultiBlock([multi]) if nested else multi
+    match = (
+        f'{description} has blocks with the same name, and only the first of them '
+        'will be saved to the VTKHDF format.\n'
+        'Rename the blocks or save to the `.vtm` format instead.'
+    )
+    with pytest.warns(UserWarning, match=re.escape(match)):
+        multi.save(tmp_path / 'multi.vtkhdf')
+    saved = pv.read(tmp_path / 'multi.vtkhdf')
+    saved = saved[0] if nested else saved
+    assert saved.keys() == ['name']
+    assert saved[0] == pv.Triangle()
+
+    multi.save(tmp_path / 'multi.vtm')
+    assert pv.read(tmp_path / 'multi.vtm') == multi
+
+
 @pytest.mark.needs_vtk_version(at_least=(9, 4, 0))
 def test_hdf_keeps_string_field_data(tmp_path):
     mesh = pv.Triangle()
