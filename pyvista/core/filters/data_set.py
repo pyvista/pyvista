@@ -1273,10 +1273,12 @@ class DataSetFilters(DataObjectFilters):
         if component_mode == 'component':
             alg.SetComponentModeToUseSelected()
             dim = arr.shape[1]
-            if not isinstance(component, (int, np.integer)):
-                msg = 'component must be int'  # type: ignore[unreachable]
-                raise TypeError(msg)
-            _validation.check_range(component, [0, dim - 1], name='component')
+            _validation.validate_number(
+                component,
+                must_have_dtype=np.integer,
+                must_be_in_range=[0, dim - 1],
+                name='component',
+            )
             alg.SetSelectedComponent(component)
         elif component_mode == 'all':
             alg.SetComponentModeToUseAll()

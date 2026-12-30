@@ -673,12 +673,8 @@ def _hydrogen_orbital_load_func(  # noqa: PLR0917
         raise ImportError(msg) from None
 
     _validation.check_greater_than(n, 1, strict=False, name='n')
-    if l not in range(n):
-        msg = f'`l` must be one of: {list(range(n))}'
-        raise ValueError(msg)
-    if m not in range(-l, l + 1):
-        msg = f'`m` must be one of: {list(range(-l, l + 1))}'
-        raise ValueError(msg)
+    _validation.check_contains(list(range(n)), must_contain=l, name='l')
+    _validation.check_contains(list(range(-l, l + 1)), must_contain=m, name='m')
 
     psi = lambdify((r, phi, theta), Psi_nlm(n, l, m, r, phi, theta, 1), 'numpy')
 

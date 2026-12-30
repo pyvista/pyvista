@@ -132,9 +132,11 @@ def test_theme_trame_raises(default_theme: pv.themes.Theme, trame):
 
 
 @settings(suppress_health_check=[HealthCheck.function_scoped_fixture])
-@given(image_scale=st.integers().filter(lambda x: x < 1))
+@given(image_scale=st.integers(min_value=-(2**31), max_value=0))
 def test_theme_image_scale_raises(default_theme: pv.themes.Theme, image_scale):
-    with pytest.raises(ValueError, match=r'Scale factor must be a positive integer.'):
+    with pytest.raises(
+        ValueError, match='image_scale values must all be greater than or equal to 1'
+    ):
         default_theme.image_scale = image_scale
 
 
@@ -431,7 +433,9 @@ def test_window_size(default_theme):
     with pytest.raises(ValueError):  # noqa: PT011
         default_theme.window_size = [1, 2, 3]
 
-    with pytest.raises(ValueError, match='Window size must be a positive value'):
+    with pytest.raises(
+        ValueError, match='window_size values must all be greater than or equal to 0'
+    ):
         default_theme.window_size = [-1, -2]
 
     window_size = [1, 1]

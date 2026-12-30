@@ -3257,9 +3257,9 @@ def test_enable_smp_tools_sets_threads(reset_smp_tools):  # noqa: ARG001
     [
         ({'backend': 'invalid'}, ValueError, 'Invalid SMP backend'),
         ({'backend': 1}, TypeError, '`backend` must be a string.'),
-        ({'n_threads': 0}, ValueError, 'n_threads values must all be greater than or equal to 1.'),
-        ({'n_threads': 1.5}, TypeError, '`n_threads` must be an integer.'),
-        ({'n_threads': True}, TypeError, '`n_threads` must be an integer.'),
+        ({'n_threads': 0}, ValueError, 'n_threads values must all be greater than or equal to 1'),
+        ({'n_threads': 1.5}, TypeError, 'n_threads has incorrect dtype'),
+        ({'n_threads': True}, TypeError, 'n_threads must have real numbers'),
     ],
 )
 def test_enable_smp_tools_invalid_input(kwargs, error_type, match):

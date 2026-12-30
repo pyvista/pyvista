@@ -2664,9 +2664,7 @@ class BasePlotter(_BoundsSizeMixin):
     @image_scale.setter
     def image_scale(self, value: int) -> None:
         value = int(value)
-        if value < 1:
-            msg = 'Scale factor must be a positive integer.'
-            raise ValueError(msg)
+        _validation.check_greater_than(value, 1, strict=False, name='image_scale')
         self._image_scale = value
 
     @contextlib.contextmanager

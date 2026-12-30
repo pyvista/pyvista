@@ -766,7 +766,9 @@ def test_pickable_actors():
 def test_plotter_image_scale():
     pl = pv.Plotter()
     assert isinstance(pl.image_scale, int)
-    with pytest.raises(ValueError, match='must be a positive integer'):
+    with pytest.raises(
+        ValueError, match='image_scale values must all be greater than or equal to 1'
+    ):
         pl.image_scale = 0
 
     pl.image_scale = 2

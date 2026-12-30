@@ -136,9 +136,9 @@ def test_load_planet_rings():
 def test_load_hydrogen_orbital():
     with pytest.raises(ValueError, match='n values must all be greater than or equal to 1'):
         pv.examples.load_hydrogen_orbital(-1, 1, 0)
-    with pytest.raises(ValueError, match='`l` must be'):
+    with pytest.raises(ValueError, match="l '1' is not valid"):
         pv.examples.load_hydrogen_orbital(1, 1, 0)
-    with pytest.raises(ValueError, match='`m` must be'):
+    with pytest.raises(ValueError, match="m '1' is not valid"):
         pv.examples.load_hydrogen_orbital(1, 0, 1)
 
     orbital = pv.examples.load_hydrogen_orbital(3, 2, 1)

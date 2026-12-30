@@ -3913,7 +3913,7 @@ def test_plot_compare_raises(no_images_to_verify):  # noqa: ARG001
     with pytest.raises(TypeError, match=re.escape(match)):
         pv.plot_compare([mesh, mesh], label_size=True)
 
-    match = 'Label size must be greater than zero, got 0 instead.'
+    match = 'label_size values must all be greater than 0.'
     with pytest.raises(ValueError, match=re.escape(match)):
         pv.plot_compare([mesh, mesh], label_size=0)
 

@@ -3,9 +3,6 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Iterable
-from collections.abc import Mapping
-from collections.abc import Sequence
 import functools
 from typing import TYPE_CHECKING
 from typing import Any
@@ -64,7 +61,10 @@ from .utilities.points import vtk_points
 if TYPE_CHECKING:
     from collections.abc import Callable
     from collections.abc import Generator
+    from collections.abc import Iterable
     from collections.abc import Iterator
+    from collections.abc import Mapping
+    from collections.abc import Sequence
     from typing import Self
 
     from numpy.typing import NDArray
@@ -2039,13 +2039,13 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
     # fmt: off
     # ruff: disable[E501]
     @overload
-    def find_closest_point(self: Self, point: Iterable[float], n: Literal[1] = 1) -> int: ...
+    def find_closest_point(self: Self, point: VectorLikeFloat, n: Literal[1] = 1) -> int: ...
     @overload
-    def find_closest_point(self: Self, point: Iterable[float], n: int = ...) -> NDArray[np.int_]: ...
+    def find_closest_point(self: Self, point: VectorLikeFloat, n: int = ...) -> NDArray[np.int_]: ...
     # ruff: enable[E501]
     # fmt: on
     def find_closest_point(
-        self: Self, point: Iterable[float], n: int = 1
+        self: Self, point: VectorLikeFloat, n: int = 1
     ) -> int | NDArray[np.int_]:
         """Find index of closest point in this mesh to the given point.
 
@@ -2061,7 +2061,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
 
         Parameters
         ----------
-        point : sequence[float]
+        point : VectorLikeFloat
             Length 3 coordinate of the point to query.
 
         n : int, optional
@@ -2098,13 +2098,10 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
         pyvista_ndarray([-0.05218758,  0.49653167,  0.02706946], dtype=float32)
 
         """
-        if not isinstance(point, (np.ndarray, Sequence)) or len(point) != 3:
-            msg = 'Given point must be a length three sequence.'
-            raise TypeError(msg)
-        if not isinstance(n, int):
-            msg = '`n` must be a positive integer.'  # type: ignore[unreachable]
-            raise TypeError(msg)
-        _validation.check_greater_than(n, 1, strict=False, name='n')
+        _validation.validate_array3(point, name='point')
+        _validation.validate_number(
+            n, must_have_dtype=np.integer, must_be_in_range=[1, np.inf], name='n'
+        )
 
         locator = self._point_locator
         if n > 1:

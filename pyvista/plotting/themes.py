@@ -2423,15 +2423,8 @@ class Theme(_ConfigBase):
 
     @window_size.setter
     def window_size(self, window_size: list[int]) -> None:
-        if len(window_size) != 2:
-            msg = 'Expected a length 2 iterable for ``window_size``.'
-            raise ValueError(msg)
-
-        # ensure positive size
-        if window_size[0] < 0 or window_size[1] < 0:
-            msg = 'Window size must be a positive value.'
-            raise ValueError(msg)
-
+        _validation.check_length(window_size, exact_length=2, name='window_size')
+        _validation.check_nonnegative(window_size, name='window_size')
         self._window_size = window_size
 
     @property
@@ -2442,9 +2435,7 @@ class Theme(_ConfigBase):
     @image_scale.setter
     def image_scale(self, value: int) -> None:
         value = int(value)
-        if value < 1:
-            msg = 'Scale factor must be a positive integer.'
-            raise ValueError(msg)
+        _validation.check_greater_than(value, 1, strict=False, name='image_scale')
         self._image_scale = int(value)
 
     @property
