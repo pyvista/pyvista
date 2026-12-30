@@ -5,9 +5,11 @@ from __future__ import annotations
 from abc import ABC
 from abc import abstractmethod
 from collections.abc import Sequence
+from enum import IntEnum
 import itertools
 import json
 from pathlib import Path
+import sys
 from typing import TYPE_CHECKING
 from typing import Any
 from typing import ClassVar
@@ -82,24 +84,66 @@ _PassDataOptions = bool | _PointCellField | Sequence[_PointCellField]
 _ReadReturnT = TypeVar('_ReadReturnT', bound='DataObject')
 
 
-def _generic_arg(cls: type, generic: type) -> Any:
-    """Return ``X`` from a ``generic[X]`` base of ``cls``, or ``None`` if it has none."""
-    for klass in cls.__mro__:
+class _GenericArg(IntEnum):
+    """Position of an argument of a ``BaseReader[X]`` or ``BaseWriter[X, Y]`` base."""
+
+    MESH_TYPE = 0
+    VTK_CLASS = 1
+
+
+def _generic_arg(cls: type, generic: type, index: _GenericArg, *, inherit: bool = True) -> Any:
+    """Return an argument of a ``generic[X, Y]`` base of ``cls``, or ``None`` if it has none."""
+    for klass in cls.__mro__ if inherit else (cls,):
         for base in vars(klass).get('__orig_bases__', ()):
             origin = get_origin(base)
-            if isinstance(origin, type) and issubclass(origin, generic):
-                return get_args(base)[0]
+            args = get_args(base)
+            if isinstance(origin, type) and issubclass(origin, generic) and index < len(args):
+                return args[index]
     return None
 
 
-def _extract_generic_arg(cls: type, generic: type) -> str | None:
-    """Return the name of ``X`` from a ``generic[X]`` base of ``cls``, if it has one."""
-    arg = _generic_arg(cls, generic)
+def _declared_mesh_type_name(cls: type, generic: type) -> str | None:
+    """Return the name of the mesh type declared as the first argument of a ``generic`` base."""
+    arg = _generic_arg(cls, generic, _GenericArg.MESH_TYPE)
     if isinstance(arg, ForwardRef):
         return arg.__forward_arg__
     if isinstance(arg, type):
         return arg.__name__
     return None
+
+
+def _declared_vtk_class(cls: Any) -> Any:
+    """Return the VTK class declared as the second argument of the nearest generic base."""
+    for klass in cls.__mro__:
+        declared = _generic_arg(klass, _FileIOBase, _GenericArg.VTK_CLASS, inherit=False)
+        # A plain string is the default of the type variable, filled in for an omitted argument
+        if declared is None or declared is Any or isinstance(declared, (str, TypeVar)):
+            continue
+        if isinstance(declared, ForwardRef):
+            name = declared.__forward_arg__
+            vtk_class = _find_in_module(name, klass)
+        else:
+            name = declared.__name__ if isinstance(declared, type) else repr(declared)
+            vtk_class = declared
+        if not (isinstance(vtk_class, type) and issubclass(vtk_class, _vtk.vtkAlgorithm)):
+            msg = f'{klass.__name__} declares {name!r}, which is not a VTK algorithm class.'
+            raise TypeError(msg)
+        return vtk_class
+    return None
+
+
+def _find_in_module(name: str, klass: type) -> Any:
+    """Return the object with a dotted ``name`` in the module which defines ``klass``."""
+    found: Any = sys.modules.get(klass.__module__)
+    for attr in name.split('.'):
+        found = getattr(found, attr, None)
+    if found is None:
+        msg = (
+            f'{klass.__name__} declares {name!r}, which cannot be found in '
+            f'{klass.__module__}. Declare the class itself instead of its name.'
+        )
+        raise TypeError(msg)
+    return found
 
 
 class _FileIOBase(ABC, _NoNewAttrMixin):
@@ -131,6 +175,8 @@ class _FileIOBase(ABC, _NoNewAttrMixin):
 
     @_classproperty
     def _vtk_class(cls) -> _vtk.vtkWriter | None:  # noqa: N805
+        if (declared := _declared_vtk_class(cls)) is not None:
+            return declared
         if cls._vtk_class_name:
             return getattr(_vtk, cls._vtk_class_name)
         return None
