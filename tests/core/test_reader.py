@@ -229,8 +229,33 @@ def test_reader_subclass_public_declaration(vtk_class, expected, mesh_type, tmp_
 
 
 def test_reader_subclass_overrides_declared_vtk_class():
+    class ThirdPartyVTKReader(_vtk.vtkOpenFOAMReader): ...
+
+    class CustomReader(pv.OpenFOAMReader[ThirdPartyVTKReader]): ...
+
+    class Child(pv.POpenFOAMReader): ...
+
     assert _declared_vtk_class(pv.OpenFOAMReader) is _vtk.vtkOpenFOAMReader
     assert _declared_vtk_class(pv.POpenFOAMReader) is _vtk.vtkPOpenFOAMReader
+    assert _declared_vtk_class(CustomReader) is ThirdPartyVTKReader
+    assert _declared_vtk_class(Child) is _vtk.vtkPOpenFOAMReader
+
+
+def test_reader_subclass_redeclares_mesh_type_only():
+    class Child(pv.STLReader, pv.BaseReader['PolyData']): ...
+
+    assert _declared_vtk_class(Child) is _vtk.vtkSTLReader
+
+
+def test_reader_subclass_without_vtk_class(tmp_path):
+    class CustomReader(pv.BaseReader[pv.PolyData]): ...
+
+    match = (
+        'CustomReader declares no VTK class. Declare it as the second argument of its base, '
+        'such as BaseReader[pv.PolyData, vtkSTLReader].'
+    )
+    with pytest.raises(TypeError, match=re.escape(match)):
+        CustomReader(tmp_path / 'mesh.vtp')
 
 
 def test_reader_subclass_invalid_vtk_class(tmp_path):

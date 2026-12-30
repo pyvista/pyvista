@@ -85,7 +85,7 @@ _ReadReturnT = TypeVar('_ReadReturnT', bound='DataObject')
 
 
 class _GenericArg(IntEnum):
-    """Position of an argument of a ``BaseReader[X]`` or ``BaseWriter[X, Y]`` base."""
+    """Position of an argument of a ``BaseReader[X, Y]`` or ``BaseWriter[X, Y]`` base."""
 
     MESH_TYPE = 0
     VTK_CLASS = 1
@@ -121,34 +121,53 @@ def _declared_vtk_class(cls: Any) -> Any:
         vtk_class = declared
     if isinstance(vtk_class, type) and issubclass(vtk_class, _vtk.vtkAlgorithm):
         return vtk_class
-    if explicit and declared is not Any:
+    if explicit:
         msg = f'{owner.__name__} declares {name!r}, which is not a VTK algorithm class.'
         raise TypeError(msg)
     return None
 
 
-def _base_arg(cls: type, index: _GenericArg) -> tuple[Any, type, bool]:
-    """Return an argument of the reader or writer base, the class giving it, and if it is explicit.
+def _is_explicit(arg: Any) -> bool:
+    """Return whether a generic argument is given, and is not the default of a type variable."""
+    # A plain string is the default of a type variable, filled in for an omitted argument
+    return arg is not Any and not isinstance(arg, (str, TypeVar))
 
-    An argument which is not explicit is the default of a type variable.
-    """
+
+def _base_arg(cls: type, index: _GenericArg) -> tuple[Any, type, bool]:
+    """Return an argument of the reader or writer base, its class, and if it is explicit."""
     bases = vars(cls).get('__orig_bases__', cls.__bases__)
-    # A base with arguments declares the class before a base without any
+    fallback: tuple[Any, type, bool] = None, cls, False
+    # A base with arguments, such as BaseReader[X, Y], is checked before a plain base class
     for base in sorted(bases, key=lambda base: get_origin(base) is None):
         origin = get_origin(base) or base
         if not (isinstance(origin, type) and issubclass(origin, _FileIOBase)):
+            # A mixin which is not a reader or writer, such as TimeReader or Generic[T]
             continue
         args = get_args(base)
         if _FileIOBase in origin.__bases__:
-            # A plain string is the default of the type variable, filled in for an omitted argument
+            # BaseReader[X, Y] or BaseWriter[X, Y] itself, which gives the argument or omits it
             arg = args[index] if index < len(args) else origin.__parameters__[index]  # type: ignore[attr-defined]
-            return arg, cls, not isinstance(arg, (str, TypeVar))
-        arg, owner, explicit = _base_arg(origin, index)
-        parameters = getattr(origin, '__parameters__', ())
-        if isinstance(arg, TypeVar) and arg in parameters and parameters.index(arg) < len(args):
-            return args[parameters.index(arg)], cls, True
-        return arg, owner, explicit
-    return None, cls, False
+            found = arg, cls, _is_explicit(arg)
+        else:
+            # A reader or writer subclass, such as STLReader, which gets it from its own bases
+            found = _base_arg(origin, index)
+            parameters = getattr(origin, '__parameters__', ())
+            arg = found[0]
+            if (
+                isinstance(arg, TypeVar)
+                and arg in parameters
+                and parameters.index(arg) < len(args)
+            ):
+                # The subclass leaves the argument as its own type variable, which this base
+                # fills in, as in OpenFOAMReader['_vtk.vtkPOpenFOAMReader']
+                arg = args[parameters.index(arg)]
+                found = arg, cls, _is_explicit(arg)
+        if found[2]:
+            return found
+        # A default is only used if no other base gives the argument
+        if fallback[0] is None:
+            fallback = found
+    return fallback
 
 
 def _find_in_module(name: str, klass: type, *, required: bool = True) -> Any:

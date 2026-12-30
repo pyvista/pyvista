@@ -4242,6 +4242,15 @@ def _set_test_module(namespace):
     namespace['__module__'] = __name__
 
 
+def test_writer_subclass_redeclares_mesh_types_only():
+    class Child(pv.STLWriter, pv.BaseWriter['PolyData | ImageData']): ...
+
+    class XMLChild(pv.core.utilities.writer._XMLWriter['PolyData']): ...
+
+    assert _declared_vtk_class(Child) is _vtk.vtkSTLWriter
+    assert _declared_vtk_class(XMLChild) is None
+
+
 def test_writer_subclass_overrides_declared_vtk_class():
     class Parent(pv.BaseWriter[pv.PolyData, _ThirdPartyVTKWriter]): ...
 

@@ -78,7 +78,8 @@ _CLASS_READER_PATTERNS: list[tuple[str, re.Pattern[str], type[BaseReader[Any]]]]
 # correct because ``BaseReader`` only *produces* values of ``T_Output``
 # (via :meth:`BaseReader.read`); it never accepts them as input.
 _T_Output_co = TypeVar('_T_Output_co', bound='DataObject', covariant=True)
-_T_Reader_co = TypeVar('_T_Reader_co', default=Any, covariant=True)
+_T_Reader_co = TypeVar('_T_Reader_co', bound='_vtk.vtkAlgorithm', default=Any, covariant=True)
+# A reader with a parallel counterpart, which wraps a subclass of its VTK class
 _T_OpenFOAMReader_co = TypeVar(
     '_T_OpenFOAMReader_co',
     bound='_vtk.vtkOpenFOAMReader',
@@ -316,7 +317,7 @@ class BaseReader(_FileIOBase, Generic[_T_Output_co, _T_Reader_co]):
     Subclasses parameterize ``BaseReader`` with the concrete
     :class:`~pyvista.DataObject` subclass they produce, e.g.
     :class:`XMLPolyDataReader` is declared as
-    ``class XMLPolyDataReader(BaseReader[PolyData], ...)`` so
+    ``class XMLPolyDataReader(BaseReader[PolyData, vtkXMLPolyDataReader], ...)`` so
     :meth:`read` returns :class:`~pyvista.PolyData` under static analysis
     without each subclass needing its own ``read`` override. The VTK class a
     subclass wraps is the second argument, as a class or as its name:
@@ -347,9 +348,15 @@ class BaseReader(_FileIOBase, Generic[_T_Output_co, _T_Reader_co]):
         """Initialize Reader by setting path."""
         if cls := _declared_vtk_class(type(self)):
             self._reader = cls()
-        else:
+        elif self._class_reader is not None:
             # edge case where some class customization is needed on instantiation
             self._reader = self._class_reader()
+        else:
+            msg = (
+                f'{type(self).__name__} declares no VTK class. Declare it as the second '
+                f'argument of its base, such as BaseReader[pv.PolyData, vtkSTLReader].'
+            )
+            raise TypeError(msg)
         self._filename: str | None = None
         self._progress_bar = False
         self._progress_msg = ''
