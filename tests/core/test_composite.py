@@ -658,7 +658,7 @@ _XML_REMEDY = 'Save to a VTK XML format instead to keep it.'
         (
             pv.MultiBlock([_mesh_with_field_data(pv.MultiBlock([pv.Triangle()]))]),
             "Block at index [0] with name 'Block-00'",
-            'Use `move_nested_field_data_to_root` to store it with the root MultiBlock.',
+            'Save to the `.pv` format instead to keep it.',
         ),
         (
             _mesh_with_field_data(pv.PartitionedDataSet([pv.Triangle()])),

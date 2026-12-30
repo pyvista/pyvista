@@ -367,7 +367,7 @@ class HDFWriter(_HDFWriterBase):
             unsaved.append('a non-zero extent start')
         remedy = 'Save to a VTK XML format instead to keep it.'
         if is_block and isinstance(mesh, pv.MultiBlock):
-            remedy = 'Use `move_nested_field_data_to_root` to store it with the root MultiBlock.'
+            remedy = 'Save to the `.pv` format instead to keep it.'
         for data in unsaved:
             msg = (
                 f'{description} has {data} which will not be saved to the VTKHDF format.\n{remedy}'
