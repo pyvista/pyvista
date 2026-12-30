@@ -50,6 +50,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
     from collections.abc import Sequence
     import re
+    from typing import TypeAlias
 
     # These are referenced as string forward references in ``BaseReader``
     # generic parameterization on subclasses (e.g. ``BaseReader['PolyData']``)
@@ -63,10 +64,10 @@ if TYPE_CHECKING:
     from pyvista import MultiBlock
     from pyvista import PartitionedDataSet  # noqa: F401
     from pyvista import PolyData
-    from pyvista import RectilinearGrid  # noqa: F401
-    from pyvista import StructuredGrid  # noqa: F401
+    from pyvista import RectilinearGrid
+    from pyvista import StructuredGrid
     from pyvista import Table
-    from pyvista import UnstructuredGrid  # noqa: F401
+    from pyvista import UnstructuredGrid
 
 HDF_HELP = 'https://docs.vtk.org/en/latest/vtk_file_formats/index.html#vtkhdf'
 _CLASS_READERS: dict[str, type[BaseReader[Any]]] = {}
@@ -102,6 +103,10 @@ _mesh_types = Literal[
     'PartitionedDataSet',
     'ExplicitStructuredGrid',
 ]
+# The mesh types of the Legacy VTK format, which has no PointSet
+_LegacyDataSetTypes: TypeAlias = (
+    'UnstructuredGrid | ImageData | PolyData | RectilinearGrid | StructuredGrid'
+)
 
 
 def get_reader(filename: str | Path, force_ext: str | None = None) -> Any:
@@ -1524,12 +1529,7 @@ class TecplotReader(BaseReader['MultiBlock', '_vtk.vtkTecplotReader']):
     _format = _formats.TECPLOT
 
 
-class VTKDataSetReader(
-    BaseReader[
-        'UnstructuredGrid | ImageData | PolyData | RectilinearGrid | StructuredGrid',
-        '_vtk.vtkDataSetReader',
-    ]
-):
+class VTKDataSetReader(BaseReader[_LegacyDataSetTypes, '_vtk.vtkDataSetReader']):
     """Reader for the Legacy VTK format (``.vtk``).
 
     Wraps :vtk:`vtkDataSetReader`.
@@ -1567,12 +1567,7 @@ class VTKDataSetReader(
         self.reader.ReadAllTensorsOn()
 
 
-class VTKPDataSetReader(
-    BaseReader[
-        'UnstructuredGrid | ImageData | PolyData | RectilinearGrid | StructuredGrid',
-        '_vtk.vtkPDataSetReader',
-    ]
-):
+class VTKPDataSetReader(BaseReader[_LegacyDataSetTypes, '_vtk.vtkPDataSetReader']):
     """Reader for the Legacy VTK (partitioned) format (``.pvtk``).
 
     Wraps :vtk:`vtkPDataSetReader`.
@@ -2890,7 +2885,7 @@ class AVSucdReader(BaseReader['UnstructuredGrid', '_vtk.vtkAVSucdReader']):
 
 class HDFReader(
     BaseReader[
-        'ImageData | PolyData | UnstructuredGrid | PartitionedDataSet | MultiBlock',
+        'ImageData | RectilinearGrid | StructuredGrid | PolyData | UnstructuredGrid | PartitionedDataSet | MultiBlock',  # noqa: E501
         '_vtk.vtkHDFReader',
     ],
     PointCellDataSelection,

@@ -177,6 +177,15 @@ def test_reader_output_type_any_mesh_type():
 
 def test_reader_output_type_derived_from_union():
     """Readers that emit more than one concrete type declare each of them."""
+    assert _CLASS_READER_RETURN_TYPE[pv.HDFReader] == (
+        'ImageData',
+        'RectilinearGrid',
+        'StructuredGrid',
+        'PolyData',
+        'UnstructuredGrid',
+        'PartitionedDataSet',
+        'MultiBlock',
+    )
     assert _CLASS_READER_RETURN_TYPE[pv.GaussianCubeReader] == ('ImageData', 'PolyData')
     assert _CLASS_READER_RETURN_TYPE[pv.XdmfReader] == (
         'MultiBlock',
