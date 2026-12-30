@@ -50,10 +50,10 @@ if TYPE_CHECKING:
     from pyvista import MultiBlock
     from pyvista import PartitionedDataSet
     from pyvista import PointSet  # noqa: F401
-    from pyvista import PolyData  # noqa: F401
+    from pyvista import PolyData
     from pyvista import RectilinearGrid
     from pyvista import StructuredGrid
-    from pyvista import UnstructuredGrid  # noqa: F401
+    from pyvista import UnstructuredGrid
 
     # Writers with ``Get/SetFileType``
     _FileTypeWriter: TypeAlias = _vtk.vtkDataWriter | _vtk.vtkPLYWriter | _vtk.vtkSTLWriter
@@ -413,15 +413,20 @@ class DataSetWriter(
         super()._execute_before_write()
 
 
-if TYPE_CHECKING or vtk_version_info >= (9, 7):
-    _HDFWriterBase = BaseWriter[
-        'ImageData | RectilinearGrid | StructuredGrid | PolyData | UnstructuredGrid | MultiBlock | PartitionedDataSet',  # noqa: E501
-        '_vtk.vtkHDFWriter',
-    ]
+_HDF_WRITES_GRIDS = vtk_version_info >= (9, 7)
+_HDF_GRID_UPGRADE = 'Upgrade to VTK>=9.7 for this functionality.'
+_HDFGridTypes: TypeAlias = 'ImageData | RectilinearGrid | StructuredGrid'
+_HDFOtherTypes: TypeAlias = 'PolyData | UnstructuredGrid | MultiBlock | PartitionedDataSet'
+
+if TYPE_CHECKING or _HDF_WRITES_GRIDS:
+    _HDFWriterBase = BaseWriter[Union[_HDFGridTypes, _HDFOtherTypes], '_vtk.vtkHDFWriter']  # noqa: UP007
 else:
-    _HDFWriterBase = BaseWriter[
-        'PolyData | UnstructuredGrid | MultiBlock | PartitionedDataSet', '_vtk.vtkHDFWriter'
-    ]
+    _HDFWriterBase = BaseWriter[_HDFOtherTypes, '_vtk.vtkHDFWriter']
+
+
+def _hdf_grid_types() -> tuple[type[DataObject], ...]:
+    """Return the grid types which VTK 9.7 or later writes to the VTKHDF format."""
+    return tuple(getattr(pv, name) for name in str(_HDFGridTypes).split(' | '))
 
 
 class HDFWriter(_HDFWriterBase):
@@ -458,7 +463,9 @@ class HDFWriter(_HDFWriterBase):
 
     .. versionchanged:: 0.50
         Writing a mesh with data which is not saved warns, and writing a mesh which
-        VTK cannot write raises an error.
+        VTK cannot write raises an error. :class:`~pyvista.ImageData`,
+        :class:`~pyvista.RectilinearGrid` and :class:`~pyvista.StructuredGrid` can be
+        written with VTK 9.7 or later.
 
     """
 
@@ -475,7 +482,7 @@ class HDFWriter(_HDFWriterBase):
         """Warn for the field data and offset of a grid, and raise for a string array."""
         if not isinstance(mesh, pv.DataSet):
             return
-        if isinstance(mesh, (pv.ImageData, pv.RectilinearGrid, pv.StructuredGrid)):
+        if isinstance(mesh, _hdf_grid_types()):
             cls._warn_field_data(mesh, description, _XML_REMEDY)
         # See https://gitlab.kitware.com/vtk/vtk/-/issues/20093
         if isinstance(mesh, (pv.RectilinearGrid, pv.StructuredGrid)):
@@ -493,7 +500,7 @@ class HDFWriter(_HDFWriterBase):
     def _check_partitions(cls, mesh: PartitionedDataSet) -> None:
         """Check a partitioned dataset and each of its partitions."""
         cls._warn_field_data(mesh, 'PartitionedDataSet', _XML_REMEDY)
-        grid_types = (pv.ImageData, pv.RectilinearGrid, pv.StructuredGrid)
+        grid_types = _hdf_grid_types()
         n_partitions = sum(partition is not None for partition in mesh)
         for index, partition in enumerate(mesh):
             description = f'Partition at index {index}'
@@ -502,6 +509,12 @@ class HDFWriter(_HDFWriterBase):
                     f'{description} has type {type(partition).__name__!r}, which cannot be '
                     f'saved to the VTKHDF format with other partitions.\n'
                     f'Save to the `.vtpd` format instead.'
+                )
+                raise TypeError(msg)
+            if not _HDF_WRITES_GRIDS and isinstance(partition, grid_types):
+                msg = (
+                    f'{description} has type {type(partition).__name__!r} which cannot be '
+                    f'saved to the VTKHDF format.\n{_HDF_GRID_UPGRADE}'
                 )
                 raise TypeError(msg)
             cls._check_dataset(partition, description)
@@ -544,6 +557,9 @@ class HDFWriter(_HDFWriterBase):
             pv.MultiBlock,
             pv.PartitionedDataSet,
         ]
+        grid_types = _hdf_grid_types()
+        if _HDF_WRITES_GRIDS:
+            supported_block_types += grid_types
         blocks = (
             *mesh.recursive_iterator('all'),
             *mesh.recursive_iterator('all', node_type='parent'),
@@ -556,6 +572,8 @@ class HDFWriter(_HDFWriterBase):
                     f'which cannot be saved to the VTKHDF format.\n'
                     f'Supported types are: {[typ.__name__ for typ in supported_block_types]}.'
                 )
+                if type(block) in grid_types:
+                    msg += f'\n{_HDF_GRID_UPGRADE}'
                 raise TypeError(msg)
             if name in ('', '.') or '/' in (name or ''):
                 msg = (
@@ -568,7 +586,7 @@ class HDFWriter(_HDFWriterBase):
                 nested = _describe_block(id_, name, 'Nested MultiBlock')
                 cls._check_multiblock(block, nested, _PV_REMEDY)
             elif block is not None:
-                if pv.vtk_version_info >= (9, 6):
+                if pv.vtk_version_info >= (9, 6) and not isinstance(block, grid_types):
                     cls._warn_field_data(block, description, _XML_REMEDY)
                 cls._check_dataset(block, description)
 
@@ -584,6 +602,8 @@ class HDFWriter(_HDFWriterBase):
 
 # HDFWriter where the installed VTK can write VTKHDF, for splatting into a _WRITERS table
 _HDF_WRITERS: tuple[type[HDFWriter], ...] = (HDFWriter,) if vtk_version_info >= (9, 4) else ()
+# HDFWriter where the installed VTK can write a grid to VTKHDF
+_HDF_GRID_WRITERS: tuple[type[HDFWriter], ...] = (HDFWriter,) if _HDF_WRITES_GRIDS else ()
 
 
 class HoudiniPolyDataWriter(BaseWriter['PolyData', '_vtk.vtkHoudiniPolyDataWriter']):
