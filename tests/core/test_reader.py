@@ -201,10 +201,7 @@ def test_reader_output_type_derived_from_union():
 )
 def test_reader_output_type_matches_vtk_reader(reader_class):
     """The declared mesh types agree with the output type of the wrapped VTK reader."""
-    try:
-        vtk_class = _declared_vtk_class(reader_class)
-    except (AttributeError, ImportError, TypeError):
-        pytest.skip('The VTK reader is not available.')
+    vtk_class = _declared_vtk_class(reader_class)
     if vtk_class is None:
         pytest.skip('The reader does not wrap a VTK reader.')
     declared = _CLASS_READER_RETURN_TYPE[reader_class]

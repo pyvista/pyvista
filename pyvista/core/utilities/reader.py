@@ -107,6 +107,10 @@ _mesh_types = Literal[
 _LegacyDataSetTypes: TypeAlias = (
     'UnstructuredGrid | ImageData | PolyData | RectilinearGrid | StructuredGrid'
 )
+# The blocks of a reader whose blocks are nested to a depth which depends on the file
+_CGNSBlock: TypeAlias = 'StructuredGrid | UnstructuredGrid | MultiBlock[_CGNSBlock] | None'
+_GLTFBlock: TypeAlias = 'PolyData | MultiBlock[_GLTFBlock] | None'
+_OpenFOAMBlock: TypeAlias = 'UnstructuredGrid | PolyData | MultiBlock[_OpenFOAMBlock] | None'
 
 
 def get_reader(filename: str | Path, force_ext: str | None = None) -> Any:
@@ -957,7 +961,12 @@ class XMLMultiBlockDataReader(
 
 
 class EnSightReader(
-    BaseReader['MultiBlock', '_vtk.vtkGenericEnSightReader'], PointCellDataSelection, TimeReader
+    BaseReader[
+        'MultiBlock[UnstructuredGrid | StructuredGrid | RectilinearGrid | ImageData | None]',
+        '_vtk.vtkGenericEnSightReader',
+    ],
+    PointCellDataSelection,
+    TimeReader,
 ):
     """Reader for the EnSight format (``.case``).
 
@@ -1077,7 +1086,9 @@ class EnSightReader(
 
 
 class OpenFOAMReader(
-    BaseReader['MultiBlock', _T_OpenFOAMReader_co], PointCellDataSelection, TimeReader
+    BaseReader['MultiBlock[_OpenFOAMBlock]', _T_OpenFOAMReader_co],
+    PointCellDataSelection,
+    TimeReader,
 ):
     """Reader for the OpenFOAM format (``.foam``).
 
@@ -1834,7 +1845,9 @@ class MultiBlockPlot3DReader(
         self.reader.SetR(val)
 
 
-class CGNSReader(BaseReader['MultiBlock', '_vtk.vtkCGNSReader'], PointCellDataSelection):
+class CGNSReader(
+    BaseReader['MultiBlock[_CGNSBlock]', '_vtk.vtkCGNSReader'], PointCellDataSelection
+):
     """Reader for the CGNS format (``.cgns``).
 
     Creates a multi-block dataset and reads unstructured grids and structured
@@ -3131,7 +3144,7 @@ class HDFReader(
         self.set_active_time_point(self.time_values.index(time_value))
 
 
-class GLTFReader(BaseReader['MultiBlock', '_vtk.vtkGLTFReader']):
+class GLTFReader(BaseReader['MultiBlock[_GLTFBlock]', '_vtk.vtkGLTFReader']):
     """Reader for the glTF 2.0 format (``.glb``, ``.gltf``).
 
     Wraps :vtk:`vtkGLTFReader`.

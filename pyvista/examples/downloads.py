@@ -6383,7 +6383,7 @@ def download_openfoam_tubes(
     return _download_dataset(_dataset_openfoam_tubes, load=load)
 
 
-def _openfoam_tubes_read_func(filename: str) -> DataSet | MultiBlock:
+def _openfoam_tubes_read_func(filename: str) -> DataSet | MultiBlock[Any]:
     reader = pv.OpenFOAMReader(filename)
     reader.set_active_time_value(1000)
     return reader.read()
