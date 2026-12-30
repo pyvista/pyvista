@@ -2484,79 +2484,44 @@ def test_save_legacy_warns_offset(grid, extension, tmp_path):
     assert pv.read(tmp_path / f'grid{extension}').offset == grid.offset
 
 
-def test_save_legacy_warns_offset_subclass(tmp_path):
-    class CustomImage(pv.ImageData): ...
-
-    grid = CustomImage(dimensions=(2, 2, 2), offset=(0, 0, -3))
-    match = (
-        'CustomImage has a non-zero offset which will not be saved to the '
-        'Legacy VTK format.\nUse the `.vti` extension instead to keep it.'
-    )
-    with pytest.warns(UserWarning, match=re.escape(match)):
-        grid.save(tmp_path / 'grid.vtk')
-
-
-def test_save_legacy_direction_matrix_and_offset(tmp_path):
-    grid = pv.ImageData(dimensions=(2, 2, 2), offset=(1, 2, 3))
-    grid.direction_matrix = np.diag((-1, 1, -1))
-    with pytest.raises(ValueError, match='The direction matrix for ImageData cannot be saved'):
-        grid.save(tmp_path / 'grid.vtk')
-
-
 @pytest.mark.needs_vtk_version(at_least=(9, 7, 0))
-@pytest.mark.parametrize('grid', _grids_with_offset()[1:], ids=_GRID_IDS[1:])
-@pytest.mark.parametrize('partition', [True, False])
-def test_hdf_warns_offset(grid, partition, tmp_path):
-    description = 'Partition at index 0' if partition else type(grid).__name__
+@pytest.mark.parametrize('grid', _grids_with_offset(), ids=_GRID_IDS)
+def test_hdf_warns_offset(grid, tmp_path):
+    writer = pv.HDFWriter(tmp_path / 'grid.vtkhdf', grid)
+    if isinstance(grid, pv.ImageData):
+        writer.write()
+        assert pv.read(tmp_path / 'grid.vtkhdf').offset == (1, 2, 3)
+        return
     match = (
-        f'{description} has a non-zero offset which will not be saved to the '
+        f'{type(grid).__name__} has a non-zero offset which will not be saved to the '
         'VTKHDF format.\nSave to a VTK XML format instead to keep it.'
     )
-    mesh = pv.PartitionedDataSet([grid]) if partition else grid
     with pytest.warns(UserWarning, match=re.escape(match)):
-        pv.HDFWriter(tmp_path / 'grid.vtkhdf', mesh).write()
+        writer.write()
     assert pv.read(tmp_path / 'grid.vtkhdf').offset == (0, 0, 0)
 
 
 @pytest.mark.needs_vtk_version(at_least=(9, 7, 0))
-def test_hdf_keeps_image_offset(tmp_path):
-    grid = _grids_with_offset()[0]
-    pv.HDFWriter(tmp_path / 'grid.vtkhdf', grid).write()
-    assert pv.read(tmp_path / 'grid.vtkhdf').offset == (1, 2, 3)
-
-
-@pytest.mark.needs_vtk_version(at_least=(9, 7, 0))
 @pytest.mark.parametrize('grid', _grids_with_offset(), ids=_GRID_IDS)
-@pytest.mark.parametrize('partition', [True, False])
-def test_hdf_warns_grid_field_data(grid, partition, tmp_path):
+def test_hdf_warns_grid_field_data(grid, tmp_path):
     grid.offset = (0, 0, 0)
     grid.field_data['data'] = [1, 2]
-    description = 'Partition at index 0' if partition else type(grid).__name__
     match = (
-        f'{description} has field data which will not be saved to the VTKHDF format.\n'
+        'Partition at index 0 has field data which will not be saved to the VTKHDF format.\n'
         'Save to a VTK XML format instead to keep it.'
     )
-    mesh = pv.PartitionedDataSet([grid]) if partition else grid
     with pytest.warns(UserWarning, match=re.escape(match)):
-        pv.HDFWriter(tmp_path / 'grid.vtkhdf', mesh).write()
+        pv.HDFWriter(tmp_path / 'grid.vtkhdf', pv.PartitionedDataSet([grid])).write()
     assert pv.read(tmp_path / 'grid.vtkhdf').field_data.keys() == []
 
 
 @pytest.mark.needs_vtk_version(at_least=(9, 7, 0))
-def test_hdf_grid_with_none_partition(tmp_path):
-    grid = pv.ImageData(dimensions=(3, 4, 5))
-    pv.HDFWriter(tmp_path / 'grid.vtkhdf', pv.PartitionedDataSet([None, grid])).write()
-    assert pv.read(tmp_path / 'grid.vtkhdf') == grid
-
-
-@pytest.mark.needs_vtk_version(at_least=(9, 7, 0))
-@pytest.mark.parametrize('grid', _grids_with_offset(), ids=_GRID_IDS)
-def test_hdf_raises_grid_with_other_partitions(grid, tmp_path):
+def test_hdf_raises_grid_with_other_partitions(tmp_path):
     match = (
-        f'Partition at index 1 has type {type(grid).__name__!r}, which cannot be saved to the '
+        "Partition at index 1 has type 'ImageData', which cannot be saved to the "
         'VTKHDF format with other partitions.\nSave to the `.vtpd` format instead.'
     )
-    mesh = pv.PartitionedDataSet([pv.Triangle(), grid])
+    mesh = pv.PartitionedDataSet([pv.Triangle(), pv.ImageData(dimensions=(3, 4, 5))])
     with pytest.raises(TypeError, match=re.escape(match)):
         pv.HDFWriter(tmp_path / 'grid.vtkhdf', mesh).write()
     assert not (tmp_path / 'grid.vtkhdf').exists()

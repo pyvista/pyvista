@@ -257,7 +257,7 @@ def test_save_nested_multiblock_field_data(tmp_path, file_ext):
         root.save(tmp_path / filename)
 
     # Check that the bug exists, and that the field data is not loaded
-    loaded = pv.read(root)
+    loaded = pv.read(tmp_path / filename)
     assert loaded[0].field_data.keys() == []
 
     # Save again without field data, no warning is emitted
