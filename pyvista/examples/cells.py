@@ -2863,7 +2863,7 @@ def generate_cell_blocks(  # numpydoc ignore=RT01
 
         - ``'examples'``: generate blocks using examples from :mod:`pyvista.examples.cells`. This
           is a mixed collected of manually defined linear cells, quadratic and cubic cells
-          generated with ``'paramatric'``, and higher order cells generated with ``'source'``.
+          generated with ``'parametric'``, and higher order cells generated with ``'source'``.
         - ``'parametric'``: generate blocks using :vtk:`vtkCell.GetParametricCoords`.
         - ``'source'``: generate blocks using :vtk:`vtkCellTypeSource`.
 
