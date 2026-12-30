@@ -81,7 +81,7 @@ def test_multiple_lines_source():
     assert np.array_equal(algo.points, points)
     with pytest.raises(ValueError, match='points has shape'):
         algo.points = points[:, :1]
-    with pytest.raises(ValueError, match=r'>=2 points need to define multiple lines.'):
+    with pytest.raises(ValueError, match='points must have a minimum length of 2'):
         algo.points = points[0, :]
 
 

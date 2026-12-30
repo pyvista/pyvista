@@ -725,10 +725,7 @@ class MultipleLinesSource(_AlgorithmSource, _vtk.vtkLineSource):
             List of points defining a broken line.
 
         """
-        points = _validation.validate_arrayNx3(points, name='points')
-        if not (len(points) >= 2):
-            msg = '>=2 points need to define multiple lines.'
-            raise ValueError(msg)
+        points = _validation.validate_arrayNx3(points, must_have_min_length=2, name='points')
         self.SetPoints(pv.vtk_points(points))
 
     @property

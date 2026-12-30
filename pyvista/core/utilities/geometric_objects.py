@@ -2282,15 +2282,7 @@ def Pyramid(points: MatrixLikeFloat | None = None) -> UnstructuredGrid:
             [0.0, 0.0, (4 - 2**0.5) ** 0.5],
         ]
 
-    if len(points) != 5:
-        msg = 'Points must be given as length 5 np.ndarray or list.'
-        raise TypeError(msg)
-
-    _validation.validate_array3(points[0], name='points[0]')
-    _validation.validate_array3(points[1], name='points[1]')
-    _validation.validate_array3(points[2], name='points[2]')
-    _validation.validate_array3(points[3], name='points[3]')
-    _validation.validate_array3(points[4], name='points[4]')
+    points = _validation.validate_arrayNx3(points, must_have_length=5, name='points')
 
     pyramid = _vtk.vtkPyramid()
     pyramid.GetPointIds().SetId(0, 0)
@@ -2300,7 +2292,7 @@ def Pyramid(points: MatrixLikeFloat | None = None) -> UnstructuredGrid:
     pyramid.GetPointIds().SetId(4, 4)
 
     ug = _vtk.vtkUnstructuredGrid()
-    ug.SetPoints(pv.vtk_points(np.array(points), deep=False))
+    ug.SetPoints(pv.vtk_points(points, deep=False))
     ug.InsertNextCell(pyramid.GetCellType(), pyramid.GetPointIds())
 
     return _apply_points_dtype(wrap(ug))
@@ -2333,13 +2325,7 @@ def Triangle(points: MatrixLikeFloat | None = None) -> PolyData:
     if points is None:
         points = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.5, 0.5**0.5, 0.0]]
 
-    if len(points) != 3:
-        msg = 'Points must be given as length 3 np.ndarray or list'
-        raise TypeError(msg)
-
-    _validation.validate_array3(points[0], name='points[0]')
-    _validation.validate_array3(points[1], name='points[1]')
-    _validation.validate_array3(points[2], name='points[2]')
+    points = _validation.validate_arrayNx3(points, must_have_length=3, name='points')
 
     cells = np.array([[3, 0, 1, 2]])
     return _apply_points_dtype(wrap(pv.PolyData(points, cells)))
@@ -2372,11 +2358,7 @@ def Rectangle(points: MatrixLikeFloat | None = None) -> PolyData:
     """
     if points is None:
         points = [[1.0, 0.0, 0.0], [1.0, 1.0, 0.0], [0.0, 1.0, 0.0]]
-    if len(points) != 3:
-        msg = 'Points must be given as length 3 np.ndarray or list'
-        raise TypeError(msg)
-
-    points = _validation.validate_arrayNx3(points, name='points')
+    points = _validation.validate_arrayNx3(points, must_have_length=3, name='points')
 
     point_0 = points[0]
     point_1 = points[1]
@@ -2447,11 +2429,7 @@ def Quadrilateral(points: MatrixLikeFloat | None = None) -> PolyData:
     """
     if points is None:
         points = [[1.0, 0.0, 0.0], [1.0, 1.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 0.0]]
-    if len(points) != 4:
-        msg = 'Points must be given as length 4 np.ndarray or list'
-        raise TypeError(msg)
-
-    points = _validation.validate_arrayNx3(points, name='points')
+    points = _validation.validate_arrayNx3(points, must_have_length=4, name='points')
 
     cells = np.array([[4, 0, 1, 2, 3]])
     return _apply_points_dtype(wrap(pv.PolyData(points, cells)))

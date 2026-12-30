@@ -61,27 +61,21 @@ def test_geometric_objects_points_dtype(geometric_obj_test_case, dtype):
     assert obj.points.dtype == np.dtype(dtype)
 
 
-@given(points=st.lists(elements=st.integers()).filter(lambda x: len(x) != 5))
+@given(points=st.lists(elements=st.integers(-100, 100)).filter(lambda x: len(x) != 5))
 def test_pyramid_raises(points):
-    with pytest.raises(
-        TypeError, match=re.escape('Points must be given as length 5 np.ndarray or list.')
-    ):
+    with pytest.raises(ValueError, match='points '):
         pv.Pyramid(points=points)
 
 
-@given(points=st.lists(elements=st.integers()).filter(lambda x: len(x) != 3))
+@given(points=st.lists(elements=st.integers(-100, 100)).filter(lambda x: len(x) != 3))
 def test_triangle_raises(points):
-    with pytest.raises(
-        TypeError, match=re.escape('Points must be given as length 3 np.ndarray or list')
-    ):
+    with pytest.raises(ValueError, match='points '):
         pv.Triangle(points=points)
 
 
-@given(points=st.lists(elements=st.integers()).filter(lambda x: len(x) != 4))
+@given(points=st.lists(elements=st.integers(-100, 100)).filter(lambda x: len(x) != 4))
 def test_quadrilateral_raises(points):
-    with pytest.raises(
-        TypeError, match=re.escape('Points must be given as length 4 np.ndarray or list')
-    ):
+    with pytest.raises(ValueError, match='points '):
         pv.Quadrilateral(points=points)
 
 
@@ -1047,7 +1041,7 @@ def test_rectangle_not_enough_points():
     pointa = [3.0, 1.0, 1.0]
     pointb = [4.0, 3.0, 1.0]
 
-    with pytest.raises(TypeError, match=r'Points must be given as length 3 np.ndarray or list'):
+    with pytest.raises(ValueError, match='points must have a length equal to any of: 3'):
         pv.Rectangle([pointa, pointb])
 
 

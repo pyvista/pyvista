@@ -3313,14 +3313,9 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
 
         """
         _raise_if_pointset(self)
-        if not isinstance(ind, (int, np.integer)):
-            msg = f'ind must be an int, got {type(ind)}'  # type: ignore[unreachable]
-            raise TypeError(msg)
-
-        if not 0 <= ind < self.n_cells:
-            msg = f'ind must be >= 0 and < {self.n_cells}, got {ind}'
-            raise ValueError(msg)
-
+        _validation.validate_number(
+            ind, must_have_dtype=np.integer, must_be_in_range=[0, self.n_cells - 1], name='ind'
+        )
         singular = np.ndim(point) == 1
         co_point = _validation.validate_arrayNx3(point, name='point')
 
