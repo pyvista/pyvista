@@ -84,6 +84,7 @@ from pyvista.core.utilities.features import create_grid
 from pyvista.core.utilities.features import sample_function
 from pyvista.core.utilities.fileio import _CompressionOptions
 from pyvista.core.utilities.fileio import _declared_mesh_type_name
+from pyvista.core.utilities.fileio import _declared_vtk_class
 from pyvista.core.utilities.fileio import _map_extensions
 from pyvista.core.utilities.fileio import get_ext
 from pyvista.core.utilities.helpers import is_inside_bounds
@@ -3871,7 +3872,7 @@ def test_writer_data_mode_mixin(writer_cls):
     """Test that classes with an ascii setter have a data_mode property."""
     if writer_cls is pv.HDFWriter and pv.vtk_version_info < (9, 4, 0):
         pytest.xfail('Needs vtk 9.4')
-    if not any('ascii' in attr.lower() for attr in dir(writer_cls._vtk_class)):
+    if not any('ascii' in attr.lower() for attr in dir(_declared_vtk_class(writer_cls))):
         pytest.skip(f'{writer_cls.__name__} does not support ASCII mode, skipping')
 
     assert _DataFormatMixin in writer_cls.__mro__, f'{writer_cls.__name__} missing DataModeMixin'
@@ -4198,8 +4199,8 @@ def test_writer_subclass_vtk_class(base, expected):
     """A writer subclass and its own subclass wrap the declared VTK class."""
     cls = new_class('Custom', (base,), exec_body=_set_test_module)
     child = type('Child', (cls,), {})
-    assert cls._vtk_class is expected
-    assert child._vtk_class is expected
+    assert _declared_vtk_class(cls) is expected
+    assert _declared_vtk_class(child) is expected
 
 
 class _ThirdPartyVTKWriter(_vtk.vtkXMLPolyDataWriter):
@@ -4246,8 +4247,8 @@ def test_writer_subclass_overrides_declared_vtk_class():
 
     class Child(Parent, pv.BaseWriter[pv.PolyData, _vtk.vtkSTLWriter]): ...
 
-    assert Parent._vtk_class is _ThirdPartyVTKWriter
-    assert Child._vtk_class is _vtk.vtkSTLWriter
+    assert _declared_vtk_class(Parent) is _ThirdPartyVTKWriter
+    assert _declared_vtk_class(Child) is _vtk.vtkSTLWriter
 
 
 @pytest.mark.parametrize(

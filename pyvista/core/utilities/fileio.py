@@ -91,15 +91,11 @@ class _GenericArg(IntEnum):
     VTK_CLASS = 1
 
 
-def _generic_arg(cls: type, generic: type, index: _GenericArg, *, inherit: bool = True) -> Any:
-    """Return an argument of a ``generic[X, Y]`` base of ``cls``, or ``None`` if it has none."""
-    for klass in cls.__mro__ if inherit else (cls,):
-        for base in vars(klass).get('__orig_bases__', ()):
-            origin = get_origin(base)
-            args = get_args(base)
-            if isinstance(origin, type) and issubclass(origin, generic) and index < len(args):
-                return args[index]
-    return None
+def _generic_arg(cls: type, generic: type, index: _GenericArg) -> Any:
+    """Return an argument of the ``generic[X, Y]`` base of ``cls``, or ``None`` if it has none."""
+    if not issubclass(cls, generic):
+        return None
+    return _base_arg(cls, index)[0]
 
 
 def _declared_mesh_type_name(cls: type, generic: type) -> str | None:
@@ -113,31 +109,54 @@ def _declared_mesh_type_name(cls: type, generic: type) -> str | None:
 
 
 def _declared_vtk_class(cls: Any) -> Any:
-    """Return the VTK class declared as the second argument of the nearest generic base."""
-    for klass in cls.__mro__:
-        declared = _generic_arg(klass, _FileIOBase, _GenericArg.VTK_CLASS, inherit=False)
-        # A plain string is the default of the type variable, filled in for an omitted argument
-        if declared is None or declared is Any or isinstance(declared, (str, TypeVar)):
-            continue
-        if isinstance(declared, ForwardRef):
-            name = declared.__forward_arg__
-            vtk_class = _find_in_module(name, klass)
-        else:
-            name = declared.__name__ if isinstance(declared, type) else repr(declared)
-            vtk_class = declared
-        if not (isinstance(vtk_class, type) and issubclass(vtk_class, _vtk.vtkAlgorithm)):
-            msg = f'{klass.__name__} declares {name!r}, which is not a VTK algorithm class.'
-            raise TypeError(msg)
+    """Return the VTK class declared as the second argument of a generic base of ``cls``."""
+    declared, owner, explicit = _base_arg(cls, _GenericArg.VTK_CLASS)
+    if isinstance(declared, TypeVar):
+        declared, explicit = getattr(declared, '__default__', None), False
+    if isinstance(declared, (str, ForwardRef)):
+        name = declared if isinstance(declared, str) else declared.__forward_arg__
+        vtk_class = _find_in_module(name, owner, required=explicit)
+    else:
+        name = declared.__name__ if isinstance(declared, type) else repr(declared)
+        vtk_class = declared
+    if isinstance(vtk_class, type) and issubclass(vtk_class, _vtk.vtkAlgorithm):
         return vtk_class
+    if explicit and declared is not Any:
+        msg = f'{owner.__name__} declares {name!r}, which is not a VTK algorithm class.'
+        raise TypeError(msg)
     return None
 
 
-def _find_in_module(name: str, klass: type) -> Any:
+def _base_arg(cls: type, index: _GenericArg) -> tuple[Any, type, bool]:
+    """Return an argument of the reader or writer base, the class giving it, and if it is explicit.
+
+    An argument which is not explicit is the default of a type variable.
+    """
+    bases = vars(cls).get('__orig_bases__', cls.__bases__)
+    # A base with arguments declares the class before a base without any
+    for base in sorted(bases, key=lambda base: get_origin(base) is None):
+        origin = get_origin(base) or base
+        if not (isinstance(origin, type) and issubclass(origin, _FileIOBase)):
+            continue
+        args = get_args(base)
+        if _FileIOBase in origin.__bases__:
+            # A plain string is the default of the type variable, filled in for an omitted argument
+            arg = args[index] if index < len(args) else origin.__parameters__[index]  # type: ignore[attr-defined]
+            return arg, cls, not isinstance(arg, (str, TypeVar))
+        arg, owner, explicit = _base_arg(origin, index)
+        parameters = getattr(origin, '__parameters__', ())
+        if isinstance(arg, TypeVar) and arg in parameters and parameters.index(arg) < len(args):
+            return args[parameters.index(arg)], cls, True
+        return arg, owner, explicit
+    return None, cls, False
+
+
+def _find_in_module(name: str, klass: type, *, required: bool = True) -> Any:
     """Return the object with a dotted ``name`` in the module which defines ``klass``."""
     found: Any = sys.modules.get(klass.__module__)
     for attr in name.split('.'):
         found = getattr(found, attr, None)
-    if found is None:
+    if found is None and required:
         msg = (
             f'{klass.__name__} declares {name!r}, which cannot be found in '
             f'{klass.__module__}. Declare the class itself instead of its name.'
@@ -157,7 +176,6 @@ class _FileIOBase(ABC, _NoNewAttrMixin):
 
     """
 
-    _vtk_class_name: str = ''
     _format: ClassVar[_FileFormat]
 
     def __repr__(self) -> str:
@@ -172,14 +190,6 @@ class _FileIOBase(ABC, _NoNewAttrMixin):
     @path.setter
     @abstractmethod
     def path(self, path: str | Path) -> None: ...
-
-    @_classproperty
-    def _vtk_class(cls) -> _vtk.vtkWriter | None:  # noqa: N805
-        if (declared := _declared_vtk_class(cls)) is not None:
-            return declared
-        if cls._vtk_class_name:
-            return getattr(_vtk, cls._vtk_class_name)
-        return None
 
     @classmethod
     @abstractmethod
