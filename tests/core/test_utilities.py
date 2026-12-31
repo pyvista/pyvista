@@ -3251,6 +3251,9 @@ def test_enable_smp_tools_sets_threads(reset_smp_tools):  # noqa: ARG001
     assert _vtk.vtkSMPTools.GetBackend() == 'STDThread'
     assert _vtk.vtkSMPTools.GetEstimatedNumberOfThreads() == 2
 
+    pv.enable_smp_tools(n_threads=3.0)
+    assert _vtk.vtkSMPTools.GetEstimatedNumberOfThreads() == 3
+
 
 @pytest.mark.parametrize(
     ('kwargs', 'error_type', 'match'),

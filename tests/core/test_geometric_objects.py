@@ -672,6 +672,7 @@ def test_line():
     line = pv.Line(pointa, pointb, resolution=10)
     assert line.n_points == 11
     assert line.n_cells == 1
+    assert pv.Line(pointa, pointb, resolution=10.0).n_points == 11
 
     with pytest.raises(ValueError):  # noqa: PT011
         pv.Line(pointa, pointb, resolution=-1)

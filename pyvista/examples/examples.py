@@ -675,8 +675,12 @@ def _hydrogen_orbital_load_func(  # noqa: PLR0917
     n = _validation.validate_number(
         n, must_be_integer=True, dtype_out=int, must_be_in_range=[1, np.inf], name='n'
     )
-    _validation.check_contains(list(range(n)), must_contain=l, name='l')
-    _validation.check_contains(list(range(-l, l + 1)), must_contain=m, name='m')
+    l = _validation.validate_number(
+        l, must_be_integer=True, dtype_out=int, must_be_in_range=[0, n - 1], name='l'
+    )
+    m = _validation.validate_number(
+        m, must_be_integer=True, dtype_out=int, must_be_in_range=[-l, l], name='m'
+    )
 
     psi = lambdify((r, phi, theta), Psi_nlm(n, l, m, r, phi, theta, 1), 'numpy')
 

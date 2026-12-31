@@ -1093,6 +1093,10 @@ def test_find_closest_point():
         sphere.find_closest_point([0, 0, 1], n=np.int64(2)),
         sphere.find_closest_point([0, 0, 1], n=2),
     )
+    assert np.array_equal(
+        sphere.find_closest_point([0, 0, 1], n=2.0),
+        sphere.find_closest_point([0, 0, 1], n=2),
+    )
 
     with pytest.raises(TypeError):
         # allow Sequence but not Iterable

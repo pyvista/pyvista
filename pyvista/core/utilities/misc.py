@@ -355,10 +355,11 @@ def enable_smp_tools(
     Raises
     ------
     TypeError
-        If ``backend`` is not a string or if ``n_threads`` is not an integer.
+        If ``backend`` is not a string or if ``n_threads`` is not a number.
 
     ValueError
-        If ``backend`` is invalid or if ``n_threads`` is less than ``1``.
+        If ``backend`` is invalid, or if ``n_threads`` is not integer-valued or is
+        less than ``1``.
 
     RuntimeError
         If this VTK build does not support runtime SMP backend selection, or if

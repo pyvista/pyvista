@@ -608,6 +608,9 @@ def test_threshold_multicomponent():
     with pytest.raises(TypeError, match='component must have real numbers'):
         mesh.threshold(value=0.5, scalars='data', component_mode='component', component=True)
 
+    kwargs = dict(value=0.5, scalars='data', component_mode='component')
+    assert mesh.threshold(component=1.0, **kwargs) == mesh.threshold(component=1, **kwargs)
+
 
 @pytest.fixture
 def same_name_point_and_cell_scalars():
@@ -4929,8 +4932,15 @@ def test_extrude_rotate():
     resolution = 4
     line = pv.Line(pointa=(0, 0, 0), pointb=(1, 0, 0))
 
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ValueError, match='resolution values must all be greater than 0'):
         line.extrude_rotate(resolution=0, capping=True)
+    with pytest.raises(ValueError, match='resolution must have integer-like values'):
+        line.extrude_rotate(resolution=2.5, capping=True)
+    with pytest.raises(TypeError, match='resolution must have real numbers'):
+        line.extrude_rotate(resolution=True, capping=True)
+    assert line.extrude_rotate(resolution=4.0, capping=True) == line.extrude_rotate(
+        resolution=4, capping=True
+    )
 
     poly = line.extrude_rotate(resolution=resolution, progress_bar=True, capping=True)
     assert poly.n_cells == line.n_points - 1

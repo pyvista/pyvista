@@ -136,12 +136,17 @@ def test_load_planet_rings():
 def test_load_hydrogen_orbital():
     with pytest.raises(ValueError, match='n values must all be greater than or equal to 1'):
         pv.examples.load_hydrogen_orbital(-1, 1, 0)
-    with pytest.raises(ValueError, match="l '1' is not valid"):
+    with pytest.raises(ValueError, match='l values must all be less than or equal to 0'):
         pv.examples.load_hydrogen_orbital(1, 1, 0)
-    with pytest.raises(ValueError, match="m '1' is not valid"):
+    with pytest.raises(ValueError, match='m values must all be less than or equal to 0'):
         pv.examples.load_hydrogen_orbital(1, 0, 1)
+    with pytest.raises(ValueError, match='l must have integer-like values'):
+        pv.examples.load_hydrogen_orbital(3, 1.5, 0)
+    with pytest.raises(TypeError, match='m must have real numbers'):
+        pv.examples.load_hydrogen_orbital(3, 2, True)
 
     orbital = pv.examples.load_hydrogen_orbital(3, 2, 1)
+    assert pv.examples.load_hydrogen_orbital(3.0, 2.0, 1.0) == orbital
     assert isinstance(orbital, pv.ImageData)
     assert 'wf' in orbital.point_data
     assert orbital.point_data['wf'].dtype == np.complex128

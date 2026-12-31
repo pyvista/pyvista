@@ -194,6 +194,8 @@ def test_depth_silhouette_opacity_outside_clamp():
         my_theme.silhouette.opacity = 10
     with pytest.raises(ValueError):  # noqa: PT011
         my_theme.silhouette.opacity = -1
+    with pytest.raises(TypeError, match='opacity must have real numbers'):
+        my_theme.silhouette.opacity = True
 
 
 @pytest.mark.parametrize(

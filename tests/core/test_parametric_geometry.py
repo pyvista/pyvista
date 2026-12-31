@@ -221,7 +221,7 @@ def test_parametric_klein():
 
 @pytest.mark.parametrize('clean', [False, True])
 @pytest.mark.parametrize('texture_coordinates', [False, True])
-@pytest.mark.parametrize(('u_res', 'v_res'), [(3, 4), (17, 11)])
+@pytest.mark.parametrize(('u_res', 'v_res'), [(3, 4), (17, 11), (3.0, 4.0)])
 def test_parametric_klein_resolutions(clean, texture_coordinates, u_res, v_res):
     geom = pv.ParametricKlein(
         u_res=u_res,
