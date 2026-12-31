@@ -620,22 +620,57 @@ def test_clim_bool_raises():
             pl.add_mesh(mesh, scalars='z', clim=clim)
 
 
-@pytest.mark.filterwarnings('ignore::RuntimeWarning')
-@pytest.mark.parametrize('value', [np.inf, -np.inf, np.nan])
-def test_default_clim_with_nonfinite_data(value):
-    mesh = pv.ImageData(dimensions=(4, 4, 4))
-    data = np.arange(64.0)
+_FLOAT_MAX = float(np.finfo(float).max)
+
+
+def _nonfinite_data(value, *, fill=False):
+    """Return 64 values that are all ``value`` or have ``value`` first."""
+    data = np.full(64, value) if fill else np.arange(64.0)
     data[0] = value
+    return data
+
+
+@pytest.mark.filterwarnings('ignore::RuntimeWarning')
+@pytest.mark.parametrize(
+    'widget',
+    [
+        'add_mesh_clip_box',
+        'add_mesh_clip_plane',
+        'add_mesh_slice',
+        'add_mesh_threshold',
+        'add_mesh_isovalue',
+        'add_mesh_slice_spline',
+    ],
+)
+@pytest.mark.parametrize(
+    ('data', 'expected'),
+    [
+        (_nonfinite_data(np.inf), (1.0, _FLOAT_MAX)),
+        (_nonfinite_data(-np.inf), (-_FLOAT_MAX, 63.0)),
+        (_nonfinite_data(np.nan), (1.0, 63.0)),
+        (_nonfinite_data(np.nan, fill=True), (0.0, 1.0)),
+    ],
+    ids=['inf', '-inf', 'nan', 'all-nan'],
+)
+def test_widget_default_clim_with_nonfinite_data(widget, data, expected):
+    mesh = pv.ImageData(dimensions=(4, 4, 4))
     mesh['data'] = data
+    kwargs = {'scalars': 'data'} if widget in ('add_mesh_threshold', 'add_mesh_isovalue') else {}
+    actor = getattr(pv.Plotter(), widget)(mesh, **kwargs)
+    assert actor.mapper.scalar_range == expected
+
+
+@pytest.mark.filterwarnings('ignore::RuntimeWarning')
+@pytest.mark.parametrize(
+    ('value', 'expected'),
+    [(np.inf, (0.5, np.inf)), (-np.inf, (-np.inf, 63.5)), (np.nan, (0.5, 63.5))],
+)
+def test_categories_default_clim_with_nonfinite_data(value, expected):
+    mesh = pv.ImageData(dimensions=(4, 4, 4))
+    mesh['data'] = _nonfinite_data(value)
     pl = pv.Plotter()
-    pl.add_mesh_clip_plane(mesh)
-    pl.add_mesh_slice(mesh)
-    pl.add_mesh_threshold(mesh, scalars='data')
-    pl.add_mesh_isovalue(mesh, scalars='data')
-    pl.add_mesh(mesh, scalars='data', categories=True)
-    pl.add_volume(mesh, categories=True)
-    mesh['data'] = np.full(64, np.nan)
-    pl.add_mesh_clip_plane(mesh)
+    assert pl.add_mesh(mesh, scalars='data', categories=True).mapper.scalar_range == expected
+    assert pl.add_volume(mesh, categories=True).mapper.scalar_range == expected
 
 
 def test_widget_default_clim():
