@@ -7,6 +7,7 @@ from typing import TypeVar
 from typing import cast
 
 import numpy as np
+import pyvista_validation as _validation
 
 import pyvista as pv
 from pyvista import _vtk
@@ -32,36 +33,6 @@ _CallableT = TypeVar('_CallableT')
 
 DARK_YELLOW = (0.9647058823529412, 0.7450980392156863, 0)
 GLOBAL_AXES = np.eye(3)
-
-
-def _validate_axes(axes: MatrixLikeFloat) -> NDArray[np.floating]:
-    """Validate and normalize input axes.
-
-    Axes are expected to follow the right-hand rule (for example, third axis is the
-    cross product of the first two.
-
-    Parameters
-    ----------
-    axes : MatrixLikeFloat
-        The axes to be validated and normalized. Should be of shape (3, 3).
-
-    Returns
-    -------
-    numpy.ndarray
-        The validated and normalized axes.
-
-    """
-    array = np.array(axes)
-    if array.shape != (3, 3):
-        msg = '`axes` must be a (3, 3) array.'
-        raise ValueError(msg)
-
-    array = array / np.linalg.norm(array, axis=1, keepdims=True)
-    if not np.allclose(np.cross(array[0], array[1]), array[2]):
-        msg = '`axes` do not follow the right hand rule.'
-        raise ValueError(msg)
-
-    return array
 
 
 def _check_callable(func: _CallableT, name: str = 'callback') -> _CallableT:
@@ -157,8 +128,9 @@ class AffineWidget3D(_NoNewAttrMixin):
         modifying either the theme with ``pyvista.global_theme.axes.x_color =
         <COLOR>`` or setting this with a ``tuple`` as in ``('r', 'g', 'b')``.
     axes : MatrixLikeFloat, optional
-        ``(3, 3)`` array defining the X, Y, and Z axes. By default this
-        matches the default coordinate system.
+        ``(3, 3)`` array defining the X, Y, and Z axes. The axes must be
+        orthogonal and right-handed. By default this matches the default
+        coordinate system.
     release_callback : callable, optional
         Call this method when releasing the left mouse button. It is passed the
         ``user_matrix`` of the actor.
@@ -246,8 +218,8 @@ class AffineWidget3D(_NoNewAttrMixin):
         # axes must be set after initializing actors
         if axes is not None:
             try:
-                _validate_axes(axes)
-            except ValueError:
+                _validation.validate_axes(axes, must_have_orientation='right', name='axes')
+            except (TypeError, ValueError):
                 for actor_ in self._arrows + self._circles:
                     self._pl.remove_actor(actor_)
                 raise
@@ -491,8 +463,8 @@ class AffineWidget3D(_NoNewAttrMixin):
     def axes(self) -> NDArray[np.float64]:
         """Return or set the axes of the widget.
 
-        The axes will be checked for orthogonality. Non-orthogonal axes will
-        raise a ``ValueError``
+        The axes must be orthogonal and right-handed. Other axes raise a
+        ``ValueError``.
 
         Returns
         -------
@@ -505,7 +477,7 @@ class AffineWidget3D(_NoNewAttrMixin):
     @axes.setter
     def axes(self, axes: MatrixLikeFloat) -> None:
         mat = np.eye(4)
-        mat[:3, :3] = _validate_axes(axes)
+        mat[:3, :3] = _validation.validate_axes(axes, must_have_orientation='right', name='axes')
         mat[:3, -1] = self.origin
         self._axes = mat
         self._axes_inv = np.linalg.inv(self._axes)

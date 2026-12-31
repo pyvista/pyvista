@@ -26,9 +26,11 @@ import numpy as np
 import pyvista_validation as _validation
 
 from pyvista import _vtk
+from pyvista._version import _is_deprecation_due
 from pyvista._warn_external import warn_external
 from pyvista.core._typing_core._aliases import LineStyle
 from pyvista.core.errors import PyVistaAttributeError
+from pyvista.core.errors import PyVistaDeprecationWarning
 from pyvista.core.utilities.accessor_registry import _resolve_pending_accessor
 
 if TYPE_CHECKING:
@@ -97,6 +99,9 @@ def assert_empty_kwargs(**kwargs) -> bool:
 def check_valid_vector(point: VectorLikeFloat, name: str = '') -> None:
     """Check if a vector contains three components.
 
+    .. deprecated:: 0.50
+        Use ``pyvista_validation.validate_array3`` instead.
+
     Parameters
     ----------
     point : VectorLikeFloat
@@ -112,6 +117,15 @@ def check_valid_vector(point: VectorLikeFloat, name: str = '') -> None:
         If the input does not have exactly three components.
 
     """
+    # deprecated 0.50.0, convert to error in 0.53.0, remove 0.54.0
+    if _is_deprecation_due((0, 53)):  # pragma: no cover
+        msg = 'Convert this deprecation warning into an error.'
+        raise RuntimeError(msg)
+    if _is_deprecation_due((0, 54)):  # pragma: no cover
+        msg = 'Remove `check_valid_vector`.'
+        raise RuntimeError(msg)
+    msg = '`check_valid_vector` is deprecated. Use `pyvista_validation.validate_array3` instead.'
+    warn_external(msg, PyVistaDeprecationWarning)
     if not isinstance(point, (Sequence, np.ndarray)):
         msg = f'{name} must be a length three iterable of floats.'
         raise TypeError(msg)

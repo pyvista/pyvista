@@ -30,7 +30,6 @@ from pyvista.core.filters import SINGLE_PRECISION
 from pyvista.core.filters import _apply_points_dtype
 from pyvista.core.filters import _requested_points_precision
 from pyvista.core.formatting_html import _TextReprHTMLMixin
-from pyvista.core.utilities.arrays import _coerce_pointslike_arg
 from pyvista.core.utilities.helpers import wrap
 from pyvista.core.utilities.misc import _NoNewAttrMixin
 from pyvista.core.utilities.misc import _reciprocal
@@ -726,10 +725,7 @@ class MultipleLinesSource(_AlgorithmSource, _vtk.vtkLineSource):
             List of points defining a broken line.
 
         """
-        points, _ = _coerce_pointslike_arg(points)
-        if not (len(points) >= 2):
-            msg = '>=2 points need to define multiple lines.'
-            raise ValueError(msg)
+        points = _validation.validate_arrayNx3(points, must_have_min_length=2, name='points')
         self.SetPoints(pv.vtk_points(points))
 
     @property
