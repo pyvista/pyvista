@@ -4204,6 +4204,7 @@ def test_apply_transformation_to_points_array_like(size):
 
     int_trans = np.diag([2, 2, 2, 1])
     assert np.allclose(apply(int_trans, np.array([[1.0, 2.0, 3.0]])), [[2.0, 4.0, 6.0]])
+    assert np.allclose(apply(pv.Transform().scale(2), [1.0, 2.0, 3.0]), [[2.0, 4.0, 6.0]])
 
 
 @settings(

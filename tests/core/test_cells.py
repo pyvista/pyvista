@@ -621,9 +621,9 @@ def test_init_cell_array_from_regular_cells(cells, deep):
 
 @pytest.mark.parametrize('cells', [[3, 0, 1, 2], np.zeros((2, 3, 3), dtype=int)])
 def test_init_cell_array_from_regular_cells_raises(cells):
-    with pytest.raises(ValueError, match='cells has shape'):
+    with pytest.raises(ValueError, match='cells has the incorrect number of dimensions'):
         pv.CellArray.from_regular_cells(cells)
-    with pytest.raises(ValueError, match='faces has shape'):
+    with pytest.raises(ValueError, match='faces has the incorrect number of dimensions'):
         pv.PolyData.from_regular_faces(np.zeros((3, 3)), cells)
 
 

@@ -993,6 +993,9 @@ def test_make_tri_mesh(sphere):
 
     assert np.allclose(sphere.points, mesh.points)
     assert np.allclose(sphere.faces, mesh.faces)
+
+    single = make_tri_mesh(sphere.points, [0, 1, 2])
+    assert np.array_equal(single.regular_faces, [[0, 1, 2]])
     if _SUPPORTS_FIXED_SIZE_STORAGE:
         assert mesh.GetPolys().IsStorageFixedSize()
 

@@ -622,8 +622,8 @@ def make_tri_mesh(points: MatrixLikeFloat, faces: MatrixLikeInt) -> PolyData:
     >>> tri_mesh.plot(show_edges=True, line_width=5)
 
     """
-    faces = _validation.validate_array(faces, must_have_shape=(-1, 3), name='faces')
-    return pv.PolyData.from_regular_faces(points, faces)
+    faces_ = _validation.validate_arrayNx3(faces, name='faces')
+    return pv.PolyData.from_regular_faces(points, faces_)  # type: ignore[arg-type, ty:invalid-argument-type]
 
 
 def vector_poly_data(

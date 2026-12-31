@@ -290,27 +290,27 @@ def reflection(
 # fmt: off
 # ruff: disable[E501]
 @overload
-def apply_transformation_to_points(transformation: MatrixLikeFloat, points: NDArray[_RealT], *, inplace: Literal[False] = False) -> NDArray[np.floating]: ...
+def apply_transformation_to_points(transformation: TransformLike, points: NDArray[_RealT], *, inplace: Literal[False] = False) -> NDArray[np.floating]: ...
 @overload
-def apply_transformation_to_points(transformation: MatrixLikeFloat, points: Sequence[Sequence[float]], *, inplace: Literal[False] = False) -> NDArray[np.floating]: ...
+def apply_transformation_to_points(transformation: TransformLike, points: Sequence[Sequence[float]], *, inplace: Literal[False] = False) -> NDArray[np.floating]: ...
 @overload
-def apply_transformation_to_points(transformation: MatrixLikeFloat, points: NDArray[_FloatingT], *, inplace: Literal[True]) -> None: ...
+def apply_transformation_to_points(transformation: TransformLike, points: NDArray[_FloatingT], *, inplace: Literal[True]) -> None: ...
 @overload
-def apply_transformation_to_points(transformation: MatrixLikeFloat, points: NDArray[_FloatingT], *, inplace: bool = ...) -> NDArray[np.floating] | None: ...
+def apply_transformation_to_points(transformation: TransformLike, points: NDArray[_FloatingT], *, inplace: bool = ...) -> NDArray[np.floating] | None: ...
 # ruff: enable[E501]
 # fmt: on
 def apply_transformation_to_points(
-    transformation: MatrixLikeFloat,
+    transformation: TransformLike,
     points: MatrixLikeFloat,
     *,
     inplace: Literal[True, False] = False,
 ) -> NDArray[np.floating] | None:
-    """Apply a given transformation matrix (3x3 or 4x4) to a set of points.
+    """Apply a transformation to a set of points.
 
     Parameters
     ----------
-    transformation : MatrixLikeFloat
-        Transformation matrix of shape (3, 3) or (4, 4).
+    transformation : TransformLike
+        Transformation to apply, such as a matrix of shape (3, 3) or (4, 4).
 
     points : MatrixLikeFloat
         Points to be transformed of shape (N, 3). Must be a NumPy array when ``inplace=True``.
@@ -344,22 +344,19 @@ def apply_transformation_to_points(
     if inplace and not isinstance(points, np.ndarray):
         msg = 'points must be a NumPy array when inplace=True.'
         raise TypeError(msg)
-    matrix = _validation.validate_array(
-        transformation, must_have_shape=[(3, 3), (4, 4)], name='transformation'
+    matrix = _validation.validate_transform4x4(
+        transformation, must_be_finite=False, name='transformation'
     )
-    points_ = _validation.validate_array(points, must_have_shape=(-1, 3), name='points')
+    points_ = _validation.validate_arrayNx3(points, name='points')
 
-    if matrix.shape[0] == 4:
-        # Divide by scale factor when homogeneous
-        matrix = matrix / matrix[3, 3]
+    # Divide by scale factor
+    matrix = matrix / matrix[3, 3]
 
-        # Add the homogeneous coordinate
-        # `homogeneous` is a copy of the data, not a view
-        homogeneous = np.empty((len(points_), 4))
-        homogeneous[:, :-1] = points_
-        homogeneous[:, -1] = 1
-    else:
-        homogeneous = points_  # type: ignore[assignment]
+    # Add the homogeneous coordinate
+    # `homogeneous` is a copy of the data, not a view
+    homogeneous = np.empty((len(points_), 4))
+    homogeneous[:, :-1] = points_
+    homogeneous[:, -1] = 1
 
     # Paged matrix multiplication. For arrays with ndim > 2, matmul assumes
     # that the matrices to be multiplied lie in the last two dimensions.

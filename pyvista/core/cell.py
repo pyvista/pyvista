@@ -1149,7 +1149,7 @@ class CellArray(
                [1, 2, 3]]...)
 
         """
-        array = _validation.validate_array(cells, must_have_shape=(-1, -1), name='cells')
+        array = _validation.validate_array(cells, must_have_ndim=2, name='cells')
         n_cells, cell_size = array.shape
         connectivity = np.asarray(array, dtype=np.int32 if array.dtype == np.int32 else pv.ID_TYPE)
 

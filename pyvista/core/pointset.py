@@ -1134,7 +1134,7 @@ class PolyData(_PointSetBase, PolyDataFilters, _vtk.vtkPolyData):  # type: ignor
         >>> tetra.plot()
 
         """
-        faces = _validation.validate_array(faces, must_have_shape=(-1, -1), name='faces')
+        faces = _validation.validate_array(faces, must_have_ndim=2, name='faces')
         return cls(points, faces=CellArray.from_regular_cells(faces, deep=deep))
 
     @property
@@ -4433,7 +4433,7 @@ class ExplicitStructuredGrid(_StructuredDataMixin, PointGrid, _vtk.vtkExplicitSt
                 raise ValueError(msg)
 
             regular_cells = _validation.validate_array(
-                cells[celltypes[0]],  # type: ignore[ty:invalid-argument-type]
+                cells[CellType.HEXAHEDRON],
                 must_have_shape=(n_cells, 8),
                 name='cells',
             )
