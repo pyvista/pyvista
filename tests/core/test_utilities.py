@@ -1304,9 +1304,15 @@ def test_reflection():
     assert np.array_equal(nested, trans)
 
     # invalid cases
-    with pytest.raises(ValueError, match='normal has shape'):
+    match = (
+        'normal has shape (4,) which is not allowed. Shape must be one of [(3,), (1, 3), (3, 1)].'
+    )
+    with pytest.raises(ValueError, match=re.escape(match)):
         transformations.reflection([1, 0, 0, 0])
-    with pytest.raises(ValueError, match='point has shape'):
+    match = (
+        'point has shape (4,) which is not allowed. Shape must be one of [(3,), (1, 3), (3, 1)].'
+    )
+    with pytest.raises(ValueError, match=re.escape(match)):
         transformations.reflection(normal, point=[1, 0, 0, 0])
     with pytest.raises(ValueError):  # noqa: PT011
         transformations.reflection([0, 0, 0])
