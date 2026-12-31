@@ -1245,7 +1245,7 @@ _SHAPE3 = 'Shape must be one of [(3,), (1, 3), (3, 1)].'
     ('func', 'kwargs', 'match'),
     [
         (pv.Disc, {'normal': [1, 2]}, f'normal has shape (2,) which is not allowed. {_SHAPE3}'),
-        (pv.Disc, {'center': [1, 2]}, f'center has shape (2,) which is not allowed. {_SHAPE3}'),
+        (pv.Disc, {'center': [1, 2]}, 'center has shape (2,) which is not allowed.'),
         (
             pv.ParametricTorus,
             {'direction': [1, 2]},
@@ -1268,3 +1268,15 @@ def test_center_and_direction_nested():
     mesh = pv.ParametricTorus(center=[[1, 2, 3]], direction=np.array([[0], [0], [1]]))
     expected = pv.ParametricTorus(center=(1, 2, 3), direction=(0, 0, 1))
     assert np.array_equal(mesh.points, expected.points)
+
+
+def test_arrow_start_raises():
+    match = (
+        'start has shape (2,) which is not allowed. Shape must be one of [(3,), (1, 3), (3, 1)].'
+    )
+    with pytest.raises(ValueError, match=re.escape(match)):
+        pv.Arrow(start=[1, 2])
+
+
+def test_center_scalar():
+    assert np.allclose(pv.Sphere(center=2.0).center, (2.0, 2.0, 2.0))

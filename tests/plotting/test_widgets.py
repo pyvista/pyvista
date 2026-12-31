@@ -1465,6 +1465,14 @@ def test_affine_widget_origin_array():
     assert np.array_equal(widget.origin, (1.0, 2.0, 3.0))
     widget.origin = [[4, 5, 6]]
     assert np.array_equal(widget.origin, (4.0, 5.0, 6.0))
+    assert np.array_equal(widget._arrows[0].user_matrix[:3, -1], (4.0, 5.0, 6.0))
+
+    origin = np.array([4.0, 5.0, 6.0])
+    widget.origin = origin
+    origin += 1.0
+    assert np.array_equal(widget.origin, (4.0, 5.0, 6.0))
+    widget.origin = origin
+    assert np.array_equal(widget._arrows[0].user_matrix[:3, -1], (5.0, 6.0, 7.0))
     match = (
         'origin has shape (2,) which is not allowed. Shape must be one of [(3,), (1, 3), (3, 1)].'
     )

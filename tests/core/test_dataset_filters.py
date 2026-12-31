@@ -6734,20 +6734,19 @@ def test_texture_map_to_plane_points_raise(airplane):
 
 def test_texture_map_to_plane_arrays(airplane):
     out = airplane.texture_map_to_plane(
-        origin=np.zeros(3), point_u=np.array([1, 0, 0]), point_v=[[0, 1, 0]]
+        origin=np.zeros(3), point_u=np.array([2, 0, 0]), point_v=[[0, 4, 0]]
     )
-    expected = airplane.texture_map_to_plane(
-        origin=(0, 0, 0), point_u=(1, 0, 0), point_v=(0, 1, 0)
-    )
-    assert np.array_equal(out.active_texture_coordinates, expected.active_texture_coordinates)
+    expected = airplane.points[:, :2] / (2, 4)
+    assert np.allclose(out.active_texture_coordinates, expected)
 
 
 def test_gaussian_smooth_vector_and_scalar():
     image = pv.ImageData(dimensions=(8, 8, 8))
     image['data'] = np.arange(image.n_points, dtype=float)
-    scalar = image.gaussian_smooth(radius_factor=np.float32(1.5), std_dev=2)
-    vector = image.gaussian_smooth(radius_factor=[1.5, 1.5, 1.5], std_dev=np.array([2, 2, 2]))
+    scalar = image.gaussian_smooth(radius_factor=np.float32(2.5), std_dev=1)
+    vector = image.gaussian_smooth(radius_factor=[2.5, 2.5, 2.5], std_dev=np.array([1, 1, 1]))
     assert np.array_equal(scalar['data'], vector['data'])
+    assert not np.array_equal(scalar['data'], image.gaussian_smooth()['data'])
 
 
 def test_gaussian_smooth_raises():

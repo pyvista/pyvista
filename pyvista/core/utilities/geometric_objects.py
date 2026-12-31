@@ -379,6 +379,7 @@ def Arrow(
         msg = "Scale must be either float, int or 'auto'."  # type: ignore[unreachable]
         raise TypeError(msg)
 
+    start = _validation.validate_array3(start, name='start')
     _translate_and_orient(surf, start, direction)
     return surf
 

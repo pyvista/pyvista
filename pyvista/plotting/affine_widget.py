@@ -199,7 +199,7 @@ class AffineWidget3D(_NoNewAttrMixin):
         self._circles: list[Actor] = []
         self._pressing_down = False
         self._origin = _validation.validate_array3(
-            actor.center if origin is None else origin, dtype_out=float, name='origin'
+            actor.center if origin is None else origin, dtype_out=float, copy=True, name='origin'
         )
         if axes_colors is None:
             axes_colors = (
@@ -505,7 +505,7 @@ class AffineWidget3D(_NoNewAttrMixin):
 
     @origin.setter
     def origin(self, value: VectorLikeFloat) -> None:
-        origin = _validation.validate_array3(value, dtype_out=float, name='origin')
+        origin = _validation.validate_array3(value, dtype_out=float, copy=True, name='origin')
         diff = origin - self._origin
 
         for actor in self._circles + self._arrows:

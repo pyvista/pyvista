@@ -1741,3 +1741,11 @@ def test_generate_orbital_path_viewup_raises():
     )
     with pytest.raises(ValueError, match=re.escape(match)):
         pl.generate_orbital_path(viewup=[0, 1], shift=1.0)
+
+
+def test_generate_orbital_path_viewup_column():
+    pl = pv.Plotter()
+    pl.add_mesh(pv.Sphere())
+    path = pl.generate_orbital_path(viewup=np.array([[0.0], [0.0], [1.0]]), shift=1.0)
+    expected = pl.generate_orbital_path(viewup=(0.0, 0.0, 1.0), shift=1.0)
+    assert np.array_equal(path.points, expected.points)
