@@ -603,8 +603,9 @@ class _SilhouetteConfig(_ConfigBase):
 
     @opacity.setter
     def opacity(self, opacity: float) -> None:
-        _validation.check_range(opacity, [0.0, 1.0], name='opacity')
-        self._opacity = float(opacity)
+        self._opacity = _validation.validate_number(
+            opacity, must_be_in_range=[0.0, 1.0], dtype_out=float, name='opacity'
+        )
 
     @property
     def feature_angle(self) -> float | None:  # numpydoc ignore=RT01
@@ -2423,15 +2424,9 @@ class Theme(_ConfigBase):
 
     @window_size.setter
     def window_size(self, window_size: list[int]) -> None:
-        if len(window_size) != 2:
-            msg = 'Expected a length 2 iterable for ``window_size``.'
-            raise ValueError(msg)
-
-        # ensure positive size
-        if window_size[0] < 0 or window_size[1] < 0:
-            msg = 'Window size must be a positive value.'
-            raise ValueError(msg)
-
+        _validation.validate_array(
+            window_size, must_have_shape=2, must_be_nonnegative=True, name='window_size'
+        )
         self._window_size = window_size
 
     @property
@@ -2441,11 +2436,13 @@ class Theme(_ConfigBase):
 
     @image_scale.setter
     def image_scale(self, value: int) -> None:
-        value = int(value)
-        if value < 1:
-            msg = 'Scale factor must be a positive integer.'
-            raise ValueError(msg)
-        self._image_scale = int(value)
+        self._image_scale = _validation.validate_number(
+            value,
+            must_be_integer=True,
+            dtype_out=int,
+            must_be_in_range=[1, float('inf')],
+            name='image_scale',
+        )
 
     @property
     def font(self) -> _Font:  # numpydoc ignore=RT01

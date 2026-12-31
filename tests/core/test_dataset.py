@@ -1076,14 +1076,27 @@ def test_find_closest_point():
     sphere = pv.Sphere()
     node = np.array([0, 0.2, 0.2])
 
-    with pytest.raises(TypeError):
+    with pytest.raises(ValueError, match='point has shape'):
         sphere.find_closest_point([1, 2])
 
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ValueError, match='n values must all be greater than or equal to 1'):
         sphere.find_closest_point([0, 0, 0], n=0)
 
-    with pytest.raises(TypeError):
-        sphere.find_closest_point([0, 0, 0], n=3.0)
+    with pytest.raises(ValueError, match='n must have integer-like values'):
+        sphere.find_closest_point([0, 0, 0], n=3.5)
+
+    with pytest.raises(TypeError, match='n must have real numbers'):
+        sphere.find_closest_point([0, 0, 0], n=True)
+
+    assert sphere.find_closest_point([[0, 0, 1]]) == sphere.find_closest_point([0, 0, 1])
+    assert np.array_equal(
+        sphere.find_closest_point([0, 0, 1], n=np.int64(2)),
+        sphere.find_closest_point([0, 0, 1], n=2),
+    )
+    assert np.array_equal(
+        sphere.find_closest_point([0, 0, 1], n=2.0),
+        sphere.find_closest_point([0, 0, 1], n=2),
+    )
 
     with pytest.raises(TypeError):
         # allow Sequence but not Iterable

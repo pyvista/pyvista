@@ -170,8 +170,10 @@ def test_property_opacity(prop):
     opacity = 0.5
     prop.opacity = opacity
     assert prop.opacity == opacity
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ValueError, match='opacity values must all be less than or equal to 1'):
         prop.opacity = 2
+    with pytest.raises(TypeError, match='opacity must have real numbers'):
+        prop.opacity = True
 
 
 def test_property_background_color(prop):
@@ -183,8 +185,11 @@ def test_property_background_opacity(prop):
     background_opacity = 0.5
     prop.background_opacity = background_opacity
     assert prop.background_opacity == background_opacity
-    with pytest.raises(ValueError):  # noqa: PT011
+    match = 'background_opacity values must all be less than or equal to 1'
+    with pytest.raises(ValueError, match=match):
         prop.background_opacity = 2
+    with pytest.raises(TypeError, match='background_opacity must have real numbers'):
+        prop.background_opacity = True
 
 
 def test_property_show_frame(prop):

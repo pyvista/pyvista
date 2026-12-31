@@ -369,10 +369,11 @@ def enable_smp_tools(
     Raises
     ------
     TypeError
-        If ``backend`` is not a string or if ``n_threads`` is not an integer.
+        If ``backend`` is not a string or if ``n_threads`` is not a number.
 
     ValueError
-        If ``backend`` is invalid or if ``n_threads`` is less than ``1``.
+        If ``backend`` is invalid, or if ``n_threads`` is not integer-valued or is
+        less than ``1``.
 
     RuntimeError
         If this VTK build does not support runtime SMP backend selection, or if
@@ -412,13 +413,13 @@ def enable_smp_tools(
         raise ValueError(msg)
 
     if n_threads is not None:
-        if isinstance(n_threads, bool) or not isinstance(n_threads, (int, np.integer)):
-            msg = '`n_threads` must be an integer.'
-            raise TypeError(msg)
-        if n_threads < 1:
-            msg = '`n_threads` must be greater than or equal to 1.'
-            raise ValueError(msg)
-        n_threads_ = int(n_threads)
+        n_threads_ = _validation.validate_number(
+            n_threads,
+            must_be_integer=True,
+            dtype_out=int,
+            must_be_in_range=[1, np.inf],
+            name='n_threads',
+        )
     else:
         n_threads_ = None
 

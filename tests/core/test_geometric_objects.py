@@ -693,12 +693,13 @@ def test_line():
     line = pv.Line(pointa, pointb, resolution=10)
     assert line.n_points == 11
     assert line.n_cells == 1
+    assert pv.Line(pointa, pointb, resolution=10.0).n_points == 11
 
     with pytest.raises(ValueError):  # noqa: PT011
         pv.Line(pointa, pointb, resolution=-1)
 
-    with pytest.raises(TypeError):
-        pv.Line(pointa, pointb, resolution=0.1)  # from vtk
+    with pytest.raises(ValueError, match='resolution must have integer-like values'):
+        pv.Line(pointa, pointb, resolution=0.1)
 
     with pytest.raises(TypeError):
         pv.Line((0, 0), pointb)
@@ -737,8 +738,8 @@ def test_tube():
     with pytest.raises(ValueError):  # noqa: PT011
         pv.Tube(pointa=pointa, pointb=pointb, resolution=-1)
 
-    with pytest.raises(TypeError):
-        pv.Tube(pointa=pointa, pointb=pointb, resolution=0.1)  # from vtk
+    with pytest.raises(ValueError, match='resolution must have integer-like values'):
+        pv.Tube(pointa=pointa, pointb=pointb, resolution=0.1)
 
     with pytest.raises(TypeError):
         pv.Tube(pointa=(0, 0), pointb=pointb)

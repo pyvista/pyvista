@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import numpy as np
+import pyvista_validation as _validation
 
 import pyvista as pv
 from pyvista.examples._dataset_loader import _DatasetLoader
@@ -671,15 +672,15 @@ def _hydrogen_orbital_load_func(  # noqa: PLR0917
         msg = '\n\nInstall sympy to run this example. Run:\n\n    pip install sympy\n'
         raise ImportError(msg) from None
 
-    if n < 1:
-        msg = '`n` must be at least 1'
-        raise ValueError(msg)
-    if l not in range(n):
-        msg = f'`l` must be one of: {list(range(n))}'
-        raise ValueError(msg)
-    if m not in range(-l, l + 1):
-        msg = f'`m` must be one of: {list(range(-l, l + 1))}'
-        raise ValueError(msg)
+    n = _validation.validate_number(
+        n, must_be_integer=True, dtype_out=int, must_be_in_range=[1, np.inf], name='n'
+    )
+    l = _validation.validate_number(
+        l, must_be_integer=True, dtype_out=int, must_be_in_range=[0, n - 1], name='l'
+    )
+    m = _validation.validate_number(
+        m, must_be_integer=True, dtype_out=int, must_be_in_range=[-l, l], name='m'
+    )
 
     psi = lambdify((r, phi, theta), Psi_nlm(n, l, m, r, phi, theta, 1), 'numpy')
 

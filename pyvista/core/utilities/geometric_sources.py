@@ -1578,9 +1578,14 @@ class LineSource(_AlgorithmSource, _vtk.vtkLineSource):
             Number of pieces to divide line into.
 
         """
-        if resolution <= 0:
-            msg = 'Resolution must be positive'
-            raise ValueError(msg)
+        resolution = _validation.validate_number(
+            resolution,
+            must_be_integer=True,
+            dtype_out=int,
+            must_be_in_range=[0, np.inf],
+            strict_lower_bound=True,
+            name='resolution',
+        )
         self.SetResolution(resolution)
 
     @property

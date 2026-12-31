@@ -4023,9 +4023,9 @@ class DataObjectFilters:
         >>> slab.plot(show_edges=True)
 
         """
-        if thickness <= 0:
-            msg = f'`thickness` must be strictly positive, got {thickness}.'
-            raise ValueError(msg)
+        thickness = _validation.validate_number(
+            thickness, must_be_in_range=[0, np.inf], strict_lower_bound=True, name='thickness'
+        )
 
         origin_, normal_ = _validate_plane_origin_and_normal(
             self, origin, normal, plane, default_normal='x'
