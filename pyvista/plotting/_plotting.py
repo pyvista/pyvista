@@ -7,11 +7,8 @@ import itertools
 import operator
 from typing import TYPE_CHECKING
 from typing import Any
-from typing import Literal
-from typing import overload
 
 import numpy as np
-import pyvista_validation as _validation
 
 from pyvista._warn_external import warn_external
 from pyvista.core.utilities.arrays import get_array
@@ -24,6 +21,8 @@ from .tools import opacity_transfer_function
 from .utilities.algorithms import SmoothShadingAlgorithm
 
 if TYPE_CHECKING:
+    from typing import Literal
+
     from numpy.typing import NDArray
 
     from pyvista.core._typing_core import VectorLikeFloat
@@ -43,25 +42,6 @@ if TYPE_CHECKING:
     from .opts import PointSpriteShape
     from .texture import Texture
     from .themes import Theme
-
-
-@overload
-def _validate_clim(clim: Any, *, allow_none: Literal[False]) -> tuple[float, float]: ...
-@overload
-def _validate_clim(clim: Any, *, allow_none: bool = ...) -> tuple[float, float] | None: ...
-def _validate_clim(clim: Any, *, allow_none: bool = True) -> tuple[float, float] | None:
-    """Return a scalar range as a ``(min, max)`` tuple, or ``None`` if it sets no bounds."""
-    if allow_none:
-        if clim is None:
-            return None
-        if np.ndim(clim) == 1 and len(clim) == 2 and all(bound is None for bound in clim):
-            return None
-    if np.ndim(clim) == 0:
-        value = _validation.validate_number(
-            clim, must_be_finite=True, must_be_nonnegative=True, dtype_out=float, name='clim'
-        )
-        return (-value, value)
-    return _validation.validate_data_range(clim, must_be_finite=True, dtype_out=float, name='clim')
 
 
 def _resolve_scalars_field(
@@ -454,7 +434,7 @@ def _common_arg_parser(
     point_shape: PointSpriteShape | str | None,
     smooth_shading: bool | None,
     pbr: bool | None,
-    clim: float | VectorLikeFloat | None,
+    clim: Sequence[float] | None,
     cmap: ColormapOptions | LookupTable | None,
     culling: CullingOptions | None,
     name: str | None,
@@ -473,7 +453,7 @@ def _common_arg_parser(
     bool,
     PointSpriteShape | str | None,
     bool,
-    float | VectorLikeFloat | None,
+    Sequence[float] | None,
     ColormapOptions | LookupTable | None,
     CullingOptions | None,
     str,
