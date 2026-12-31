@@ -1083,6 +1083,9 @@ def test_chart_mpl(pl):
     with pytest.raises(ValueError, match='position has shape'):
         chart.position = np.zeros((2, 2))
 
+    chart.position = [[3, 4]]
+    assert chart.position == (3.0, 4.0)
+
 
 @pytest.mark.skip_plotting
 def test_chart_mpl_title_defaults_to_empty():

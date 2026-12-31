@@ -1134,6 +1134,7 @@ class PolyData(_PointSetBase, PolyDataFilters, _vtk.vtkPolyData):  # type: ignor
         >>> tetra.plot()
 
         """
+        faces = _validation.validate_array(faces, must_have_shape=(-1, -1), name='faces')
         return cls(points, faces=CellArray.from_regular_cells(faces, deep=deep))
 
     @property
@@ -4371,7 +4372,9 @@ class ExplicitStructuredGrid(_StructuredDataMixin, PointGrid, _vtk.vtkExplicitSt
             containing the coordinates of the corner points.
 
         """
-        dims = _validation.validate_array3(dims, must_be_integer=True, dtype_out=int, name='dims')
+        dims = _validation.validate_array3(
+            dims, must_be_integer=True, must_be_in_range=[1, np.inf], dtype_out=int, name='dims'
+        )
 
         ni, nj, nk = dims - 1
         corners = np.reshape(corners, (2 * ni, 2 * nj, 2 * nk, 3), order='F')
@@ -4417,11 +4420,10 @@ class ExplicitStructuredGrid(_StructuredDataMixin, PointGrid, _vtk.vtkExplicitSt
             NumPy array containing point locations.
 
         """
-        dims = _validation.validate_array3(dims, must_be_integer=True, dtype_out=int, name='dims')
+        dims = _validation.validate_array3(
+            dims, must_be_integer=True, must_be_in_range=[1, np.inf], dtype_out=int, name='dims'
+        )
         n_cells = int(np.prod(dims - 1))
-        if n_cells < 0:
-            msg = f'dims {tuple(dims.tolist())} give a negative number of cells.'
-            raise ValueError(msg)
 
         if isinstance(cells, dict):
             celltypes = list(cells)

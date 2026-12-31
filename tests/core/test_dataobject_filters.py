@@ -4202,6 +4202,9 @@ def test_apply_transformation_to_points_array_like(size):
     assert apply(trans.tolist(), points, inplace=True) is None
     assert np.allclose(points, expected)
 
+    int_trans = np.diag([2, 2, 2, 1])
+    assert np.allclose(apply(int_trans, np.array([[1.0, 2.0, 3.0]])), [[2.0, 4.0, 6.0]])
+
 
 @settings(
     suppress_health_check=[HealthCheck.function_scoped_fixture],

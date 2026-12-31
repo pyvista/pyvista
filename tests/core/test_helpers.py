@@ -989,7 +989,6 @@ def test_make_tri_mesh(sphere):
     with pytest.raises(ValueError, match='points has shape'):
         make_tri_mesh(sphere.points[:, :1], faces)
 
-    faces = sphere.faces.reshape(-1, 4)[:, 1:]
     mesh = make_tri_mesh(sphere.points, faces)
 
     assert np.allclose(sphere.points, mesh.points)

@@ -415,6 +415,12 @@ def test_plotter_add_volume_resolution_raises(mocker: MockerFixture):
             pl.add_volume(np.zeros(4), resolution=resolution)
 
 
+def test_plotter_add_volume_resolution_nested():
+    pl = pv.Plotter()
+    actor = pl.add_volume(np.arange(8.0).reshape(2, 2, 2), resolution=[[1, 2, 3]])
+    assert actor.mapper.dataset.spacing == (1.0, 2.0, 3.0)
+
+
 def test_plotter_add_volume_mapper_raises():
     pl = pv.Plotter()
     im = pv.ImageData(dimensions=(10, 10, 10))

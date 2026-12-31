@@ -3428,12 +3428,14 @@ def test_explicit_structured_grid_raise_init():
             np.random.default_rng().random((8, 3)),
         )
 
-    for dims in [(0, 2, 2), (0, 3, 2), (-1, 2, 2)]:
+    match = 'dims values must all be greater than or equal to 1'
+    for dims in [(0, 2, 2), (0, 3, 2), (-1, 2, 2), (0, 0, 3), (-1, -1, 3)]:
         for hexes in (np.arange(40).reshape(5, 8), np.empty((0, 8), dtype=int)):
-            with pytest.raises(ValueError, match='give a negative number of cells'):
+            with pytest.raises(ValueError, match=match):
                 pv.ExplicitStructuredGrid(dims, {CellType.HEXAHEDRON: hexes}, np.zeros((40, 3)))
-    with pytest.raises(ValueError, match='give a negative number of cells'):
-        pv.ExplicitStructuredGrid((-1, 2, 2), pv.Cube().points)
+    for dims in [(-1, 2, 2), (0, 0, 3)]:
+        with pytest.raises(ValueError, match=match):
+            pv.ExplicitStructuredGrid(dims, pv.Cube().points)
 
     with pytest.raises(ValueError, match='Expected cells to be a single cell of type 12'):
         pv.ExplicitStructuredGrid(

@@ -623,7 +623,7 @@ def test_init_cell_array_from_regular_cells(cells, deep):
 def test_init_cell_array_from_regular_cells_raises(cells):
     with pytest.raises(ValueError, match='cells has shape'):
         pv.CellArray.from_regular_cells(cells)
-    with pytest.raises(ValueError, match='cells has shape'):
+    with pytest.raises(ValueError, match='faces has shape'):
         pv.PolyData.from_regular_faces(np.zeros((3, 3)), cells)
 
 
