@@ -5051,8 +5051,7 @@ class BasePlotter(_BoundsSizeMixin):
             datatype ``np.uint8``.
 
         clim : float | VectorLikeFloat, optional
-            Color bar range for scalars. For example: ``[-1, 2]``. A single
-            value ``c`` is the range ``(-c, c)``. Defaults to
+            Color bar range for scalars. For example: ``[-1, 2]``. Defaults to
             minimum and maximum of scalars array if the scalars dtype is not
             ``np.uint8``. A range that spans only floating-point rounding
             becomes ``(max, max)``. ``rng`` is also an accepted alias for this

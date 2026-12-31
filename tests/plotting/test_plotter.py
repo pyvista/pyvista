@@ -568,6 +568,8 @@ def test_add_volume_scalar_raises(mocker: MockerFixture):
         ([np.nan, 1], 'clim must have finite values'),
         ([0, np.inf], 'clim must have finite values'),
         ([-np.inf, 0], 'clim must have finite values'),
+        (np.nan, 'clim must have finite values'),
+        (np.inf, 'clim must have finite values'),
         (-1, 'clim values must all be greater than or equal to 0'),
     ],
 )
@@ -606,8 +608,8 @@ def test_clim_single_value(clim):
     assert pl.add_volume(volume, clim=clim).mapper.scalar_range == (-2.0, 2.0)
     actor = pl.add_mesh(mesh, scalars='z', style='points')
     actor.enable_maximum_intensity_projection(clim=clim)
-    pl.update_scalar_bar_range(1)
-    assert actor.mapper.scalar_range == (-1.0, 1.0)
+    pl.update_scalar_bar_range(clim)
+    assert actor.mapper.scalar_range == (-2.0, 2.0)
     bar = pv.Plotter().add_scalar_bar(cmap='viridis', clim=clim)
     assert bar.GetLookupTable().GetRange() == (-2.0, 2.0)
 
@@ -657,6 +659,10 @@ def test_widget_default_clim():
 
 def test_update_scalar_bar_range_raises():
     pl = pv.Plotter()
+    for clim in (None, (None, None)):
+        with pytest.raises(TypeError, match='Object arrays are not supported'):
+            pl.update_scalar_bar_range(clim=clim)
+
     for clim in ([1, 2, 3], np.zeros((2, 2))):
         with pytest.raises(ValueError, match='clim has shape'):
             pl.update_scalar_bar_range(clim=clim)

@@ -64,15 +64,28 @@ def _validate_clim(
             return None
     if np.ndim(clim) == 0:
         value = _validation.validate_number(
-            clim, must_be_finite=True, must_be_nonnegative=True, dtype_out=float, name='clim'
+            clim,
+            must_be_finite=True,
+            dtype_out=float,
+            name='clim',
         )
+        _validation.check_nonnegative(value, name='clim')
         return (-value, value)
     if allow_descending:
         low, high = _validation.validate_array(
-            clim, must_have_shape=2, must_be_finite=True, dtype_out=float, name='clim'
+            clim,
+            must_have_shape=2,
+            must_be_finite=True,
+            dtype_out=float,
+            name='clim',
         ).tolist()
         return (low, high)
-    return _validation.validate_data_range(clim, must_be_finite=True, dtype_out=float, name='clim')
+    return _validation.validate_data_range(
+        clim,
+        must_be_finite=True,
+        dtype_out=float,
+        name='clim',
+    )
 
 
 def _resolve_scalars_field(
