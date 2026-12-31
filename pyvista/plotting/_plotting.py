@@ -65,11 +65,11 @@ def _validate_clim(
     if np.ndim(clim) == 0:
         value = _validation.validate_number(
             clim,
+            must_be_nonnegative=True,
             must_be_finite=True,
             dtype_out=float,
             name='clim',
         )
-        _validation.check_nonnegative(value, name='clim')
         return (-value, value)
     if allow_descending:
         low, high = _validation.validate_array(

@@ -568,7 +568,7 @@ def test_add_volume_scalar_raises(mocker: MockerFixture):
         ([np.nan, 1], 'clim must have finite values'),
         ([0, np.inf], 'clim must have finite values'),
         ([-np.inf, 0], 'clim must have finite values'),
-        (np.nan, 'clim must have finite values'),
+        (np.nan, 'clim values must all be greater than or equal to 0'),
         (np.inf, 'clim must have finite values'),
         (-1, 'clim values must all be greater than or equal to 0'),
     ],
