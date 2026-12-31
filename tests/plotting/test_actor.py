@@ -613,7 +613,6 @@ def test_enable_disable_mip(point_cloud_actor):
     ('clim', 'expected'),
     [
         ((0.0, 4.0), '(colorTCoord[0] - 0.0) / 4.0;'),
-        ((4.0, 0.0), '(colorTCoord[0] - 4.0) / -4.0;'),
         (2, '(colorTCoord[0] - -2.0) / 4.0;'),
     ],
 )

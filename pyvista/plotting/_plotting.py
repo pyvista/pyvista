@@ -46,16 +46,10 @@ if TYPE_CHECKING:
 
 
 @overload
-def _validate_clim(
-    clim: Any, *, allow_none: Literal[False], allow_descending: bool = ...
-) -> tuple[float, float]: ...
+def _validate_clim(clim: Any, *, allow_none: Literal[False]) -> tuple[float, float]: ...
 @overload
-def _validate_clim(
-    clim: Any, *, allow_none: bool = ..., allow_descending: bool = ...
-) -> tuple[float, float] | None: ...
-def _validate_clim(
-    clim: Any, *, allow_none: bool = True, allow_descending: bool = False
-) -> tuple[float, float] | None:
+def _validate_clim(clim: Any, *, allow_none: bool = ...) -> tuple[float, float] | None: ...
+def _validate_clim(clim: Any, *, allow_none: bool = True) -> tuple[float, float] | None:
     """Return a scalar range as a ``(min, max)`` tuple, or ``None`` if it sets no bounds."""
     if allow_none:
         if clim is None:
@@ -71,15 +65,6 @@ def _validate_clim(
             name='clim',
         )
         return (-value, value)
-    if allow_descending:
-        low, high = _validation.validate_array(
-            clim,
-            must_have_shape=2,
-            must_be_finite=True,
-            dtype_out=float,
-            name='clim',
-        ).tolist()
-        return (low, high)
     return _validation.validate_data_range(
         clim,
         must_be_finite=True,

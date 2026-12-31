@@ -1011,11 +1011,6 @@ class Actor(_TextReprHTMLMixin, Prop3D, _vtk.vtkActor):  # type: ignore[ty:incom
         ``opacity < 1`` unless depth peeling is enabled. See
         :func:`pyvista.Plotter.enable_depth_peeling`.
 
-        Notes
-        -----
-        A descending ``clim`` such as ``(max, min)`` inverts the projection, so
-        that vertices with lower scalar values are rendered closer to the screen.
-
         References
         ----------
         Cowan, E.J., 2014. 'X-ray Plunge Projection' - Understanding
@@ -1037,7 +1032,7 @@ class Actor(_TextReprHTMLMixin, Prop3D, _vtk.vtkActor):  # type: ignore[ty:incom
         >>> actor.enable_maximum_intensity_projection()
 
         """
-        rng = _validate_clim(clim, allow_descending=True)
+        rng = _validate_clim(clim)
         if rng is not None:
             min_val, max_val = rng
         else:
