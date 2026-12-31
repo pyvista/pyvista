@@ -2329,10 +2329,6 @@ def Triangle(points: MatrixLikeFloat | None = None) -> PolyData:
     if points is None:
         points = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.5, 0.5**0.5, 0.0]]
 
-    if len(points) != 3:
-        msg = 'Points must be given as length 3 np.ndarray or list'
-        raise TypeError(msg)
-
     points = _validation.validate_arrayNx3(points, must_have_length=3, name='points')
 
     cells = np.array([[3, 0, 1, 2]])
@@ -2366,10 +2362,6 @@ def Rectangle(points: MatrixLikeFloat | None = None) -> PolyData:
     """
     if points is None:
         points = [[1.0, 0.0, 0.0], [1.0, 1.0, 0.0], [0.0, 1.0, 0.0]]
-    if len(points) != 3:
-        msg = 'Points must be given as length 3 np.ndarray or list'
-        raise TypeError(msg)
-
     points = _validation.validate_arrayNx3(points, must_have_length=3, name='points')
 
     point_0 = points[0]

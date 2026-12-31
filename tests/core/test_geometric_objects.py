@@ -69,12 +69,19 @@ def test_pyramid_raises(points):
         pv.Pyramid(points=points)
 
 
-@given(points=st.lists(elements=st.integers()).filter(lambda x: len(x) != 3))
+@given(points=st.lists(elements=st.integers(-100, 100)).filter(lambda x: len(x) != 3))
 def test_triangle_raises(points):
-    with pytest.raises(
-        TypeError, match=re.escape('Points must be given as length 3 np.ndarray or list')
-    ):
+    shape = r'has shape \(\d+,\) which is not allowed\. Shape must be one of \[3, \(-1, 3\)\]\.'
+    length = r'must have a length equal to any of: 3\. Got length 1 instead\.'
+    match = rf'^points ({shape}|{length})$'
+    with pytest.raises(ValueError, match=match):
         pv.Triangle(points=points)
+
+
+def test_triangle_raises_length():
+    match = re.escape('points must have a length equal to any of: 3. Got length 4 instead.')
+    with pytest.raises(ValueError, match=match):
+        pv.Triangle(points=[[0.0, 0.0, 0.0]] * 4)
 
 
 @given(points=st.lists(elements=st.integers(-100, 100)).filter(lambda x: len(x) != 4))
@@ -1088,7 +1095,8 @@ def test_rectangle_not_enough_points():
     pointa = [3.0, 1.0, 1.0]
     pointb = [4.0, 3.0, 1.0]
 
-    with pytest.raises(TypeError, match=r'Points must be given as length 3 np.ndarray or list'):
+    match = re.escape('points must have a length equal to any of: 3. Got length 2 instead.')
+    with pytest.raises(ValueError, match=match):
         pv.Rectangle([pointa, pointb])
 
 
