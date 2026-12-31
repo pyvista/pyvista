@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 from typing import cast
 
 import numpy as np
+import pyvista_validation as _validation
 
 import pyvista as pv
 from pyvista import _vtk
@@ -1148,7 +1149,18 @@ class CellArray(
                [1, 2, 3]]...)
 
         """
-        array = np.asarray(cells)
+        return cls._from_regular_cells(cells, deep=deep, name='cells')
+
+    @classmethod
+    def _from_regular_cells(
+        cls: type[CellArray],
+        cells: MatrixLikeInt,
+        *,
+        deep: bool,
+        name: str,
+    ) -> CellArray:
+        """Construct a ``CellArray`` from same-sized cells, naming the input in errors."""
+        array = _validation.validate_array(cells, must_have_ndim=2, name=name)
         n_cells, cell_size = array.shape
         connectivity = np.asarray(array, dtype=np.int32 if array.dtype == np.int32 else pv.ID_TYPE)
 

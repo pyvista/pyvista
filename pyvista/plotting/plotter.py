@@ -5356,9 +5356,8 @@ class BasePlotter(_BoundsSizeMixin):
                 volume = cast('ImageData', wrap(volume))
                 if resolution is None:
                     resolution = [1, 1, 1]
-                elif len(resolution) != 3:
-                    msg = 'Invalid resolution dimensions.'
-                    raise ValueError(msg)
+                else:
+                    resolution = _validation.validate_array3(resolution, name='resolution')
                 volume.spacing = resolution
             _validation.check_instance(volume, (pv.DataSet, pv.MultiBlock), name='volume')
         else:

@@ -5,6 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import pyvista_validation as _validation
+
 import pyvista as pv
 
 if TYPE_CHECKING:
@@ -102,15 +104,12 @@ def cubemap_from_filenames(image_paths: Sequence[str | Path]) -> Texture:
     >>> skybox = pv.cubemap_from_filenames(image_paths)  # doctest:+SKIP
 
     """
-    if len(image_paths) != 6:
-        msg = 'image_paths must contain 6 paths'
-        raise ValueError(msg)
-
     return _cubemap_from_paths(image_paths)
 
 
 def _cubemap_from_paths(image_paths: Sequence[str | Path]) -> Texture:
     """Construct a cubemap from image paths."""
+    _validation.check_length(image_paths, exact_length=6, name='image_paths')
     for image_path in image_paths:
         if not Path(image_path).is_file():
             file_str = '\n'.join(str(path) for path in image_paths)

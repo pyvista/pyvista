@@ -1286,10 +1286,19 @@ def test_reflection():
     actual = transformations.apply_transformation_to_points(trans, points)
     assert np.allclose(actual, expected)
 
+    nested = transformations.reflection([normal], point=[p0])
+    assert np.array_equal(nested, trans)
+
     # invalid cases
-    with pytest.raises(ValueError):  # noqa: PT011
+    match = (
+        'normal has shape (4,) which is not allowed. Shape must be one of [(3,), (1, 3), (3, 1)].'
+    )
+    with pytest.raises(ValueError, match=re.escape(match)):
         transformations.reflection([1, 0, 0, 0])
-    with pytest.raises(ValueError):  # noqa: PT011
+    match = (
+        'point has shape (4,) which is not allowed. Shape must be one of [(3,), (1, 3), (3, 1)].'
+    )
+    with pytest.raises(ValueError, match=re.escape(match)):
         transformations.reflection(normal, point=[1, 0, 0, 0])
     with pytest.raises(ValueError):  # noqa: PT011
         transformations.reflection([0, 0, 0])

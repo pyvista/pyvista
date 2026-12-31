@@ -982,19 +982,36 @@ def test_to_from_trimesh_user_dict(ant):
 
 
 def test_make_tri_mesh(sphere):
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(
+        ValueError,
+        match=re.escape(
+            'faces has shape (3360,) which is not allowed. Shape must be one of [3, (-1, 3)].'
+        ),
+    ):
         make_tri_mesh(sphere.points, sphere.faces)
 
-    with pytest.raises(ValueError):  # noqa: PT011
-        make_tri_mesh(sphere.points[:, :1], sphere.faces)
-
     faces = sphere.faces.reshape(-1, 4)[:, 1:]
+    with pytest.raises(
+        ValueError,
+        match=re.escape(
+            'points has shape (422, 1) which is not allowed. Shape must be one of [3, (-1, 3)].'
+        ),
+    ):
+        make_tri_mesh(sphere.points[:, :1], faces)
+
     mesh = make_tri_mesh(sphere.points, faces)
 
     assert np.allclose(sphere.points, mesh.points)
     assert np.allclose(sphere.faces, mesh.faces)
+
+    single = make_tri_mesh(sphere.points, [0, 1, 2])
+    assert np.array_equal(single.regular_faces, [[0, 1, 2]])
     if _SUPPORTS_FIXED_SIZE_STORAGE:
         assert mesh.GetPolys().IsStorageFixedSize()
+
+    from_lists = make_tri_mesh(sphere.points.tolist(), faces.tolist())
+    assert np.allclose(from_lists.points, mesh.points)
+    assert np.array_equal(from_lists.faces, mesh.faces)
 
 
 def test_wrappers():

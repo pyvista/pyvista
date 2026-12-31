@@ -432,10 +432,16 @@ def test_invalid_load_theme(default_theme):
 
 
 def test_window_size(default_theme):
-    with pytest.raises(ValueError, match='window_size has shape'):
+    with pytest.raises(
+        ValueError,
+        match=re.escape('window_size has shape (3,) which is not allowed. Shape must be 2.'),
+    ):
         default_theme.window_size = [1, 2, 3]
 
-    with pytest.raises(ValueError, match='window_size has shape'):
+    with pytest.raises(
+        ValueError,
+        match=re.escape('window_size has shape (2, 2) which is not allowed. Shape must be 2.'),
+    ):
         default_theme.window_size = [[1, 2], [3, 4]]
 
     with pytest.raises(

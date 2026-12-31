@@ -21,6 +21,7 @@ import weakref
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 import matplotlib.pyplot as plt
 import numpy as np
+import pyvista_validation as _validation
 
 import pyvista as pv
 from pyvista import _vtk
@@ -1400,9 +1401,9 @@ class _Chart(DocSubs):
 
     @size.setter
     def size(self, val: VectorLikeFloat) -> None:
-        if not (len(val) == 2 and 0 <= val[0] <= 1 and 0 <= val[1] <= 1):
-            msg = f'Invalid size {val}.'
-            raise ValueError(msg)
+        val = _validation.validate_arrayN(
+            val, must_have_length=2, must_be_in_range=[0, 1], name='size'
+        )
         self._size = (float(val[0]), float(val[1]))
 
     @property
@@ -1434,9 +1435,9 @@ class _Chart(DocSubs):
 
     @loc.setter
     def loc(self, val: VectorLikeFloat) -> None:
-        if not (len(val) == 2 and 0 <= val[0] <= 1 and 0 <= val[1] <= 1):
-            msg = f'Invalid loc {val}.'
-            raise ValueError(msg)
+        val = _validation.validate_arrayN(
+            val, must_have_length=2, must_be_in_range=[0, 1], name='loc'
+        )
         self._loc = (float(val[0]), float(val[1]))
 
     @property
@@ -5064,10 +5065,8 @@ class ChartMPL(_NoNewAttrMixin, DisableVtkSnakeCase, _Chart, _vtk.vtkImageItem):
 
     @position.setter
     def position(self, val: VectorLikeFloat) -> None:
-        if len(val) != 2:
-            msg = f'Invalid position {val}, must be length 2.'
-            raise ValueError(msg)
-        self.SetPosition(*val)  # type: ignore[ty:no-matching-overload]
+        val = _validation.validate_arrayN(val, must_have_length=2, to_tuple=True, name='position')
+        self.SetPosition(*val)
 
     @property
     def title(self) -> str:  # numpydoc ignore=RT01

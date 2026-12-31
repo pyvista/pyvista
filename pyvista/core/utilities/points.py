@@ -22,13 +22,12 @@ if TYPE_CHECKING:
     from pyvista import PolyData
     from pyvista import pyvista_ndarray
     from pyvista.core._typing_core import MatrixLikeFloat
+    from pyvista.core._typing_core import MatrixLikeInt
     from pyvista.core._typing_core import VectorLikeFloat
     from pyvista.core._typing_core import _FloatingT
-    from pyvista.core._typing_core import _Integer
     from pyvista.core._typing_core import _IntegerT
     from pyvista.core._typing_core import _MatrixSequence
     from pyvista.core._typing_core import _NumericArray
-    from pyvista.core._typing_core import _Real
     from pyvista.core._typing_core import _ScalarT
 
 
@@ -564,7 +563,7 @@ def fit_line_to_points(
     return line_mesh
 
 
-def make_tri_mesh(points: NDArray[_Real], faces: NDArray[_Integer]) -> PolyData:
+def make_tri_mesh(points: MatrixLikeFloat, faces: MatrixLikeInt) -> PolyData:
     """Construct a ``pyvista.PolyData`` mesh using points and faces arrays.
 
     Construct a mesh from an Nx3 array of points and an Mx3 array of
@@ -574,11 +573,11 @@ def make_tri_mesh(points: NDArray[_Real], faces: NDArray[_Integer]) -> PolyData:
 
     Parameters
     ----------
-    points : np.ndarray
+    points : MatrixLikeFloat
         Array of points with shape ``(N, 3)`` storing the vertices of the
         triangle mesh.
 
-    faces : np.ndarray
+    faces : MatrixLikeInt
         Array of indices with shape ``(M, 3)`` containing the triangle
         indices.
 
@@ -623,13 +622,8 @@ def make_tri_mesh(points: NDArray[_Real], faces: NDArray[_Integer]) -> PolyData:
     >>> tri_mesh.plot(show_edges=True, line_width=5)
 
     """
-    if points.shape[1] != 3:
-        msg = 'Points array should have shape (N, 3).'
-        raise ValueError(msg)
-    if faces.ndim != 2 or faces.shape[1] != 3:
-        msg = 'Face array should have shape (M, 3).'
-        raise ValueError(msg)
-    return pv.PolyData.from_regular_faces(points, faces)
+    faces_ = _validation.validate_arrayNx3(faces, name='faces')
+    return pv.PolyData.from_regular_faces(points, faces_)  # type: ignore[arg-type, ty:invalid-argument-type]
 
 
 def vector_poly_data(

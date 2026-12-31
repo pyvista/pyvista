@@ -1134,7 +1134,8 @@ class PolyData(_PointSetBase, PolyDataFilters, _vtk.vtkPolyData):  # type: ignor
         >>> tetra.plot()
 
         """
-        return cls(points, faces=CellArray.from_regular_cells(faces, deep=deep))
+        cell_array = CellArray._from_regular_cells(faces, deep=deep, name='faces')
+        return cls(points, faces=cell_array)
 
     @property
     def irregular_faces(self) -> tuple[NDArray[np.signedinteger], ...]:  # numpydoc ignore=RT01
@@ -4371,12 +4372,12 @@ class ExplicitStructuredGrid(_StructuredDataMixin, PointGrid, _vtk.vtkExplicitSt
             containing the coordinates of the corner points.
 
         """
-        if len(dims) != 3:
-            msg = 'Expected dimensions to be length 3.'
-            raise ValueError(msg)
+        dims = _validation.validate_array3(
+            dims, must_be_integer=True, must_be_in_range=[1, np.inf], dtype_out=int, name='dims'
+        )
 
-        ni, nj, nk = np.asanyarray(dims) - 1
-        corners = np.reshape(corners, (2 * ni, 2 * nj, 2 * nk, 3), order='F')  # type: ignore[ty:invalid-assignment]
+        ni, nj, nk = dims - 1
+        corners = np.reshape(corners, (2 * ni, 2 * nj, 2 * nk, 3), order='F')
         points = np.column_stack(
             [
                 np.column_stack(
@@ -4391,7 +4392,7 @@ class ExplicitStructuredGrid(_StructuredDataMixin, PointGrid, _vtk.vtkExplicitSt
                         corners_[::2, 1::2, 1::2].ravel(order='F'),
                     )
                 ).ravel()
-                for corners_ in corners.transpose((3, 0, 1, 2))  # type: ignore[ty:missing-union-attribute]
+                for corners_ in corners.transpose((3, 0, 1, 2))
             ]
         )
         cells = np.arange(8 * ni * nj * nk).reshape((ni * nj * nk, 8))
@@ -4419,12 +4420,10 @@ class ExplicitStructuredGrid(_StructuredDataMixin, PointGrid, _vtk.vtkExplicitSt
             NumPy array containing point locations.
 
         """
-        if len(dims) != 3:
-            msg = 'Expected dimensions to be length 3.'
-            raise ValueError(msg)
-
-        else:
-            n_cells = np.prod([n - 1 for n in dims])
+        dims = _validation.validate_array3(
+            dims, must_be_integer=True, must_be_in_range=[1, np.inf], dtype_out=int, name='dims'
+        )
+        n_cells = int(np.prod(dims - 1))
 
         if isinstance(cells, dict):
             celltypes = list(cells)
@@ -4433,10 +4432,11 @@ class ExplicitStructuredGrid(_StructuredDataMixin, PointGrid, _vtk.vtkExplicitSt
                 msg = f'Expected cells to be a single cell of type {CellType.HEXAHEDRON}.'
                 raise ValueError(msg)
 
-            regular_cells = np.asarray(cells[celltypes[0]])  # type: ignore[ty:invalid-argument-type]
-            if regular_cells.shape != (n_cells, 8):
-                msg = f'Expected cells to be of shape ({n_cells}, 8)'
-                raise ValueError(msg)
+            regular_cells = _validation.validate_array(
+                cells[CellType.HEXAHEDRON],
+                must_have_shape=(n_cells, 8),
+                name='cells',
+            )
 
             cell_array = CellArray.from_regular_cells(regular_cells)
 
@@ -4446,7 +4446,7 @@ class ExplicitStructuredGrid(_StructuredDataMixin, PointGrid, _vtk.vtkExplicitSt
         else:
             cell_array = CellArray(cells)
 
-        self.SetDimensions(dims[0], dims[1], dims[2])  # type: ignore[arg-type, ty:invalid-argument-type]
+        self.SetDimensions(dims.tolist())
         self.SetCells(cell_array)
         self.SetPoints(vtk_points(points))
 

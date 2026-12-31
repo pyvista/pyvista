@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import itertools
+import re
 from typing import get_args
 import weakref
 
@@ -419,10 +420,28 @@ def test_chart_common(pl, chart_f, request):
     assert chart._renderer is pl.renderer
     assert chart._renderer is pl.renderer._charts._renderer
 
-    with pytest.raises((AssertionError, ValueError)):
+    with pytest.raises(ValueError, match='size values must all be greater than or equal to 0'):
         chart.size = (-1, 1)
-    with pytest.raises((AssertionError, ValueError)):
+    with pytest.raises(ValueError, match='size values must all be less than or equal to 1'):
+        chart.size = (0.5, 1.5)
+    with pytest.raises(
+        ValueError,
+        match=re.escape('size must have a length equal to any of: 2. Got length 3 instead.'),
+    ):
+        chart.size = (0.5, 0.5, 0.5)
+    with pytest.raises(TypeError, match='size must have real numbers'):
+        chart.size = (True, False)
+    with pytest.raises(ValueError, match='loc values must all be greater than or equal to 0'):
         chart.loc = (-1, 1)
+    with pytest.raises(
+        ValueError,
+        match=re.escape('loc must have a length equal to any of: 2. Got length 1 instead.'),
+    ):
+        chart.loc = (0.5,)
+    chart.size = [[0.4, 0.6]]
+    assert chart.size == (0.4, 0.6)
+    chart.loc = [[0.1, 0.2]]
+    assert chart.loc == (0.1, 0.2)
     chart.size = (0.5, 0.5)
     chart.loc = (0.25, 0.25)
     assert chart.size == (0.5, 0.5)
@@ -1066,8 +1085,22 @@ def test_chart_mpl(pl):
     assert np.allclose(chart._canvas.get_width_height(), (size[0] * r_w / 2, size[1] * r_h / 2))
 
     # test set position throw
-    with pytest.raises(ValueError, match='must be length 2'):
+    with pytest.raises(
+        ValueError,
+        match=re.escape('position must have a length equal to any of: 2. Got length 3 instead.'),
+    ):
         chart.position = (1, 2, 3)
+    with pytest.raises(
+        ValueError,
+        match=re.escape(
+            'position has shape (2, 2) which is not allowed. '
+            'Shape must be one of [(), -1, (1, -1)].'
+        ),
+    ):
+        chart.position = np.zeros((2, 2))
+
+    chart.position = [[3, 4]]
+    assert chart.position == (3.0, 4.0)
 
 
 @pytest.mark.skip_plotting

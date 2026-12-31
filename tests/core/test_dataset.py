@@ -1076,7 +1076,13 @@ def test_find_closest_point():
     sphere = pv.Sphere()
     node = np.array([0, 0.2, 0.2])
 
-    with pytest.raises(ValueError, match='point has shape'):
+    with pytest.raises(
+        ValueError,
+        match=re.escape(
+            'point has shape (2,) which is not allowed. '
+            'Shape must be one of [(3,), (1, 3), (3, 1)].'
+        ),
+    ):
         sphere.find_closest_point([1, 2])
 
     with pytest.raises(ValueError, match='n values must all be greater than or equal to 1'):
@@ -1180,15 +1186,32 @@ def test_find_cells_along_line():
     mesh = pv.Cube()
     indices = mesh.find_cells_along_line([0, 0, -1], [0, 0, 1])
     assert len(indices) == 2
+    nested = mesh.find_cells_along_line([[0, 0, -1]], [[0, 0, 1]])
+    assert np.array_equal(nested, indices)
 
 
 def test_find_cells_along_line_raises():
     mesh = pv.Cube()
-    with pytest.raises(TypeError, match=r'Point A must be a length three tuple of floats.'):
+    with pytest.raises(
+        ValueError,
+        match=re.escape(
+            'pointa has shape (2,) which is not allowed. '
+            'Shape must be one of [(3,), (1, 3), (3, 1)].'
+        ),
+    ):
         mesh.find_cells_along_line([0, 0], [0, 0, 1])
 
-    with pytest.raises(TypeError, match=r'Point B must be a length three tuple of floats.'):
+    with pytest.raises(
+        ValueError,
+        match=re.escape(
+            'pointb has shape (2,) which is not allowed. '
+            'Shape must be one of [(3,), (1, 3), (3, 1)].'
+        ),
+    ):
         mesh.find_cells_along_line([0, 0, -1], [0, 0])
+
+    with pytest.raises(TypeError, match='pointa must have real numbers'):
+        mesh.find_cells_along_line([True, False, True], [0, 0, 1])
 
 
 def test_find_cells_intersecting_line():
@@ -1203,10 +1226,22 @@ def test_find_cells_intersecting_line():
     indices = mesh.find_cells_intersecting_line(linea, lineb, tolerance=0.01)
     assert len(indices) == 2
 
-    with pytest.raises(TypeError):
+    with pytest.raises(
+        ValueError,
+        match=re.escape(
+            'pointa has shape (2,) which is not allowed. '
+            'Shape must be one of [(3,), (1, 3), (3, 1)].'
+        ),
+    ):
         mesh.find_cells_intersecting_line([0, 0], [1.0, 0, 0.0])
 
-    with pytest.raises(TypeError):
+    with pytest.raises(
+        ValueError,
+        match=re.escape(
+            'pointb has shape (2,) which is not allowed. '
+            'Shape must be one of [(3,), (1, 3), (3, 1)].'
+        ),
+    ):
         mesh.find_cells_intersecting_line([0, 0, 0.0], [1.0, 0])
 
 
@@ -1323,6 +1358,7 @@ def test_find_cells_within_bounds():
     ]
     indices = mesh.find_cells_within_bounds(bounds)
     assert len(indices) == mesh.n_cells
+    assert np.array_equal(mesh.find_cells_within_bounds([bounds]), indices)
 
     bounds = [
         mesh.bounds.x_min * 0.5,
@@ -1339,10 +1375,17 @@ def test_find_cells_within_bounds():
 def test_find_cells_within_bounds_raises():
     mesh = pv.Cube()
     with pytest.raises(
-        TypeError,
-        match=r'Bounds must be a length six tuple of floats.',
+        ValueError,
+        match=re.escape('bounds must have a length equal to any of: 6. Got length 2 instead.'),
     ):
         mesh.find_cells_within_bounds([0, 0])
+    with pytest.raises(
+        ValueError,
+        match=re.escape(
+            'bounds has shape (3, 2) which is not allowed. Shape must be one of [(), -1, (1, -1)].'
+        ),
+    ):
+        mesh.find_cells_within_bounds(np.zeros((3, 2)))
 
 
 def test_setting_points_by_different_types(hexbeam):

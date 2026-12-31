@@ -370,7 +370,12 @@ def test_set_environment_texture_resample_shrinks_irradiance(small_cubemap, no_i
     default_lut_samples = default_lut.GetLUTSamples()
 
     # A per-axis rate has no meaning for the square irradiance map
-    with pytest.raises(ValueError, match='resample has shape'):
+    with pytest.raises(
+        ValueError,
+        match=re.escape(
+            'resample has shape (3,) which is not allowed. Shape must be one of [(), (1,)].'
+        ),
+    ):
         pl.set_environment_texture(texture, resample=[0.25, 0.5, 0.5])
 
     pl.set_environment_texture(texture, resample=0.5)

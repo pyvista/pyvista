@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import importlib.util
 from pathlib import Path
+import re
 import sys
 from types import ModuleType
 from unittest.mock import Mock
@@ -123,7 +124,12 @@ def test_skybox(tmpdir):
     skybox = pv.cubemap_from_filenames(filenames)
     assert isinstance(skybox, pv.Texture)
 
-    with pytest.raises(ValueError, match='must contain 6 paths'):
+    with pytest.raises(
+        ValueError,
+        match=re.escape(
+            'image_paths must have a length equal to any of: 6. Got length 1 instead.'
+        ),
+    ):
         pv.cubemap_from_filenames(image_paths=['/path'])
 
 

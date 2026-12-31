@@ -410,11 +410,19 @@ def test_plotter_add_volume_resolution_raises(mocker: MockerFixture):
     pl = pv.Plotter()
     mocker.patch.object(plotter, 'wrap')
 
-    with pytest.raises(
-        ValueError,
-        match=re.escape('Invalid resolution dimensions.'),
-    ):
-        pl.add_volume(np.zeros(4), resolution=[1, 2])
+    for resolution in ([1, 2], np.ones((3, 3))):
+        match = (
+            f'resolution has shape {np.shape(resolution)} which is not allowed. '
+            'Shape must be one of [(3,), (1, 3), (3, 1)].'
+        )
+        with pytest.raises(ValueError, match=re.escape(match)):
+            pl.add_volume(np.zeros(4), resolution=resolution)
+
+
+def test_plotter_add_volume_resolution_nested():
+    pl = pv.Plotter()
+    actor = pl.add_volume(np.arange(8.0).reshape(2, 2, 2), resolution=[[1, 2, 3]])
+    assert actor.mapper.dataset.spacing == (1.0, 2.0, 3.0)
 
 
 def test_plotter_add_volume_mapper_raises():

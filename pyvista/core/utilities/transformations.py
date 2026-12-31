@@ -20,6 +20,7 @@ if TYPE_CHECKING:
 
     from pyvista import _vtk
     from pyvista import pyvista_ndarray
+    from pyvista.core._typing_core import MatrixLikeFloat
     from pyvista.core._typing_core import TransformLike
     from pyvista.core._typing_core import VectorLikeFloat
     from pyvista.core._typing_core import _FloatingT
@@ -260,15 +261,9 @@ def reflection(
     True
 
     """
-    normal = np.asarray(normal, dtype='float64')
-    if normal.shape != (3,):
-        msg = 'Normal must be a 3-length array-like.'
-        raise ValueError(msg)
+    normal = _validation.validate_array3(normal, dtype_out=float, name='normal')
     if point is not None:
-        point = np.asarray(point)
-        if point.shape != (3,):
-            msg = 'Plane reference point must be a 3-length array-like.'
-            raise ValueError(msg)
+        point = _validation.validate_array3(point, name='point')
 
     # check and normalize
     normal_norm = np.linalg.norm(normal)
@@ -295,28 +290,30 @@ def reflection(
 # fmt: off
 # ruff: disable[E501]
 @overload
-def apply_transformation_to_points(transformation: NDArray[np.floating], points: NDArray[_RealT], *, inplace: Literal[False] = False) -> NDArray[np.floating]: ...
+def apply_transformation_to_points(transformation: TransformLike, points: NDArray[_RealT], *, inplace: Literal[False] = False) -> NDArray[np.floating]: ...
 @overload
-def apply_transformation_to_points(transformation: NDArray[np.floating], points: NDArray[_FloatingT], *, inplace: Literal[True]) -> None: ...
+def apply_transformation_to_points(transformation: TransformLike, points: Sequence[Sequence[float]], *, inplace: Literal[False] = False) -> NDArray[np.floating]: ...
 @overload
-def apply_transformation_to_points(transformation: NDArray[np.floating], points: NDArray[_FloatingT], *, inplace: bool = ...) -> NDArray[np.floating] | None: ...
+def apply_transformation_to_points(transformation: TransformLike, points: NDArray[_FloatingT], *, inplace: Literal[True]) -> None: ...
+@overload
+def apply_transformation_to_points(transformation: TransformLike, points: NDArray[_FloatingT], *, inplace: bool = ...) -> NDArray[np.floating] | None: ...
 # ruff: enable[E501]
 # fmt: on
 def apply_transformation_to_points(
-    transformation: NDArray[np.floating],
-    points: NDArray[np.floating | np.integer],
+    transformation: TransformLike,
+    points: MatrixLikeFloat,
     *,
     inplace: Literal[True, False] = False,
 ) -> NDArray[np.floating] | None:
-    """Apply a given transformation matrix (3x3 or 4x4) to a set of points.
+    """Apply a transformation to a set of points.
 
     Parameters
     ----------
-    transformation : np.ndarray
-        Transformation matrix of shape (3, 3) or (4, 4).
+    transformation : TransformLike
+        Transformation to apply, such as a matrix of shape (3, 3) or (4, 4).
 
-    points : np.ndarray
-        Array of points to be transformed of shape (N, 3).
+    points : MatrixLikeFloat
+        Points to be transformed of shape (N, 3). Must be a NumPy array when ``inplace=True``.
 
     inplace : bool, default: False
         Updates points in-place while returning nothing.
@@ -344,38 +341,34 @@ def apply_transformation_to_points(
     >>> assert np.all(np.isclose(points, scale_factor * points_orig))
 
     """
-    transformation_shape = transformation.shape
-    if transformation_shape not in ((3, 3), (4, 4)):
-        msg = '`transformation` must be of shape (3, 3) or (4, 4).'
-        raise ValueError(msg)
+    if inplace and not isinstance(points, np.ndarray):
+        msg = 'points must be a NumPy array when inplace=True.'
+        raise TypeError(msg)
+    matrix = _validation.validate_transform4x4(
+        transformation, must_be_finite=False, name='transformation'
+    )
+    points_ = _validation.validate_arrayNx3(points, name='points')
 
-    if points.shape[1] != 3:
-        msg = '`points` must be of shape (N, 3).'
-        raise ValueError(msg)
+    # Divide by scale factor
+    matrix = matrix / matrix[3, 3]
 
-    if transformation_shape[0] == 4:  # type: ignore[comparison-overlap]
-        # Divide by scale factor when homogeneous
-        transformation /= transformation[3, 3]
-
-        # Add the homogeneous coordinate
-        # `points_2` is a copy of the data, not a view
-        points_2 = np.empty((len(points), 4))
-        points_2[:, :-1] = points
-        points_2[:, -1] = 1
-    else:
-        points_2 = points  # type: ignore[assignment]
+    # Add the homogeneous coordinate
+    # `homogeneous` is a copy of the data, not a view
+    homogeneous = np.empty((len(points_), 4))
+    homogeneous[:, :-1] = points_
+    homogeneous[:, -1] = 1
 
     # Paged matrix multiplication. For arrays with ndim > 2, matmul assumes
     # that the matrices to be multiplied lie in the last two dimensions.
-    points_2 = (transformation[np.newaxis, :, :] @ points_2.T)[0, :3, :].T
+    transformed = (matrix[np.newaxis, :, :] @ homogeneous.T)[0, :3, :].T
 
     # If inplace, set the points
     if inplace:
-        points[:] = points_2
+        points_[:] = transformed
         return None
     else:
         # otherwise return the new points
-        return points_2
+        return transformed
 
 
 # fmt: off

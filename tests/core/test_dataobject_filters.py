@@ -4177,11 +4177,53 @@ def test_translate_should_fail_bad_points_or_transform():
     bad_points = np.random.default_rng().random((10, 2))
     trans = np.random.default_rng().random((4, 4))
     bad_trans = np.random.default_rng().random((2, 4))
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(
+        ValueError,
+        match=re.escape(
+            'points has shape (10, 2) which is not allowed. Shape must be one of [3, (-1, 3)].'
+        ),
+    ):
         pv.core.utilities.transformations.apply_transformation_to_points(trans, bad_points)
 
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(
+        ValueError,
+        match=re.escape(
+            'transformation has shape (2, 4) which is not allowed. '
+            'Shape must be one of [(3, 3), (4, 4)].'
+        ),
+    ):
         pv.core.utilities.transformations.apply_transformation_to_points(bad_trans, points)
+
+    with pytest.raises(TypeError, match='points must be a NumPy array when inplace=True'):
+        pv.core.utilities.transformations.apply_transformation_to_points(
+            trans, [[0.0, 0.0, 0.0]], inplace=True
+        )
+
+
+@pytest.mark.parametrize('size', [3, 4])
+def test_apply_transformation_to_points_array_like(size):
+    rng = np.random.default_rng(0)
+    points = rng.random((5, 3))
+    trans = np.eye(size)
+    trans[:3, :3] = rng.random((3, 3))
+    if size == 4:
+        trans[:3, 3] = rng.random(3)
+        trans[3, 3] = 2.0
+        expected = (points @ trans[:3, :3].T + trans[:3, 3]) / 2.0
+    else:
+        expected = points @ trans.T
+    trans_copy = trans.copy()
+    apply = pv.core.utilities.transformations.apply_transformation_to_points
+    assert np.allclose(apply(trans, points), expected)
+    actual = apply(trans.tolist(), points.tolist())
+    assert np.allclose(actual, expected)
+    assert np.array_equal(trans, trans_copy)
+    assert apply(trans.tolist(), points, inplace=True) is None
+    assert np.allclose(points, expected)
+
+    int_trans = np.diag([2, 2, 2, 1])
+    assert np.allclose(apply(int_trans, np.array([[1.0, 2.0, 3.0]])), [[2.0, 4.0, 6.0]])
+    assert np.allclose(apply(pv.Transform().scale(2), [1.0, 2.0, 3.0]), [[2.0, 4.0, 6.0]])
 
 
 @settings(
