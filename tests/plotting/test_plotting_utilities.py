@@ -473,6 +473,15 @@ def test_validate_clim(clim, expected):
     assert _validate_clim(clim) == expected
 
 
+def test_validate_clim_allow_descending():
+    assert _validate_clim([3, 1], allow_descending=True) == (3.0, 1.0)
+    assert _validate_clim([1, 3], allow_descending=True) == (1.0, 3.0)
+    with pytest.raises(ValueError, match='clim must have finite values'):
+        _validate_clim([np.inf, 1], allow_descending=True)
+    with pytest.raises(ValueError, match='clim with 2 elements must be sorted'):
+        _validate_clim([3, 1])
+
+
 @pytest.mark.parametrize('clim', [None, (None, None), [None, 1.0]])
 def test_validate_clim_requires_bounds(clim):
     with pytest.raises(TypeError, match='Object arrays are not supported'):

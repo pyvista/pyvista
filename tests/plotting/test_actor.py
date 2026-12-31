@@ -610,6 +610,12 @@ def test_mip_with_clim(point_cloud_actor):
     assert 'mip' in actor._shader_replacements
 
 
+def test_mip_with_descending_clim(point_cloud_actor):
+    actor = point_cloud_actor
+    actor.enable_maximum_intensity_projection(clim=(1.0, 0.0))
+    assert 'mip' in actor._shader_replacements
+
+
 def test_mip_no_scalars():
     cloud = pv.PolyData(np.random.default_rng(0).random((100, 3)))
     pl = pv.Plotter()

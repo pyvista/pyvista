@@ -586,8 +586,11 @@ def test_clim_raises(clim, match):
     with pytest.raises(ValueError, match=match):
         pl.add_scalar_bar(cmap='viridis', clim=clim)
     actor = pl.add_mesh(mesh, scalars='z', style='points')
-    with pytest.raises(ValueError, match=match):
+    if clim == [2, 1]:
         actor.enable_maximum_intensity_projection(clim=clim)
+    else:
+        with pytest.raises(ValueError, match=match):
+            actor.enable_maximum_intensity_projection(clim=clim)
 
 
 @pytest.mark.parametrize('clim', [2, np.float32(2), np.array(2)])
