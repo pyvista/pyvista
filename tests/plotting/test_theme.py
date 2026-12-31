@@ -134,7 +134,9 @@ def test_theme_trame_raises(default_theme: pv.themes.Theme, trame):
 @settings(suppress_health_check=[HealthCheck.function_scoped_fixture])
 @given(image_scale=st.integers().filter(lambda x: x < 1))
 def test_theme_image_scale_raises(default_theme: pv.themes.Theme, image_scale):
-    with pytest.raises(ValueError, match=r'Scale factor must be a positive integer.'):
+    with pytest.raises(
+        ValueError, match='image_scale values must all be greater than or equal to 1'
+    ):
         default_theme.image_scale = image_scale
 
 
@@ -1039,3 +1041,11 @@ def test_testing_theme_pins_notebook_off():
     (pyvista/pyvista#8929).
     """
     assert pv.plotting.themes._TestingTheme().notebook is False
+
+
+def test_theme_image_scale_integer_like(default_theme: pv.themes.Theme):
+    default_theme.image_scale = np.int64(3)
+    assert default_theme.image_scale == 3
+    assert isinstance(default_theme.image_scale, int)
+    with pytest.raises(ValueError, match='image_scale must have integer-like values'):
+        default_theme.image_scale = 1.5

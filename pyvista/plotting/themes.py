@@ -2436,11 +2436,13 @@ class Theme(_ConfigBase):
 
     @image_scale.setter
     def image_scale(self, value: int) -> None:
-        value = int(value)
-        if value < 1:
-            msg = 'Scale factor must be a positive integer.'
-            raise ValueError(msg)
-        self._image_scale = int(value)
+        self._image_scale = _validation.validate_number(
+            value,
+            must_be_integer=True,
+            dtype_out=int,
+            must_be_in_range=[1, float('inf')],
+            name='image_scale',
+        )
 
     @property
     def font(self) -> _Font:  # numpydoc ignore=RT01

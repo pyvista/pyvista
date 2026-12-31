@@ -366,3 +366,9 @@ def test_values_views_keep_table(lut):
     assert values.copy().table is None
     assert values.copy().VTKObject is None
     assert values.GetNumberOfTuples() == lut.n_values
+
+
+@pytest.mark.parametrize('opacity', [np.float32(0.5), np.float64(0.5), np.int64(1)])
+def test_apply_opacity_numpy_scalar(lut, opacity):
+    lut.apply_opacity(opacity)
+    assert np.array_equiv(lut.values[:, -1], int(255 * float(opacity)))

@@ -3914,7 +3914,11 @@ def test_plot_compare_raises(no_images_to_verify):  # noqa: ARG001
         pv.plot_compare([mesh, mesh], label_size=True)
 
     match = 'label_size values must all be greater than 0.'
-    for label_size in [0, np.nan]:
+    with pytest.raises(ValueError, match=re.escape(match)):
+        pv.plot_compare([mesh, mesh], label_size=0)
+
+    match = 'label_size must have finite values.'
+    for label_size in [np.nan, np.inf]:
         with pytest.raises(ValueError, match=re.escape(match)):
             pv.plot_compare([mesh, mesh], label_size=label_size)
 

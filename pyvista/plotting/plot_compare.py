@@ -419,8 +419,13 @@ def _validate_label_size(label_size: Any) -> float | _LabelSizeOptions | None:
             f'got {type(label_size).__name__} instead.'
         )
         raise TypeError(msg)
-    _validation.check_greater_than(label_size, 0, name='label_size')
-    return float(label_size)
+    return _validation.validate_number(
+        label_size,
+        must_be_in_range=[0, np.inf],
+        strict_lower_bound=True,
+        dtype_out=float,
+        name='label_size',
+    )
 
 
 def _validate_label_position(label_position: Any) -> TextPositionOptions | None:
