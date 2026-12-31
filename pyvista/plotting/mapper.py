@@ -148,15 +148,6 @@ def _default_scalar_range(
     return low, high
 
 
-def _clim_has_no_bounds(clim: float | VectorLikeFloat | None) -> bool:
-    """Return whether a scalar range was given as a pair of ``None`` bounds."""
-    if isinstance(clim, np.ndarray):
-        clim = clim.tolist()
-    return (
-        isinstance(clim, (list, tuple)) and len(clim) == 2 and all(bound is None for bound in clim)
-    )
-
-
 def _apply_categories(
     lut: LookupTable, values: NDArray[np.floating], annotations: dict[float, str] | None
 ) -> list[float]:
@@ -1156,10 +1147,7 @@ class _BaseDataSetMapper(_TextReprHTMLMixin, _BaseMapper):
             Example: ``(-1, 2)``. A single value ``c`` is the range ``(-c, c)``.
 
         """
-        if _clim_has_no_bounds(clim):
-            clim = None
-        elif clim is not None:
-            clim = _validate_clim(clim)
+        clim = _validate_clim(clim)
 
         if scalar_bar_args is None:
             scalar_bar_args = {'n_colors': n_colors}

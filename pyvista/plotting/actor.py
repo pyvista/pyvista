@@ -1032,8 +1032,9 @@ class Actor(_TextReprHTMLMixin, Prop3D, _vtk.vtkActor):  # type: ignore[ty:incom
         >>> actor.enable_maximum_intensity_projection()
 
         """
-        if clim is not None:
-            min_val, max_val = _validate_clim(clim)
+        rng = _validate_clim(clim)
+        if rng is not None:
+            min_val, max_val = rng
         else:
             # The mapper property is typed as _BaseMapper (never None) but can
             # be None at runtime when no mapper has been assigned.

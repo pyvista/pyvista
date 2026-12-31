@@ -22,7 +22,6 @@ from ._plotting import _validate_clim
 from .colors import Color
 from .colors import get_cycler
 from .mapper import _BaseMapper
-from .mapper import _clim_has_no_bounds
 from .mapper import _default_scalar_range
 
 if TYPE_CHECKING:
@@ -826,10 +825,7 @@ class CompositePolyDataMapper(_BaseMapper, _vtk.vtkCompositePolyDataMapper):  # 
             Dictionary of scalar bar arguments.
 
         """
-        if _clim_has_no_bounds(clim):
-            clim = None
-        elif clim is not None:
-            clim = _validate_clim(clim)
+        clim = _validate_clim(clim)
 
         dataset = self._dataset
         if dataset is None:  # pragma: no cover

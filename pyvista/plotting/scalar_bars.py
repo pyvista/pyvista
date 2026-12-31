@@ -1544,8 +1544,7 @@ class ScalarBars(_NoNewAttrMixin):
             raise ValueError(msg)
 
         if cmap is not None:
-            if clim is not None:
-                clim = _validate_clim(clim)
+            clim = _validate_clim(clim)
             lookup_table = pv.LookupTable(cmap=cmap, scalar_range=clim)
 
         if mapper is None:

@@ -14,6 +14,7 @@ import pytest
 import pyvista as pv
 from pyvista import examples
 from pyvista.plotting._plotting import _resolve_scalars_field
+from pyvista.plotting._plotting import _validate_clim
 from pyvista.plotting._plotting import reduce_component_scalars
 from pyvista.plotting.helpers import view_vectors
 from pyvista.plotting.utilities.gl_checks import _QT_GUI_MODULES
@@ -454,3 +455,19 @@ def test_loaded_gl_platform(monkeypatch, tmp_path):
 
     monkeypatch.setattr('pyvista.plotting.utilities.gl_checks._PROC_MAPS', tmp_path / 'missing')
     assert _loaded_gl_platform() is None
+
+
+@pytest.mark.parametrize('clim', [None, (None, None), [None, None], np.array([None, None])])
+def test_validate_clim_no_bounds(clim):
+    assert _validate_clim(clim) is None
+
+
+@pytest.mark.parametrize(('clim', 'expected'), [(2, (-2.0, 2.0)), ([1, 3], (1.0, 3.0))])
+def test_validate_clim(clim, expected):
+    assert _validate_clim(clim) == expected
+
+
+@pytest.mark.parametrize('clim', [None, (None, None), [None, 1.0]])
+def test_validate_clim_requires_bounds(clim):
+    with pytest.raises(TypeError, match='Object arrays are not supported'):
+        _validate_clim(clim, allow_none=False)

@@ -5513,8 +5513,7 @@ class BasePlotter(_BoundsSizeMixin):
             raise TypeError(msg)
         self.mapper = mappers_lookup[mapper](theme=self._theme)
 
-        if clim is not None:
-            clim = _validate_clim(clim)
+        clim = _validate_clim(clim)
 
         category_values = None
         if categories is True and scalars.ndim == 1 and not isinstance(cmap, pv.LookupTable):
@@ -5744,7 +5743,7 @@ class BasePlotter(_BoundsSizeMixin):
         >>> pl.show()
 
         """
-        clim = _validate_clim(clim)
+        clim = _validate_clim(clim, allow_none=False)
         if name is None:
             if self.mapper is None:
                 msg = 'This plotter does not have an active mapper.'
