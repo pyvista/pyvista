@@ -26,6 +26,7 @@ if TYPE_CHECKING:
     from pyvista.core._typing_core import _FloatingT
     from pyvista.core._typing_core import _IntegerT
     from pyvista.core._typing_core import _MatrixSequence
+    from pyvista.core._typing_core import _RealT
     from pyvista.core._typing_core import _ScalarT
 
     _FiveArrays: TypeAlias = tuple[
@@ -289,7 +290,9 @@ def reflection(
 # fmt: off
 # ruff: disable[E501]
 @overload
-def apply_transformation_to_points(transformation: MatrixLikeFloat, points: MatrixLikeFloat, *, inplace: Literal[False] = False) -> NDArray[np.floating]: ...
+def apply_transformation_to_points(transformation: MatrixLikeFloat, points: NDArray[_RealT], *, inplace: Literal[False] = False) -> NDArray[np.floating]: ...
+@overload
+def apply_transformation_to_points(transformation: MatrixLikeFloat, points: Sequence[Sequence[float]], *, inplace: Literal[False] = False) -> NDArray[np.floating]: ...
 @overload
 def apply_transformation_to_points(transformation: MatrixLikeFloat, points: NDArray[_FloatingT], *, inplace: Literal[True]) -> None: ...
 @overload
