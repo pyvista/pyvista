@@ -401,9 +401,7 @@ def enable_smp_tools(
     ...     _ = grid.contour(5, scalars='Equivalent Stress')
 
     """
-    if not isinstance(backend, str):
-        msg = '`backend` must be a string.'  # type: ignore[unreachable]
-        raise TypeError(msg)
+    _validation.check_instance(backend, str, name='backend')
 
     backend_key = backend.lower()
     vtk_backend = _SMP_BACKEND_NAMES.get(backend_key)

@@ -1262,7 +1262,8 @@ def test_add_bounding_box_culling_none(sphere):
 @pytest.mark.parametrize('grid', [1.0, 1, object()])
 def test_show_bounds_grid_raises(grid):
     pl = pv.Plotter()
-    with pytest.raises(TypeError, match=re.escape(f'`grid` must be a str, not {type(grid)}')):
+    match = f"grid must be an instance of <class 'str'>. Got {type(grid)} instead."
+    with pytest.raises(TypeError, match=re.escape(match)):
         pl.renderer.show_bounds(grid=grid)
 
 

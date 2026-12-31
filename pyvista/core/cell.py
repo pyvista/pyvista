@@ -145,9 +145,7 @@ class Cell(_BoundsSizeMixin, DataObject, _vtk.vtkGenericCell):  # type: ignore[m
         """Initialize the cell."""
         super().__init__()
         if vtk_cell is not None:
-            if not isinstance(vtk_cell, _vtk.vtkCell):
-                msg = f'`vtk_cell` must be a vtkCell, not {type(vtk_cell)}'  # type: ignore[unreachable]
-                raise TypeError(msg)
+            _validation.check_instance(vtk_cell, _vtk.vtkCell, name='vtk_cell')
             # cell type must be set first before deep or shallow copy
             if cell_type is None:
                 self.SetCellType(vtk_cell.GetCellType())

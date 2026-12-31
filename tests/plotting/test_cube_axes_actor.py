@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import re
 
 import numpy as np
 import pytest
@@ -183,7 +184,8 @@ def test_grid_none(camera):
 
 
 def test_grid_raises(camera):
-    with pytest.raises(TypeError, match='`grid` must be a str'):
+    match = "grid must be an instance of <class 'str'>. Got <class 'float'> instead."
+    with pytest.raises(TypeError, match=re.escape(match)):
         pv.CubeAxesActor(camera, grid=1.0)
     with pytest.raises(ValueError, match="grid 'sideways' is not valid"):
         pv.CubeAxesActor(camera, grid='sideways')
@@ -211,7 +213,8 @@ def test_location_default(camera):
 
 
 def test_location_raises(camera):
-    with pytest.raises(TypeError, match='location must be a string'):
+    match = "location must be an instance of <class 'str'>. Got <class 'int'> instead."
+    with pytest.raises(TypeError, match=re.escape(match)):
         pv.CubeAxesActor(camera, location=1)
     with pytest.raises(ValueError, match="location 'sideways' is not valid"):
         pv.CubeAxesActor(camera, location='sideways')

@@ -236,7 +236,8 @@ def test_widget_text_slider(uniform):
     pl = pv.Plotter()
     func = lambda value: value  # Does nothing
     pl.add_mesh(uniform)
-    with pytest.raises(TypeError, match='must be a list'):
+    match = "data must be an instance of <class 'list'>. Got <class 'str'> instead."
+    with pytest.raises(TypeError, match=re.escape(match)):
         pl.add_text_slider_widget(callback=func, data='foo')
     with pytest.raises(ValueError, match='list of values is empty'):
         pl.add_text_slider_widget(callback=func, data=[])
@@ -255,11 +256,16 @@ def test_widget_slider(uniform):
     pl = pv.Plotter()
     for interaction_event in ['start', 'end', 'always']:
         pl.add_slider_widget(callback=func, rng=[0, 10], interaction_event=interaction_event)
-    with pytest.raises(TypeError, match='type for ``style``'):
+    match = "style must be an instance of <class 'str'>. Got <class 'int'> instead."
+    with pytest.raises(TypeError, match=re.escape(match)):
         pl.add_slider_widget(callback=func, rng=[0, 10], style=0)
     with pytest.raises(AttributeError):
         pl.add_slider_widget(callback=func, rng=[0, 10], style='foo')
-    with pytest.raises(TypeError, match='Expected type for `interaction_event`'):
+    match = (
+        'interaction_event must be an instance of any type '
+        f"({_vtk.vtkCommand.EventIds}, <class 'str'>). Got <class 'int'> instead."
+    )
+    with pytest.raises(TypeError, match=re.escape(match)):
         pl.add_slider_widget(callback=func, rng=[0, 10], interaction_event=0)
     with pytest.raises(ValueError, match='Expected value for `interaction_event`'):
         pl.add_slider_widget(callback=func, rng=[0, 10], interaction_event='foo')

@@ -196,9 +196,7 @@ class VolumeProperty(
             >>> pl.show()
 
         """
-        if not isinstance(lookup_table, pv.LookupTable):
-            msg = '`lookup_table` must be a `pyvista.LookupTable`'  # type: ignore[unreachable]
-            raise TypeError(msg)
+        _validation.check_instance(lookup_table, pv.LookupTable, name='lookup_table')
         if self._lookup_table != lookup_table:
             self._lookup_table = lookup_table
         self.SetColor(lookup_table.to_color_tf())

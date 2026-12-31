@@ -379,10 +379,11 @@ def test_plotter_add_mesh_texture_raises(mocker: MockerFixture):
     from pyvista.plotting import plotter
 
     pl = pv.Plotter()
-    with pytest.raises(
-        TypeError,
-        match=re.escape("Invalid texture type (<class 'str'>)"),
-    ):
+    match = (
+        'texture must be an instance of any type '
+        f"({_vtk.vtkTexture}, {_vtk.vtkOpenGLTexture}). Got <class 'str'> instead."
+    )
+    with pytest.raises(TypeError, match=re.escape(match)):
         pl.add_mesh(pv.Sphere(), texture='foo')
 
     m = mocker.patch.object(plotter, 'numpy_to_texture')
@@ -468,7 +469,8 @@ def test_write_frame_raises():
 
 def test_add_lines_raises():
     pl = pv.Plotter()
-    with pytest.raises(TypeError, match='Label must be a string'):
+    match = "label must be an instance of <class 'str'>. Got <class 'int'> instead."
+    with pytest.raises(TypeError, match=re.escape(match)):
         pl.add_lines(
             np.array([[0, 1, 0], [1, 0, 0], [1, 1, 0], [2, 0, 0]]),
             label=1,

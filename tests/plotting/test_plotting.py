@@ -890,7 +890,8 @@ def test_plot_show_grid(sphere):
 
     with pytest.raises(ValueError, match="location 'foo' is not valid"):
         pl.show_grid(location='foo')
-    with pytest.raises(TypeError, match='location must be a string'):
+    match = "location must be an instance of <class 'str'>. Got <class 'int'> instead."
+    with pytest.raises(TypeError, match=re.escape(match)):
         pl.show_grid(location=10)
     with pytest.raises(ValueError, match='tick_location'):
         pl.show_grid(ticks='foo')
@@ -5335,7 +5336,10 @@ def test_plot_composite_many_options(multiblock_poly):
 @pytest.mark.usefixtures('no_images_to_verify')
 def test_plot_composite_raise(sphere, multiblock_poly):
     pl = pv.Plotter()
-    with pytest.raises(TypeError, match='Must be a composite dataset'):
+    match = (
+        f'dataset must be an instance of {_vtk.vtkCompositeDataSet}. Got {pv.PolyData} instead.'
+    )
+    with pytest.raises(TypeError, match=re.escape(match)):
         pl.add_composite(sphere)
     with pytest.raises(TypeError, match='must be a string for'):
         pl.add_composite(multiblock_poly, scalars=range(10))

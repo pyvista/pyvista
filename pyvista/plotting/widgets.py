@@ -95,13 +95,9 @@ def _parse_interaction_event(
         VTK Event type.
 
     """
-    if not isinstance(interaction_event, (_vtk.vtkCommand.EventIds, str)):
-        msg = (  # type: ignore[unreachable]
-            'Expected type for `interaction_event` is either a str '
-            'or an instance of `vtk.vtkCommand.EventIds`.'
-            f' ({type(interaction_event)}) was given.'
-        )
-        raise TypeError(msg)
+    _validation.check_instance(
+        interaction_event, (_vtk.vtkCommand.EventIds, str), name='interaction_event'
+    )
 
     if isinstance(interaction_event, _vtk.vtkCommand.EventIds):
         return interaction_event
@@ -1543,11 +1539,7 @@ class WidgetComponent(_NoNewAttrMixin):
             The VTK slider widget configured to display text.
 
         """
-        if not isinstance(data, list):
-            msg = (  # type: ignore[unreachable]
-                f'The `data` parameter must be a list but {type(data).__name__} was passed instead'
-            )
-            raise TypeError(msg)
+        _validation.check_instance(data, list, name='data')
         n_states = len(data)
         if n_states == 0:
             msg = 'The input list of values is empty'
@@ -1753,9 +1745,7 @@ class WidgetComponent(_NoNewAttrMixin):
         slider_rep.SetEndCapLength(0.01)
 
         if style is not None:
-            if not isinstance(style, str):
-                msg = f'Expected type for ``style`` is str but {type(style).__name__} was given.'  # type: ignore[unreachable]
-                raise TypeError(msg)
+            _validation.check_instance(style, str, name='style')
             slider_style = getattr(pv.global_theme.slider_styles, style)
             slider_rep.SetSliderLength(slider_style.slider_length)
             slider_rep.SetSliderWidth(slider_style.slider_width)

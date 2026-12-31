@@ -1130,9 +1130,7 @@ class Light(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkLight):
             Wrapped light.
 
         """
-        if not isinstance(vtk_light, _vtk.vtkLight):
-            msg = f'Expected vtk.vtkLight object, got {type(vtk_light).__name__} instead.'  # type: ignore[unreachable]
-            raise TypeError(msg)
+        _validation.check_instance(vtk_light, _vtk.vtkLight, name='vtk_light')
 
         light = cls()
         light.light_type = vtk_light.GetLightType()  # resets transformation matrix

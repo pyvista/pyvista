@@ -127,7 +127,8 @@ def test_theme_own_range_is_documented(default_theme, path, rng):
 
 @pytest.mark.parametrize('trame', [1, None, object(), True, pv.Sphere()])
 def test_theme_trame_raises(default_theme: pv.themes.Theme, trame):
-    with pytest.raises(TypeError, match=r'Configuration type must be `_TrameConfig`.'):
+    match = f'trame must be an instance of {pv.themes._TrameConfig}. Got {type(trame)} instead.'
+    with pytest.raises(TypeError, match=re.escape(match)):
         default_theme.trame = trame
 
 
@@ -142,7 +143,11 @@ def test_theme_image_scale_raises(default_theme: pv.themes.Theme, image_scale):
 
 @pytest.mark.parametrize('lighting_params', [1, None, object(), True, pv.Sphere()])
 def test_theme_lightning_params_raises(default_theme: pv.themes.Theme, lighting_params):
-    with pytest.raises(TypeError, match=r'Configuration type must be `_LightingConfig`.'):
+    match = (
+        f'lighting_params must be an instance of {pv.themes._LightingConfig}. '
+        f'Got {type(lighting_params)} instead.'
+    )
+    with pytest.raises(TypeError, match=re.escape(match)):
         default_theme.lighting_params = lighting_params
 
 

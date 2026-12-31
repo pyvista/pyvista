@@ -1450,9 +1450,7 @@ class _SliderConfig(_ConfigBase):
 
     @classic.setter
     def classic(self, config: _SliderStyleConfig) -> None:
-        if not isinstance(config, _SliderStyleConfig):
-            msg = 'Configuration type must be `_SliderStyleConfig`'  # type: ignore[unreachable]
-            raise TypeError(msg)
+        _validation.check_instance(config, _SliderStyleConfig, name='classic')
         self._classic = config
 
     @property
@@ -1462,9 +1460,7 @@ class _SliderConfig(_ConfigBase):
 
     @modern.setter
     def modern(self, config: _SliderStyleConfig) -> None:
-        if not isinstance(config, _SliderStyleConfig):
-            msg = 'Configuration type must be `_SliderStyleConfig`'  # type: ignore[unreachable]
-            raise TypeError(msg)
+        _validation.check_instance(config, _SliderStyleConfig, name='modern')
         self._modern = config
 
     def __repr__(self) -> str:
@@ -2299,9 +2295,7 @@ class Theme(_ConfigBase):
 
     @trame.setter
     def trame(self, config: _TrameConfig) -> None:
-        if not isinstance(config, _TrameConfig):
-            msg = 'Configuration type must be `_TrameConfig`.'  # type: ignore[unreachable]
-            raise TypeError(msg)
+        _validation.check_instance(config, _TrameConfig, name='trame')
         self._trame = config
 
     @property
@@ -2481,9 +2475,7 @@ class Theme(_ConfigBase):
 
     @font.setter
     def font(self, config: _Font) -> None:
-        if not isinstance(config, _Font):
-            msg = 'Configuration type must be `_Font`.'  # type: ignore[unreachable]
-            raise TypeError(msg)
+        _validation.check_instance(config, _Font, name='font')
         self._font = config
 
     @property
@@ -2781,9 +2773,7 @@ class Theme(_ConfigBase):
 
     @colorbar_horizontal.setter
     def colorbar_horizontal(self, config: _ColorbarConfig) -> None:
-        if not isinstance(config, _ColorbarConfig):
-            msg = 'Configuration type must be `_ColorbarConfig`.'  # type: ignore[unreachable]
-            raise TypeError(msg)
+        _validation.check_instance(config, _ColorbarConfig, name='colorbar_horizontal')
         self._colorbar_horizontal = config
 
     @property
@@ -2807,9 +2797,7 @@ class Theme(_ConfigBase):
 
     @colorbar_vertical.setter
     def colorbar_vertical(self, config: _VerticalColorbarConfig) -> None:
-        if not isinstance(config, _VerticalColorbarConfig):
-            msg = 'Configuration type must be `_VerticalColorbarConfig`.'  # type: ignore[unreachable]
-            raise TypeError(msg)
+        _validation.check_instance(config, _VerticalColorbarConfig, name='colorbar_vertical')
         self._colorbar_vertical = config
 
     @property
@@ -3187,9 +3175,7 @@ class Theme(_ConfigBase):
 
     @depth_peeling.setter
     def depth_peeling(self, config: _DepthPeelingConfig) -> None:
-        if not isinstance(config, _DepthPeelingConfig):
-            msg = 'Configuration type must be `_DepthPeelingConfig`.'  # type: ignore[unreachable]
-            raise TypeError(msg)
+        _validation.check_instance(config, _DepthPeelingConfig, name='depth_peeling')
         self._depth_peeling = config
 
     @property
@@ -3210,9 +3196,7 @@ class Theme(_ConfigBase):
 
     @silhouette.setter
     def silhouette(self, config: _SilhouetteConfig) -> None:
-        if not isinstance(config, _SilhouetteConfig):
-            msg = 'Configuration type must be `_SilhouetteConfig`'  # type: ignore[unreachable]
-            raise TypeError(msg)
+        _validation.check_instance(config, _SilhouetteConfig, name='silhouette')
         self._silhouette = config
 
     @property
@@ -3222,9 +3206,7 @@ class Theme(_ConfigBase):
 
     @slider_styles.setter
     def slider_styles(self, config: _SliderConfig) -> None:
-        if not isinstance(config, _SliderConfig):
-            msg = 'Configuration type must be `_SliderConfig`.'  # type: ignore[unreachable]
-            raise TypeError(msg)
+        _validation.check_instance(config, _SliderConfig, name='slider_styles')
         self._slider_styles = config
 
     @property
@@ -3252,9 +3234,7 @@ class Theme(_ConfigBase):
 
     @axes.setter
     def axes(self, config: _AxesConfig) -> None:
-        if not isinstance(config, _AxesConfig):
-            msg = 'Configuration type must be `_AxesConfig`.'  # type: ignore[unreachable]
-            raise TypeError(msg)
+        _validation.check_instance(config, _AxesConfig, name='axes')
         self._axes = config
 
     @property
@@ -3442,9 +3422,7 @@ class Theme(_ConfigBase):
         if isinstance(theme, str):
             theme = load_theme(theme)
 
-        if not isinstance(theme, Theme):
-            msg = '``theme`` must be a pyvista theme like ``pyvista.plotting.themes.Theme``.'  # type: ignore[unreachable]
-            raise TypeError(msg)
+        _validation.check_instance(theme, Theme, name='theme')
 
         for attr_name in Theme.__slots__:
             setattr(self, attr_name, getattr(theme, attr_name))
@@ -3546,9 +3524,7 @@ class Theme(_ConfigBase):
 
     @lighting_params.setter
     def lighting_params(self, config: _LightingConfig) -> None:
-        if not isinstance(config, _LightingConfig):
-            msg = 'Configuration type must be `_LightingConfig`.'  # type: ignore[unreachable]
-            raise TypeError(msg)
+        _validation.check_instance(config, _LightingConfig, name='lighting_params')
         self._lighting_params = config
 
     @property

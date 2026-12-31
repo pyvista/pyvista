@@ -60,7 +60,8 @@ def insert_string_array(hexbeam_point_attributes):
 
 @pytest.mark.parametrize('i', [1, None, object(), True])
 def test_setitem_raises(i):
-    with pytest.raises(TypeError, match=r'Only strings are valid keys for DataSetAttributes.'):
+    match = f"key must be an instance of <class 'str'>. Got {type(i)} instead."
+    with pytest.raises(TypeError, match=re.escape(match)):
         pv.Sphere().point_data[i] = 1
 
 
@@ -82,12 +83,14 @@ def test_bool(hexbeam_point_attributes):
 
 
 def test_getitem(hexbeam_point_attributes):
-    with pytest.raises(TypeError, match='Only strings'):
+    match = "key must be an instance of <class 'str'>. Got <class 'int'> instead."
+    with pytest.raises(TypeError, match=re.escape(match)):
         hexbeam_point_attributes[0]
 
 
 def test_setitem(hexbeam_point_attributes):
-    with pytest.raises(TypeError, match='Only strings'):
+    match = "key must be an instance of <class 'str'>. Got <class 'int'> instead."
+    with pytest.raises(TypeError, match=re.escape(match)):
         hexbeam_point_attributes[0]
 
 
@@ -435,7 +438,8 @@ def test_contains_empty_string_preserves_keys_rename_side_effect(hexbeam):
 
 def test_set_array_catch(hexbeam):
     data = np.zeros(hexbeam.n_points)
-    with pytest.raises(TypeError, match='`name` must be a string'):
+    match = "name must be an instance of <class 'str'>. Got <class 'list'> instead."
+    with pytest.raises(TypeError, match=re.escape(match)):
         hexbeam.point_data.set_array(data, name=['foo'])
 
 

@@ -428,9 +428,7 @@ class CubeAxesActor(
         if not grid:
             return
         grid = 'back' if grid is True else grid
-        if not isinstance(grid, str):
-            msg = f'`grid` must be a str, not {type(grid)}'  # type: ignore[unreachable]
-            raise TypeError(msg)
+        _validation.check_instance(grid, str, name='grid')
         grid_ = _validation.check_contains(
             get_args(_GridOptions), must_contain=grid.lower(), name='grid'
         )
@@ -502,9 +500,7 @@ class CubeAxesActor(
         """Set how the axes are drawn in relation to the camera position."""
         if location is None:
             return
-        if not isinstance(location, str):
-            msg = 'location must be a string'  # type: ignore[unreachable]
-            raise TypeError(msg)
+        _validation.check_instance(location, str, name='location')
         location_ = _validation.check_contains(
             get_args(_FlyModeOptions), must_contain=location.lower(), name='location'
         )

@@ -15,6 +15,7 @@ from typing import cast
 from typing import overload
 
 import numpy as np
+import pyvista_validation as _validation
 
 import pyvista as pv
 from pyvista import _vtk
@@ -156,9 +157,7 @@ def copy_vtk_array(array: _vtk.vtkAbstractArray, *, deep: bool = True) -> _vtk.v
     1.0
 
     """
-    if not isinstance(array, _vtk.vtkAbstractArray):
-        msg = f'Invalid type {type(array)}.'  # type: ignore[unreachable]
-        raise TypeError(msg)
+    _validation.check_instance(array, _vtk.vtkAbstractArray, name='array')
 
     new_array = _vtk.vtkAbstractArray.CreateArray(array.GetDataType())
 

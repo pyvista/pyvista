@@ -159,7 +159,8 @@ cell_ids = list(map(repr, types))
 
 
 def test_bad_init():
-    with pytest.raises(TypeError, match='must be a vtkCell'):
+    match = f"vtk_cell must be an instance of {_vtk.vtkCell}. Got <class 'int'> instead."
+    with pytest.raises(TypeError, match=re.escape(match)):
         _ = Cell(1)
 
 

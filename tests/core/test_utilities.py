@@ -1322,7 +1322,11 @@ def test_merge_multiblock_nested_none_and_empty(sphere, cube, merge_points):
 
 
 def test_merge(sphere, cube, datasets):
-    with pytest.raises(TypeError, match='Expected a sequence'):
+    match = (
+        "datasets must be an instance of <class 'collections.abc.Sequence'>. "
+        "Got <class 'NoneType'> instead."
+    )
+    with pytest.raises(TypeError, match=re.escape(match)):
         pv.merge(None)
 
     with pytest.raises(ValueError, match='Expected at least one'):
@@ -1440,7 +1444,8 @@ def test_raise_has_duplicates_deprecated():
 
 
 def test_copy_vtk_array():
-    with pytest.raises(TypeError, match='Invalid type'):
+    match = f"array must be an instance of {_vtk.vtkAbstractArray}. Got <class 'list'> instead."
+    with pytest.raises(TypeError, match=re.escape(match)):
         copy_vtk_array([1, 2, 3])
 
     value_0 = 10
@@ -2997,10 +3002,11 @@ def test_parse_interaction_event_raises_str():
 
 
 def test_parse_interaction_event_raises_wrong_type():
-    with pytest.raises(
-        TypeError,
-        match=r'.*either a str or.*vtk.vtkCommand.EventIds.*int.* was given',
-    ):
+    match = (
+        'interaction_event must be an instance of any type '
+        f"({_vtk.vtkCommand.EventIds}, <class 'str'>). Got <class 'int'> instead."
+    )
+    with pytest.raises(TypeError, match=re.escape(match)):
         _parse_interaction_event(1)
 
 
@@ -3188,7 +3194,11 @@ def test_enable_smp_tools_sets_threads(reset_smp_tools):  # noqa: ARG001
     ('kwargs', 'error_type', 'match'),
     [
         ({'backend': 'invalid'}, ValueError, 'Invalid SMP backend'),
-        ({'backend': 1}, TypeError, '`backend` must be a string.'),
+        (
+            {'backend': 1},
+            TypeError,
+            "backend must be an instance of <class 'str'>. Got <class 'int'> instead.",
+        ),
         ({'n_threads': 0}, ValueError, 'n_threads values must all be greater than or equal to 1'),
         ({'n_threads': 1.5}, ValueError, 'n_threads must have integer-like values'),
         ({'n_threads': True}, TypeError, 'n_threads must have real numbers'),

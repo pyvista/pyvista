@@ -3524,9 +3524,7 @@ class DataSetFilters(DataObjectFilters):
         msg = 'This filter is deprecated. Use `select_interior_points` instead.'
         warn_external(msg, PyVistaDeprecationWarning)
 
-        if not isinstance(surface, pv.PolyData):
-            msg = '`surface` must be `pyvista.PolyData`'  # type: ignore[unreachable]
-            raise TypeError(msg)
+        _validation.check_instance(surface, pv.PolyData, name='surface')
         if check_surface and not surface.is_manifold:
             msg = (
                 'Surface is not closed. Please read the warning in the '
@@ -7101,9 +7099,7 @@ class DataSetFilters(DataObjectFilters):
             scalars_ = set_default_active_scalars(input_mesh).name
         else:
             scalars_ = scalars
-        if not isinstance(scalars_, str):
-            msg = 'scalars array must be given as a string name'  # type: ignore[unreachable]
-            raise TypeError(msg)
+        _validation.check_instance(scalars_, str, name='scalars')
         if not any((gradient, divergence, vorticity, qcriterion)):
             msg = 'must set at least one of gradient, divergence, vorticity, or qcriterion'
             raise ValueError(msg)
@@ -8279,9 +8275,7 @@ class DataSetFilters(DataObjectFilters):
         default_output_scalars = 'packed_labels'
         if output_scalars is None:
             output_scalars = default_output_scalars
-        if not isinstance(output_scalars, str):
-            msg = f'Output scalars must be a string, got {type(output_scalars)} instead.'  # type: ignore[unreachable]
-            raise TypeError(msg)
+        _validation.check_instance(output_scalars, str, name='output_scalars')
 
         # Do packing
         alg = _vtk.vtkPackLabels()

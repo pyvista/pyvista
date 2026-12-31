@@ -312,9 +312,7 @@ def merge(
     >>> mesh.plot()
 
     """
-    if not isinstance(datasets, Sequence):
-        msg = f'Expected a sequence, got {type(datasets).__name__}'  # type: ignore[unreachable]
-        raise TypeError(msg)
+    _validation.check_instance(datasets, Sequence, name='datasets')
 
     if isinstance(datasets, pv.MultiBlock):
         datasets = list(datasets.recursive_iterator(skip_none=True))

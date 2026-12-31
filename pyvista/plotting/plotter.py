@@ -3596,9 +3596,7 @@ class BasePlotter(_BoundsSizeMixin):
         >>> pl.show()
 
         """
-        if not isinstance(dataset, _vtk.vtkCompositeDataSet):
-            msg = f'Invalid type ({type(dataset)}). Must be a composite dataset.'  # type: ignore[unreachable]
-            raise TypeError(msg)
+        _validation.check_instance(dataset, _vtk.vtkCompositeDataSet, name='dataset')
         # always convert
         dataset = dataset.as_polydata_blocks(copy=copy_mesh)
         self.mesh = dataset  # for legacy behavior
@@ -4770,9 +4768,9 @@ class BasePlotter(_BoundsSizeMixin):
         if texture is not None:
             if isinstance(texture, np.ndarray):
                 texture = numpy_to_texture(texture)
-            if not isinstance(texture, (_vtk.vtkTexture, _vtk.vtkOpenGLTexture)):
-                msg = f'Invalid texture type ({type(texture)})'  # type: ignore[unreachable]
-                raise TypeError(msg)
+            _validation.check_instance(
+                texture, (_vtk.vtkTexture, _vtk.vtkOpenGLTexture), name='texture'
+            )
             if mesh.GetPointData().GetTCoords() is None:
                 msg = 'Input mesh does not have texture coordinates to support the texture.'
                 raise ValueError(msg)
@@ -4958,9 +4956,7 @@ class BasePlotter(_BoundsSizeMixin):
         color: Color,
     ) -> None:
         """Add a legend label based on an actor and its scalars."""
-        if not isinstance(label, str):
-            msg = 'Label must be a string'  # type: ignore[unreachable]
-            raise TypeError(msg)
+        _validation.check_instance(label, str, name='label')
 
         if isinstance(self.mesh, pv.DataSet) and self.mesh._glyph_geom is not None:
             # Using only the first geometry
@@ -6694,9 +6690,7 @@ class BasePlotter(_BoundsSizeMixin):
         >>> pl.show()
 
         """
-        if not isinstance(lines, np.ndarray):
-            msg = 'Input should be an array of point segments'  # type: ignore[unreachable]
-            raise TypeError(msg)
+        _validation.check_instance(lines, np.ndarray, name='lines')
 
         lines_polydata: PolyData = (
             pv.lines_from_points(lines) if connected else pv.line_segments_from_points(lines)
@@ -6713,9 +6707,7 @@ class BasePlotter(_BoundsSizeMixin):
 
         # legend label
         if label:
-            if not isinstance(label, str):
-                msg = 'Label must be a string'  # type: ignore[unreachable]
-                raise TypeError(msg)
+            _validation.check_instance(label, str, name='label')
             addr = actor.GetAddressAsString('')
             self.renderer._labels[addr] = (lines_polydata, label, Color(color))
 
