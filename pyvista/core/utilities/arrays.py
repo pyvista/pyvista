@@ -173,6 +173,9 @@ def copy_vtk_array(array: _vtk.vtkAbstractArray, *, deep: bool = True) -> _vtk.v
 def has_duplicates(arr: NDArray[Any]) -> bool:
     """Return if an array has any duplicates.
 
+    .. deprecated:: 0.50
+        Use ``pyvista_validation.check_unique`` instead.
+
     Parameters
     ----------
     arr : numpy.ndarray
@@ -184,12 +187,29 @@ def has_duplicates(arr: NDArray[Any]) -> bool:
         ``True`` if the array has any duplicates, otherwise ``False``.
 
     """
+    # deprecated 0.50.0, convert to error in 0.53.0, remove 0.54.0
+    if _is_deprecation_due((0, 53)):  # pragma: no cover
+        msg = 'Convert this deprecation warning into an error.'
+        raise RuntimeError(msg)
+    if _is_deprecation_due((0, 54)):  # pragma: no cover
+        msg = 'Remove `has_duplicates`.'
+        raise RuntimeError(msg)
+    msg = '`has_duplicates` is deprecated. Use `pyvista_validation.check_unique` instead.'
+    warn_external(msg, PyVistaDeprecationWarning)
+    return _has_duplicates(arr)
+
+
+def _has_duplicates(arr: NDArray[Any]) -> bool:
+    """Return if an array has any duplicates."""
     s = np.sort(arr, axis=None)
     return (s[1:] == s[:-1]).any()
 
 
 def raise_has_duplicates(arr: NDArray[Any]) -> None:
     """Raise a ValueError if an array is not unique.
+
+    .. deprecated:: 0.50
+        Use ``pyvista_validation.check_unique`` instead.
 
     Parameters
     ----------
@@ -202,7 +222,16 @@ def raise_has_duplicates(arr: NDArray[Any]) -> None:
         If the array contains duplicate values.
 
     """
-    if has_duplicates(arr):
+    # deprecated 0.50.0, convert to error in 0.53.0, remove 0.54.0
+    if _is_deprecation_due((0, 53)):  # pragma: no cover
+        msg = 'Convert this deprecation warning into an error.'
+        raise RuntimeError(msg)
+    if _is_deprecation_due((0, 54)):  # pragma: no cover
+        msg = 'Remove `raise_has_duplicates`.'
+        raise RuntimeError(msg)
+    msg = '`raise_has_duplicates` is deprecated. Use `pyvista_validation.check_unique` instead.'
+    warn_external(msg, PyVistaDeprecationWarning)
+    if _has_duplicates(arr):
         msg = 'Array contains duplicate values.'
         raise ValueError(msg)
 

@@ -1405,12 +1405,24 @@ def test_check_valid_vector_deprecated():
         check_valid_vector(1, name='foo')
 
 
-def test_has_duplicates():
-    assert not has_duplicates(np.arange(100))
-    assert has_duplicates(np.array([0, 1, 2, 2]))
-    assert has_duplicates(np.array([[0, 1, 2], [0, 1, 2]]))
+def test_has_duplicates_deprecated():
+    match = '`has_duplicates` is deprecated'
+    with pytest.warns(pv.PyVistaDeprecationWarning, match=match):
+        assert not has_duplicates(np.arange(100))
+    with pytest.warns(pv.PyVistaDeprecationWarning, match=match):
+        assert has_duplicates(np.array([0, 1, 2, 2]))
+    with pytest.warns(pv.PyVistaDeprecationWarning, match=match):
+        assert has_duplicates(np.array([[0, 1, 2], [0, 1, 2]]))
 
-    with pytest.raises(ValueError):  # noqa: PT011
+
+def test_raise_has_duplicates_deprecated():
+    match = '`raise_has_duplicates` is deprecated'
+    with pytest.warns(pv.PyVistaDeprecationWarning, match=match):
+        raise_has_duplicates(np.arange(100))
+    with (
+        pytest.warns(pv.PyVistaDeprecationWarning, match=match),
+        pytest.raises(ValueError, match='Array contains duplicate values'),
+    ):
         raise_has_duplicates(np.array([0, 1, 2, 2]))
 
 

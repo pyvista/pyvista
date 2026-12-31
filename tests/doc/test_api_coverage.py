@@ -73,7 +73,7 @@ _ALLOWED_UNDOCUMENTED = frozenset(
         'numpy_to_idarr',  # low-level VTK id-array helper
         'parse_field_choice',  # internal association parser
         'parse_font_family',  # internal helper
-        'raise_has_duplicates',  # internal assertion
+        'raise_has_duplicates',  # deprecated in favor of pyvista_validation.check_unique
         'raise_not_matching',  # internal assertion
         'read_pickle',  # back-compat stub; raises ValueError (pickle is not a file format)
         'remove_alpha',  # internal helper
