@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Literal
 
 from type_assert import assert_types
+from type_assert import expect
 
 import pyvista as pv
 from tests.typing.meshes import poly
@@ -27,10 +28,12 @@ assert_types(poly().point_data.get('missing'), pv.pyvista_ndarray | None)
 assert_types(poly().point_data.get('missing', an_int()), pv.pyvista_ndarray | int)
 assert_types(poly().point_data.get('Normals', a_str()), pv.pyvista_ndarray | str)
 
-# mypy widens a literal default
-assert_types(poly().point_data.get('missing', 0), pv.pyvista_ndarray | int)  # type: ignore[ty:type-assertion-failure]
-assert_types(poly().point_data.get('Normals', 'default'), pv.pyvista_ndarray | str)  # type: ignore[ty:type-assertion-failure]
-
-# ty keeps a literal default
-assert_types(poly().point_data.get('missing', 0), pv.pyvista_ndarray | Literal[0])  # type: ignore[assert-type]
-assert_types(poly().point_data.get('Normals', 'default'), pv.pyvista_ndarray | Literal['default'])  # type: ignore[assert-type]
+# mypy widens a literal default, and ty keeps it
+assert_types(
+    poly().point_data.get('missing', 0),
+    expect(mypy=pv.pyvista_ndarray | int, ty=pv.pyvista_ndarray | Literal[0]),
+)
+assert_types(
+    poly().point_data.get('Normals', 'default'),
+    expect(mypy=pv.pyvista_ndarray | str, ty=pv.pyvista_ndarray | Literal['default']),
+)
