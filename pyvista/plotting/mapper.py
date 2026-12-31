@@ -1081,7 +1081,7 @@ class _BaseDataSetMapper(_TextReprHTMLMixin, _BaseMapper):
             nonnegative, if supplied. If ``None``, the magnitude of
             the vector is plotted.
 
-        preference : str, default: 'Point'
+        preference : str, default: 'point'
             When ``dataset.n_points == dataset.n_cells`` and setting scalars,
             this parameter sets how the scalars will be mapped to the mesh.
             Can be either ``'point'`` or ``'cell'``.
