@@ -411,7 +411,11 @@ def test_plotter_add_volume_resolution_raises(mocker: MockerFixture):
     mocker.patch.object(plotter, 'wrap')
 
     for resolution in ([1, 2], np.ones((3, 3))):
-        with pytest.raises(ValueError, match='resolution has shape'):
+        match = (
+            f'resolution has shape {np.shape(resolution)} which is not allowed. '
+            'Shape must be one of [(3,), (1, 3), (3, 1)].'
+        )
+        with pytest.raises(ValueError, match=re.escape(match)):
             pl.add_volume(np.zeros(4), resolution=resolution)
 
 

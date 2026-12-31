@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+
 import numpy as np
 import pytest
 
@@ -162,7 +164,10 @@ def test_axes_actor_labels_group(axes_actor):
     with pytest.raises(TypeError, match='Labels must be an instance of'):
         axes_actor.labels = 'abc'
 
-    with pytest.raises(ValueError, match='Labels must have a length equal to'):
+    with pytest.raises(
+        ValueError,
+        match=re.escape('Labels must have a length equal to any of: 3. Got length 2 instead.'),
+    ):
         axes_actor.labels = ['1', '2']
 
 

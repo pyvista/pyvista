@@ -1773,10 +1773,16 @@ def test_connectivity_raises(
     with pytest.raises(TypeError, match='Object arrays are not supported'):
         dataset.connectivity(scalar_range=dataset)
 
-    with pytest.raises(ValueError, match='Scalar range has shape'):
+    with pytest.raises(
+        ValueError,
+        match=re.escape('Scalar range has shape (3,) which is not allowed. Shape must be 2.'),
+    ):
         dataset.connectivity(scalar_range=[1, 2, 3])
 
-    with pytest.raises(ValueError, match='Scalar range has shape'):
+    with pytest.raises(
+        ValueError,
+        match=re.escape('Scalar range has shape (2, 2) which is not allowed. Shape must be 2.'),
+    ):
         dataset.connectivity(scalar_range=np.array([[1, 2], [3, 4]]))
 
     with pytest.raises(ValueError, match='must be sorted in ascending order'):
@@ -1814,13 +1820,31 @@ def test_connectivity_raises(
     with pytest.raises(ValueError, match='region_ids values must all be greater than'):
         dataset.connectivity(extraction_mode='specified', region_ids=[-1, 2])
 
-    with pytest.raises(ValueError, match='closest_point has shape'):
+    with pytest.raises(
+        ValueError,
+        match=re.escape(
+            'closest_point has shape (2,) which is not allowed. '
+            'Shape must be one of [(3,), (1, 3), (3, 1)].'
+        ),
+    ):
         dataset.connectivity(extraction_mode='closest', closest_point=(0, 0))
 
-    with pytest.raises(ValueError, match='cell_ids has shape'):
+    with pytest.raises(
+        ValueError,
+        match=re.escape(
+            'cell_ids has shape (2, 2) which is not allowed. '
+            'Shape must be one of [(), -1, (1, -1), (-1, 1)].'
+        ),
+    ):
         dataset.connectivity(extraction_mode='cell_seed', cell_ids=[[0, 1], [2, 3]])
 
-    with pytest.raises(ValueError, match='point_ids has shape'):
+    with pytest.raises(
+        ValueError,
+        match=re.escape(
+            'point_ids has shape (2, 2) which is not allowed. '
+            'Shape must be one of [(), -1, (1, -1), (-1, 1)].'
+        ),
+    ):
         dataset.connectivity(extraction_mode='point_seed', point_ids=[[0, 1], [2, 3]])
 
     with pytest.raises(ValueError, match="region_assignment_mode 'bar' is not valid"):
@@ -5058,7 +5082,13 @@ def test_extrude_trim_catch():
         _ = mesh.extrude_trim(direction, trim_surface, capping=0)
     with pytest.raises(TypeError):
         _ = mesh.extrude_trim('foobar', trim_surface)
-    with pytest.raises(ValueError, match='direction has shape'):
+    with pytest.raises(
+        ValueError,
+        match=re.escape(
+            'direction has shape (2,) which is not allowed. '
+            'Shape must be one of [(3,), (1, 3), (3, 1)].'
+        ),
+    ):
         _ = mesh.extrude_trim([1, 2], trim_surface)
 
 

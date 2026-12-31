@@ -467,7 +467,11 @@ def test_init_polyhedron_rejects_multicomponent_cell_types(shape, mocker: Mocker
     cells = [len(faces) + 1, 4, *faces, 4, 0, 1, 2, 3]
     celltypes = np.array([CellType.POLYHEDRON, CellType.TETRA]).reshape(shape)
     set_cells = mocker.patch.object(pv.UnstructuredGrid, 'SetCells')
-    with pytest.raises(ValueError, match=r'cell_type has shape .* which is not allowed'):
+    with pytest.raises(
+        ValueError,
+        match=r'cell_type has shape \(\d, \d, \d\) which is not allowed\. '
+        r'Shape must be one of \[\(\), -1, \(1, -1\)\]\.',
+    ):
         pv.UnstructuredGrid(cells, celltypes, np.zeros((4, 3)))
     set_cells.assert_not_called()
 
@@ -2335,13 +2339,17 @@ def test_image_data_to_tetrahedra_mixed_sequence(direction):
     ('mixed', 'error', 'match'),
     [
         (123, TypeError, 'mixed must be an instance'),
-        ([5, 12], ValueError, 'mixed must have a length'),
+        (
+            [5, 12],
+            ValueError,
+            'mixed must have a length equal to any of: 24. Got length 2 instead.',
+        ),
         ([5.5] * 24, ValueError, 'mixed must have integer'),
     ],
     ids=['not-sequence', 'wrong-length', 'not-integer'],
 )
 def test_to_tetrahedra_invalid_mixed_raises(source, mixed, error, match):
-    with pytest.raises(error, match=match):
+    with pytest.raises(error, match=re.escape(match)):
         source().to_tetrahedra(mixed=mixed)
 
 
@@ -3031,7 +3039,13 @@ def test_rectilinear_grid_coordinates_keep_offset():
 @pytest.mark.parametrize(
     ('dims', 'match'),
     [
-        ((1, 2), 'Dimensions has shape'),
+        (
+            (1, 2),
+            (
+                'Dimensions has shape (2,) which is not allowed. '
+                'Shape must be one of [(3,), (1, 3), (3, 1)].'
+            ),
+        ),
         ((-1, 2, 2), 'Dimensions values must all be greater than or equal to 0'),
         ((1.5, 2, 2), 'Dimensions must have integer-like values'),
     ],
@@ -3039,7 +3053,7 @@ def test_rectilinear_grid_coordinates_keep_offset():
 @pytest.mark.parametrize('name', ['ImageData', 'StructuredGrid'])
 def test_dimensions_raises(name, dims, match):
     grid = _EXTENT_GRIDS[name]()
-    with pytest.raises(ValueError, match=match):
+    with pytest.raises(ValueError, match=re.escape(match)):
         grid.dimensions = dims
 
 
@@ -3419,10 +3433,22 @@ def test_explicit_structured_grid_raise_init():
     with pytest.raises(ValueError, match='Too many args'):
         pv.ExplicitStructuredGrid(1, 2, 3, True)
 
-    with pytest.raises(ValueError, match='dims has shape'):
+    with pytest.raises(
+        ValueError,
+        match=re.escape(
+            'dims has shape (2,) which is not allowed. '
+            'Shape must be one of [(3,), (1, 3), (3, 1)].'
+        ),
+    ):
         pv.ExplicitStructuredGrid((1, 2), np.random.default_rng().random((4, 3)))
 
-    with pytest.raises(ValueError, match='dims has shape'):
+    with pytest.raises(
+        ValueError,
+        match=re.escape(
+            'dims has shape (2,) which is not allowed. '
+            'Shape must be one of [(3,), (1, 3), (3, 1)].'
+        ),
+    ):
         pv.ExplicitStructuredGrid(
             (1, 2),
             np.random.default_rng().integers(10, size=9),
@@ -3452,7 +3478,10 @@ def test_explicit_structured_grid_raise_init():
             np.random.default_rng().random((8, 3)),
         )
 
-    with pytest.raises(ValueError, match='cells has shape'):
+    with pytest.raises(
+        ValueError,
+        match=re.escape('cells has shape (10, 8) which is not allowed. Shape must be (6, 8).'),
+    ):
         pv.ExplicitStructuredGrid(
             (2, 3, 4),
             {CellType.HEXAHEDRON: np.random.default_rng().integers(10, size=(10, 8))},

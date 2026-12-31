@@ -4177,10 +4177,21 @@ def test_translate_should_fail_bad_points_or_transform():
     bad_points = np.random.default_rng().random((10, 2))
     trans = np.random.default_rng().random((4, 4))
     bad_trans = np.random.default_rng().random((2, 4))
-    with pytest.raises(ValueError, match='points has shape'):
+    with pytest.raises(
+        ValueError,
+        match=re.escape(
+            'points has shape (10, 2) which is not allowed. Shape must be one of [3, (-1, 3)].'
+        ),
+    ):
         pv.core.utilities.transformations.apply_transformation_to_points(trans, bad_points)
 
-    with pytest.raises(ValueError, match='transformation has shape'):
+    with pytest.raises(
+        ValueError,
+        match=re.escape(
+            'transformation has shape (2, 4) which is not allowed. '
+            'Shape must be one of [(3, 3), (4, 4)].'
+        ),
+    ):
         pv.core.utilities.transformations.apply_transformation_to_points(bad_trans, points)
 
     with pytest.raises(TypeError, match='points must be a NumPy array when inplace=True'):

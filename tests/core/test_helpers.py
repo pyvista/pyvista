@@ -982,11 +982,21 @@ def test_to_from_trimesh_user_dict(ant):
 
 
 def test_make_tri_mesh(sphere):
-    with pytest.raises(ValueError, match='faces has shape'):
+    with pytest.raises(
+        ValueError,
+        match=re.escape(
+            'faces has shape (3360,) which is not allowed. Shape must be one of [3, (-1, 3)].'
+        ),
+    ):
         make_tri_mesh(sphere.points, sphere.faces)
 
     faces = sphere.faces.reshape(-1, 4)[:, 1:]
-    with pytest.raises(ValueError, match='points has shape'):
+    with pytest.raises(
+        ValueError,
+        match=re.escape(
+            'points has shape (422, 1) which is not allowed. Shape must be one of [3, (-1, 3)].'
+        ),
+    ):
         make_tri_mesh(sphere.points[:, :1], faces)
 
     mesh = make_tri_mesh(sphere.points, faces)
