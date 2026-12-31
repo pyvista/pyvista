@@ -61,12 +61,19 @@ def test_geometric_objects_points_dtype(geometric_obj_test_case, dtype):
     assert obj.points.dtype == np.dtype(dtype)
 
 
-@given(points=st.lists(elements=st.integers()).filter(lambda x: len(x) != 5))
+@given(points=st.lists(elements=st.integers(-100, 100)).filter(lambda x: len(x) != 5))
 def test_pyramid_raises(points):
-    with pytest.raises(
-        TypeError, match=re.escape('Points must be given as length 5 np.ndarray or list.')
-    ):
+    shape = r'has shape \(\d+,\) which is not allowed\. Shape must be one of \[3, \(-1, 3\)\]\.'
+    length = r'must have a length equal to any of: 5\. Got length 1 instead\.'
+    match = rf'^points ({shape}|{length})$'
+    with pytest.raises(ValueError, match=match):
         pv.Pyramid(points=points)
+
+
+def test_pyramid_raises_length():
+    match = re.escape('points must have a length equal to any of: 5. Got length 4 instead.')
+    with pytest.raises(ValueError, match=match):
+        pv.Pyramid(points=[[0.0, 0.0, 0.0]] * 4)
 
 
 @given(points=st.lists(elements=st.integers(-100, 100)).filter(lambda x: len(x) != 3))

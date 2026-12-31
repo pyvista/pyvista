@@ -2282,10 +2282,6 @@ def Pyramid(points: MatrixLikeFloat | None = None) -> UnstructuredGrid:
             [0.0, 0.0, (4 - 2**0.5) ** 0.5],
         ]
 
-    if len(points) != 5:
-        msg = 'Points must be given as length 5 np.ndarray or list.'
-        raise TypeError(msg)
-
     points = _validation.validate_arrayNx3(points, must_have_length=5, name='points')
 
     pyramid = _vtk.vtkPyramid()
