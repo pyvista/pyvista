@@ -1100,6 +1100,18 @@ def test_find_closest_point():
     assert len(index) == 5
 
 
+@pytest.mark.parametrize('method', ['find_closest_cell', 'find_containing_cell'])
+def test_find_cell_point_raises(method):
+    mesh = pv.ImageData(dimensions=(3, 3, 3))
+    with pytest.raises(TypeError, match='point must have real numbers'):
+        getattr(mesh, method)([True, False, True])
+    match = re.escape(
+        'point has shape () which is not allowed. Shape must be one of [3, (-1, 3)].'
+    )
+    with pytest.raises(ValueError, match=match):
+        getattr(mesh, method)(1.0)
+
+
 def test_find_closest_cell():
     mesh = pv.Wavelet()
     node = np.array([0, 0.2, 0.2])
@@ -1446,6 +1458,8 @@ def test_point_is_inside_cell():
     )
     with pytest.raises(ValueError, match=match):
         grid.point_is_inside_cell(0, 0.5)
+    with pytest.raises(TypeError, match='point must have real numbers'):
+        grid.point_is_inside_cell(0, [True, False, True])
     with pytest.raises(ValueError):  # noqa: PT011
         grid.point_is_inside_cell(0, [0.5, 0.5])
 

@@ -174,7 +174,7 @@ def has_duplicates(arr: NDArray[Any]) -> bool:
     """Return if an array has any duplicates.
 
     .. deprecated:: 0.50
-        Use ``pyvista_validation.check_unique`` instead.
+        Use ``pyvista_validation.check_unique`` to raise on duplicates instead.
 
     Parameters
     ----------
@@ -194,7 +194,10 @@ def has_duplicates(arr: NDArray[Any]) -> bool:
     if _is_deprecation_due((0, 54)):  # pragma: no cover
         msg = 'Remove `has_duplicates`.'
         raise RuntimeError(msg)
-    msg = '`has_duplicates` is deprecated. Use `pyvista_validation.check_unique` instead.'
+    msg = (
+        '`has_duplicates` is deprecated. '
+        'Use `pyvista_validation.check_unique` to raise on duplicates instead.'
+    )
     warn_external(msg, PyVistaDeprecationWarning)
     return _has_duplicates(arr)
 

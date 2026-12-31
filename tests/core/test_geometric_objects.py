@@ -61,7 +61,7 @@ def test_geometric_objects_points_dtype(geometric_obj_test_case, dtype):
     assert obj.points.dtype == np.dtype(dtype)
 
 
-@given(points=st.lists(elements=st.integers(-100, 100)).filter(lambda x: len(x) != 5))
+@given(points=st.lists(elements=st.integers(-100, 100)))
 def test_pyramid_raises(points):
     shape = r'has shape \(\d+,\) which is not allowed\. Shape must be one of \[3, \(-1, 3\)\]\.'
     length = r'must have a length equal to any of: 5\. Got length 1 instead\.'
@@ -76,7 +76,7 @@ def test_pyramid_raises_length():
         pv.Pyramid(points=[[0.0, 0.0, 0.0]] * 4)
 
 
-@given(points=st.lists(elements=st.integers(-100, 100)).filter(lambda x: len(x) != 3))
+@given(points=st.lists(elements=st.integers(-100, 100)))
 def test_triangle_raises(points):
     shape = r'has shape \(\d+,\) which is not allowed\. Shape must be one of \[3, \(-1, 3\)\]\.'
     length = r'must have a length equal to any of: 3\. Got length 1 instead\.'
@@ -91,7 +91,7 @@ def test_triangle_raises_length():
         pv.Triangle(points=[[0.0, 0.0, 0.0]] * 4)
 
 
-@given(points=st.lists(elements=st.integers(-100, 100)).filter(lambda x: len(x) != 4))
+@given(points=st.lists(elements=st.integers(-100, 100)))
 def test_quadrilateral_raises(points):
     shape = r'has shape \(\d+,\) which is not allowed\. Shape must be one of \[3, \(-1, 3\)\]\.'
     length = r'must have a length equal to any of: 4\. Got length 1 instead\.'

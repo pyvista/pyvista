@@ -1038,6 +1038,12 @@ def test_affine_widget(sphere, style):
     with pytest.raises(ValueError, match='right-handed'):
         pl.add_affine_transform_widget(actor, axes=axes)
 
+    with pytest.raises(ValueError, match='axes are not orthogonal'):
+        pl.add_affine_transform_widget(actor, axes=[[1, 0, 0], [1e-3, 1, 0], [0, 0, 1]])
+
+    with pytest.raises(ValueError, match='axes cannot be zeros'):
+        pl.add_affine_transform_widget(actor, axes=np.zeros((3, 3)))
+
     n_actors = len(pl.actors)
     with pytest.raises(TypeError, match='axes must have real numbers'):
         pl.add_affine_transform_widget(actor, axes='abc')
