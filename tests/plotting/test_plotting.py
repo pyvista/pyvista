@@ -475,7 +475,6 @@ def test_set_environment_texture_hides_background(verify_image_cache):
 
 
 @pytest.mark.skip_windows
-@pytest.mark.skip_mac('MacOS CI fails when downloading examples')
 def test_remove_environment_texture_cubemap(sphere):
     """Test remove_environment_texture with a cubemap."""
     texture = examples.download_sky_box_cube_map()
@@ -4691,7 +4690,6 @@ def test_collision_plot(verify_image_cache):
     pl.show()
 
 
-@pytest.mark.skip_mac('MacOS CI fails when downloading examples')
 def test_chart_plot():
     """Basic test to verify chart plots correctly"""
     # Chart 1 (bottom left)

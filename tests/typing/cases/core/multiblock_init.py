@@ -6,6 +6,8 @@ from pathlib import Path
 import tempfile
 
 from type_assert import assert_types
+from type_assert import error
+from type_assert import expect
 
 import pyvista as pv
 from pyvista import DataSet
@@ -44,11 +46,11 @@ assert_types(pv.MultiBlock([poly(), None]), MultiBlock[PolyData | None])
 assert_types(pv.MultiBlock(mixed_datasets()), MultiBlock[DataSet])
 assert_types(pv.MultiBlock([multiblock_poly()]), MultiBlock[MultiBlock[PolyData]])
 
-# mypy joins blocks of two classes to their common base
-assert_types(pv.MultiBlock([poly(), image()]), MultiBlock[DataSet])  # type: ignore[ty:type-assertion-failure]
-
-# ty keeps blocks of two classes as a union
-assert_types(pv.MultiBlock([poly(), image()]), MultiBlock[PolyData | ImageData])  # type: ignore[assert-type]
+# mypy joins blocks of two classes to their common base, and ty keeps them as a union
+assert_types(
+    pv.MultiBlock([poly(), image()]),
+    expect(mypy=MultiBlock[DataSet], ty=MultiBlock[PolyData | ImageData]),
+)
 
 # Copying keeps the block type
 assert_types(pv.MultiBlock(multiblock_poly()), MultiBlock[PolyData])
@@ -61,7 +63,7 @@ assert_types(pv.MultiBlock(a_file()), MultiBlock)
 assert_types(pv.MultiBlock(Path(a_file())), MultiBlock)
 
 # mypy gives an empty list the open block type, and ty leaves it unknown
-assert_types(pv.MultiBlock([]), MultiBlock)  # type: ignore[ty:type-assertion-failure]
+assert_types(pv.MultiBlock([]), expect(mypy=MultiBlock, ty=error('type-assertion-failure')))
 
 # A raw VTK block is wrapped, so the block type stays open
 assert_types(pv.MultiBlock([_vtk.vtkPolyData()]), MultiBlock)
