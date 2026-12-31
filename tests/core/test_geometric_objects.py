@@ -1245,7 +1245,8 @@ _SHAPE3 = 'Shape must be one of [(3,), (1, 3), (3, 1)].'
     ('func', 'kwargs', 'match'),
     [
         (pv.Disc, {'normal': [1, 2]}, f'normal has shape (2,) which is not allowed. {_SHAPE3}'),
-        (pv.Disc, {'center': [1, 2]}, 'center has shape (2,) which is not allowed.'),
+        (pv.Disc, {'center': [1, 2]}, f'center has shape (2,) which is not allowed. {_SHAPE3}'),
+        (pv.Sphere, {'center': 2.0}, f'center has shape () which is not allowed. {_SHAPE3}'),
         (
             pv.ParametricTorus,
             {'direction': [1, 2]},
@@ -1276,7 +1277,3 @@ def test_arrow_start_raises():
     )
     with pytest.raises(ValueError, match=re.escape(match)):
         pv.Arrow(start=[1, 2])
-
-
-def test_center_scalar():
-    assert np.allclose(pv.Sphere(center=2.0).center, (2.0, 2.0, 2.0))

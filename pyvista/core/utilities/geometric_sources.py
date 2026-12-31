@@ -140,7 +140,7 @@ def _translate_and_orient(
         Direction vector along which the mesh should be oriented.
 
     """
-    center_ = _validation.validate_array3(center, broadcast=True, dtype_out=float, name='center')
+    center_ = _validation.validate_array3(center, dtype_out=float, name='center')
     direction_ = _validation.validate_array3(direction, dtype_out=float, name='direction')
     normx = direction_ / np.linalg.norm(direction_)
     normy_temp = [0.0, 1.0, 0.0]
