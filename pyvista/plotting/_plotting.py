@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 from typing import Any
 
 import numpy as np
+import pyvista_validation as _validation
 
 from pyvista._warn_external import warn_external
 from pyvista.core.utilities.arrays import get_array
@@ -42,6 +43,16 @@ if TYPE_CHECKING:
     from .opts import PointSpriteShape
     from .texture import Texture
     from .themes import Theme
+
+
+def _validate_clim(clim: Any) -> tuple[float, float]:
+    """Return a scalar range as a validated ``(min, max)`` tuple."""
+    if np.ndim(clim) == 0:
+        value = _validation.validate_number(
+            clim, must_be_finite=True, must_be_nonnegative=True, dtype_out=float, name='clim'
+        )
+        return (-value, value)
+    return _validation.validate_data_range(clim, must_be_finite=True, dtype_out=float, name='clim')
 
 
 def _resolve_scalars_field(
@@ -434,7 +445,7 @@ def _common_arg_parser(
     point_shape: PointSpriteShape | str | None,
     smooth_shading: bool | None,
     pbr: bool | None,
-    clim: Sequence[float] | None,
+    clim: float | VectorLikeFloat | None,
     cmap: ColormapOptions | LookupTable | None,
     culling: CullingOptions | None,
     name: str | None,
@@ -453,7 +464,7 @@ def _common_arg_parser(
     bool,
     PointSpriteShape | str | None,
     bool,
-    Sequence[float] | None,
+    float | VectorLikeFloat | None,
     ColormapOptions | LookupTable | None,
     CullingOptions | None,
     str,

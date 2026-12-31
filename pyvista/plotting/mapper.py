@@ -28,6 +28,7 @@ from pyvista.core.utilities.misc import _BoundsSizeMixin
 from pyvista.core.utilities.misc import _NoNewAttrMixin
 from pyvista.core.utilities.misc import abstract_class
 
+from ._plotting import _validate_clim
 from ._plotting import reduce_component_scalars
 from .colors import Color
 from .colors import get_cmap_safe
@@ -145,18 +146,6 @@ def _default_scalar_range(
         if high - low <= _NEAR_CONSTANT_ULPS * ulp:
             return high, high
     return low, high
-
-
-def _validate_clim(clim: Any) -> tuple[float, float]:
-    """Return a scalar range as a validated ``(min, max)`` tuple."""
-    if np.ndim(clim) == 0:
-        value = float(
-            _validation.validate_number(
-                clim, must_be_finite=True, must_be_nonnegative=True, name='clim'
-            )
-        )
-        return (-value, value)
-    return _validation.validate_data_range(clim, must_be_finite=True, dtype_out=float, name='clim')
 
 
 def _clim_has_no_bounds(clim: float | VectorLikeFloat | None) -> bool:
@@ -1160,7 +1149,7 @@ class _BaseDataSetMapper(_TextReprHTMLMixin, _BaseMapper):
                 ``True`` gives every unique value its own color instead of
                 spreading the colormap evenly over the scalar range.
 
-        clim : VectorLikeFloat | float, optional
+        clim : float | VectorLikeFloat, optional
             Color bar range for scalars. Defaults to minimum and
             maximum of scalars array, or ``(max, max)`` when they differ only
             by floating-point rounding and ``below_color`` is not set.
