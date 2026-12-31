@@ -77,12 +77,15 @@ def test_triangle_raises(points):
         pv.Triangle(points=points)
 
 
-@given(points=st.lists(elements=st.integers()).filter(lambda x: len(x) != 4))
+@given(points=st.lists(elements=st.integers(-100, 100)).filter(lambda x: len(x) != 4))
 def test_quadrilateral_raises(points):
-    with pytest.raises(
-        TypeError, match=re.escape('Points must be given as length 4 np.ndarray or list')
-    ):
+    with pytest.raises(ValueError, match=r'^points (has shape|must have a length)'):
         pv.Quadrilateral(points=points)
+
+
+def test_quadrilateral_raises_length():
+    with pytest.raises(ValueError, match='points must have a length equal to any of: 4'):
+        pv.Quadrilateral(points=[[0.0, 0.0, 0.0]] * 3)
 
 
 def test_cylinder():

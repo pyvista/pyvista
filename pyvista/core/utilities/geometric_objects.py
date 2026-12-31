@@ -2441,10 +2441,6 @@ def Quadrilateral(points: MatrixLikeFloat | None = None) -> PolyData:
     """
     if points is None:
         points = [[1.0, 0.0, 0.0], [1.0, 1.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 0.0]]
-    if len(points) != 4:
-        msg = 'Points must be given as length 4 np.ndarray or list'
-        raise TypeError(msg)
-
     points = _validation.validate_arrayNx3(points, must_have_length=4, name='points')
 
     cells = np.array([[4, 0, 1, 2, 3]])
