@@ -763,8 +763,8 @@ class PickingComponent(_NoNewAttrMixin):
 
         style : str, default: "wireframe"
             Visualization style of the selection frustum. One of the
-            following: ``style='surface'``, ``style='wireframe'``, or
-            ``style='points'``.
+            following: ``'surface'``, ``'wireframe'``, ``'points'``, or
+            ``'points_gaussian'``.
 
         color : ColorLike, default: "pink"
             The color of the selected frustum when shown.
@@ -1041,6 +1041,7 @@ class PickingComponent(_NoNewAttrMixin):
             * ``'surface'``
             * ``'wireframe'``
             * ``'points'``
+            * ``'points_gaussian'``
 
         line_width : float, default: 5.0
             Thickness of selected mesh edges.
@@ -1181,8 +1182,8 @@ class PickingComponent(_NoNewAttrMixin):
 
         style : str, default: "wireframe"
             Visualization style of the selection frustum. One of the
-            following: ``style='surface'``, ``style='wireframe'``, or
-            ``style='points'``.
+            following: ``'surface'``, ``'wireframe'``, ``'points'``, or
+            ``'points_gaussian'``.
 
         line_width : float, default: 5.0
             Thickness of selected mesh edges.
@@ -1308,8 +1309,8 @@ class PickingComponent(_NoNewAttrMixin):
 
         style : str, default: "wireframe"
             Visualization style of the selection frustum. One of the
-            following: ``style='surface'``, ``style='wireframe'``, or
-            ``style='points'``.
+            following: ``'surface'``, ``'wireframe'``, ``'points'``, or
+            ``'points_gaussian'``.
 
         line_width : float, default: 5.0
             Thickness of selected mesh edges.
@@ -1490,8 +1491,8 @@ class PickingComponent(_NoNewAttrMixin):
 
         style : str, default: "wireframe"
             Visualization style of the selection. One of the
-            following: ``style='surface'``, ``style='wireframe'``, or
-            ``style='points'``.
+            following: ``'surface'``, ``'wireframe'``, ``'points'``, or
+            ``'points_gaussian'``.
 
         line_width : float, default: 5.0
             Thickness of selected mesh edges.

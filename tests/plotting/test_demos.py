@@ -48,7 +48,6 @@ def test_text_3d_deprecated():
     assert mesh.n_cells
 
 
-@pytest.mark.skip_mac('MacOS testing on Azure fails when downloading')
 @skip_no_plotting
 @pytest.mark.skip_windows
 def test_plot_logo():

@@ -548,7 +548,8 @@ class WidgetComponent(_NoNewAttrMixin):
             order.
 
         normal : str | VectorLikeFloat
-            The starting normal vector of the plane.
+            The starting normal vector of the plane. A string must be
+            one of ``'x'``, ``'y'``, ``'z'``, ``'-x'``, ``'-y'`` or ``'-z'``.
 
         origin : VectorLikeFloat
             The starting coordinate of the center of the plane.
@@ -804,7 +805,8 @@ class WidgetComponent(_NoNewAttrMixin):
             produces said mesh.
 
         normal : str | VectorLikeFloat, optional
-            The starting normal vector of the plane.
+            The starting normal vector of the plane. A string must be
+            one of ``'x'``, ``'y'``, ``'z'``, ``'-x'``, ``'-y'`` or ``'-z'``.
 
         invert : bool, optional
             Flag on whether to flip/invert the clip.
@@ -996,7 +998,8 @@ class WidgetComponent(_NoNewAttrMixin):
             :class:`pyvista.plotting.volume.Volume` from :func:`pyvista.Plotter.add_volume`.
 
         normal : str | VectorLikeFloat, optional
-            The starting normal vector of the plane.
+            The starting normal vector of the plane. A string must be
+            one of ``'x'``, ``'y'``, ``'z'``, ``'-x'``, ``'-y'`` or ``'-z'``.
 
         invert : bool, optional
             Flag on whether to flip/invert the clip.
@@ -1039,8 +1042,10 @@ class WidgetComponent(_NoNewAttrMixin):
             rotating the normal. This is forced to ``False`` when
             ``assign_to_axis`` is set.
 
-        interaction_event : :vtk:`vtkCommand.EventIds`, optional
-            The VTK interaction event to use for triggering the callback.
+        interaction_event : InteractionEventType, optional
+            The VTK interaction event to use for triggering the
+            callback. Accepts either the strings ``'start'``, ``'end'``,
+            ``'always'`` or a :vtk:`vtkCommand.EventIds`.
 
         origin : VectorLikeFloat, optional
             The starting coordinate of the center of the plane.
@@ -1141,7 +1146,8 @@ class WidgetComponent(_NoNewAttrMixin):
             produces said mesh.
 
         normal : str | VectorLikeFloat, optional
-            The starting normal vector of the plane.
+            The starting normal vector of the plane. A string must be
+            one of ``'x'``, ``'y'``, ``'z'``, ``'-x'``, ``'-y'`` or ``'-z'``.
 
         generate_triangles : bool, optional
             If this is enabled (``False`` by default), the output will be
@@ -1526,9 +1532,9 @@ class WidgetComponent(_NoNewAttrMixin):
                accepts either strings or :vtk:`vtkCommand.EventIds`.
 
         style : str, optional
-            The name of the slider style. The list of available styles
-            are in ``pyvista.global_theme.slider_styles``. Defaults to
-            ``None``.
+            The name of the slider style, either ``'classic'`` or
+            ``'modern'``. The styles are configured in
+            ``pyvista.global_theme.slider_styles``. Defaults to ``None``.
 
 
         Returns
@@ -1654,9 +1660,9 @@ class WidgetComponent(_NoNewAttrMixin):
                either strings or :vtk:`vtkCommand.EventIds`.
 
         style : str, optional
-            The name of the slider style. The list of available styles
-            are in ``pyvista.global_theme.slider_styles``. Defaults to
-            ``None``.
+            The name of the slider style, either ``'classic'`` or
+            ``'modern'``. The styles are configured in
+            ``pyvista.global_theme.slider_styles``. Defaults to ``None``.
 
         title_height : float, optional
             Relative height of the title as compared to the length of

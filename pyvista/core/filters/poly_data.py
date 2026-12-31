@@ -1555,7 +1555,7 @@ class PolyDataFilters(DataSetFilters):
 
         preference : str, default: 'point'
             The field preference when searching for the scalars array by
-            name.
+            name. Either ``'point'`` or ``'cell'``.
 
         inplace : bool, default: False
             Whether to update the mesh in-place.
@@ -4093,9 +4093,9 @@ class PolyDataFilters(DataSetFilters):
             ribbon. This can also be specified to generate the texture
             coordinates with either ``'length'`` or ``'normalized'``.
 
-        preference : str, optional
+        preference : str, default: 'point'
             The field preference when searching for the scalars array by
-            name.
+            name. Either ``'point'`` or ``'cell'``.
 
         progress_bar : bool, default: False
             Display a progress bar to indicate progress.
