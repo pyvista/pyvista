@@ -978,7 +978,7 @@ def test_pad_image_multi_component_with_scalar(beach):
 
 
 def test_pad_image_raises(zero_dimensionality_image, uniform, beach):
-    match = 'Pad size cannot be negative. Got -1.'
+    match = 'pad_size values must all be greater than or equal to 0.'
     with pytest.raises(ValueError, match=match):
         zero_dimensionality_image.pad_image(pad_size=-1)
 
@@ -986,13 +986,13 @@ def test_pad_image_raises(zero_dimensionality_image, uniform, beach):
     with pytest.raises(ValueError, match=match):
         zero_dimensionality_image.pad_image(pad_size=(1, 2, 3, 4, 5))
 
-    match = 'Pad size must be one dimensional. Got 2 dimensions.'
-    with pytest.raises(ValueError, match=match):
+    match = 'pad_size has the incorrect number of dimensions. Got 2, expected one of (0, 1).'
+    with pytest.raises(ValueError, match=re.escape(match)):
         zero_dimensionality_image.pad_image(pad_size=[[1]])
 
-    match = 'Pad size must be integers. Got dtype float64.'
-    with pytest.raises(TypeError, match=match):
-        zero_dimensionality_image.pad_image(pad_size=1.0)
+    match = 'pad_size must have integer-like values.'
+    with pytest.raises(ValueError, match=match):
+        zero_dimensionality_image.pad_image(pad_size=1.5)
 
     match = (
         "Scalars 'Spatial Cell Data' must be associated with point data. Got cell data instead."

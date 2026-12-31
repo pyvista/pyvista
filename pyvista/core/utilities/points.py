@@ -27,7 +27,6 @@ if TYPE_CHECKING:
     from pyvista.core._typing_core import _FloatingT
     from pyvista.core._typing_core import _IntegerT
     from pyvista.core._typing_core import _MatrixSequence
-    from pyvista.core._typing_core import _NumericArray
     from pyvista.core._typing_core import _ScalarT
 
 
@@ -668,20 +667,8 @@ def vector_poly_data(
 
     """
     # shape, dimension checking
-    points: _NumericArray = np.asarray(orig)
-    vectors: _NumericArray = np.asarray(vec)
-
-    if points.ndim != 2:
-        points = points.reshape((-1, 3))
-    elif points.shape[1] != 3:
-        msg = 'orig array must be 3D'
-        raise ValueError(msg)
-
-    if vectors.ndim != 2:
-        vectors = vectors.reshape((-1, 3))
-    elif vectors.shape[1] != 3:
-        msg = 'vec array must be 3D'
-        raise ValueError(msg)
+    points = _validation.validate_arrayNx3(orig, name='orig')
+    vectors = _validation.validate_arrayNx3(vec, name='vec')
 
     # Create vtk points and cells objects
     vpts = _vtk.vtkPoints()

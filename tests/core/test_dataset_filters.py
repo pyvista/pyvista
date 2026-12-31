@@ -532,13 +532,15 @@ def test_threshold(datasets):
         thresh = dataset.threshold()
 
     dataset = examples.load_uniform()
-    with pytest.raises(ValueError):  # noqa: PT011
+    match = re.escape('value has shape (3,) which is not allowed. Shape must be 2.')
+    with pytest.raises(ValueError, match=match):
         dataset.threshold([10, 100, 300], progress_bar=True)
 
     with pytest.raises(ValueError, match="method 'between' is not valid"):
         dataset.threshold(100, method='between')
 
-    with pytest.raises(ValueError):  # noqa: PT011
+    match = 'value with 2 elements must be sorted in ascending order.'
+    with pytest.raises(ValueError, match=match):
         dataset.threshold((2, 1))
 
 

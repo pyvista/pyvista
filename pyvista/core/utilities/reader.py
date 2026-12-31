@@ -2456,10 +2456,13 @@ class Nek5000Reader(
             Time or iteration point index for setting active time.
 
         """
-        if time_point < 0 or time_point >= self.number_time_points:
-            msg = f'Time point ({time_point}) out of range [0, {self.number_time_points - 1}]'
-            raise ValueError(msg)
-
+        time_point = _validation.validate_number(
+            time_point,
+            must_be_integer=True,
+            must_be_in_range=[0, self.number_time_points - 1],
+            dtype_out=int,
+            name='time_point',
+        )
         self.set_active_time_value(self.time_values[time_point])
 
     _cell_attr_err_msg = 'Nek5000 data does not contain cell arrays, this method cannot be used'
@@ -3096,9 +3099,13 @@ class HDFReader(
             Physical time value.
 
         """
-        if time_point < 0 or time_point >= self.number_time_points:
-            msg = f'Time point ({time_point}) out of range [0, {self.number_time_points - 1}]'
-            raise ValueError(msg)
+        time_point = _validation.validate_number(
+            time_point,
+            must_be_integer=True,
+            must_be_in_range=[0, self.number_time_points - 1],
+            dtype_out=int,
+            name='time_point',
+        )
         return self.time_values[time_point]
 
     @property

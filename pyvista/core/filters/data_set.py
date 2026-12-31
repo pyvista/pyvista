@@ -9906,19 +9906,7 @@ def _set_threshold_limit(
     """
     # Check value
     if isinstance(value, (np.ndarray, Sequence)):
-        if len(value) != 2:
-            msg = (
-                f'Value range must be length one for a float value '
-                f'or two for min/max; not ({value}).'
-            )
-            raise ValueError(msg)
-        # Check range
-        if value[0] > value[1]:
-            msg = (
-                'Value sequence is invalid, please use (min, max). '
-                'The provided first value is greater than the second.'
-            )
-            raise ValueError(msg)
+        value = _validation.validate_data_range(value, name='value')
     elif isinstance(value, Iterable):
         msg = 'Value must either be a single scalar or a sequence.'
         raise TypeError(msg)

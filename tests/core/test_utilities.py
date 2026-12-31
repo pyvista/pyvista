@@ -292,11 +292,13 @@ def test_min_supported_vtk_version_matches_pyproject():
 
 def test_createvectorpolydata_error():
     orig = np.random.default_rng().random((3, 1))
-    with pytest.raises(ValueError, match='orig array must be 3D'):
+    match = 'orig has shape (3, 1) which is not allowed. Shape must be one of [3, (-1, 3)].'
+    with pytest.raises(ValueError, match=re.escape(match)):
         vector_poly_data(orig, [0, 1, 2])
 
     vec = np.random.default_rng().random((3, 1))
-    with pytest.raises(ValueError, match='vec array must be 3D'):
+    match = 'vec has shape (3, 1) which is not allowed. Shape must be one of [3, (-1, 3)].'
+    with pytest.raises(ValueError, match=re.escape(match)):
         vector_poly_data([0, 1, 2], vec)
 
 

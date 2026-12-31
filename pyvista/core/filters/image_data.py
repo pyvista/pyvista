@@ -6476,16 +6476,16 @@ def _validate_value_for_dtype(value: Any, dtype: np.dtype[Any], *, name: str) ->
 def _validate_padding(pad_size: int | VectorLikeInt) -> NDArray[np.signedinteger]:
     """Return the pad size broadcast to a length-6 extent padding."""
     # Process pad size to create a length-6 tuple (-X,+X,-Y,+Y,-Z,+Z)
-    padding = np.atleast_1d(pad_size)
-    if padding.ndim != 1:
-        msg = f'Pad size must be one dimensional. Got {padding.ndim} dimensions.'
-        raise ValueError(msg)
-    if not np.issubdtype(padding.dtype, np.integer):
-        msg = f'Pad size must be integers. Got dtype {padding.dtype.name}.'
-        raise TypeError(msg)
-    if np.any(padding < 0):
-        msg = f'Pad size cannot be negative. Got {pad_size}.'
-        raise ValueError(msg)
+    padding = np.atleast_1d(
+        _validation.validate_array(
+            pad_size,
+            must_have_ndim=(0, 1),
+            must_be_integer=True,
+            must_be_nonnegative=True,
+            dtype_out=int,
+            name='pad_size',
+        )
+    )
 
     length = len(padding)
     if length == 1:

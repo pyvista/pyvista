@@ -2701,9 +2701,7 @@ class UnstructuredGrid(PointGrid, UnstructuredGridFilters, _vtk.vtkUnstructuredG
         *,
         deep: bool = True,
     ) -> None:
-        if points.ndim != 2 or points.shape[-1] != 3:
-            msg = 'Points array must be a [M, 3] array'
-            raise ValueError(msg)
+        points = _validation.validate_array(points, must_have_shape=(-1, 3), name='points')
 
         nr_points = points.shape[0]
         regular_cells = _get_regular_cells_from_dict(cells_dict, nr_points)
