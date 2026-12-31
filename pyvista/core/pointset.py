@@ -1134,8 +1134,8 @@ class PolyData(_PointSetBase, PolyDataFilters, _vtk.vtkPolyData):  # type: ignor
         >>> tetra.plot()
 
         """
-        faces = _validation.validate_array(faces, must_have_ndim=2, name='faces')
-        return cls(points, faces=CellArray.from_regular_cells(faces, deep=deep))
+        cell_array = CellArray._from_regular_cells(faces, deep=deep, name='faces')
+        return cls(points, faces=cell_array)
 
     @property
     def irregular_faces(self) -> tuple[NDArray[np.signedinteger], ...]:  # numpydoc ignore=RT01
