@@ -17,6 +17,7 @@ from pyvista.core.errors import VTKVersionError
 from pyvista.core.utilities.arrays import convert_array
 from pyvista.core.utilities.misc import _NoNewAttrMixin
 
+from ._plotting import _validate_clim
 from .colors import Color
 from .tools import parse_font_family
 
@@ -27,6 +28,7 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
     from collections.abc import ValuesView
 
+    from pyvista.core._typing_core import VectorLikeFloat
     from pyvista.plotting.lookup_table import LookupTable
     from pyvista.plotting.mapper import _BaseMapper
     from pyvista.plotting.plotter import Plotter
@@ -1124,7 +1126,7 @@ class ScalarBars(_NoNewAttrMixin):
         mapper: _BaseMapper | None = None,
         lookup_table: LookupTable | None = None,
         cmap: ColormapOptions | list[str] | None = None,
-        clim: Sequence[float] | None = None,
+        clim: float | VectorLikeFloat | None = None,
         n_labels: int = 5,
         tick_locations: Sequence[float] | None = None,
         italic: bool = False,
@@ -1185,9 +1187,9 @@ class ScalarBars(_NoNewAttrMixin):
 
             .. versionadded:: 0.49
 
-        clim : sequence[float], optional
-            Two item range for the scalar bar. Only used if ``cmap`` is
-            specified.
+        clim : float | VectorLikeFloat, optional
+            Two item range for the scalar bar. A single value ``c`` is the
+            range ``(-c, c)``. Only used if ``cmap`` is specified.
 
             .. versionadded:: 0.49
 
@@ -1542,7 +1544,8 @@ class ScalarBars(_NoNewAttrMixin):
             raise ValueError(msg)
 
         if cmap is not None:
-            lookup_table = pv.LookupTable(cmap=cmap, scalar_range=clim)  # type: ignore[arg-type, ty:invalid-argument-type]
+            clim = _validate_clim(clim)
+            lookup_table = pv.LookupTable(cmap=cmap, scalar_range=clim)
 
         if mapper is None:
             mapper = pv.DataSetMapper(theme=theme)

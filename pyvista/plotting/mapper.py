@@ -28,6 +28,7 @@ from pyvista.core.utilities.misc import _BoundsSizeMixin
 from pyvista.core.utilities.misc import _NoNewAttrMixin
 from pyvista.core.utilities.misc import abstract_class
 
+from ._plotting import _validate_clim
 from ._plotting import reduce_component_scalars
 from .colors import Color
 from .colors import get_cmap_safe
@@ -145,15 +146,6 @@ def _default_scalar_range(
         if high - low <= _NEAR_CONSTANT_ULPS * ulp:
             return high, high
     return low, high
-
-
-def _clim_has_no_bounds(clim: float | VectorLikeFloat | None) -> bool:
-    """Return whether a scalar range was given as a pair of ``None`` bounds."""
-    if isinstance(clim, np.ndarray):
-        clim = clim.tolist()
-    return (
-        isinstance(clim, (list, tuple)) and len(clim) == 2 and all(bound is None for bound in clim)
-    )
 
 
 def _apply_categories(
@@ -1148,15 +1140,14 @@ class _BaseDataSetMapper(_TextReprHTMLMixin, _BaseMapper):
                 ``True`` gives every unique value its own color instead of
                 spreading the colormap evenly over the scalar range.
 
-        clim : VectorLikeFloat | float, optional
+        clim : float | VectorLikeFloat, optional
             Color bar range for scalars. Defaults to minimum and
             maximum of scalars array, or ``(max, max)`` when they differ only
             by floating-point rounding and ``below_color`` is not set.
             Example: ``(-1, 2)``. A single value ``c`` is the range ``(-c, c)``.
 
         """
-        if _clim_has_no_bounds(clim):
-            clim = None
+        clim = _validate_clim(clim)
 
         if scalar_bar_args is None:
             scalar_bar_args = {'n_colors': n_colors}
@@ -1237,8 +1228,6 @@ class _BaseDataSetMapper(_TextReprHTMLMixin, _BaseMapper):
                 below_range_color=bool(below_color)
                 or self.lookup_table.below_range_color is not None,
             )
-        elif isinstance(clim, (int, float)):
-            scalar_range = (-float(clim), float(clim))
         else:
             scalar_range = (float(clim[0]), float(clim[1]))
 
