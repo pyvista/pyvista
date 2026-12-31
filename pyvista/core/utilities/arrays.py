@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from collections import UserDict
 from collections import deque
-from collections.abc import Sequence
 import copy as copylib
 from enum import Enum
 import itertools
@@ -38,9 +37,7 @@ if TYPE_CHECKING:
     from pyvista import Table
     from pyvista import pyvista_ndarray
     from pyvista.core._typing_core import MatrixLikeFloat
-    from pyvista.core._typing_core import VectorLikeFloat
     from pyvista.core._typing_core import _AnyArrayLike
-    from pyvista.core._typing_core import _NumericArray
     from pyvista.core.dataset import _ActiveArrayExistsInfoTuple
 
 
@@ -128,57 +125,6 @@ def parse_field_choice(
         raise TypeError(msg)
 
 
-def _coerce_pointslike_arg(
-    points: MatrixLikeFloat | VectorLikeFloat,
-    *,
-    copy: bool = False,
-) -> tuple[_NumericArray, bool]:
-    """Check and coerce ``arg`` to (n, 3) np.ndarray.
-
-    Parameters
-    ----------
-    points : MatrixLikeFloat | VectorLikeFloat
-        Argument to coerce into (n, 3) :class:`numpy.ndarray`.
-
-    copy : bool, default: False
-        Whether to copy the ``points`` array. Copying always occurs if ``points``
-        is not :class:`numpy.ndarray`.
-
-    Returns
-    -------
-    numpy.ndarray
-        Size ``(n, 3)`` array.
-    bool
-        Whether the input was a single point in an array-like with shape ``(3,)``.
-
-    """
-    array: _NumericArray = np.asarray(points) if isinstance(points, Sequence) else points
-    if not isinstance(array, np.ndarray):
-        msg = 'Given points must be convertible to a numerical array.'  # type: ignore[unreachable]
-        raise TypeError(msg)
-
-    if array.ndim > 2:
-        msg = 'Array of points must be 1D or 2D'
-        raise ValueError(msg)
-
-    if array.ndim == 2:
-        if array.shape[1] != 3:
-            msg = 'Array of points must have three values per point (shape (n, 3))'
-            raise ValueError(msg)
-        singular = False
-
-    else:
-        if array.size != 3:
-            msg = 'Given point must have three values'
-            raise ValueError(msg)
-        singular = True
-        array = np.reshape(array, [1, 3])
-
-    if copy:
-        return array.copy(), singular
-    return array, singular
-
-
 def copy_vtk_array(array: _vtk.vtkAbstractArray, *, deep: bool = True) -> _vtk.vtkAbstractArray:
     """Create a deep or shallow copy of a VTK array.
 
@@ -227,6 +173,9 @@ def copy_vtk_array(array: _vtk.vtkAbstractArray, *, deep: bool = True) -> _vtk.v
 def has_duplicates(arr: NDArray[Any]) -> bool:
     """Return if an array has any duplicates.
 
+    .. deprecated:: 0.50
+        Use ``pyvista_validation.check_unique`` to raise on duplicates instead.
+
     Parameters
     ----------
     arr : numpy.ndarray
@@ -238,12 +187,32 @@ def has_duplicates(arr: NDArray[Any]) -> bool:
         ``True`` if the array has any duplicates, otherwise ``False``.
 
     """
+    # deprecated 0.50.0, convert to error in 0.53.0, remove 0.54.0
+    if _is_deprecation_due((0, 53)):  # pragma: no cover
+        msg = 'Convert this deprecation warning into an error.'
+        raise RuntimeError(msg)
+    if _is_deprecation_due((0, 54)):  # pragma: no cover
+        msg = 'Remove `has_duplicates`.'
+        raise RuntimeError(msg)
+    msg = (
+        '`has_duplicates` is deprecated. '
+        'Use `pyvista_validation.check_unique` to raise on duplicates instead.'
+    )
+    warn_external(msg, PyVistaDeprecationWarning)
+    return _has_duplicates(arr)
+
+
+def _has_duplicates(arr: NDArray[Any]) -> bool:
+    """Return if an array has any duplicates."""
     s = np.sort(arr, axis=None)
     return (s[1:] == s[:-1]).any()
 
 
 def raise_has_duplicates(arr: NDArray[Any]) -> None:
     """Raise a ValueError if an array is not unique.
+
+    .. deprecated:: 0.50
+        Use ``pyvista_validation.check_unique`` instead.
 
     Parameters
     ----------
@@ -256,7 +225,16 @@ def raise_has_duplicates(arr: NDArray[Any]) -> None:
         If the array contains duplicate values.
 
     """
-    if has_duplicates(arr):
+    # deprecated 0.50.0, convert to error in 0.53.0, remove 0.54.0
+    if _is_deprecation_due((0, 53)):  # pragma: no cover
+        msg = 'Convert this deprecation warning into an error.'
+        raise RuntimeError(msg)
+    if _is_deprecation_due((0, 54)):  # pragma: no cover
+        msg = 'Remove `raise_has_duplicates`.'
+        raise RuntimeError(msg)
+    msg = '`raise_has_duplicates` is deprecated. Use `pyvista_validation.check_unique` instead.'
+    warn_external(msg, PyVistaDeprecationWarning)
+    if _has_duplicates(arr):
         msg = 'Array contains duplicate values.'
         raise ValueError(msg)
 

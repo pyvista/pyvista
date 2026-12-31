@@ -596,14 +596,20 @@ def test_threshold_multicomponent():
     with pytest.raises(ValueError, match="component_mode 'not a mode' is not valid"):
         mesh.threshold(value=0.5, scalars='data', component_mode='not a mode')
 
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ValueError, match='component values must all be greater than or equal'):
         mesh.threshold(value=0.5, scalars='data', component_mode='component', component=-1)
 
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ValueError, match='component values must all be less than or equal'):
         mesh.threshold(value=0.5, scalars='data', component_mode='component', component=3)
 
-    with pytest.raises(TypeError):
+    with pytest.raises(ValueError, match='component must have integer-like values'):
         mesh.threshold(value=0.5, scalars='data', component_mode='component', component=0.5)
+
+    with pytest.raises(TypeError, match='component must have real numbers'):
+        mesh.threshold(value=0.5, scalars='data', component_mode='component', component=True)
+
+    kwargs = dict(value=0.5, scalars='data', component_mode='component')
+    assert mesh.threshold(component=1.0, **kwargs) == mesh.threshold(component=1, **kwargs)
 
 
 @pytest.fixture
@@ -2780,15 +2786,14 @@ def test_plot_over_line_component_errors():
     a = [mesh.bounds.x_min, mesh.bounds.y_min, mesh.bounds.z_min]
     b = [mesh.bounds.x_max, mesh.bounds.y_max, mesh.bounds.z_max]
 
-    with pytest.raises(TypeError, match='component must be None or an integer'):
-        mesh.plot_over_line(a, b, scalars='foo', component=1.0, show=False)
+    match = re.escape('component must have integer-like values.')
+    with pytest.raises(ValueError, match=match):
+        mesh.plot_over_line(a, b, scalars='foo', component=1.5, show=False)
 
-    match = (
-        'component must be nonnegative and less than the dimensionality of the scalars array: 3'
-    )
-    for component in [-1, 3]:
-        with pytest.raises(ValueError, match=match):
-            mesh.plot_over_line(a, b, scalars='foo', component=component, show=False)
+    with pytest.raises(ValueError, match='component values must all be greater than or equal'):
+        mesh.plot_over_line(a, b, scalars='foo', component=-1, show=False)
+    with pytest.raises(ValueError, match='component values must all be less than or equal'):
+        mesh.plot_over_line(a, b, scalars='foo', component=3, show=False)
 
 
 def test_sample_over_multiple_lines():
@@ -4927,8 +4932,15 @@ def test_extrude_rotate():
     resolution = 4
     line = pv.Line(pointa=(0, 0, 0), pointb=(1, 0, 0))
 
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ValueError, match='resolution values must all be greater than 0'):
         line.extrude_rotate(resolution=0, capping=True)
+    with pytest.raises(ValueError, match='resolution must have integer-like values'):
+        line.extrude_rotate(resolution=2.5, capping=True)
+    with pytest.raises(TypeError, match='resolution must have real numbers'):
+        line.extrude_rotate(resolution=True, capping=True)
+    assert line.extrude_rotate(resolution=4.0, capping=True) == line.extrude_rotate(
+        resolution=4, capping=True
+    )
 
     poly = line.extrude_rotate(resolution=resolution, progress_bar=True, capping=True)
     assert poly.n_cells == line.n_points - 1

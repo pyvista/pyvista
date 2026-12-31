@@ -3,9 +3,6 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Iterable
-from collections.abc import Mapping
-from collections.abc import Sequence
 import functools
 from typing import TYPE_CHECKING
 from typing import Any
@@ -49,7 +46,6 @@ from .utilities.arrays import CellLiteral
 from .utilities.arrays import FieldAssociation
 from .utilities.arrays import FieldLiteral
 from .utilities.arrays import PointLiteral
-from .utilities.arrays import _coerce_pointslike_arg
 from .utilities.arrays import _warn_scalar_array
 from .utilities.arrays import get_array
 from .utilities.arrays import get_array_association
@@ -64,7 +60,10 @@ from .utilities.points import vtk_points
 if TYPE_CHECKING:
     from collections.abc import Callable
     from collections.abc import Generator
+    from collections.abc import Iterable
     from collections.abc import Iterator
+    from collections.abc import Mapping
+    from collections.abc import Sequence
     from typing import Self
 
     from numpy.typing import NDArray
@@ -553,7 +552,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
             self.Modified()
             return
         # otherwise, wrap and use the array
-        points, _ = _coerce_pointslike_arg(points, copy=False)
+        points = _validation.validate_arrayNx3(points, name='points')
         vtkpts = vtk_points(points, deep=False)
         if not pdata:
             self.SetPoints(vtkpts)
@@ -2039,13 +2038,13 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
     # fmt: off
     # ruff: disable[E501]
     @overload
-    def find_closest_point(self: Self, point: Iterable[float], n: Literal[1] = 1) -> int: ...
+    def find_closest_point(self: Self, point: VectorLikeFloat, n: Literal[1] = 1) -> int: ...
     @overload
-    def find_closest_point(self: Self, point: Iterable[float], n: int = ...) -> NDArray[np.int_]: ...
+    def find_closest_point(self: Self, point: VectorLikeFloat, n: int = ...) -> NDArray[np.int_]: ...
     # ruff: enable[E501]
     # fmt: on
     def find_closest_point(
-        self: Self, point: Iterable[float], n: int = 1
+        self: Self, point: VectorLikeFloat, n: int = 1
     ) -> int | NDArray[np.int_]:
         """Find index of closest point in this mesh to the given point.
 
@@ -2061,7 +2060,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
 
         Parameters
         ----------
-        point : sequence[float]
+        point : VectorLikeFloat
             Length 3 coordinate of the point to query.
 
         n : int, optional
@@ -2098,22 +2097,17 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
         pyvista_ndarray([-0.05218758,  0.49653167,  0.02706946], dtype=float32)
 
         """
-        if not isinstance(point, (np.ndarray, Sequence)) or len(point) != 3:
-            msg = 'Given point must be a length three sequence.'
-            raise TypeError(msg)
-        if not isinstance(n, int):
-            msg = '`n` must be a positive integer.'  # type: ignore[unreachable]
-            raise TypeError(msg)
-        if n < 1:
-            msg = '`n` must be a positive integer.'
-            raise ValueError(msg)
+        point = _validation.validate_array3(point, name='point')
+        n = _validation.validate_number(
+            n, must_be_integer=True, dtype_out=int, must_be_in_range=[1, np.inf], name='n'
+        )
 
         locator = self._point_locator
         if n > 1:
             id_list = _vtk.vtkIdList()
             locator.FindClosestNPoints(n, point, id_list)  # type: ignore[arg-type, ty:invalid-argument-type]
             return vtk_id_list_to_array(id_list)
-        return locator.FindClosestPoint(point)  # type: ignore[arg-type, ty:invalid-argument-type]
+        return locator.FindClosestPoint(point)  # type: ignore[call-overload, ty:invalid-argument-type]
 
     # fmt: off
     # ruff: disable[E501]
@@ -2244,7 +2238,8 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
         array([1., 1., 0.])
 
         """
-        point, singular = _coerce_pointslike_arg(point, copy=False)
+        singular = np.ndim(point) == 1
+        point = _validation.validate_arrayNx3(point, name='point')
         locator = self._static_cell_locator
         cell = _vtk.vtkGenericCell()
 
@@ -2342,10 +2337,11 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
         (1000,)
 
         """
-        points, singular = _coerce_pointslike_arg(point, copy=False)
+        singular = np.ndim(point) == 1
+        points = _validation.validate_arrayNx3(point, name='point')
 
         locator = self._static_cell_locator
-        containing_cells = [locator.FindCell(node) for node in points]
+        containing_cells = [locator.FindCell(node) for node in points.tolist()]
         return containing_cells[0] if singular else np.array(containing_cells)
 
     # fmt: off
@@ -3310,7 +3306,8 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
             msg = f'ind must be >= 0 and < {self.n_cells}, got {ind}'
             raise ValueError(msg)
 
-        co_point, singular = _coerce_pointslike_arg(point, copy=False)
+        singular = np.ndim(point) == 1
+        co_point = _validation.validate_arrayNx3(point, name='point')
 
         cell = self.GetCell(ind)
         npoints = cell.GetPoints().GetNumberOfPoints()

@@ -1522,12 +1522,20 @@ def test_read_rectilinear_grid_from_pathlib():
 def test_raise_rectilinear_grid_non_unique():
     rng_uniq = np.arange(4.0)
     rng_dupe = np.array([0, 1, 2, 2], dtype=float)
-    with pytest.raises(ValueError, match='Array contains duplicate values'):
+    with pytest.raises(ValueError, match='x must not contain duplicate values'):
         pv.RectilinearGrid(rng_dupe, check_duplicates=True)
-    with pytest.raises(ValueError, match='Array contains duplicate values'):
+    with pytest.raises(ValueError, match='y must not contain duplicate values'):
         pv.RectilinearGrid(rng_uniq, rng_dupe, check_duplicates=True)
-    with pytest.raises(ValueError, match='Array contains duplicate values'):
+    with pytest.raises(ValueError, match='z must not contain duplicate values'):
         pv.RectilinearGrid(rng_uniq, rng_uniq, rng_dupe, check_duplicates=True)
+    grid = pv.RectilinearGrid(rng_uniq, rng_uniq, rng_uniq, check_duplicates=True)
+    assert grid.dimensions == (4, 4, 4)
+
+
+def test_raise_rectilinear_grid_repeated_nan():
+    rng_nan = np.array([0, 1, np.nan, np.nan])
+    with pytest.raises(ValueError, match='x must not contain duplicate values'):
+        pv.RectilinearGrid(rng_nan, check_duplicates=True)
 
 
 def test_cast_rectilinear_grid():

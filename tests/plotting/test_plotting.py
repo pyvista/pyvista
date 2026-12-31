@@ -3912,9 +3912,20 @@ def test_plot_compare_raises(no_images_to_verify):  # noqa: ARG001
     with pytest.raises(TypeError, match=re.escape(match)):
         pv.plot_compare([mesh, mesh], label_size=True)
 
-    match = 'Label size must be greater than zero, got 0 instead.'
+    match = 'label_size values must all be greater than 0.'
     with pytest.raises(ValueError, match=re.escape(match)):
         pv.plot_compare([mesh, mesh], label_size=0)
+
+    match = 'label_size must have finite values.'
+    for label_size in [np.nan, np.inf]:
+        with pytest.raises(ValueError, match=re.escape(match)):
+            pv.plot_compare([mesh, mesh], label_size=label_size)
+
+    match = (
+        "Label size must be a font size, 'best_fit', 'uniform' or None, got complex128 instead."
+    )
+    with pytest.raises(TypeError, match=re.escape(match)):
+        pv.plot_compare([mesh, mesh], label_size=np.complex128(5))
 
 
 def test_plot_compare_four_deprecated(compare_datasets, verify_image_cache):

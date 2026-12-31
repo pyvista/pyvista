@@ -79,9 +79,12 @@ def test_multiple_lines_source():
     points = np.array([[0.0, 0.0, 0.0], [1.0, 1.0, 1.0], [0.0, 0.0, 1.0]])
     algo = pv.MultipleLinesSource(points=points)
     assert np.array_equal(algo.points, points)
-    with pytest.raises(ValueError, match='Array of points must have three values per point'):
+    match = re.escape(
+        'points has shape (3, 1) which is not allowed. Shape must be one of [3, (-1, 3)].'
+    )
+    with pytest.raises(ValueError, match=match):
         algo.points = points[:, :1]
-    with pytest.raises(ValueError, match=r'>=2 points need to define multiple lines.'):
+    with pytest.raises(ValueError, match='points must have a minimum length of 2'):
         algo.points = points[0, :]
 
 

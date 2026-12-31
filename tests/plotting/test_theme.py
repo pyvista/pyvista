@@ -134,7 +134,9 @@ def test_theme_trame_raises(default_theme: pv.themes.Theme, trame):
 @settings(suppress_health_check=[HealthCheck.function_scoped_fixture])
 @given(image_scale=st.integers().filter(lambda x: x < 1))
 def test_theme_image_scale_raises(default_theme: pv.themes.Theme, image_scale):
-    with pytest.raises(ValueError, match=r'Scale factor must be a positive integer.'):
+    with pytest.raises(
+        ValueError, match='image_scale values must all be greater than or equal to 1'
+    ):
         default_theme.image_scale = image_scale
 
 
@@ -192,6 +194,8 @@ def test_depth_silhouette_opacity_outside_clamp():
         my_theme.silhouette.opacity = 10
     with pytest.raises(ValueError):  # noqa: PT011
         my_theme.silhouette.opacity = -1
+    with pytest.raises(TypeError, match='opacity must have real numbers'):
+        my_theme.silhouette.opacity = True
 
 
 @pytest.mark.parametrize(
@@ -428,11 +432,24 @@ def test_invalid_load_theme(default_theme):
 
 
 def test_window_size(default_theme):
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ValueError, match='window_size has shape'):
         default_theme.window_size = [1, 2, 3]
 
-    with pytest.raises(ValueError, match='Window size must be a positive value'):
+    with pytest.raises(ValueError, match='window_size has shape'):
+        default_theme.window_size = [[1, 2], [3, 4]]
+
+    with pytest.raises(
+        ValueError, match='window_size values must all be greater than or equal to 0'
+    ):
         default_theme.window_size = [-1, -2]
+
+    with pytest.raises(
+        ValueError, match='window_size values must all be greater than or equal to 0'
+    ):
+        default_theme.window_size = [np.nan, 1]
+
+    with pytest.raises(TypeError, match='window_size must have real numbers'):
+        default_theme.window_size = [True, False]
 
     window_size = [1, 1]
     default_theme.window_size = window_size
@@ -1026,3 +1043,11 @@ def test_testing_theme_pins_notebook_off():
     (pyvista/pyvista#8929).
     """
     assert pv.plotting.themes._TestingTheme().notebook is False
+
+
+def test_theme_image_scale_integer_like(default_theme: pv.themes.Theme):
+    default_theme.image_scale = np.int64(3)
+    assert default_theme.image_scale == 3
+    assert isinstance(default_theme.image_scale, int)
+    with pytest.raises(ValueError, match='image_scale must have integer-like values'):
+        default_theme.image_scale = 1.5

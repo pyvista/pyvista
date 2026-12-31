@@ -61,28 +61,49 @@ def test_geometric_objects_points_dtype(geometric_obj_test_case, dtype):
     assert obj.points.dtype == np.dtype(dtype)
 
 
-@given(points=st.lists(elements=st.integers()).filter(lambda x: len(x) != 5))
+@given(points=st.lists(elements=st.integers(-100, 100)))
 def test_pyramid_raises(points):
-    with pytest.raises(
-        TypeError, match=re.escape('Points must be given as length 5 np.ndarray or list.')
-    ):
+    shape = r'has shape \(\d+,\) which is not allowed\. Shape must be one of \[3, \(-1, 3\)\]\.'
+    length = r'must have a length equal to any of: 5\. Got length 1 instead\.'
+    match = rf'^points ({shape}|{length})$'
+    with pytest.raises(ValueError, match=match):
         pv.Pyramid(points=points)
 
 
-@given(points=st.lists(elements=st.integers()).filter(lambda x: len(x) != 3))
+def test_pyramid_raises_length():
+    match = re.escape('points must have a length equal to any of: 5. Got length 4 instead.')
+    with pytest.raises(ValueError, match=match):
+        pv.Pyramid(points=[[0.0, 0.0, 0.0]] * 4)
+
+
+@given(points=st.lists(elements=st.integers(-100, 100)))
 def test_triangle_raises(points):
-    with pytest.raises(
-        TypeError, match=re.escape('Points must be given as length 3 np.ndarray or list')
-    ):
+    shape = r'has shape \(\d+,\) which is not allowed\. Shape must be one of \[3, \(-1, 3\)\]\.'
+    length = r'must have a length equal to any of: 3\. Got length 1 instead\.'
+    match = rf'^points ({shape}|{length})$'
+    with pytest.raises(ValueError, match=match):
         pv.Triangle(points=points)
 
 
-@given(points=st.lists(elements=st.integers()).filter(lambda x: len(x) != 4))
+def test_triangle_raises_length():
+    match = re.escape('points must have a length equal to any of: 3. Got length 4 instead.')
+    with pytest.raises(ValueError, match=match):
+        pv.Triangle(points=[[0.0, 0.0, 0.0]] * 4)
+
+
+@given(points=st.lists(elements=st.integers(-100, 100)))
 def test_quadrilateral_raises(points):
-    with pytest.raises(
-        TypeError, match=re.escape('Points must be given as length 4 np.ndarray or list')
-    ):
+    shape = r'has shape \(\d+,\) which is not allowed\. Shape must be one of \[3, \(-1, 3\)\]\.'
+    length = r'must have a length equal to any of: 4\. Got length 1 instead\.'
+    match = rf'^points ({shape}|{length})$'
+    with pytest.raises(ValueError, match=match):
         pv.Quadrilateral(points=points)
+
+
+def test_quadrilateral_raises_length():
+    match = re.escape('points must have a length equal to any of: 4. Got length 3 instead.')
+    with pytest.raises(ValueError, match=match):
+        pv.Quadrilateral(points=[[0.0, 0.0, 0.0]] * 3)
 
 
 def test_cylinder():
@@ -672,12 +693,13 @@ def test_line():
     line = pv.Line(pointa, pointb, resolution=10)
     assert line.n_points == 11
     assert line.n_cells == 1
+    assert pv.Line(pointa, pointb, resolution=10.0).n_points == 11
 
     with pytest.raises(ValueError):  # noqa: PT011
         pv.Line(pointa, pointb, resolution=-1)
 
-    with pytest.raises(TypeError):
-        pv.Line(pointa, pointb, resolution=0.1)  # from vtk
+    with pytest.raises(ValueError, match='resolution must have integer-like values'):
+        pv.Line(pointa, pointb, resolution=0.1)
 
     with pytest.raises(TypeError):
         pv.Line((0, 0), pointb)
@@ -716,8 +738,8 @@ def test_tube():
     with pytest.raises(ValueError):  # noqa: PT011
         pv.Tube(pointa=pointa, pointb=pointb, resolution=-1)
 
-    with pytest.raises(TypeError):
-        pv.Tube(pointa=pointa, pointb=pointb, resolution=0.1)  # from vtk
+    with pytest.raises(ValueError, match='resolution must have integer-like values'):
+        pv.Tube(pointa=pointa, pointb=pointb, resolution=0.1)
 
     with pytest.raises(TypeError):
         pv.Tube(pointa=(0, 0), pointb=pointb)
@@ -939,6 +961,40 @@ def test_circular_arc_from_normal():
     assert np.allclose(mesh['Distance'], distance)
 
 
+def test_pyramid_copies_points():
+    points = np.array(
+        [[1.0, 1.0, 1.0], [-1.0, 1.0, 1.0], [-1.0, -1.0, 1.0], [1.0, -1.0, 1.0], [0.0, 0.0, 0.0]]
+    )
+    mesh = pv.Pyramid(points)
+    assert not np.shares_memory(mesh.points, points)
+
+
+def test_circular_arc_nested_points():
+    expected = pv.CircularArc(pointa=[-1, 0, 0], pointb=[0, 1, 0], center=[0, 0, 0])
+    actual = pv.CircularArc(pointa=[[-1, 0, 0]], pointb=[[0, 1, 0]], center=[[0, 0, 0]])
+    assert actual == expected
+    expected = pv.CircularArcFromNormal(center=[1, 2, 3], normal=[0, 0, 1], polar=[1, 0, 0])
+    actual = pv.CircularArcFromNormal(center=[[1, 2, 3]], normal=[[0, 0, 1]], polar=[[1, 0, 0]])
+    assert actual == expected
+    actual = pv.CircularArcFromNormal(center=[[1], [2], [3]], normal=[0, 0, 1], polar=[1, 0, 0])
+    assert actual == expected
+    assert pv.PlatonicSolid('cube', center=[[1], [2], [3]]) == pv.PlatonicSolid(
+        'cube', center=[1, 2, 3]
+    )
+
+
+def test_bool_vector_raises():
+    with pytest.raises(TypeError, match='center must have real numbers'):
+        pv.CircularArcFromNormal(center=[True, False, True])
+    with pytest.raises(TypeError, match='center must have real numbers'):
+        pv.PlatonicSolid('cube', center=[True, False, True])
+
+
+def test_triangle_tuple_of_tuples():
+    points = ((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0))
+    assert pv.Triangle(points) == pv.Triangle(np.array(points))
+
+
 def test_pyramid():
     pointa = [1.0, 1.0, 1.0]
     pointb = [-1.0, 1.0, 1.0]
@@ -1047,7 +1103,8 @@ def test_rectangle_not_enough_points():
     pointa = [3.0, 1.0, 1.0]
     pointb = [4.0, 3.0, 1.0]
 
-    with pytest.raises(TypeError, match=r'Points must be given as length 3 np.ndarray or list'):
+    match = re.escape('points must have a length equal to any of: 3. Got length 2 instead.')
+    with pytest.raises(ValueError, match=match):
         pv.Rectangle([pointa, pointb])
 
 

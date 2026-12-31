@@ -845,11 +845,15 @@ def ParametricKlein(**kwargs) -> PolyData:
     clean = kwargs.pop('clean', False)
     u_res = kwargs.get('u_res', 100)
     v_res = kwargs.get('v_res', 100)
-    if u_res < 3 or v_res < 4:
-        msg = '`u_res` must be at least 3 and `v_res` at least 4.'
-        raise ValueError(msg)
+    u_res = _validation.validate_number(
+        u_res, must_be_integer=True, dtype_out=int, must_be_in_range=[3, np.inf], name='u_res'
+    )
+    v_res = _validation.validate_number(
+        v_res, must_be_integer=True, dtype_out=int, must_be_in_range=[4, np.inf], name='v_res'
+    )
     # The u seam maps v to pi - v, which lands on a sample only for even v_res.
     v_res += v_res % 2
+    kwargs['u_res'] = u_res
     kwargs['v_res'] = v_res
 
     # vtkParametricFunctionSource cannot join the half-twisted u seam, so sample

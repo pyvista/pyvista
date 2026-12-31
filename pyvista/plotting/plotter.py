@@ -44,7 +44,6 @@ from pyvista.core.errors import MissingDataError
 from pyvista.core.errors import PyVistaDeprecationWarning
 from pyvista.core.filters import _update_alg
 from pyvista.core.utilities.arrays import FieldAssociation
-from pyvista.core.utilities.arrays import _coerce_pointslike_arg
 from pyvista.core.utilities.arrays import get_array
 from pyvista.core.utilities.arrays import get_array_association
 from pyvista.core.utilities.arrays import raise_not_matching
@@ -2663,11 +2662,13 @@ class BasePlotter(_BoundsSizeMixin):
 
     @image_scale.setter
     def image_scale(self, value: int) -> None:
-        value = int(value)
-        if value < 1:
-            msg = 'Scale factor must be a positive integer.'
-            raise ValueError(msg)
-        self._image_scale = value
+        self._image_scale = _validation.validate_number(
+            value,
+            must_be_integer=True,
+            dtype_out=int,
+            must_be_in_range=[1, np.inf],
+            name='image_scale',
+        )
 
     @contextlib.contextmanager
     def image_scale_context(self, scale: int | None = None) -> Generator[BasePlotter]:
@@ -7095,10 +7096,8 @@ class BasePlotter(_BoundsSizeMixin):
 
         """
         if not is_pyvista_dataset(points):
-            points, _ = _coerce_pointslike_arg(points, copy=False)
-        if not isinstance(labels, (str, list)):
-            msg = 'labels must be a string name of the scalars array to use or list of scalars'  # type: ignore[unreachable]
-            raise TypeError(msg)
+            points = _validation.validate_arrayNx3(points, name='points')
+        _validation.check_instance(labels, (str, list), name='labels')
         if fmt is None:
             fmt = self._theme.font.fmt
         if fmt is None:

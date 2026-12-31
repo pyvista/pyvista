@@ -1273,12 +1273,13 @@ class DataSetFilters(DataObjectFilters):
         if component_mode == 'component':
             alg.SetComponentModeToUseSelected()
             dim = arr.shape[1]
-            if not isinstance(component, (int, np.integer)):
-                msg = 'component must be int'  # type: ignore[unreachable]
-                raise TypeError(msg)
-            if component > (dim - 1) or component < 0:
-                msg = f'scalars has {dim} components: supplied component {component} not in range'
-                raise ValueError(msg)
+            component = _validation.validate_number(
+                component,
+                must_be_integer=True,
+                dtype_out=int,
+                must_be_in_range=[0, dim - 1],
+                name='component',
+            )
             alg.SetSelectedComponent(component)
         elif component_mode == 'all':
             alg.SetComponentModeToUseAll()
@@ -4628,18 +4629,14 @@ class DataSetFilters(DataObjectFilters):
         values: NDArray[Any] = sampled.get_array(scalars_)
         distance = sampled['Distance']
         if component is not None:
-            try:
-                component_index = operator.index(component)
-            except TypeError:
-                msg = 'component must be None or an integer.'
-                raise TypeError(msg) from None
             n_components = values.shape[1] if values.ndim > 1 else 1
-            if not 0 <= component_index < n_components:
-                msg = (
-                    'component must be nonnegative and less than the '
-                    f'dimensionality of the scalars array: {n_components}'
-                )
-                raise ValueError(msg)
+            component_index = _validation.validate_number(
+                component,
+                must_be_integer=True,
+                dtype_out=int,
+                must_be_in_range=[0, n_components - 1],
+                name='component',
+            )
             if values.ndim > 1:
                 values = values[:, component_index]
 

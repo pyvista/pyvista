@@ -1076,14 +1076,27 @@ def test_find_closest_point():
     sphere = pv.Sphere()
     node = np.array([0, 0.2, 0.2])
 
-    with pytest.raises(TypeError):
+    with pytest.raises(ValueError, match='point has shape'):
         sphere.find_closest_point([1, 2])
 
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ValueError, match='n values must all be greater than or equal to 1'):
         sphere.find_closest_point([0, 0, 0], n=0)
 
-    with pytest.raises(TypeError):
-        sphere.find_closest_point([0, 0, 0], n=3.0)
+    with pytest.raises(ValueError, match='n must have integer-like values'):
+        sphere.find_closest_point([0, 0, 0], n=3.5)
+
+    with pytest.raises(TypeError, match='n must have real numbers'):
+        sphere.find_closest_point([0, 0, 0], n=True)
+
+    assert sphere.find_closest_point([[0, 0, 1]]) == sphere.find_closest_point([0, 0, 1])
+    assert np.array_equal(
+        sphere.find_closest_point([0, 0, 1], n=np.int64(2)),
+        sphere.find_closest_point([0, 0, 1], n=2),
+    )
+    assert np.array_equal(
+        sphere.find_closest_point([0, 0, 1], n=2.0),
+        sphere.find_closest_point([0, 0, 1], n=2),
+    )
 
     with pytest.raises(TypeError):
         # allow Sequence but not Iterable
@@ -1098,6 +1111,18 @@ def test_find_closest_point():
     node = np.array([0, 0.2, 0.2])
     index = sphere.find_closest_point(node, 5)
     assert len(index) == 5
+
+
+@pytest.mark.parametrize('method', ['find_closest_cell', 'find_containing_cell'])
+def test_find_cell_point_raises(method):
+    mesh = pv.ImageData(dimensions=(3, 3, 3))
+    with pytest.raises(TypeError, match='point must have real numbers'):
+        getattr(mesh, method)([True, False, True])
+    match = re.escape(
+        'point has shape () which is not allowed. Shape must be one of [3, (-1, 3)].'
+    )
+    with pytest.raises(ValueError, match=match):
+        getattr(mesh, method)(1.0)
 
 
 def test_find_closest_cell():
@@ -1446,8 +1471,13 @@ def test_point_is_inside_cell():
         grid.point_is_inside_cell(0.1, [0.5, 0.5, 0.5])
 
     # point not well formed
-    with pytest.raises(TypeError):
+    match = re.escape(
+        'point has shape () which is not allowed. Shape must be one of [3, (-1, 3)].'
+    )
+    with pytest.raises(ValueError, match=match):
         grid.point_is_inside_cell(0, 0.5)
+    with pytest.raises(TypeError, match='point must have real numbers'):
+        grid.point_is_inside_cell(0, [True, False, True])
     with pytest.raises(ValueError):  # noqa: PT011
         grid.point_is_inside_cell(0, [0.5, 0.5])
 
@@ -2024,3 +2054,10 @@ def test_bounding_sphere():
     r, c = mesh.bounding_sphere
     assert np.isnan(r)
     assert all(np.isnan(x) for x in c)
+
+
+def test_points_setter_does_not_copy():
+    points = np.random.default_rng(0).random((10, 3))
+    mesh = pv.PolyData()
+    mesh.points = points
+    assert np.shares_memory(mesh.points, points)

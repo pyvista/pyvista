@@ -16,6 +16,7 @@ from typing import cast
 import weakref
 
 import numpy as np
+import pyvista_validation as _validation
 
 import pyvista as pv
 from pyvista import _vtk
@@ -410,16 +411,21 @@ def _validate_label_size(label_size: Any) -> float | _LabelSizeOptions | None:
             return cast('_LabelSizeOptions', label_size)
         msg = f'Label size {label_size!r} is not a font size, {modes} or None.'
         raise ValueError(msg)
-    if isinstance(label_size, bool) or not isinstance(label_size, (int, float, np.number)):
+    if isinstance(label_size, bool) or not isinstance(
+        label_size, (int, float, np.integer, np.floating)
+    ):
         msg = (
             f'Label size must be a font size, {modes} or None, '
             f'got {type(label_size).__name__} instead.'
         )
         raise TypeError(msg)
-    if label_size <= 0:
-        msg = f'Label size must be greater than zero, got {label_size} instead.'
-        raise ValueError(msg)
-    return float(label_size)
+    return _validation.validate_number(
+        label_size,
+        must_be_in_range=[0, np.inf],
+        strict_lower_bound=True,
+        dtype_out=float,
+        name='label_size',
+    )
 
 
 def _validate_label_position(label_position: Any) -> TextPositionOptions | None:
