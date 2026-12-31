@@ -695,6 +695,9 @@ def test_line():
     assert line.n_cells == 1
     assert pv.Line(pointa, pointb, resolution=10.0).n_points == 11
 
+    line = pv.Line(np.array([[1.0], [0.0], [0.0]]), (1.0, 0.0, 3.0), resolution=3)
+    assert np.allclose(line['Distance'], [0.0, 1.0, 2.0, 3.0])
+
     with pytest.raises(ValueError):  # noqa: PT011
         pv.Line(pointa, pointb, resolution=-1)
 

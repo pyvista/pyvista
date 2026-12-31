@@ -1461,7 +1461,9 @@ def test_clear_radio_button_widgets_forward(uniform):
 def test_affine_widget_origin_array():
     pl = pv.Plotter()
     actor = pl.add_mesh(pv.Sphere())
-    widget = pl.add_affine_transform_widget(actor, origin=np.array([1, 2, 3]))
+    origin = np.array([1.0, 2.0, 3.0])
+    widget = pl.add_affine_transform_widget(actor, origin=origin)
+    origin += 1.0
     assert np.array_equal(widget.origin, (1.0, 2.0, 3.0))
     widget.origin = [[4, 5, 6]]
     assert np.array_equal(widget.origin, (4.0, 5.0, 6.0))
