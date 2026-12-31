@@ -701,10 +701,16 @@ def test_line():
     with pytest.raises(ValueError, match='resolution must have integer-like values'):
         pv.Line(pointa, pointb, resolution=0.1)
 
-    with pytest.raises(TypeError):
+    match = (
+        'pointa has shape (2,) which is not allowed. Shape must be one of [(3,), (1, 3), (3, 1)].'
+    )
+    with pytest.raises(ValueError, match=re.escape(match)):
         pv.Line((0, 0), pointb)
 
-    with pytest.raises(TypeError):
+    match = (
+        'pointb has shape (2,) which is not allowed. Shape must be one of [(3,), (1, 3), (3, 1)].'
+    )
+    with pytest.raises(ValueError, match=re.escape(match)):
         pv.Line(pointa, (10, 1.0))
 
 
@@ -741,10 +747,16 @@ def test_tube():
     with pytest.raises(ValueError, match='resolution must have integer-like values'):
         pv.Tube(pointa=pointa, pointb=pointb, resolution=0.1)
 
-    with pytest.raises(TypeError):
+    match = (
+        'pointa has shape (2,) which is not allowed. Shape must be one of [(3,), (1, 3), (3, 1)].'
+    )
+    with pytest.raises(ValueError, match=re.escape(match)):
         pv.Tube(pointa=(0, 0), pointb=pointb)
 
-    with pytest.raises(TypeError):
+    match = (
+        'pointb has shape (2,) which is not allowed. Shape must be one of [(3,), (1, 3), (3, 1)].'
+    )
+    with pytest.raises(ValueError, match=re.escape(match)):
         pv.Tube(pointa=pointa, pointb=(10, 1.0))
 
 
@@ -1224,3 +1236,35 @@ def test_icosphere():
 
     icosahedron = pv.Icosahedron()
     assert icosahedron.n_faces * 4**nsub == icosphere.n_faces
+
+
+_SHAPE3 = 'Shape must be one of [(3,), (1, 3), (3, 1)].'
+
+
+@pytest.mark.parametrize(
+    ('func', 'kwargs', 'match'),
+    [
+        (pv.Disc, {'normal': [1, 2]}, f'normal has shape (2,) which is not allowed. {_SHAPE3}'),
+        (pv.Disc, {'center': [1, 2]}, f'center has shape (2,) which is not allowed. {_SHAPE3}'),
+        (
+            pv.ParametricTorus,
+            {'direction': [1, 2]},
+            f'direction has shape (2,) which is not allowed. {_SHAPE3}',
+        ),
+    ],
+)
+def test_center_and_direction_shape_raises(func, kwargs, match):
+    with pytest.raises(ValueError, match=re.escape(match)):
+        func(**kwargs)
+
+
+@pytest.mark.parametrize('func', [pv.Disc, pv.ParametricTorus])
+def test_center_and_direction_type_raises(func):
+    with pytest.raises(TypeError, match='center must have real numbers'):
+        func(center='abc')
+
+
+def test_center_and_direction_nested():
+    mesh = pv.ParametricTorus(center=[[1, 2, 3]], direction=np.array([[0], [0], [1]]))
+    expected = pv.ParametricTorus(center=(1, 2, 3), direction=(0, 0, 1))
+    assert np.array_equal(mesh.points, expected.points)

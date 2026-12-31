@@ -10,6 +10,7 @@ from typing import Any
 from typing import cast
 
 import numpy as np
+import pyvista_validation as _validation
 
 import pyvista as pv
 from pyvista import _vtk
@@ -70,7 +71,9 @@ def create_grid(dataset: DataSet, dimensions: VectorLikeInt | None = (101, 101, 
         # somewhere
         msg = 'Please specify dimensions.'
         raise NotImplementedError(msg)
-    dimensions = np.array(dimensions, dtype=int)
+    dimensions = _validation.validate_array3(
+        dimensions, must_be_integer=True, dtype_out=int, name='dimensions'
+    )
     image = pv.ImageData()
     image.dimensions = dimensions
     dims = dimensions - 1

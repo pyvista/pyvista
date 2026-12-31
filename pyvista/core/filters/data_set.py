@@ -2162,15 +2162,18 @@ class DataSetFilters(DataObjectFilters):
         if origin is None or point_u is None or point_v is None:
             alg.SetAutomaticPlaneGeneration(True)
         else:
-            s_axis = np.array(point_u) - origin
-            t_axis = np.array(point_v) - origin
+            origin = _validation.validate_array3(origin, dtype_out=float, name='origin')
+            point_u = _validation.validate_array3(point_u, dtype_out=float, name='point_u')
+            point_v = _validation.validate_array3(point_v, dtype_out=float, name='point_v')
+            s_axis = point_u - origin
+            t_axis = point_v - origin
             if np.dot(s_axis, s_axis) == 0.0 or np.dot(t_axis, t_axis) == 0.0:
                 msg = 'Bad plane definition'
                 raise ValueError(msg)
 
-            alg.SetOrigin(*origin)  # type: ignore[ty:no-matching-overload]  # BOTTOM LEFT CORNER
-            alg.SetPoint1(*point_u)  # type: ignore[ty:no-matching-overload]  # BOTTOM RIGHT CORNER
-            alg.SetPoint2(*point_v)  # type: ignore[ty:no-matching-overload]  # TOP LEFT CORNER
+            alg.SetOrigin(*origin)  # BOTTOM LEFT CORNER
+            alg.SetPoint1(*point_u)  # BOTTOM RIGHT CORNER
+            alg.SetPoint2(*point_v)  # TOP LEFT CORNER
         alg.SetInputDataObject(self)
         _update_alg(alg, progress_bar=progress_bar, message='Texturing Map to Plane')
         output = _get_output(alg, output_type=pv.DataSet)

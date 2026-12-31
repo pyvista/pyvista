@@ -1456,3 +1456,17 @@ def test_clear_radio_button_widgets_forward(uniform):
     pl.clear_radio_button_widgets()
     assert pl.widgets.radio_button_widget_dict == {}
     pl.close()
+
+
+def test_affine_widget_origin_array():
+    pl = pv.Plotter()
+    actor = pl.add_mesh(pv.Sphere())
+    widget = pl.add_affine_transform_widget(actor, origin=np.array([1, 2, 3]))
+    assert np.array_equal(widget.origin, (1.0, 2.0, 3.0))
+    widget.origin = [[4, 5, 6]]
+    assert np.array_equal(widget.origin, (4.0, 5.0, 6.0))
+    match = (
+        'origin has shape (2,) which is not allowed. Shape must be one of [(3,), (1, 3), (3, 1)].'
+    )
+    with pytest.raises(ValueError, match=re.escape(match)):
+        widget.origin = (0, 0)

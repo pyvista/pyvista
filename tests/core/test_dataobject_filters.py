@@ -6912,3 +6912,9 @@ def test_composite_filter_pointset_block_type(name):
 def test_composite_filter_keeps_empty_block(name):
     out = _COMPOSITE_FILTERS[name](pv.MultiBlock([_surface(), None]))
     assert out[1] is None
+
+
+def test_slice_along_axis_bounds_raises(sphere):
+    match = 'bounds has shape (5,) which is not allowed. Shape must be 6.'
+    with pytest.raises(ValueError, match=re.escape(match)):
+        sphere.slice_along_axis(bounds=[0, 1, 0, 1, 0])

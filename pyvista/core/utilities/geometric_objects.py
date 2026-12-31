@@ -1382,7 +1382,7 @@ def Line(
     line = src.output
     # Compute distance of every point along line
     compute = lambda p0, p1: np.sqrt(np.sum((p1 - p0) ** 2, axis=1))
-    distance = compute(np.array(pointa), line.points)
+    distance = compute(np.array(src.pointa), line.points)
     line['Distance'] = distance
     return line
 
@@ -1806,8 +1806,7 @@ def Disc(
 
     """
     algo = DiscSource(inner=inner, outer=outer, r_res=r_res, c_res=c_res)
-    normal = np.array(normal)
-    center = np.array(center)
+    normal = _validation.validate_array3(normal, name='normal')
     surf = algo.output
     surf.rotate_y(90, inplace=True)
     _translate_and_orient(surf, center, normal)
@@ -2145,7 +2144,6 @@ def CircularArc(
     angle = np.deg2rad(alg.GetAngle())
     arc = _apply_points_dtype(wrap(alg.GetOutput()), algorithm=alg)
     # Compute distance of every point along circular arc
-    center = np.array(center).ravel()
     radius = np.sqrt(np.sum((arc.points[0] - center) ** 2, axis=0))
     angles = np.linspace(0.0, 1.0, arc.n_points) * angle
     arc['Distance'] = radius * angles
@@ -2237,7 +2235,6 @@ def CircularArcFromNormal(
     angle_ = np.deg2rad(alg.GetAngle())
     arc = _apply_points_dtype(wrap(alg.GetOutput()), algorithm=alg)
     # Compute distance of every point along circular arc
-    center = np.array(center)
     radius = np.sqrt(np.sum((arc.points[0] - center) ** 2, axis=0))
     angles = np.linspace(0.0, angle_, resolution + 1)
     arc['Distance'] = radius * angles

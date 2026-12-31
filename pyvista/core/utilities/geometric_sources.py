@@ -140,7 +140,9 @@ def _translate_and_orient(
         Direction vector along which the mesh should be oriented.
 
     """
-    normx = np.array(direction) / np.linalg.norm(direction)
+    center_ = _validation.validate_array3(center, dtype_out=float, name='center')
+    direction_ = _validation.validate_array3(direction, dtype_out=float, name='direction')
+    normx = direction_ / np.linalg.norm(direction_)
     normy_temp = [0.0, 1.0, 0.0]
 
     # Adjust normy if collinear with normx since cross-product will
@@ -163,8 +165,8 @@ def _translate_and_orient(
     # Optimization: skip the transform filter for a mesh already facing this direction
     if not np.array_equal(trans[:3, :3], _IDENTITY3):
         surf.transform(trans, inplace=True)
-    if not np.allclose(center, [0.0, 0.0, 0.0]):
-        surf.points += np.array(center, dtype=surf.points.dtype)
+    if not np.allclose(center_, [0.0, 0.0, 0.0]):
+        surf.points += center_.astype(surf.points.dtype, copy=False)
 
 
 class ConeSource(_AlgorithmSource, _vtk.vtkConeSource):
@@ -1530,7 +1532,9 @@ class LineSource(_AlgorithmSource, _vtk.vtkLineSource):
             Location in ``[x, y, z]``.
 
         """
-        self.SetPoint1(*pointa)  # type: ignore[ty:no-matching-overload]
+        self.SetPoint1(
+            *_validation.validate_array3(pointa, dtype_out=float, to_list=True, name='pointa')
+        )
 
     @property
     def pointb(self: LineSource) -> tuple[float, float, float]:
@@ -1554,7 +1558,9 @@ class LineSource(_AlgorithmSource, _vtk.vtkLineSource):
             Location in ``[x, y, z]``.
 
         """
-        self.SetPoint2(*pointb)  # type: ignore[ty:no-matching-overload]
+        self.SetPoint2(
+            *_validation.validate_array3(pointb, dtype_out=float, to_list=True, name='pointb')
+        )
 
     @property
     def resolution(self: LineSource) -> int:
