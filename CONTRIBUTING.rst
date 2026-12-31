@@ -1411,11 +1411,11 @@ The machinery lives in `type-assert <https://github.com/pyvista/type-assert>`_,
 a standalone package that knows nothing about PyVista. It registers itself as a
 pytest plugin and is configured in the ``[tool.type-assert]`` table of
 ``pyproject.toml``: ``cases`` is the directory of case files, and ``checkers``
-lists the checkers it drives. A case has to hold under each of them. Where one
-checker infers a different type, the case carries that checker's ignore code,
-which is reported as unused once the checker agrees. Such a case may be written
-once per checker, each line asserting the type that checker infers and carrying
-the other's ignore code, next to a form of the call both agree on.
+lists the checkers it drives. A case has to hold under each of them. Where the
+checkers infer different types, the case states each one with ``expect``, as in
+``expect(mypy=int, ty=Literal[0])``, and each checker is held to its own. Where a
+checker infers a type that cannot be written, ``error`` names the code it reports
+instead, and the case fails once that checker stops reporting it.
 
 Report anything wrong with the framework itself against that repository rather
 than this one.
