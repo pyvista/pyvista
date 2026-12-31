@@ -74,10 +74,11 @@ _SphereStyleOptions = Literal['surface', 'wireframe']
 
 def _set_default_clim(kwargs: dict[str, Any], rng: tuple[float, float]) -> None:
     """Set ``clim`` from the ``rng`` alias, or from the data range made finite."""
-    clim = kwargs.pop('rng', None)
-    if clim is None:
-        clim = tuple(np.nan_to_num(rng).tolist())
-    kwargs.setdefault('clim', clim)
+    if 'rng' in kwargs:
+        kwargs.setdefault('clim', kwargs.pop('rng'))
+    else:
+        finite = np.nan_to_num(np.asarray(rng, dtype=float))
+        kwargs.setdefault('clim', (float(finite[0]), float(finite[1])))
 
 
 def _float_list(values: VectorLikeFloat) -> list[float]:

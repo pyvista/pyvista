@@ -605,6 +605,8 @@ def test_clim_single_value(clim):
     actor.enable_maximum_intensity_projection(clim=clim)
     pl.update_scalar_bar_range(1)
     assert actor.mapper.scalar_range == (-1.0, 1.0)
+    bar = pv.Plotter().add_scalar_bar(cmap='viridis', clim=clim)
+    assert bar.GetLookupTable().GetRange() == (-2.0, 2.0)
 
 
 def test_clim_bool_raises():
@@ -632,6 +634,22 @@ def test_default_clim_with_nonfinite_data(value):
     pl.add_volume(mesh, categories=True)
     mesh['data'] = np.full(64, np.nan)
     pl.add_mesh_clip_plane(mesh)
+
+
+def test_widget_default_clim():
+    mesh = pv.ImageData(dimensions=(4, 4, 4))
+    mesh['data'] = np.arange(64.0)
+    assert pv.Plotter().add_mesh_clip_plane(mesh).mapper.scalar_range == (0.0, 63.0)
+    actor = pv.Plotter().add_mesh_clip_plane(mesh, rng=[1, 2])
+    assert actor.mapper.scalar_range == (1.0, 2.0)
+    expected = pv.Plotter().add_mesh_clip_plane(mesh, clim=None).mapper.scalar_range
+    assert expected != (0.0, 63.0)
+    assert pv.Plotter().add_mesh_clip_plane(mesh, rng=None).mapper.scalar_range == expected
+
+    mesh['data'] = np.arange(64) > 31
+    for name in ('add_mesh_slice', 'add_mesh_threshold', 'add_mesh_isovalue'):
+        actor = getattr(pv.Plotter(), name)(mesh, scalars='data')
+        assert actor.mapper.scalar_range == (0.0, 1.0)
 
 
 def test_update_scalar_bar_range_raises():
