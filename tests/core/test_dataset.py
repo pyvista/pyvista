@@ -1441,7 +1441,10 @@ def test_point_is_inside_cell():
         grid.point_is_inside_cell(0.1, [0.5, 0.5, 0.5])
 
     # point not well formed
-    with pytest.raises(ValueError, match='point has shape'):
+    match = re.escape(
+        'point has shape () which is not allowed. Shape must be one of [3, (-1, 3)].'
+    )
+    with pytest.raises(ValueError, match=match):
         grid.point_is_inside_cell(0, 0.5)
     with pytest.raises(ValueError):  # noqa: PT011
         grid.point_is_inside_cell(0, [0.5, 0.5])

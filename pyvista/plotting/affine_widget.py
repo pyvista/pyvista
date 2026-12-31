@@ -217,7 +217,7 @@ class AffineWidget3D(_NoNewAttrMixin):
         # axes must be set after initializing actors
         if axes is not None:
             try:
-                _validation.validate_axes(axes, name='axes')
+                _validation.validate_axes(axes, must_have_orientation='right', name='axes')
             except (TypeError, ValueError):
                 for actor_ in self._arrows + self._circles:
                     self._pl.remove_actor(actor_)
@@ -476,7 +476,7 @@ class AffineWidget3D(_NoNewAttrMixin):
     @axes.setter
     def axes(self, axes: MatrixLikeFloat) -> None:
         mat = np.eye(4)
-        mat[:3, :3] = _validation.validate_axes(axes, name='axes')
+        mat[:3, :3] = _validation.validate_axes(axes, must_have_orientation='right', name='axes')
         mat[:3, -1] = self.origin
         self._axes = mat
         self._axes_inv = np.linalg.inv(self._axes)

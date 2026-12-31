@@ -79,12 +79,16 @@ def test_triangle_raises(points):
 
 @given(points=st.lists(elements=st.integers(-100, 100)).filter(lambda x: len(x) != 4))
 def test_quadrilateral_raises(points):
-    with pytest.raises(ValueError, match=r'^points (has shape|must have a length)'):
+    shape = r'has shape \(\d+,\) which is not allowed\. Shape must be one of \[3, \(-1, 3\)\]\.'
+    length = r'must have a length equal to any of: 4\. Got length 1 instead\.'
+    match = rf'^points ({shape}|{length})$'
+    with pytest.raises(ValueError, match=match):
         pv.Quadrilateral(points=points)
 
 
 def test_quadrilateral_raises_length():
-    with pytest.raises(ValueError, match='points must have a length equal to any of: 4'):
+    match = re.escape('points must have a length equal to any of: 4. Got length 3 instead.')
+    with pytest.raises(ValueError, match=match):
         pv.Quadrilateral(points=[[0.0, 0.0, 0.0]] * 3)
 
 
