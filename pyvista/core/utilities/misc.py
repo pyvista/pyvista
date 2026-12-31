@@ -398,13 +398,12 @@ def enable_smp_tools(
         raise ValueError(msg)
 
     if n_threads is not None:
-        n_threads_ = int(
-            _validation.validate_number(
-                n_threads,
-                must_have_dtype=np.integer,
-                must_be_in_range=[1, np.inf],
-                name='n_threads',
-            )
+        n_threads_ = _validation.validate_number(
+            n_threads,
+            must_be_integer=True,
+            dtype_out=int,
+            must_be_in_range=[1, np.inf],
+            name='n_threads',
         )
     else:
         n_threads_ = None

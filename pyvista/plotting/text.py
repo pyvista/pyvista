@@ -644,7 +644,7 @@ class TextProperty(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkTextProperty):
 
     @opacity.setter
     def opacity(self, opacity: float) -> None:
-        _validation.check_range(opacity, [0.0, 1.0], name='opacity')
+        opacity = _validation.validate_number(opacity, must_be_in_range=[0.0, 1.0], name='opacity')
         self.SetOpacity(opacity)
 
     @property
@@ -680,7 +680,9 @@ class TextProperty(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkTextProperty):
 
     @background_opacity.setter
     def background_opacity(self, opacity: float) -> None:
-        _validation.check_range(opacity, [0.0, 1.0], name='background_opacity')
+        opacity = _validation.validate_number(
+            opacity, must_be_in_range=[0.0, 1.0], name='background_opacity'
+        )
         self.SetBackgroundOpacity(opacity)
 
     @property

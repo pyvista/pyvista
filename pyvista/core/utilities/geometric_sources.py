@@ -1582,7 +1582,14 @@ class LineSource(_AlgorithmSource, _vtk.vtkLineSource):
             Number of pieces to divide line into.
 
         """
-        _validation.check_greater_than(resolution, 0, name='resolution')
+        resolution = _validation.validate_number(
+            resolution,
+            must_be_integer=True,
+            dtype_out=int,
+            must_be_in_range=[0, np.inf],
+            strict_lower_bound=True,
+            name='resolution',
+        )
         self.SetResolution(resolution)
 
     @property

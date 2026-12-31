@@ -1082,8 +1082,8 @@ def test_find_closest_point():
     with pytest.raises(ValueError, match='n values must all be greater than or equal to 1'):
         sphere.find_closest_point([0, 0, 0], n=0)
 
-    with pytest.raises(TypeError, match='n has incorrect dtype'):
-        sphere.find_closest_point([0, 0, 0], n=3.0)
+    with pytest.raises(ValueError, match='n must have integer-like values'):
+        sphere.find_closest_point([0, 0, 0], n=3.5)
 
     with pytest.raises(TypeError, match='n must have real numbers'):
         sphere.find_closest_point([0, 0, 0], n=True)

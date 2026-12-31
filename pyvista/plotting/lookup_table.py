@@ -911,7 +911,7 @@ class LookupTable(_TextReprHTMLMixin, _NoNewAttrMixin, DisableVtkSnakeCase, _vtk
 
         """
         if isinstance(opacity, (float, int)):
-            _validation.check_range(opacity, [0, 1], name='opacity')
+            opacity = _validation.validate_number(opacity, must_be_in_range=[0, 1], name='opacity')
             self.values[:, -1] = opacity * 255
         elif not isinstance(opacity, str) and len(opacity) == self.n_values:
             # no interpolation is necessary

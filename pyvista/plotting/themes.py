@@ -603,8 +603,9 @@ class _SilhouetteConfig(_ConfigBase):
 
     @opacity.setter
     def opacity(self, opacity: float) -> None:
-        _validation.check_range(opacity, [0.0, 1.0], name='opacity')
-        self._opacity = float(opacity)
+        self._opacity = _validation.validate_number(
+            opacity, must_be_in_range=[0.0, 1.0], dtype_out=float, name='opacity'
+        )
 
     @property
     def feature_angle(self) -> float | None:  # numpydoc ignore=RT01

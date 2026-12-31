@@ -2100,7 +2100,7 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
         """
         point = _validation.validate_array3(point, name='point')
         n = _validation.validate_number(
-            n, must_have_dtype=np.integer, must_be_in_range=[1, np.inf], name='n'
+            n, must_be_integer=True, dtype_out=int, must_be_in_range=[1, np.inf], name='n'
         )
 
         locator = self._point_locator

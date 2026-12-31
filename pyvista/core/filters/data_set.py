@@ -1275,7 +1275,8 @@ class DataSetFilters(DataObjectFilters):
             dim = arr.shape[1]
             component = _validation.validate_number(
                 component,
-                must_have_dtype=np.integer,
+                must_be_integer=True,
+                dtype_out=int,
                 must_be_in_range=[0, dim - 1],
                 name='component',
             )
@@ -4628,13 +4629,14 @@ class DataSetFilters(DataObjectFilters):
         values: NDArray[Any] = sampled.get_array(scalars_)
         distance = sampled['Distance']
         if component is not None:
-            try:
-                component_index = operator.index(component)
-            except TypeError:
-                msg = 'component must be None or an integer.'
-                raise TypeError(msg) from None
             n_components = values.shape[1] if values.ndim > 1 else 1
-            _validation.check_range(component_index, [0, n_components - 1], name='component')
+            component_index = _validation.validate_number(
+                component,
+                must_be_integer=True,
+                dtype_out=int,
+                must_be_in_range=[0, n_components - 1],
+                name='component',
+            )
             if values.ndim > 1:
                 values = values[:, component_index]
 

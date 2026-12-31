@@ -672,7 +672,9 @@ def _hydrogen_orbital_load_func(  # noqa: PLR0917
         msg = '\n\nInstall sympy to run this example. Run:\n\n    pip install sympy\n'
         raise ImportError(msg) from None
 
-    _validation.check_greater_than(n, 1, strict=False, name='n')
+    n = _validation.validate_number(
+        n, must_be_integer=True, dtype_out=int, must_be_in_range=[1, np.inf], name='n'
+    )
     _validation.check_contains(list(range(n)), must_contain=l, name='l')
     _validation.check_contains(list(range(-l, l + 1)), must_contain=m, name='m')
 

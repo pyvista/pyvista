@@ -602,7 +602,7 @@ def test_threshold_multicomponent():
     with pytest.raises(ValueError, match='component values must all be less than or equal'):
         mesh.threshold(value=0.5, scalars='data', component_mode='component', component=3)
 
-    with pytest.raises(TypeError):
+    with pytest.raises(ValueError, match='component must have integer-like values'):
         mesh.threshold(value=0.5, scalars='data', component_mode='component', component=0.5)
 
     with pytest.raises(TypeError, match='component must have real numbers'):
@@ -2783,8 +2783,9 @@ def test_plot_over_line_component_errors():
     a = [mesh.bounds.x_min, mesh.bounds.y_min, mesh.bounds.z_min]
     b = [mesh.bounds.x_max, mesh.bounds.y_max, mesh.bounds.z_max]
 
-    with pytest.raises(TypeError, match='component must be None or an integer'):
-        mesh.plot_over_line(a, b, scalars='foo', component=1.0, show=False)
+    match = re.escape('component must have integer-like values.')
+    with pytest.raises(ValueError, match=match):
+        mesh.plot_over_line(a, b, scalars='foo', component=1.5, show=False)
 
     with pytest.raises(ValueError, match='component values must all be greater than or equal'):
         mesh.plot_over_line(a, b, scalars='foo', component=-1, show=False)
