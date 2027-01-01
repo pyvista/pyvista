@@ -556,6 +556,15 @@ def test_download_uri_uses_fsspec_and_tracks_temp_file():
     assert local_path in _reg_mod._temp_files
 
 
+def test_download_uri_with_real_fsspec():
+    """The installed ``fsspec`` downloads a URI."""
+    fsspec = importlib.import_module('fsspec')
+    with fsspec.open('memory://pyvista/data.myformat', 'wb') as file:
+        file.write(b'custom-reader-data')
+    local_path = _reg_mod._download_uri('memory://pyvista/data.myformat', '.myformat')
+    assert Path(local_path).read_bytes() == b'custom-reader-data'
+
+
 def test_download_uri_wraps_fsspec_errors():
     fake_fsspec = SimpleNamespace(
         open=MagicMock(side_effect=OSError('bucket unavailable')),

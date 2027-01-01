@@ -1,4 +1,4 @@
-"""Test :mod:`check_vtk_version`, which tox runs before the tests."""
+"""Test the installed version checks that tox runs before the tests."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ import sys
 from packaging.version import Version
 import pytest
 
+import check_min_versions
 import check_vtk_version
 
 
@@ -113,3 +114,52 @@ def test_check_dev_fails(run_check, installed):
     """The check fails when the installed VTK is not a development build."""
     with pytest.raises(SystemExit, match='Expected a VTK development wheel'):
         run_check('dev', installed)
+
+
+def _project(*dependencies, **extras):
+    """Return a `[project]` table whose `all` extra includes every given extra."""
+    included = f'self[{",".join(extras)}]' if extras else 'self'
+    return {
+        'dependencies': list(dependencies),
+        'optional-dependencies': {**extras, 'all': [included]},
+    }
+
+
+def test_minimum_versions():
+    """Core and extra minimums are read, and platform-specific requirements are left out."""
+    project = _project(
+        'a!=1.5', 'a<3', 'a>=1.2', 'b==4.0', 'c; sys_platform == "darwin"', x=['d[y]>=5']
+    )
+    assert check_min_versions.minimum_versions(project) == {'a': '1.2', 'b': '4.0', 'd': '5'}
+
+
+def test_minimum_versions_missing():
+    """A dependency that declares no minimum is an error."""
+    with pytest.raises(SystemExit, match=r'No minimum version declared .* for: b, d$'):
+        check_min_versions.minimum_versions(_project('a>=1', 'b', x=['d<2']))
+
+
+def test_write_minimum_versions(tmp_path):
+    """The constraints file pins each dependency to its minimum."""
+    path = tmp_path / 'env' / 'constraints.txt'
+    check_min_versions.write({'a': '1.2', 'b': '4.0'}, path)
+    assert path.read_text() == 'a==1.2\nb==4.0\n'
+
+
+def test_check_minimum_versions_passes(monkeypatch):
+    """The check accepts a minimum written with fewer digits than the installed version."""
+    monkeypatch.setattr(check_min_versions, 'installed_version', lambda _: '1.2.0')
+    check_min_versions.check({'a': '1.2'})
+
+
+def test_check_minimum_versions_fails(monkeypatch):
+    """The check names each dependency that is newer than its minimum or not installed."""
+
+    def installed_version(name):
+        if name == 'missing':
+            raise check_min_versions.PackageNotFoundError
+        return '1.2'
+
+    monkeypatch.setattr(check_min_versions, 'installed_version', installed_version)
+    with pytest.raises(SystemExit, match=r'minimum version: newer, missing$'):
+        check_min_versions.check({'a': '1.2', 'newer': '1.1', 'missing': '1.0'})

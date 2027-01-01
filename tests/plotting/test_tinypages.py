@@ -364,9 +364,13 @@ def test_tinypages(tmp_path: Path, case: TinyPagesCase, monkeypatch: pytest.Monk
     non_compilable = '\n'.join(sorted(non_compilable_files))
     assert not non_compilable_files, f'Non-compilable Python files: \n{non_compilable}'
 
-    # Ensure no copies are saved to the html dir itself
+    # Ensure no copies are saved to the html dir itself, other than by matplotlib's directive
+    matplotlib_stems = {Path(name).stem for name in case.expected_images_matplotlib}
     unexpected_files = [
-        path for ext in ('py', 'rst', 'png', 'vtksz') for path in html_dir.glob(f'*.{ext}')
+        path
+        for ext in ('py', 'rst', 'png', 'vtksz')
+        for path in html_dir.glob(f'*.{ext}')
+        if path.name.split('.')[0] not in matplotlib_stems
     ]
     assert not unexpected_files, f'Unexpected files in html dir: {unexpected_files}'
 

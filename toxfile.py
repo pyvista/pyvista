@@ -3,6 +3,7 @@ from __future__ import annotations  # noqa: D100
 import os
 from pathlib import Path
 import subprocess
+import sys
 from typing import TYPE_CHECKING
 
 from tox.plugin import impl
@@ -38,12 +39,9 @@ def tox_add_env_config(env_conf: EnvConfigSet, state: State) -> None:  # noqa: A
 
 @impl
 def tox_on_install(tox_env: ToxEnv) -> None:
-    """Pin the lowest supported version of every dependency for a `deps_min` env."""
+    """Write the constraints that pin a `deps_min` env to the declared minimum versions."""
     if 'deps_min' not in tox_env.name.split('-'):
         return
+    script = Path(__file__).parent / 'check_min_versions.py'
     constraints = Path(tox_env.conf['env_dir']) / 'min-constraints.txt'
-    cmd = [tox_env.uv, 'pip', 'compile', 'pyproject.toml', '--extra', 'all', '--no-deps']  # type: ignore[attr-defined]
-    cmd += ['--resolution', 'lowest-direct', '--python', str(tox_env.conf['env_python'])]
-    subprocess.run(
-        [*cmd, '--quiet', '-o', str(constraints)], cwd=tox_env.core['tox_root'], check=True
-    )
+    subprocess.run([sys.executable, str(script), 'write', str(constraints)], check=True)

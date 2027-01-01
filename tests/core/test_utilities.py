@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 import html
+from importlib.metadata import requires
 from importlib.metadata import version
 import importlib.util
 import inspect
@@ -35,11 +36,11 @@ import warnings
 from hypothesis import given
 from hypothesis import strategies as st
 import numpy as np
+from packaging.requirements import Requirement
 import pytest
 from pytest_cases import parametrize
 from pytest_cases import parametrize_with_cases
 from scipy.spatial.transform import Rotation
-from scooby.report import get_distribution_dependencies
 
 import pyvista as pv
 from pyvista import _version
@@ -593,7 +594,10 @@ def test_report():
 REPORT = str(pv.Report(gpu=False))
 
 
-@pytest.mark.parametrize('package', get_distribution_dependencies('pyvista'))
+DEPENDENCIES = sorted({Requirement(requirement).name for requirement in requires('pyvista')})
+
+
+@pytest.mark.parametrize('package', DEPENDENCIES)
 def test_report_dependencies(package):
     if package == 'pyobjc-framework-Cocoa' and sys.platform != 'darwin':
         pytest.xfail('package only available on macOS')

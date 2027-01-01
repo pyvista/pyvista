@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import functools
+from importlib.metadata import version
 import importlib.util
 import inspect
 import itertools
@@ -17,6 +18,7 @@ from typing import get_args
 import warnings
 
 import numpy as np
+from packaging.version import Version
 import pytest
 from pytest_cases import case
 from pytest_cases import filters
@@ -45,6 +47,12 @@ if TYPE_CHECKING:
 needs_pyvista_zstd = pytest.mark.skipif(
     importlib.util.find_spec('pyvista_zstd') is None,
     reason='pyvista-zstd is not installed (registers the .pv extension)',
+)
+
+CYCLOPTS_5 = Version(version('cyclopts')) >= Version('5.0.0')
+USAGE_ERROR_CODE = 2 if CYCLOPTS_5 else 1
+needs_cyclopts_5 = pytest.mark.skipif(
+    not CYCLOPTS_5, reason='cyclopts 4 words and wraps its messages differently'
 )
 
 COMMANDS_WITH_PATHS = [  # Commands that accept positional-only path or paths
@@ -144,12 +152,13 @@ def test_invalid_command(capsys: pytest.CaptureFixture):
     )
     with pytest.raises(SystemExit) as e:
         main('foo')
-    assert e.value.code == 2
+    assert e.value.code == USAGE_ERROR_CODE
     out, err = capture_out_err(capsys)
     assert out == ''
     assert err == expected
 
 
+@needs_cyclopts_5
 @pytest.mark.usefixtures('patch_app_console')
 @pytest.mark.parametrize('command', COMMANDS_WITHOUT_KWARGS)
 def test_command_bad_kwarg(capsys: pytest.CaptureFixture, command: str):
@@ -169,6 +178,7 @@ def test_command_bad_kwarg(capsys: pytest.CaptureFixture, command: str):
     assert actual == expected
 
 
+@needs_cyclopts_5
 @pytest.mark.usefixtures('patch_app_console')
 @pytest.mark.parametrize('command', COMMANDS_WITH_PATHS)
 def test_command_paths_required(capsys: pytest.CaptureFixture, command):
@@ -940,7 +950,7 @@ def test_validate_invalid_args(tmp_ant_file: Path, capsys: pytest.CaptureFixture
         '╰────────────────────────────────────────────────────────────────────╯\n'
     )
     assert message in err
-    assert e.value.code == 2
+    assert e.value.code == USAGE_ERROR_CODE
 
     with pytest.raises(SystemExit) as e:
         main(command + ' bar')
@@ -952,9 +962,10 @@ def test_validate_invalid_args(tmp_ant_file: Path, capsys: pytest.CaptureFixture
         '╰────────────────────────────────────────────────────────────────────╯\n'
     )
     assert message in err
-    assert e.value.code == 2
+    assert e.value.code == USAGE_ERROR_CODE
 
 
+@needs_cyclopts_5
 @pytest.mark.usefixtures('patch_app_console')
 def test_validate_help(capsys: pytest.CaptureFixture):
     main('validate --help')
@@ -990,6 +1001,7 @@ def test_validate_help(capsys: pytest.CaptureFixture):
     assert 'Show report.' in out, out
 
 
+@needs_cyclopts_5
 @pytest.mark.usefixtures('patch_app_console')
 def test_validate_invalid_field(tmp_ant_file: Path, capsys: pytest.CaptureFixture):
     with pytest.raises(SystemExit) as e:
@@ -1520,6 +1532,7 @@ def test_plot_called_kwargs(
     mock.assert_called_once_with(pv.read(file), **expected_kwargs)
 
 
+@needs_cyclopts_5
 @parametrize_with_cases('tokens, errors', cases=CasesPlot, has_tag='raises')
 @pytest.mark.usefixtures('patch_app_console')
 def test_plot_called_raises(
@@ -1622,6 +1635,7 @@ def test_plot_called_files(
     mock_plot.assert_called_once_with(**expected_kwargs)
 
 
+@needs_cyclopts_5
 @parametrize_with_cases('tokens, errors', cases=CasesPlotFiles, filter=filters.has_tag('raises'))
 @pytest.mark.usefixtures('patch_app_console')
 def test_plot_files_raises(
@@ -2027,9 +2041,9 @@ def test_validate_unsupported_mesh_type(capsys: pytest.CaptureFixture):
 
 @parametrize(
     tokens_err_codes=[
-        ('--foo', 2),
-        ('report --foo', 2),
-        ('plot --foo', 2),
+        ('--foo', USAGE_ERROR_CODE),
+        ('report --foo', USAGE_ERROR_CODE),
+        ('plot --foo', USAGE_ERROR_CODE),
         ('', 0),
         ('report --help', 0),
         ('plot --help', 0),
@@ -2216,7 +2230,7 @@ def test_compare_border_invalid_args(tmp_compare_files: list[Path], capsys: pyte
         '╰────────────────────────────────────────────────────────────────────╯\n'
     )
     assert message in err
-    assert e.value.code == 2
+    assert e.value.code == USAGE_ERROR_CODE
 
     with pytest.raises(SystemExit) as e:
         main(command + ' bar')
@@ -2228,7 +2242,7 @@ def test_compare_border_invalid_args(tmp_compare_files: list[Path], capsys: pyte
         '╰────────────────────────────────────────────────────────────────────╯\n'
     )
     assert message in err
-    assert e.value.code == 2
+    assert e.value.code == USAGE_ERROR_CODE
 
 
 @pytest.mark.parametrize(
