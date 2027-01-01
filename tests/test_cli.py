@@ -194,7 +194,7 @@ def test_command_paths_required(capsys: pytest.CaptureFixture, command):
 
 @pytest.fixture
 def mock_report(mocker: MockerFixture):
-    return mocker.patch.object(pv._cli.report, 'Report')
+    return mocker.patch('pyvista._cli.report.Report')
 
 
 class CasesReport:
@@ -2078,6 +2078,32 @@ def test_cli_entry_point(as_script: bool):
 
     assert process.returncode == 0
     assert 'Usage: pyvista COMMAND' in process.stdout
+
+
+def test_plotting_not_imported(tmp_path: Path):
+    mesh_in, mesh_out = str(tmp_path / 'in.vtp'), str(tmp_path / 'out.ply')
+    pv.Sphere().save(mesh_in)
+    commands = [
+        ['--help'],
+        ['--version'],
+        ['report', '--help'],
+        ['convert', mesh_in, mesh_out],
+        ['validate', mesh_in],
+    ]
+    # One interpreter runs every command, since each fresh start costs a full import.
+    code = (
+        'import sys\n'
+        'from pyvista.__main__ import main\n'
+        f'for tokens in {commands!r}:\n'
+        '    try:\n'
+        '        main(tokens)\n'
+        '    except SystemExit as exc:\n'
+        '        assert not exc.code, tokens\n'
+        "    assert 'pyvista.plotting' not in sys.modules, tokens"
+    )
+    process = subprocess.run([sys.executable, '-c', code], check=False, capture_output=True)
+    assert process.returncode == 0, process.stderr.decode()
+    assert Path(mesh_out).is_file()
 
 
 @parametrize(func=['plot', 'report'])

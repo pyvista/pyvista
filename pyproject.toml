@@ -18,7 +18,7 @@ classifiers = [
   'Topic :: Scientific/Engineering :: Information Analysis',
 ]
 dependencies = [
-  'cyclopts>=4.4.0',
+  'cyclopts>=4.8.0',
   'matplotlib>=3.6.1',
   'numpy>=1.24.0',
   'pillow>=9.2.0',
@@ -184,7 +184,7 @@ docs = [
   'sphinxcontrib-websupport==2.0.0',
   'sphinxext-opengraph==0.13.0',
   'sympy==1.14.0',
-  'trame-pyvista[jupyter]==0.3.7',
+  'trame-pyvista[jupyter]==0.3.8',
   'trimesh==5.2.2',
   { include-group = 'pinned' },
 ]
@@ -193,7 +193,7 @@ docs-test = [
   'pytest-pyvista[vtksz]==0.3.3',
   'pytest-xdist<3.9.0',
   'refleak>=0.2.2,<0.3.0', # tests/conftest.py imports it for the leak check
-  'trame-pyvista==0.3.7',
+  'trame-pyvista==0.3.8',
   { include-group = 'pinned' },
 ]
 
