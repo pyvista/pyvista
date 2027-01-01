@@ -597,7 +597,8 @@ print('OpenGL version string:  1.2.3')
 print('vtkRenderWindow class name:  vtkAcmeRenderWindow')
 """
 _MATH_TEXT_CMD = "\nprint('True', flush=True)\n"
-_CRASH_CMD = '\nimport os; os._exit(1)\n'
+_CRASH_CMD = "\nimport os; print('partial', flush=True); os._exit(1)\n"
+_UNDECODABLE_CMD = "\nimport sys; sys.stdout.buffer.write(b'\\xff')\n"
 _CRASH_AT_EXIT_CMD = '\nimport atexit, os; atexit.register(os._exit, 1)\n'
 _PRINT_AT_EXIT_CMD = "\nimport atexit; atexit.register(print, 'late output')\n"
 
@@ -614,17 +615,21 @@ def spy_report_run(monkeypatch, mocker):
     ('render_cmd', 'math_text_cmd', 'gpu', 'math_text', 'n_processes'),
     [
         (_RENDER_CMD, _MATH_TEXT_CMD, 'GPU Vendor : Acme', True, 1),
+        (_RENDER_CMD, "\nprint('False')\n", 'GPU Vendor : Acme', False, 1),
         (_RENDER_CMD, _CRASH_CMD, 'GPU Vendor : Acme', False, 2),
         (_RENDER_CMD + _CRASH_AT_EXIT_CMD, _MATH_TEXT_CMD, 'GPU Vendor : Acme', True, 2),
         (_RENDER_CMD + _PRINT_AT_EXIT_CMD, _MATH_TEXT_CMD, 'GPU Vendor : Acme', True, 2),
         (_CRASH_CMD, _MATH_TEXT_CMD, 'GPU Details : error', True, 2),
+        (_UNDECODABLE_CMD, _MATH_TEXT_CMD, 'GPU Details : error', True, 2),
     ],
     ids=[
         'both_succeed',
+        'math_text_unsupported',
         'math_text_crashes',
         'render_crashes_at_exit',
         'render_prints_at_exit',
         'render_crashes',
+        'render_undecodable',
     ],
 )
 def test_report_subprocesses(

@@ -134,10 +134,10 @@ def check_math_text_support() -> bool:
     return _Cache.math_text_support
 
 
-def _cache_report_info() -> bool:
-    """Cache the render window info and MathText support, and return if the former is available."""
-    if _Cache.render_window_info or _Cache.math_text_support is not None:
-        return bool(get_gpu_info())
+def _cache_report_info() -> None:
+    """Cache the render window info and MathText support using one subprocess."""
+    if _Cache.render_window_info:
+        return
     separate = f'print({_SEPARATOR!r}, flush=True)'
     proc = _run(_cmd_render_window_info + separate + _cmd_math_text)
     info, separator, math_text = proc.stdout.decode().partition(_SEPARATOR)
@@ -145,9 +145,8 @@ def _cache_report_info() -> bool:
     if separator:
         _Cache.render_window_info = info
         # Any other result is left for ``check_math_text_support`` to query on its own.
-        if not proc.returncode and math_text.strip() == 'True':
-            _Cache.math_text_support = check_matplotlib_vtk_compatibility()
-    return bool(separator)
+        if not proc.returncode and (result := math_text.strip()) in ('True', 'False'):
+            _Cache.math_text_support = result == 'True' and check_matplotlib_vtk_compatibility()
 
 
 class GPUInfo:
@@ -357,13 +356,13 @@ class Report(scooby.Report):
 
         # Information about the GPU - catch all Exception in case there is a rendering
         # bug that the user is trying to report.
-        render_window = 'error' if gpu else 'None'
-        extra_meta = [('GPU Details', render_window)]
-        has_gpu_info = False
+        status = 'error' if gpu else 'None'
+        extra_meta = [('GPU Details', status)]
+        render_window = status
         if gpu:
             with contextlib.suppress(Exception):
-                has_gpu_info = _cache_report_info()
-        if has_gpu_info:
+                _cache_report_info()
+        if gpu and _Cache.render_window_info:
             with contextlib.suppress(Exception):
                 extra_meta = GPUInfo().get_info()
             with contextlib.suppress(Exception):
