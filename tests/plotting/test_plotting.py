@@ -8105,7 +8105,12 @@ def test_planes_assembly_label_size(bounds, label_size):
 
 @pytest.fixture
 def oblique_cone():
-    return pv.examples.download_oblique_cone()
+    mesh = pv.examples.download_oblique_cone()
+    # Two principal axes have equal spread, so stretch one to make the oriented box unique
+    axis = np.array((0.9062, 0.1270, -0.4032))
+    offsets = mesh.points - mesh.points.mean(axis=0)
+    mesh.points += 1e-3 * np.outer(offsets @ axis, axis)
+    return mesh
 
 
 @pytest.mark.skip_mac(
