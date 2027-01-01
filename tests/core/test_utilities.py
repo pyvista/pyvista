@@ -32,8 +32,6 @@ from unittest.mock import MagicMock
 from unittest.mock import patch
 import warnings
 
-from hypothesis import given
-from hypothesis import strategies as st
 import numpy as np
 import pytest
 from pytest_cases import parametrize
@@ -292,11 +290,17 @@ def test_min_supported_vtk_version_matches_pyproject():
 
 def test_createvectorpolydata_error():
     orig = np.random.default_rng().random((3, 1))
-    with pytest.raises(ValueError, match='orig array must be 3D'):
+    match = 'orig has shape (3, 1) which is not allowed. Shape must be one of [3, (-1, 3)].'
+    with pytest.raises(ValueError, match=re.escape(match)):
         vector_poly_data(orig, [0, 1, 2])
 
+    match = 'orig has shape (6,) which is not allowed. Shape must be one of [3, (-1, 3)].'
+    with pytest.raises(ValueError, match=re.escape(match)):
+        vector_poly_data(np.arange(6.0), np.ones((2, 3)))
+
     vec = np.random.default_rng().random((3, 1))
-    with pytest.raises(ValueError, match='vec array must be 3D'):
+    match = 'vec has shape (3, 1) which is not allowed. Shape must be one of [3, (-1, 3)].'
+    with pytest.raises(ValueError, match=re.escape(match)):
         vector_poly_data([0, 1, 2], vec)
 
 
@@ -523,7 +527,10 @@ def test_get_array_error(hexbeam):
         get_array(hexbeam, 'test_data', preference={'invalid'})
     with pytest.raises(ValueError):  # noqa: PT011
         get_array(hexbeam, 'test_data', preference='invalid')
-    with pytest.raises(ValueError, match='`preference` must be'):
+    match = (
+        f'`preference` must be either "cell", "point", "field" for a {type(hexbeam)}, not "row".'
+    )
+    with pytest.raises(ValueError, match=re.escape(match)):
         get_array(hexbeam, 'test_data', preference='row')
 
 
@@ -559,9 +566,11 @@ def test_is_inside_bounds_raises():
     with pytest.raises(ValueError, match='Bounds mismatch point dimensionality'):
         is_inside_bounds(point=np.array([0]), bounds=(0, 1, 3, 4, 5))
 
-    with pytest.raises(
-        TypeError, match=re.escape("Unknown input data type (<class 'NoneType'>).")
-    ):
+    match = (
+        "point must be an instance of any type (<class 'numpy.ndarray'>, "
+        "<class 'collections.abc.Sequence'>). Got <class 'NoneType'> instead."
+    )
+    with pytest.raises(TypeError, match=re.escape(match)):
         is_inside_bounds(point=None, bounds=(0,))
 
 
@@ -758,7 +767,8 @@ def test_vtkmatrix_to_from_array():
             assert array[i, j] == matrix.GetElement(i, j)
 
     # invalid cases
-    with pytest.raises(ValueError):  # noqa: PT011
+    match = 'array has shape (3, 4) which is not allowed. Shape must be one of [(3, 3), (4, 4)].'
+    with pytest.raises(ValueError, match=re.escape(match)):
         matrix = pv.vtkmatrix_from_array(np.arange(3 * 4).reshape(3, 4))
     invalid = _vtk.vtkTransform()
     with pytest.raises(TypeError):
@@ -1052,13 +1062,29 @@ def test_annotated_int_enum_from_any_raises(value):
         Foo.from_any(value)
 
 
-@given(points=st.lists(st.integers()).filter(lambda x: bool(len(x) % 2)))
-def test_lines_segments_from_points(points):
+@pytest.mark.parametrize('n_points', [1, 3, 5])
+def test_lines_segments_from_points(n_points):
     with pytest.raises(
         ValueError,
         match=r'An even number of points must be given to define each segment.',
     ):
-        line_segments_from_points(points=points)
+        line_segments_from_points(points=np.zeros((n_points, 3)))
+
+
+@pytest.mark.parametrize('func', [line_segments_from_points, pv.lines_from_points])
+def test_lines_from_points_shape_raises(func):
+    match = 'points has shape (4, 2) which is not allowed. Shape must be one of [3, (-1, 3)].'
+    with pytest.raises(ValueError, match=re.escape(match)):
+        func(np.zeros((4, 2)))
+
+
+@pytest.mark.parametrize('connected', [True, False])
+def test_lines_from_points_array_like(connected):
+    points = [[0, 0, 0], [1, 0, 0], [1, 1, 0], [2, 1, 0]]
+    func = pv.lines_from_points if connected else line_segments_from_points
+    poly = func(points)
+    assert poly.n_points == 4
+    assert poly.n_lines == (3 if connected else 2)
 
 
 def test_cells_dict_utils():
@@ -1315,21 +1341,28 @@ def test_merge_multiblock_nested_none_and_empty(sphere, cube, merge_points):
     assert merged.n_points == expected.n_points
     assert np.array_equal(merged.points, expected.points)
 
-    with pytest.raises(ValueError, match='Expected at least one'):
+    match = 'datasets must have a minimum length of 1. Got length 0 instead.'
+    with pytest.raises(ValueError, match=re.escape(match)):
         pv.merge(pv.MultiBlock([None, pv.MultiBlock()]))
 
 
 def test_merge(sphere, cube, datasets):
-    with pytest.raises(TypeError, match='Expected a sequence'):
+    match = (
+        "datasets must be an instance of <class 'collections.abc.Sequence'>. "
+        "Got <class 'NoneType'> instead."
+    )
+    with pytest.raises(TypeError, match=re.escape(match)):
         pv.merge(None)
 
-    with pytest.raises(ValueError, match='Expected at least one'):
+    match = 'datasets must have a minimum length of 1. Got length 0 instead.'
+    with pytest.raises(ValueError, match=re.escape(match)):
         pv.merge([])
 
-    with pytest.raises(TypeError, match=r'Expected pyvista.DataSet'):
-        pv.merge([None, sphere])
-
-    with pytest.raises(TypeError, match=r'Expected pyvista.DataSet, not NoneType at index 1'):
+    match = (
+        "All items of datasets must be an instance of <class 'pyvista.core.dataset.DataSet'>. "
+        "Got <class 'NoneType'> instead."
+    )
+    with pytest.raises(TypeError, match=re.escape(match)):
         pv.merge([sphere, None])
 
     # check polydata
@@ -1406,12 +1439,19 @@ def test_check_valid_vector_deprecated():
         check_valid_vector([0, 1, 2])
     with (
         pytest.warns(pv.PyVistaDeprecationWarning, match=match),
-        pytest.raises(ValueError, match='length three'),
+        pytest.raises(
+            ValueError,
+            match=re.escape('Vector must have a length equal to any of: 3. Got length 2 instead.'),
+        ),
     ):
         check_valid_vector([0, 1])
+    match_type = (
+        "foo must be an instance of any type (<class 'collections.abc.Sequence'>, "
+        "<class 'numpy.ndarray'>). Got <class 'int'> instead."
+    )
     with (
         pytest.warns(pv.PyVistaDeprecationWarning, match=match),
-        pytest.raises(TypeError, match='foo must be a length three iterable of floats'),
+        pytest.raises(TypeError, match=re.escape(match_type)),
     ):
         check_valid_vector(1, name='foo')
 
@@ -1438,7 +1478,8 @@ def test_raise_has_duplicates_deprecated():
 
 
 def test_copy_vtk_array():
-    with pytest.raises(TypeError, match='Invalid type'):
+    match = f"array must be an instance of {_vtk.vtkAbstractArray}. Got <class 'list'> instead."
+    with pytest.raises(TypeError, match=re.escape(match)):
         copy_vtk_array([1, 2, 3])
 
     value_0 = 10
@@ -2007,7 +2048,7 @@ def test_convert_string_array_single_column_is_not_flattened():
 
 
 def test_convert_string_array_rejects_more_than_two_dimensions():
-    match = re.escape('String array must be at most 2-dimensional, got shape (2, 2, 2).')
+    match = re.escape('arr has the incorrect number of dimensions. Got 3, expected one of (1, 2).')
     with pytest.raises(ValueError, match=match):
         convert_string_array(np.full((2, 2, 2), 'a'))
 
@@ -3185,8 +3226,19 @@ def test_enable_smp_tools_sets_threads(reset_smp_tools):  # noqa: ARG001
 @pytest.mark.parametrize(
     ('kwargs', 'error_type', 'match'),
     [
-        ({'backend': 'invalid'}, ValueError, 'Invalid SMP backend'),
-        ({'backend': 1}, TypeError, '`backend` must be a string.'),
+        (
+            {'backend': 'invalid'},
+            ValueError,
+            (
+                "backend 'invalid' is not valid. backend must be one of: \n"
+                "\t['stdthread', 'tbb', 'openmp', 'sequential']"
+            ),
+        ),
+        (
+            {'backend': 1},
+            TypeError,
+            "backend must be an instance of <class 'str'>. Got <class 'int'> instead.",
+        ),
         ({'n_threads': 0}, ValueError, 'n_threads values must all be greater than or equal to 1'),
         ({'n_threads': 1.5}, ValueError, 'n_threads must have integer-like values'),
         ({'n_threads': True}, TypeError, 'n_threads must have real numbers'),

@@ -1134,13 +1134,11 @@ class CubeSource(_AlgorithmSource, _vtk.vtkCubeSource):
 
     @bounds.setter
     def bounds(self: CubeSource, bounds: VectorLikeFloat) -> None:
-        if np.array(bounds).size != 6:
-            msg = (
-                'Bounds must be given as length 6 tuple: '
-                '(x_min, x_max, y_min, y_max, z_min, z_max)'
+        self.SetBounds(
+            _validation.validate_arrayN(
+                bounds, must_have_length=6, dtype_out=float, to_list=True, name='bounds'
             )
-            raise TypeError(msg)
-        self.SetBounds(bounds)  # type: ignore[arg-type, ty:invalid-argument-type]
+        )
 
     @property
     def center(self: CubeSource) -> tuple[float, float, float]:
@@ -2265,22 +2263,14 @@ class PlatonicSolidSource(_AlgorithmSource, _vtk.vtkPlatonicSolidSource):
                 * ``'dodecahedron'`` or ``4``
 
         """
-        if isinstance(kind, int):
-            if kind not in range(5):
-                msg = f'Invalid Platonic solid index "{kind}".'
-                raise ValueError(msg)
-            self.SetSolidType(kind)
-            return
-
         if isinstance(kind, str):
-            if kind not in self._kinds:
-                msg = f'Invalid Platonic solid kind "{kind}".'
-                raise ValueError(msg)
+            _validation.check_contains(list(self._kinds), must_contain=kind, name='kind')
             self.SetSolidType(self._kinds[kind])
-            return
-
-        msg = f'Invalid Platonic solid index type "{type(kind).__name__}".'  # type: ignore[unreachable]
-        raise ValueError(msg)
+        else:
+            index = _validation.validate_number(
+                kind, must_be_integer=True, must_be_in_range=[0, 4], dtype_out=int, name='kind'
+            )
+            self.SetSolidType(index)
 
     @property
     def output(self: PlatonicSolidSource) -> PolyData:  # type: ignore[ty:incompatible-property-override]
@@ -2747,13 +2737,11 @@ class BoxSource(_AlgorithmSource, _vtk.vtkTessellatedBoxSource):
 
     @bounds.setter
     def bounds(self: BoxSource, bounds: VectorLikeFloat) -> None:
-        if np.array(bounds).size != 6:
-            msg = (
-                'Bounds must be given as length 6 tuple: '
-                '(x_min, x_max, y_min, y_max, z_min, z_max)'
+        self.SetBounds(
+            _validation.validate_arrayN(
+                bounds, must_have_length=6, dtype_out=float, to_list=True, name='bounds'
             )
-            raise TypeError(msg)
-        self.SetBounds(bounds)  # type: ignore[arg-type, ty:invalid-argument-type]
+        )
 
     @property
     def level(self: BoxSource) -> int:

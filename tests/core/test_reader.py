@@ -1965,11 +1965,11 @@ def test_nek5000_reader():
         for array in ['Pressure', 'Velocity', 'Velocity Magnitude']
     )
 
-    match = re.escape('Time point (-1) out of range [0, 10]')
+    match = re.escape('time_point values must all be greater than or equal to 0.')
     with pytest.raises(ValueError, match=match):
         nek_reader.set_active_time_point(-1)
 
-    match = re.escape('Time point (11) out of range [0, 10]')
+    match = re.escape('time_point values must all be less than 11.')
     with pytest.raises(ValueError, match=match):
         nek_reader.set_active_time_point(11)
 

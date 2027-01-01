@@ -27,7 +27,6 @@ if TYPE_CHECKING:
     from pyvista.core._typing_core import _FloatingT
     from pyvista.core._typing_core import _IntegerT
     from pyvista.core._typing_core import _MatrixSequence
-    from pyvista.core._typing_core import _NumericArray
     from pyvista.core._typing_core import _ScalarT
 
 
@@ -152,11 +151,12 @@ def line_segments_from_points(points: VectorLikeFloat | MatrixLikeFloat) -> Poly
     >>> lines.plot()
 
     """
-    if len(points) % 2 != 0:
+    points = _validation.validate_arrayNx3(points, name='points')
+    n_points = len(points)
+    if n_points % 2 != 0:
         msg = 'An even number of points must be given to define each segment.'
         raise ValueError(msg)
     # Assuming ordered points, create array defining line order
-    n_points = len(points)
     lines = cast('NDArray[np.signedinteger]', np.arange(n_points, dtype=pv.ID_TYPE).reshape(-1, 2))
     poly = pv.PolyData()
     poly.points = points
@@ -204,6 +204,7 @@ def lines_from_points(
     >>> poly.plot(line_width=5)
 
     """
+    points = _validation.validate_arrayNx3(points, name='points')
     poly = pv.PolyData()
     poly.points = points
     n_points = len(points)
@@ -667,25 +668,11 @@ def vector_poly_data(
     >>> pdata.glyph(orient='vectors', scale='mag').plot()
 
     """
-    # shape, dimension checking
-    points: _NumericArray = np.asarray(orig)
-    vectors: _NumericArray = np.asarray(vec)
-
-    if points.ndim != 2:
-        points = points.reshape((-1, 3))
-    elif points.shape[1] != 3:
-        msg = 'orig array must be 3D'
-        raise ValueError(msg)
-
-    if vectors.ndim != 2:
-        vectors = vectors.reshape((-1, 3))
-    elif vectors.shape[1] != 3:
-        msg = 'vec array must be 3D'
-        raise ValueError(msg)
+    points = _validation.validate_arrayNx3(orig, name='orig')
+    vectors = _validation.validate_arrayNx3(vec, name='vec')
 
     # Create vtk points and cells objects
-    vpts = _vtk.vtkPoints()
-    vpts.SetData(_vtk.numpy_to_vtk(np.ascontiguousarray(points), deep=True))
+    vpts = pv.vtk_points(points)
 
     npts = points.shape[0]
     vcells = pv.core.cell.CellArray.from_regular_cells(

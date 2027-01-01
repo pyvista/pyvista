@@ -546,9 +546,7 @@ def is_inside_bounds(
     """
     if isinstance(point, (int, float)):
         point = [point]
-    if not isinstance(point, (np.ndarray, Sequence)):
-        msg = f'Unknown input data type ({type(point)}).'  # type: ignore[unreachable]
-        raise TypeError(msg)
+    _validation.check_instance(point, (np.ndarray, Sequence), name='point')
     if len(bounds) < 2 * len(point) or len(bounds) % 2 != 0:
         msg = 'Bounds mismatch point dimensionality'
         raise ValueError(msg)
