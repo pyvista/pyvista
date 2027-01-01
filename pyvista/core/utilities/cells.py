@@ -9,6 +9,7 @@ from typing import Literal
 from typing import overload
 
 import numpy as np
+import pyvista_validation as _validation
 
 import pyvista as pv
 from pyvista import _vtk
@@ -431,9 +432,7 @@ def get_mixed_cells(
         and cannot be represented as a flat point list).
 
     """
-    if not isinstance(vtkobj, pv.UnstructuredGrid):
-        msg = 'Expected a pyvista object'  # type: ignore[unreachable]
-        raise TypeError(msg)
+    _validation.check_instance(vtkobj, pv.UnstructuredGrid, name='vtkobj')
 
     nr_cells = vtkobj.n_cells
     if nr_cells == 0:

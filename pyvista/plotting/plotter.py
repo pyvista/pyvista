@@ -6622,7 +6622,7 @@ class BasePlotter(_BoundsSizeMixin):
 
     def add_lines(
         self,
-        lines: NDArray[_Real],
+        lines: VectorLikeFloat | MatrixLikeFloat,
         *,
         color: ColorLike = 'w',
         width: float = 5,
@@ -6634,7 +6634,7 @@ class BasePlotter(_BoundsSizeMixin):
 
         Parameters
         ----------
-        lines : np.ndarray
+        lines : VectorLikeFloat | MatrixLikeFloat
             Points representing line segments. For example, two line
             segments would be represented as ``np.array([[0, 1, 0],
             [1, 0, 0], [1, 1, 0], [2, 0, 0]])``.
@@ -6694,10 +6694,6 @@ class BasePlotter(_BoundsSizeMixin):
         >>> pl.show()
 
         """
-        if not isinstance(lines, np.ndarray):
-            msg = 'Input should be an array of point segments'  # type: ignore[unreachable]
-            raise TypeError(msg)
-
         lines_polydata: PolyData = (
             pv.lines_from_points(lines) if connected else pv.line_segments_from_points(lines)
         )

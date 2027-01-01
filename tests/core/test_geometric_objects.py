@@ -132,9 +132,23 @@ def test_arrow(scale):
     assert np.any(surf.faces)
 
 
-def test_arrow_raises_error():
-    with pytest.raises(TypeError):
-        pv.Arrow(start=[0, 0, 0], direction=[1, 1, 1], scale='badarg')
+@pytest.mark.parametrize('scale', [np.float32(2.0), np.int64(2), [2.0]])
+def test_arrow_scale_array_like(scale):
+    surf = pv.Arrow(scale=scale)
+    assert np.allclose(surf.points, pv.Arrow(scale=2.0).points)
+
+
+@pytest.mark.parametrize(
+    ('scale', 'error_type', 'match'),
+    [
+        ('badarg', TypeError, 'scale must have real numbers.'),
+        (True, TypeError, 'scale must have real numbers.'),
+        (np.nan, ValueError, 'scale must have finite values.'),
+    ],
+)
+def test_arrow_raises_error(scale, error_type, match):
+    with pytest.raises(error_type, match=re.escape(match)):
+        pv.Arrow(start=[0, 0, 0], direction=[1, 1, 1], scale=scale)
 
 
 def test_sphere():
@@ -530,19 +544,56 @@ def test_solid_sphere_resolution_errors():
     with pytest.raises(ValueError, match=r'maximum phi cannot be > np.pi'):
         pv.SolidSphere(end_phi=1.1 * np.pi, radians=True)
 
-    with pytest.raises(ValueError, match='radius is not monotonically increasing'):
+    match = (
+        'radius with 3 elements must be sorted in strict ascending order. '
+        'Got:\n    array([ 0, 10,  1])'
+    )
+    with pytest.raises(ValueError, match=re.escape(match)):
         pv.SolidSphereGeneric(radius=(0, 10, 1))
-    with pytest.raises(ValueError, match='theta is not monotonically increasing'):
+    match = (
+        'theta with 3 elements must be sorted in strict ascending order. '
+        'Got:\n    array([  0, 180,  90])'
+    )
+    with pytest.raises(ValueError, match=re.escape(match)):
         pv.SolidSphereGeneric(theta=(0, 180, 90))
-    with pytest.raises(ValueError, match='phi is not monotonically increasing'):
+    match = (
+        'phi with 3 elements must be sorted in strict ascending order. '
+        'Got:\n    array([  0, 180,  90])'
+    )
+    with pytest.raises(ValueError, match=re.escape(match)):
         pv.SolidSphereGeneric(phi=(0, 180, 90))
 
-    with pytest.raises(ValueError, match='radius resolution must be 2 or more'):
+    match = 'radius_resolution values must all be greater than or equal to 2.0.'
+    with pytest.raises(ValueError, match=re.escape(match)):
         pv.SolidSphere(radius_resolution=1)
-    with pytest.raises(ValueError, match='theta resolution must be 2 or more'):
+    match = 'theta_resolution values must all be greater than or equal to 1.0.'
+    with pytest.raises(ValueError, match=re.escape(match)):
         pv.SolidSphere(theta_resolution=0)
-    with pytest.raises(ValueError, match='phi resolution must be 2 or more'):
+    match = 'phi_resolution values must all be greater than or equal to 2.0.'
+    with pytest.raises(ValueError, match=re.escape(match)):
         pv.SolidSphere(phi_resolution=1)
+    match = 'theta_resolution must have real numbers.'
+    with pytest.raises(TypeError, match=re.escape(match)):
+        pv.SolidSphere(theta_resolution=True)
+
+    match = 'radius must have a minimum length of 2. Got length 1 instead.'
+    with pytest.raises(ValueError, match=re.escape(match)):
+        pv.SolidSphereGeneric(radius=[1])
+    match = 'theta must have a minimum length of 2. Got length 1 instead.'
+    with pytest.raises(ValueError, match=re.escape(match)):
+        pv.SolidSphereGeneric(theta=[1])
+    match = 'phi must have a minimum length of 2. Got length 1 instead.'
+    with pytest.raises(ValueError, match=re.escape(match)):
+        pv.SolidSphereGeneric(phi=[1])
+    match = 'radius must have real numbers.'
+    with pytest.raises(TypeError, match=re.escape(match)):
+        pv.SolidSphereGeneric(radius=[False, True])
+
+
+def test_solid_sphere_float_resolution():
+    expected = pv.SolidSphere(radius_resolution=3, theta_resolution=4, phi_resolution=5)
+    actual = pv.SolidSphere(radius_resolution=3.0, theta_resolution=4.0, phi_resolution=5.0)
+    assert actual == expected
 
 
 # test_solid_sphere_phi and test_solid_sphere_theta are similar to ones for Sphere
@@ -1173,12 +1224,26 @@ def test_platonic_solids(kind_str, kind_int, n_vertices, n_faces):
 
 
 def test_platonic_invalids():
-    with pytest.raises(ValueError):  # noqa: PT011
+    match = (
+        "kind 'invalid' is not valid. kind must be one of: \n"
+        "\t['tetrahedron', 'cube', 'octahedron', 'icosahedron', 'dodecahedron']"
+    )
+    with pytest.raises(ValueError, match=re.escape(match)):
         pv.PlatonicSolid(kind='invalid')
-    with pytest.raises(ValueError):  # noqa: PT011
+    match = 'kind values must all be less than or equal to 4.'
+    with pytest.raises(ValueError, match=re.escape(match)):
         pv.PlatonicSolid(kind=42)
-    with pytest.raises(ValueError):  # noqa: PT011
-        pv.PlatonicSolid(kind=[])
+    match = 'kind must have real numbers.'
+    with pytest.raises(TypeError, match=re.escape(match)):
+        pv.PlatonicSolid(kind=True)
+    match = 'Object arrays are not supported. Got None when casting to a NumPy array.'
+    with pytest.raises(TypeError, match=re.escape(match)):
+        pv.PlatonicSolid(kind=None)
+
+
+@pytest.mark.parametrize('kind', [np.int64(1), 1.0])
+def test_platonic_integer_like_kind(kind):
+    assert pv.PlatonicSolid(kind=kind) == pv.PlatonicSolid(kind='cube')
 
 
 def test_tetrahedron():

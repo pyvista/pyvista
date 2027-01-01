@@ -1122,7 +1122,8 @@ def test_array_association():
     assoc = pv.get_array_association(mesh, 'missing', err=False)
     assert assoc == FieldAssociation.NONE
 
-    with pytest.raises(ValueError, match=r'not supported.'):
+    match = 'Data field (row) not supported.'
+    with pytest.raises(ValueError, match=re.escape(match)):
         mesh.get_array_association('name', preference='row')
 
 

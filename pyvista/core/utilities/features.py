@@ -312,20 +312,12 @@ def merge(
     >>> mesh.plot()
 
     """
-    if not isinstance(datasets, Sequence):
-        msg = f'Expected a sequence, got {type(datasets).__name__}'  # type: ignore[unreachable]
-        raise TypeError(msg)
+    _validation.check_instance(datasets, Sequence, name='datasets')
 
     if isinstance(datasets, pv.MultiBlock):
         datasets = list(datasets.recursive_iterator(skip_none=True))
-    if len(datasets) < 1:
-        msg = 'Expected at least one dataset.'
-        raise ValueError(msg)
-
-    for i, dataset in enumerate(datasets):
-        if not isinstance(dataset, pv.DataSet):
-            msg = f'Expected pyvista.DataSet, not {type(dataset).__name__} at index {i}'
-            raise TypeError(msg)
+    _validation.check_length(datasets, min_length=1, name='datasets')
+    _validation.check_iterable_items(datasets, pv.DataSet, name='datasets')
 
     return datasets[0].merge(
         datasets[1:],

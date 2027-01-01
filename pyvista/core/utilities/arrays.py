@@ -15,6 +15,7 @@ from typing import cast
 from typing import overload
 
 import numpy as np
+import pyvista_validation as _validation
 
 import pyvista as pv
 from pyvista import _vtk
@@ -156,9 +157,7 @@ def copy_vtk_array(array: _vtk.vtkAbstractArray, *, deep: bool = True) -> _vtk.v
     1.0
 
     """
-    if not isinstance(array, _vtk.vtkAbstractArray):
-        msg = f'Invalid type {type(array)}.'  # type: ignore[unreachable]
-        raise TypeError(msg)
+    _validation.check_instance(array, _vtk.vtkAbstractArray, name='array')
 
     new_array = _vtk.vtkAbstractArray.CreateArray(array.GetDataType())
 
@@ -778,9 +777,7 @@ def convert_string_array(
         if arr.ndim == 0:
             _warn_scalar_array()
             arr = arr.reshape(1)
-        if arr.ndim > 2:
-            msg = f'String array must be at most 2-dimensional, got shape {arr.shape}.'
-            raise ValueError(msg)
+        _validation.check_ndim(arr, (1, 2), name='arr')
         flat_list = arr.reshape(-1).tolist()
         # VTK default fonts only support ASCII. See https://gitlab.kitware.com/vtk/vtk/-/issues/16904
         if arr.dtype.kind == 'U' and not ''.join(flat_list).isascii():  # np.str_, avoids segfault
@@ -859,14 +856,12 @@ def vtkmatrix_from_array(array: MatrixLikeFloat) -> _vtk.vtkMatrix3x3 | _vtk.vtk
         VTK matrix.
 
     """
-    array = np.asarray(array)
-    if array.shape == (3, 3):
-        matrix = _vtk.vtkMatrix3x3()
-    elif array.shape == (4, 4):
-        matrix = _vtk.vtkMatrix4x4()  # type: ignore[assignment]
-    else:
-        msg = f'Invalid shape {array.shape}, must be (3, 3) or (4, 4).'
-        raise ValueError(msg)
+    array = _validation.validate_array(
+        array, must_be_real=False, must_have_shape=[(3, 3), (4, 4)], name='array'
+    )
+    matrix: _vtk.vtkMatrix3x3 | _vtk.vtkMatrix4x4 = (
+        _vtk.vtkMatrix3x3() if array.shape == (3, 3) else _vtk.vtkMatrix4x4()
+    )
     # DeepCopy fills the matrix from a flat sequence of its elements, in row-major order
     matrix.DeepCopy(array.ravel().tolist())
     return matrix

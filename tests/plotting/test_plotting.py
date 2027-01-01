@@ -1337,7 +1337,8 @@ def test_plot_list():
 @pytest.mark.usefixtures('no_images_to_verify')
 def test_add_lines_invalid():
     pl = pv.Plotter()
-    with pytest.raises(TypeError):
+    match = 'points has shape (10,) which is not allowed. Shape must be one of [3, (-1, 3)].'
+    with pytest.raises(ValueError, match=re.escape(match)):
         pl.add_lines(range(10))
 
 
