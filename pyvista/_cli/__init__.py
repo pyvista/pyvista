@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from .app import CLI_APP as CLI_APP
-from .app import HELP_FORMATTER
+from .utils import HELP_FORMATTER
 
 _CONVERT_HELP = """Convert one or more mesh files to another format.
 
