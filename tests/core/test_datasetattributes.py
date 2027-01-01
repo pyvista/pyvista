@@ -60,7 +60,8 @@ def insert_string_array(hexbeam_point_attributes):
 
 @pytest.mark.parametrize('i', [1, None, object(), True])
 def test_setitem_raises(i):
-    with pytest.raises(TypeError, match=r'Only strings are valid keys for DataSetAttributes.'):
+    match = f"key must be an instance of <class 'str'>. Got {type(i)} instead."
+    with pytest.raises(TypeError, match=re.escape(match)):
         pv.Sphere().point_data[i] = 1
 
 
@@ -82,12 +83,14 @@ def test_bool(hexbeam_point_attributes):
 
 
 def test_getitem(hexbeam_point_attributes):
-    with pytest.raises(TypeError, match='Only strings'):
+    match = "key must be an instance of <class 'str'>. Got <class 'int'> instead."
+    with pytest.raises(TypeError, match=re.escape(match)):
         hexbeam_point_attributes[0]
 
 
 def test_setitem(hexbeam_point_attributes):
-    with pytest.raises(TypeError, match='Only strings'):
+    match = "key must be an instance of <class 'str'>. Got <class 'int'> instead."
+    with pytest.raises(TypeError, match=re.escape(match)):
         hexbeam_point_attributes[0]
 
 
@@ -435,7 +438,8 @@ def test_contains_empty_string_preserves_keys_rename_side_effect(hexbeam):
 
 def test_set_array_catch(hexbeam):
     data = np.zeros(hexbeam.n_points)
-    with pytest.raises(TypeError, match='`name` must be a string'):
+    match = "name must be an instance of <class 'str'>. Got <class 'list'> instead."
+    with pytest.raises(TypeError, match=re.escape(match)):
         hexbeam.point_data.set_array(data, name=['foo'])
 
 
@@ -679,12 +683,11 @@ def test_normals_set():
     plane.point_data.active_normals = new_normals
     assert np.array_equal(plane.point_data.active_normals, new_normals)
 
-    with pytest.raises(ValueError, match='must be a 2-dim'):
-        plane.point_data.active_normals = [1]
-    with pytest.raises(ValueError, match='must match number of points'):
-        plane.point_data.active_normals = [[1, 1, 1], [0, 0, 0]]
-    with pytest.raises(ValueError, match='Normals must have exactly 3 components'):
-        plane.point_data.active_normals = [[1, 1], [0, 0], [0, 0], [0, 0]]
+    for normals in ([1], [[1, 1, 1], [0, 0, 0]], [[1, 1], [0, 0], [0, 0], [0, 0]]):
+        shape = np.shape(normals)
+        match = f'normals has shape {shape} which is not allowed. Shape must be (4, 3).'
+        with pytest.raises(ValueError, match=re.escape(match)):
+            plane.point_data.active_normals = normals
 
 
 def test_normals_name(plane):

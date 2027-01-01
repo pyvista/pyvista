@@ -194,6 +194,12 @@ def test_init_from_arrays():
     assert np.allclose(grid.cells, new_cells)
 
 
+def test_init_from_dict_points_shape_raises():
+    match = 'points has shape (3, 2) which is not allowed. Shape must be one of [3, (-1, 3)].'
+    with pytest.raises(ValueError, match=re.escape(match)):
+        pv.UnstructuredGrid({CellType.TRIANGLE: np.array([[0, 1, 2]])}, np.zeros((3, 2)))
+
+
 @pytest.mark.parametrize('multiple_cell_types', [False, True])
 @pytest.mark.parametrize('flat_cells', [False, True])
 def test_init_from_dict(multiple_cell_types, flat_cells):
@@ -3455,7 +3461,8 @@ def test_explicit_structured_grid_raise_init():
             np.random.default_rng().random((8, 3)),
         )
 
-    with pytest.raises(ValueError, match='Expected cells to be length 54'):
+    match = 'cells must have a length equal to any of: 54. Got length 53 instead.'
+    with pytest.raises(ValueError, match=re.escape(match)):
         pv.ExplicitStructuredGrid(
             (2, 3, 4),
             np.random.default_rng().integers(10, size=9 * 6 - 1),
@@ -3471,7 +3478,11 @@ def test_explicit_structured_grid_raise_init():
         with pytest.raises(ValueError, match=match):
             pv.ExplicitStructuredGrid(dims, pv.Cube().points)
 
-    with pytest.raises(ValueError, match='Expected cells to be a single cell of type 12'):
+    match = (
+        f"cells key '{CellType.QUAD}' is not valid. cells key must be one of: "
+        f'\n\t{[CellType.HEXAHEDRON]}'
+    )
+    with pytest.raises(ValueError, match=re.escape(match)):
         pv.ExplicitStructuredGrid(
             (2, 3, 4),
             {CellType.QUAD: np.random.default_rng().integers(10, size=(10, 8))},
@@ -3506,6 +3517,29 @@ def test_explicit_structured_grid_clean():
 
     egrid = ugrid.cast_to_explicit_structured_grid().clean()
     assert egrid.n_points == grid.n_points
+
+
+def test_explicit_structured_grid_cells_dict_single_key():
+    cells = {
+        CellType.HEXAHEDRON: np.arange(8).reshape(1, 8),
+        CellType.QUAD: np.arange(4).reshape(1, 4),
+    }
+    match = 'cells must have a length equal to any of: 1. Got length 2 instead.'
+    with pytest.raises(ValueError, match=re.escape(match)):
+        pv.ExplicitStructuredGrid((2, 2, 2), cells, np.zeros((8, 3)))
+
+
+@pytest.mark.parametrize(
+    ('y_shape', 'z_shape', 'match'),
+    [
+        ((2, 2, 3), (2, 2, 2), 'y has shape (2, 2, 3) which is not allowed.'),
+        ((2, 2, 2), (2, 2), 'z has shape (2, 2) which is not allowed.'),
+    ],
+)
+def test_structured_grid_init_mismatched_shapes(y_shape, z_shape, match):
+    match = f'{match} Shape must be (2, 2, 2).'
+    with pytest.raises(ValueError, match=re.escape(match)):
+        pv.StructuredGrid(np.zeros((2, 2, 2)), np.zeros(y_shape), np.zeros(z_shape))
 
 
 def test_structured_grid_cast_to_explicit_structured_grid():

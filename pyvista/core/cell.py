@@ -145,9 +145,7 @@ class Cell(_BoundsSizeMixin, DataObject, _vtk.vtkGenericCell):  # type: ignore[m
         """Initialize the cell."""
         super().__init__()
         if vtk_cell is not None:
-            if not isinstance(vtk_cell, _vtk.vtkCell):
-                msg = f'`vtk_cell` must be a vtkCell, not {type(vtk_cell)}'  # type: ignore[unreachable]
-                raise TypeError(msg)
+            _validation.check_instance(vtk_cell, _vtk.vtkCell, name='vtk_cell')
             # cell type must be set first before deep or shallow copy
             if cell_type is None:
                 self.SetCellType(vtk_cell.GetCellType())
@@ -1296,13 +1294,9 @@ def _invalid_polyhedron_face_streams(
 
 def _validate_offsets_connectivity(offsets: _NumericArray, connectivity: _NumericArray) -> None:
     """Raise if ``offsets`` and ``connectivity`` do not describe a valid cell array."""
-    for name, array in (('Offsets', offsets), ('Connectivity', connectivity)):
-        if array.ndim != 1:
-            msg = f'{name} must be a 1D array, got {array.ndim}D.'
-            raise ValueError(msg)
-        if not np.issubdtype(array.dtype, np.integer):
-            msg = f'{name} must have an integer dtype, got {array.dtype}.'
-            raise TypeError(msg)
+    for name, array in (('offsets', offsets), ('connectivity', connectivity)):
+        _validation.check_ndim(array, 1, name=name)
+        _validation.check_subdtype(array, np.integer, name=name)
 
     if offsets.size == 0:
         msg = 'Offsets must have at least one value. Use `[0]` for an empty cell array.'
@@ -1310,9 +1304,7 @@ def _validate_offsets_connectivity(offsets: _NumericArray, connectivity: _Numeri
     if offsets[0] != 0:
         msg = f'The first offset must be 0, got {offsets[0]}.'
         raise ValueError(msg)
-    if np.any(np.diff(offsets) < 0):
-        msg = 'Offsets must be monotonically non-decreasing.'
-        raise ValueError(msg)
+    _validation.check_sorted(offsets, name='offsets')
     if offsets[-1] != connectivity.size:
         msg = (
             f'The last offset ({offsets[-1]}) must equal the size of the '

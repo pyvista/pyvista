@@ -1727,6 +1727,36 @@ def test_recursive_iterator_ids(nested_ids):
     assert ids == expected_ids
 
 
+@pytest.mark.parametrize('component', [1, 1.0, np.int64(1)])
+def test_activate_plotting_scalars_component(multiblock_poly, component):
+    for block in multiblock_poly:
+        block['vec'] = np.tile(np.arange(3.0), (block.n_points, 1))
+    _, name, _ = multiblock_poly._activate_plotting_scalars(
+        scalars_name='vec', preference='point', component=component, rgb=False
+    )
+    assert name == 'vec-1'
+    assert all(np.allclose(block[name], 1.0) for block in multiblock_poly)
+
+
+@pytest.mark.parametrize(
+    ('component', 'error', 'match'),
+    [
+        (3, ValueError, 'component values must all be less than 3.'),
+        (-1, ValueError, 'component values must all be greater than or equal to 0.'),
+        (1.5, ValueError, 'component must have integer-like values.'),
+        ('a', TypeError, 'component must have real numbers.'),
+        (True, TypeError, 'component must have real numbers.'),
+    ],
+)
+def test_activate_plotting_scalars_component_raises(multiblock_poly, component, error, match):
+    for block in multiblock_poly:
+        block['vec'] = np.ones((block.n_points, 3))
+    with pytest.raises(error, match=re.escape(match)):
+        multiblock_poly._activate_plotting_scalars(
+            scalars_name='vec', preference='point', component=component, rgb=False
+        )
+
+
 def test_recursive_iterator_raises():
     multi = pv.MultiBlock()
 
@@ -1742,7 +1772,8 @@ def test_recursive_iterator_raises():
     with pytest.raises(ValueError, match=match):
         multi.recursive_iterator('blocks', prepend_names=True)
 
-    with pytest.raises(ValueError, match=r'String separator cannot be empty.'):
+    match = 'separator must have a minimum length of 1. Got length 0 instead.'
+    with pytest.raises(ValueError, match=re.escape(match)):
         multi.recursive_iterator(separator='')
 
 
