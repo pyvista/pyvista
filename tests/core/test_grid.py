@@ -194,6 +194,12 @@ def test_init_from_arrays():
     assert np.allclose(grid.cells, new_cells)
 
 
+def test_init_from_dict_points_shape_raises():
+    match = 'points has shape (3, 2) which is not allowed. Shape must be one of [3, (-1, 3)].'
+    with pytest.raises(ValueError, match=re.escape(match)):
+        pv.UnstructuredGrid({CellType.TRIANGLE: np.array([[0, 1, 2]])}, np.zeros((3, 2)))
+
+
 @pytest.mark.parametrize('multiple_cell_types', [False, True])
 @pytest.mark.parametrize('flat_cells', [False, True])
 def test_init_from_dict(multiple_cell_types, flat_cells):

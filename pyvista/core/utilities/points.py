@@ -151,11 +151,12 @@ def line_segments_from_points(points: VectorLikeFloat | MatrixLikeFloat) -> Poly
     >>> lines.plot()
 
     """
-    if len(points) % 2 != 0:
+    points = _validation.validate_arrayNx3(points, name='points')
+    n_points = len(points)
+    if n_points % 2 != 0:
         msg = 'An even number of points must be given to define each segment.'
         raise ValueError(msg)
     # Assuming ordered points, create array defining line order
-    n_points = len(points)
     lines = cast('NDArray[np.signedinteger]', np.arange(n_points, dtype=pv.ID_TYPE).reshape(-1, 2))
     poly = pv.PolyData()
     poly.points = points
@@ -203,6 +204,7 @@ def lines_from_points(
     >>> poly.plot(line_width=5)
 
     """
+    points = _validation.validate_arrayNx3(points, name='points')
     poly = pv.PolyData()
     poly.points = points
     n_points = len(points)

@@ -32,8 +32,6 @@ from unittest.mock import MagicMock
 from unittest.mock import patch
 import warnings
 
-from hypothesis import given
-from hypothesis import strategies as st
 import numpy as np
 import pytest
 from pytest_cases import parametrize
@@ -1058,13 +1056,29 @@ def test_annotated_int_enum_from_any_raises(value):
         Foo.from_any(value)
 
 
-@given(points=st.lists(st.integers()).filter(lambda x: bool(len(x) % 2)))
-def test_lines_segments_from_points(points):
+@pytest.mark.parametrize('n_points', [1, 3, 5])
+def test_lines_segments_from_points(n_points):
     with pytest.raises(
         ValueError,
         match=r'An even number of points must be given to define each segment.',
     ):
-        line_segments_from_points(points=points)
+        line_segments_from_points(points=np.zeros((n_points, 3)))
+
+
+@pytest.mark.parametrize('func', [line_segments_from_points, pv.lines_from_points])
+def test_lines_from_points_shape_raises(func):
+    match = 'points has shape (4, 2) which is not allowed. Shape must be one of [3, (-1, 3)].'
+    with pytest.raises(ValueError, match=re.escape(match)):
+        func(np.zeros((4, 2)))
+
+
+@pytest.mark.parametrize('connected', [True, False])
+def test_lines_from_points_array_like(connected):
+    points = [[0, 0, 0], [1, 0, 0], [1, 1, 0], [2, 1, 0]]
+    func = pv.lines_from_points if connected else line_segments_from_points
+    poly = func(points)
+    assert poly.n_points == 4
+    assert poly.n_lines == (3 if connected else 2)
 
 
 def test_cells_dict_utils():
@@ -2998,17 +3012,18 @@ def test_parse_interaction_event(
 
 
 def test_parse_interaction_event_raises_str():
-    with pytest.raises(
-        ValueError,
-        match=r'Expected.*start.*end.*always.*foo was given',
-    ):
+    match = (
+        "interaction_event 'foo' is not valid. interaction_event must be one of: \n"
+        "\t['start', 'end', 'always']"
+    )
+    with pytest.raises(ValueError, match=re.escape(match)):
         _parse_interaction_event('foo')
 
 
 def test_parse_interaction_event_raises_wrong_type():
     match = (
-        'interaction_event must be an instance of any type '
-        f"({_vtk.vtkCommand.EventIds}, <class 'str'>). Got <class 'int'> instead."
+        f'interaction_event must be an instance of {_vtk.vtkCommand.EventIds}. '
+        "Got <class 'int'> instead."
     )
     with pytest.raises(TypeError, match=re.escape(match)):
         _parse_interaction_event(1)

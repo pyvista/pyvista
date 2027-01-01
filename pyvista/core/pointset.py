@@ -2701,7 +2701,7 @@ class UnstructuredGrid(PointGrid, UnstructuredGridFilters, _vtk.vtkUnstructuredG
         *,
         deep: bool = True,
     ) -> None:
-        points = _validation.validate_array(points, must_have_shape=(-1, 3), name='points')
+        points = _validation.validate_arrayNx3(points, name='points')
 
         nr_points = points.shape[0]
         regular_cells = _get_regular_cells_from_dict(cells_dict, nr_points)

@@ -239,7 +239,8 @@ def test_widget_text_slider(uniform):
     match = "data must be an instance of <class 'list'>. Got <class 'str'> instead."
     with pytest.raises(TypeError, match=re.escape(match)):
         pl.add_text_slider_widget(callback=func, data='foo')
-    with pytest.raises(ValueError, match='list of values is empty'):
+    match = 'data must have a minimum length of 1. Got length 0 instead.'
+    with pytest.raises(ValueError, match=re.escape(match)):
         pl.add_text_slider_widget(callback=func, data=[])
     for style in pv.global_theme.slider_styles:
         pl.add_text_slider_widget(callback=func, data=['foo', 'bar'], style=style)
@@ -262,12 +263,13 @@ def test_widget_slider(uniform):
     with pytest.raises(AttributeError):
         pl.add_slider_widget(callback=func, rng=[0, 10], style='foo')
     match = (
-        'interaction_event must be an instance of any type '
-        f"({_vtk.vtkCommand.EventIds}, <class 'str'>). Got <class 'int'> instead."
+        f'interaction_event must be an instance of {_vtk.vtkCommand.EventIds}. '
+        "Got <class 'int'> instead."
     )
     with pytest.raises(TypeError, match=re.escape(match)):
         pl.add_slider_widget(callback=func, rng=[0, 10], interaction_event=0)
-    with pytest.raises(ValueError, match='Expected value for `interaction_event`'):
+    match = "interaction_event 'foo' is not valid. interaction_event must be one of: "
+    with pytest.raises(ValueError, match=re.escape(match)):
         pl.add_slider_widget(callback=func, rng=[0, 10], interaction_event='foo')
     pl.close()
 
