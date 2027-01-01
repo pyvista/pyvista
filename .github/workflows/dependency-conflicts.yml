@@ -28,7 +28,13 @@ jobs:
           cache: "pip"
 
       - name: Install uv
-        run: pip install uv
+        run: pip install uv packaging
 
       - name: Run uv lock
         run: uv lock
+
+      # Resolves what the `deps_min` tox env installs, without installing it.
+      - name: Resolve the minimum versions
+        run: |
+          python check_min_versions.py write min-constraints.txt
+          uv pip compile pyproject.toml --extra all --group test-base --constraints min-constraints.txt --python-version 3.11

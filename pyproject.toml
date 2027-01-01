@@ -79,17 +79,14 @@ typing = [
   'sphinx<9.2.0',
   'trimesh<5.3.0',
   'ty==1.5.0',
+  'type-assert==0.8.1',
   'types-docutils<0.24.0',
   { include-group = 'pinned' },
 ]
 
-test = [
-  'type-assert==0.8.1',
-  { include-group = 'test-unpinned' },
-  { include-group = 'typing' },
-]
+test = [{ include-group = 'test-base' }, { include-group = 'typing' }]
 
-test-unpinned = [ # `test` without the groups that pin the core dependencies
+test-base = [ # New test dependencies go here, or in `typing` if only the type checks need them
   'cmcrameri<1.11.0',
   'cmocean<4.0.4',
   'colorcet<3.3.0',
