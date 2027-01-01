@@ -125,11 +125,17 @@ def test_cylinder_structured():
         _ = pv.CylinderStructured(radius=[1.0, 0.5])
 
 
-@pytest.mark.parametrize('scale', [None, 2.0, 4, np.float32(2.0), np.int64(4), 'auto'])
+@pytest.mark.parametrize('scale', [None, 2.0, 4, 'auto'])
 def test_arrow(scale):
     surf = pv.Arrow(start=[0, 0, 0], direction=[1, 1, 1], scale=scale)
     assert np.any(surf.points)
     assert np.any(surf.faces)
+
+
+@pytest.mark.parametrize('scale', [np.float32(2.0), np.int64(2), [2.0]])
+def test_arrow_scale_array_like(scale):
+    surf = pv.Arrow(scale=scale)
+    assert np.allclose(surf.points, pv.Arrow(scale=2.0).points)
 
 
 @pytest.mark.parametrize(

@@ -366,11 +366,17 @@ def get_array(
         return arr
     else:
         preference_ = parse_field_choice(preference)
-        _validation.check_contains(
-            [FieldAssociation.CELL, FieldAssociation.POINT, FieldAssociation.NONE],
-            must_contain=preference_,
-            name='preference',
-        )
+
+        if preference_ not in [
+            FieldAssociation.CELL,
+            FieldAssociation.POINT,
+            FieldAssociation.NONE,
+        ]:
+            msg = (
+                f'`preference` must be either "cell", "point", "field" for a '
+                f'{type(mesh)}, not "{preference}".'
+            )
+            raise ValueError(msg)
 
         # probe for the array first so that only the returned one is wrapped
         has_point = mesh.GetPointData().GetAbstractArray(name) is not None
@@ -445,7 +451,9 @@ def get_array_association(
     exists = [has_point, has_cell, has_field]
     preferences = [FieldAssociation.POINT, FieldAssociation.CELL, FieldAssociation.NONE]
     preference_field = parse_field_choice(preference)
-    _validation.check_contains(preferences, must_contain=preference_field, name='preference')
+    if preference_field not in preferences:
+        msg = f'Data field ({preference}) not supported.'
+        raise ValueError(msg)
 
     matches = [pref for pref, has_array in zip(preferences, exists, strict=True) if has_array]
     # optionally raise if no match

@@ -1690,10 +1690,9 @@ class DataSetAttributes(_NoNewAttrMixin, DisableVtkSnakeCase, VTKObjectWrapperCh
 
         """
         self._raise_no_texture_coordinates()
+        n_tuples = -1 if (length := self.valid_array_len) is None else length
         texture_coordinates = _validation.validate_array(
-            texture_coordinates,
-            must_have_shape=(-1 if (length := self.valid_array_len) is None else length, 2),
-            name='texture_coordinates',
+            texture_coordinates, must_have_shape=(n_tuples, 2), name='texture_coordinates'
         )
         vtkarr = _vtk.numpyTovtkDataArray(texture_coordinates, name='Texture Coordinates')
         self.SetTCoords(vtkarr)

@@ -316,7 +316,7 @@ class Renderers(_NoNewAttrMixin):
                 must_have_shape=2,
                 must_be_integer=True,
                 must_be_finite=True,
-                must_be_in_range=[1, np.inf],
+                must_be_in_range=[1, np.iinfo(int).max],
                 dtype_out=int,
                 name='shape',
             )

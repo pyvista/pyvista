@@ -3361,13 +3361,13 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
     @active_texture_coordinates.setter
     def active_texture_coordinates(
         self: Self,
-        texture_coordinates: NDArray[np.floating],
+        texture_coordinates: MatrixLikeFloat,
     ) -> None:
         """Set the active texture coordinates on the points.
 
         Parameters
         ----------
-        texture_coordinates : np.ndarray
+        texture_coordinates : MatrixLikeFloat
             Active texture coordinates on the points.
 
         """

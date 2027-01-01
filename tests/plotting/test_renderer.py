@@ -1312,7 +1312,7 @@ def test_init_renderers_groups_item_len_raises(groups):
     [
         ((1, 2, 3), ValueError, 'shape has shape (3,) which is not allowed. Shape must be 2.'),
         (2, ValueError, 'shape has shape () which is not allowed. Shape must be 2.'),
-        ((0, 2), ValueError, 'shape values must all be greater than or equal to 1.0.'),
+        ((0, 2), ValueError, 'shape values must all be greater than or equal to 1.'),
         ((1.5, 2), ValueError, 'shape must have integer-like values.'),
         ((True, True), TypeError, 'shape must have real numbers.'),
     ],

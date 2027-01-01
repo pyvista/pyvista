@@ -960,13 +960,15 @@ def test_add_points_sequence(points):
     assert np.array_equal(actor.mapper.dataset.points, np.atleast_2d(points))
 
 
+@pytest.mark.parametrize('array_type', [np.array, np.ndarray.tolist], ids=['ndarray', 'list'])
 @pytest.mark.parametrize(('connected', 'n_lines'), [(False, 2), (True, 3)])
-def test_add_lines(connected, n_lines):
+def test_add_lines(connected, n_lines, array_type):
     pl = pv.Plotter()
     points = np.array([[0, 1, 0], [1, 0, 0], [1, 1, 0], [2, 0, 0]])
-    actor = pl.add_lines(points, connected=connected)
+    actor = pl.add_lines(array_type(points), connected=connected)
     dataset = actor.mapper.dataset
     assert dataset.n_cells == n_lines
+    assert np.array_equal(dataset.points, points)
 
 
 def test_add_lines_scalar_visibility():

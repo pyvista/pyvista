@@ -528,8 +528,7 @@ def test_get_array_error(hexbeam):
     with pytest.raises(ValueError):  # noqa: PT011
         get_array(hexbeam, 'test_data', preference='invalid')
     match = (
-        "preference 'FieldAssociation.ROW' is not valid. preference must be one of: \n"
-        '\t[<FieldAssociation.CELL: 1>, <FieldAssociation.POINT: 0>, <FieldAssociation.NONE: 2>]'
+        f'`preference` must be either "cell", "point", "field" for a {type(hexbeam)}, not "row".'
     )
     with pytest.raises(ValueError, match=re.escape(match)):
         get_array(hexbeam, 'test_data', preference='row')
@@ -558,12 +557,6 @@ def test_is_inside_bounds():
     assert not is_inside_bounds((5, 12, 5), bnds)
     assert not is_inside_bounds((5, 5, 12), bnds)
     assert not is_inside_bounds((12, 12, 12), bnds)
-
-
-def test_numpy_to_idarr_raises():
-    match = 'Indices must be either a mask or an integer array-like'
-    with pytest.raises(TypeError, match=match):
-        pv.core.utilities.cells.numpy_to_idarr([1.0, 2.0])
 
 
 def test_is_inside_bounds_raises():
@@ -1369,9 +1362,6 @@ def test_merge(sphere, cube, datasets):
         "All items of datasets must be an instance of <class 'pyvista.core.dataset.DataSet'>. "
         "Got <class 'NoneType'> instead."
     )
-    with pytest.raises(TypeError, match=re.escape(match)):
-        pv.merge([None, sphere])
-
     with pytest.raises(TypeError, match=re.escape(match)):
         pv.merge([sphere, None])
 

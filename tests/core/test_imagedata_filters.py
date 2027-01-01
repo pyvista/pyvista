@@ -979,7 +979,7 @@ def test_pad_image_multi_component_with_scalar(beach):
 
 def test_pad_image_raises(zero_dimensionality_image, uniform, beach):
     match = 'pad_size values must all be greater than or equal to 0.'
-    with pytest.raises(ValueError, match=match):
+    with pytest.raises(ValueError, match=re.escape(match)):
         zero_dimensionality_image.pad_image(pad_size=-1)
 
     match = 'Pad size must have 1, 2, 3, 4, or 6 values, got 5 instead.'

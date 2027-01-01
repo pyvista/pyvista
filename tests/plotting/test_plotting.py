@@ -3861,7 +3861,7 @@ def test_plot_compare_raises(no_images_to_verify):  # noqa: ARG001
     with pytest.raises(ValueError, match=re.escape(match)):
         pv.plot_compare([mesh, mesh], shape=(1, 2, 3))
 
-    match = 'shape values must all be greater than or equal to 1.0.'
+    match = 'shape values must all be greater than or equal to 1.'
     with pytest.raises(ValueError, match=re.escape(match)):
         pv.plot_compare([mesh, mesh], shape=(0, 2))
 
