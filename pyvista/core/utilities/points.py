@@ -666,23 +666,15 @@ def vector_poly_data(
     >>> pdata.glyph(orient='vectors', scale='mag').plot()
 
     """
-    # shape, dimension checking
-    points = np.asarray(orig)
-    vectors = np.asarray(vec)
-    if points.ndim != 2:
-        points = points.reshape((-1, 3))
-    if vectors.ndim != 2:
-        vectors = vectors.reshape((-1, 3))
-    points = _validation.validate_arrayNx3(points, name='orig')
-    vectors = _validation.validate_arrayNx3(vectors, name='vec')
+    points = _validation.validate_arrayNx3(orig, name='orig')
+    vectors = _validation.validate_arrayNx3(vec, name='vec')
 
     # Create vtk points and cells objects
-    vpts = _vtk.vtkPoints()
-    vpts.SetData(_vtk.numpy_to_vtk(np.ascontiguousarray(points), deep=True))
+    vpts = pv.vtk_points(points)
 
     npts = points.shape[0]
     vcells = pv.core.cell.CellArray.from_regular_cells(
-        np.arange(npts, dtype=pv.ID_TYPE).reshape((npts, 1)),
+        np.arange(npts, dtype=pv.ID_TYPE).reshape((npts, 1)),  # type: ignore[arg-type]
     )
 
     # Create vtkPolyData object

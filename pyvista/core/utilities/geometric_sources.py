@@ -1135,9 +1135,9 @@ class CubeSource(_AlgorithmSource, _vtk.vtkCubeSource):
     @bounds.setter
     def bounds(self: CubeSource, bounds: VectorLikeFloat) -> None:
         self.SetBounds(
-            *_validation.validate_array(
-                np.asarray(bounds, dtype=float), must_have_shape=6, name='bounds'
-            ).tolist()
+            _validation.validate_arrayN(
+                bounds, must_have_length=6, dtype_out=float, to_list=True, name='bounds'
+            )
         )
 
     @property
@@ -2746,9 +2746,9 @@ class BoxSource(_AlgorithmSource, _vtk.vtkTessellatedBoxSource):
     @bounds.setter
     def bounds(self: BoxSource, bounds: VectorLikeFloat) -> None:
         self.SetBounds(
-            *_validation.validate_array(
-                np.asarray(bounds, dtype=float), must_have_shape=6, name='bounds'
-            ).tolist()
+            _validation.validate_arrayN(
+                bounds, must_have_length=6, dtype_out=float, to_list=True, name='bounds'
+            )
         )
 
     @property
