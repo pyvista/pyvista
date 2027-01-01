@@ -132,11 +132,12 @@ jobs:
         uses: $/.github/actions/vtk-master-failure-summary
         with:
           job-name: >-
-            ${{ format('{0} / {1}{2}{3}',
+            ${{ format('{0} / {1}{2}{3}{4}',
               inputs.label,
               matrix.python,
               matrix.vtk && format(', vtk {0}', matrix.vtk) || '',
-              matrix.numpy && format(', numpy {0}', matrix.numpy) || '') }}
+              matrix.numpy && format(', numpy {0}', matrix.numpy) || '',
+              matrix.deps && format(', deps {0}', matrix.deps) || '') }}
           artifact-suffix: ${{ inputs.label }}-${{ env.TOX_ENV }}
 
       - name: Upload Images for Failed Tests

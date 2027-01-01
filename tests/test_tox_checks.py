@@ -129,7 +129,7 @@ def _project(*dependencies, **extras):
 def test_minimum_versions():
     """Core and extra minimums are read, and platform-specific requirements are left out."""
     project = _project(
-        'a!=1.5', 'a<3', 'a>=1.2', 'b==4.0', 'c; sys_platform == "darwin"', x=['d[y]>=5']
+        'a<3', 'a>=1.2', 'a!=1.5', 'b==4.0', 'c; sys_platform == "darwin"', x=['d[y]>=5']
     )
     assert check_min_versions.minimum_versions(project) == {'a': '1.2', 'b': '4.0', 'd': '5'}
 
@@ -146,11 +146,12 @@ def test_minimum_versions_missing():
         check_min_versions.minimum_versions(_project('a>=1', 'b', x=['d<2']))
 
 
-def test_write_minimum_versions(tmp_path):
-    """The constraints file pins each dependency to its minimum."""
+def test_write_minimum_versions(tmp_path, monkeypatch):
+    """The constraints file pins each dependency to its minimum and keeps the caps."""
+    monkeypatch.setattr(check_min_versions, 'CAPS', ('e<2',))
     path = tmp_path / 'env' / 'constraints.txt'
     check_min_versions.write({'a': '1.2', 'b': '4.0'}, path)
-    assert path.read_text() == 'a==1.2\nb==4.0\n'
+    assert path.read_text() == 'a==1.2\nb==4.0\ne<2\n'
 
 
 def test_check_minimum_versions_passes(monkeypatch):

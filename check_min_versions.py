@@ -17,6 +17,9 @@ from packaging.version import Version
 
 PYPROJECT = Path(__file__).parent / 'pyproject.toml'
 
+# Newer releases reject the lowest numpy or warn under the lowest matplotlib
+CAPS = ('pyarrow<26', 'pyparsing<3.3')
+
 
 def declared_requirements(project: dict) -> list[Requirement]:
     """Return the core requirements and those of every extra that `all` includes."""
@@ -45,9 +48,10 @@ def minimum_versions(project: dict) -> dict[str, str]:
 
 
 def write(minimums: dict[str, str], path: Path) -> None:
-    """Write a constraints file that pins each dependency to its minimum."""
+    """Write a constraints file that pins each dependency to its minimum and adds ``CAPS``."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(''.join(f'{name}=={version}\n' for name, version in minimums.items()))
+    pins = [f'{name}=={version}' for name, version in minimums.items()]
+    path.write_text('\n'.join([*pins, *CAPS]) + '\n')
 
 
 def check(minimums: dict[str, str]) -> None:
