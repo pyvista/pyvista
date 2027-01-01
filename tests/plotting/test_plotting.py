@@ -2334,20 +2334,17 @@ def test_vector_array_fail_with_incorrect_component(multicomp_poly):
     pl = pv.Plotter()
 
     # Non-Integer
-    match = 'component must have integer-like values.'
-    with pytest.raises(ValueError, match=re.escape(match)):
+    with pytest.raises(TypeError):
         pl.add_mesh(multicomp_poly, scalars='vector_values_points', component=1.5)
 
     # Component doesn't exist
     pl = pv.Plotter()
-    match = 'component values must all be less than 3.'
-    with pytest.raises(ValueError, match=re.escape(match)):
+    with pytest.raises(ValueError):  # noqa: PT011
         pl.add_mesh(multicomp_poly, scalars='vector_values_points', component=3)
 
     # Component doesn't exist
     pl = pv.Plotter()
-    match = 'component values must all be greater than or equal to 0.'
-    with pytest.raises(ValueError, match=re.escape(match)):
+    with pytest.raises(ValueError):  # noqa: PT011
         pl.add_mesh(multicomp_poly, scalars='vector_values_points', component=-1)
 
 
@@ -3852,15 +3849,15 @@ def test_plot_compare_raises(no_images_to_verify):  # noqa: ARG001
     with pytest.raises(ValueError, match=re.escape(match)):
         pv.plot_compare([mesh, mesh], shape='not a shape')
 
-    match = 'shape has shape () which is not allowed. Shape must be 2.'
-    with pytest.raises(ValueError, match=re.escape(match)):
+    match = '"shape" must be an instance of any type'
+    with pytest.raises(TypeError, match=re.escape(match)):
         pv.plot_compare([mesh, mesh], shape=2)
 
-    match = 'shape has shape (3,) which is not allowed. Shape must be 2.'
+    match = '"shape" must have length 2.'
     with pytest.raises(ValueError, match=re.escape(match)):
         pv.plot_compare([mesh, mesh], shape=(1, 2, 3))
 
-    match = 'shape values must all be greater than or equal to 1.'
+    match = '"shape" must contain only positive integers.'
     with pytest.raises(ValueError, match=re.escape(match)):
         pv.plot_compare([mesh, mesh], shape=(0, 2))
 

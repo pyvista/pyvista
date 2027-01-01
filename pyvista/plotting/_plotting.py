@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 import itertools
+import operator
 from typing import TYPE_CHECKING
 from typing import Any
 
 import numpy as np
-import pyvista_validation as _validation
 
 from pyvista._warn_external import warn_external
 from pyvista.core.utilities.arrays import get_array
@@ -129,22 +129,25 @@ def reduce_component_scalars(
     Raises
     ------
     TypeError
-        If ``component`` is neither ``None`` nor a number.
+        If ``component`` is neither ``None`` nor an integer.
 
     ValueError
-        If ``component`` is not integer-like or is outside ``[0, scalars.shape[1])``.
+        If ``component`` is outside ``[0, scalars.shape[1])``.
 
     """
     if component is None:
         return np.linalg.norm(scalars, axis=1), f'{scalars_name}-normed'
-    component_index = _validation.validate_number(
-        component,
-        must_be_integer=True,
-        must_be_in_range=[0, scalars.shape[1]],
-        strict_upper_bound=True,
-        dtype_out=int,
-        name='component',
-    )
+    try:
+        component_index = operator.index(component)
+    except TypeError:
+        msg = 'component must be None or an integer.'
+        raise TypeError(msg) from None
+    if not 0 <= component_index < scalars.shape[1]:
+        msg = (
+            'component must be nonnegative and less than the '
+            f'dimensionality of the scalars array: {scalars.shape[1]}'
+        )
+        raise ValueError(msg)
     return np.array(scalars[:, component_index]), f'{scalars_name}-{component_index}'
 
 

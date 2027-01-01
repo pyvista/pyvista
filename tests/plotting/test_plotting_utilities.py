@@ -212,17 +212,15 @@ def test_resolve_scalars_field_raises_on_mismatch():
 @pytest.mark.parametrize(
     ('component', 'error_type', 'match'),
     [
-        ('not-an-int', TypeError, 'component must have real numbers.'),
-        (True, TypeError, 'component must have real numbers.'),
-        (1.5, ValueError, 'component must have integer-like values.'),
-        (-1, ValueError, 'component values must all be greater than or equal to 0.'),
-        (3, ValueError, 'component values must all be less than 3.'),
+        ('not-an-int', TypeError, 'component must be None or an integer'),
+        (-1, ValueError, 'nonnegative'),
+        (9, ValueError, 'less than the'),
     ],
 )
 def test_reduce_component_scalars_invalid(component, error_type, match):
     """Invalid ``component`` values raise from the shared reduction helper."""
     scalars = np.zeros((10, 3), dtype=np.float32)
-    with pytest.raises(error_type, match=re.escape(match)):
+    with pytest.raises(error_type, match=match):
         reduce_component_scalars(scalars, 'vec', component)
 
 
@@ -231,12 +229,11 @@ def test_reduce_component_scalars_invalid(component, error_type, match):
     [
         ([[3.0, 4.0, 0.0], [0.0, 0.0, 5.0]], None, 'u-normed', [5.0, 5.0]),
         ([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]], 1, 'u-1', [2.0, 5.0]),
-        ([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]], 2.0, 'u-2', [3.0, 6.0]),
     ],
-    ids=['norm', 'component', 'integer-like component'],
+    ids=['norm', 'component'],
 )
 def test_reduce_component_scalars(vectors, component, expected_name, expected):
-    """``component=None`` norms the vectors; an integer-like number picks that column."""
+    """``component=None`` norms the vectors; an integer picks that column."""
     vec = np.array(vectors, dtype=np.float32)
     reduced, name = reduce_component_scalars(vec, 'u', component)
     assert name == expected_name

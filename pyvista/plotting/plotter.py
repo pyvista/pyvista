@@ -5486,7 +5486,12 @@ class BasePlotter(_BoundsSizeMixin):
             'smart': SmartVolumeMapper,
             'ugrid': UnstructuredGridVolumeRayCastMapper,
         }
-        _validation.check_contains(list(mappers_lookup), must_contain=mapper, name='mapper')
+        if not isinstance(mapper, str) or mapper not in mappers_lookup.keys():  # type: ignore[redundant-expr]
+            msg = (
+                f'Mapper ({mapper}) unknown. Available volume mappers include: '
+                f'{", ".join(mappers_lookup.keys())}'
+            )
+            raise TypeError(msg)
         self.mapper = mappers_lookup[mapper](theme=self._theme)
 
         category_values = None

@@ -350,8 +350,7 @@ def test_widget_spline(uniform):
     pl = pv.Plotter()
     pl.add_mesh(uniform)
     pts = np.array([[1, 5, 4], [2, 4, 9], [3, 6, 2]])
-    match = 'initial_points must have a length equal to any of: 4. Got length 3 instead.'
-    with pytest.raises(ValueError, match=re.escape(match)):
+    with pytest.raises(ValueError, match='`initial_points` must be length `n_handles`'):
         pl.add_spline_widget(callback=func, n_handles=4, initial_points=pts)
     pl.add_spline_widget(callback=func, n_handles=3, initial_points=pts)
     pl.close()

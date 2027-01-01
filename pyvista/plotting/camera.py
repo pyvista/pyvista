@@ -602,7 +602,10 @@ class Camera(_TextReprHTMLMixin, _NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkC
 
     @clipping_range.setter
     def clipping_range(self, points: VectorLikeFloat) -> None:
-        near, far = _validation.validate_data_range(points, dtype_out=float, name='clipping_range')
+        near, far = float(points[0]), float(points[1])
+        if near > far:
+            msg = 'Near point must be lower than the far point.'
+            raise ValueError(msg)
         self.SetClippingRange(near, far)
 
     @property
