@@ -29,7 +29,7 @@ def declared_requirements(project: dict) -> list[Requirement]:
 
 
 def minimum_versions(project: dict) -> dict[str, str]:
-    """Return the minimum version of each dependency that is not platform-specific."""
+    """Return the minimum version of each dependency that has no environment marker."""
     minimums: dict[str, str | None] = {}
     for requirement in declared_requirements(project):
         if requirement.marker is not None:

@@ -64,6 +64,9 @@ pytestmark = pytest.mark.skip_plotting
 
 THIS_PATH = Path(__file__).parent.absolute()
 
+# NumPy 1.24 has no `exceptions` module
+ComplexWarning = getattr(np, 'exceptions', np).ComplexWarning
+
 
 def using_mesa():
     """Determine if using mesa."""
@@ -5135,11 +5138,11 @@ def test_plot_complex_value(plane, verify_image_cache):
     data = np.arange(plane.n_points, dtype=np.complex128)
     data += np.linspace(0, 1, plane.n_points) * -1j
 
-    with pytest.warns(np.exceptions.ComplexWarning, match='Casting complex'):
+    with pytest.warns(ComplexWarning, match='Casting complex'):
         plane.plot(scalars=data)
 
     pl = pv.Plotter()
-    with pytest.warns(np.exceptions.ComplexWarning, match='Casting complex'):
+    with pytest.warns(ComplexWarning, match='Casting complex'):
         pl.add_mesh(plane, scalars=data, show_scalar_bar=True)
     pl.show()
 
@@ -5471,7 +5474,7 @@ def test_plot_composite_poly_complex(multiblock_poly):
     multi_multi = pv.MultiBlock([multiblock_poly, multiblock_poly])
 
     pl = pv.Plotter()
-    with pytest.warns(np.exceptions.ComplexWarning, match='Casting complex'):
+    with pytest.warns(ComplexWarning, match='Casting complex'):
         pl.add_composite(multi_multi, scalars='data')
     pl.show()
 

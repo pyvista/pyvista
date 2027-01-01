@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sys
+import tomllib
 
 from packaging.version import Version
 import pytest
@@ -131,6 +132,12 @@ def test_minimum_versions():
         'a!=1.5', 'a<3', 'a>=1.2', 'b==4.0', 'c; sys_platform == "darwin"', x=['d[y]>=5']
     )
     assert check_min_versions.minimum_versions(project) == {'a': '1.2', 'b': '4.0', 'd': '5'}
+
+
+def test_minimum_versions_declared():
+    """Every dependency in ``pyproject.toml`` declares a minimum."""
+    text = check_min_versions.PYPROJECT.read_text(encoding='utf-8')
+    assert check_min_versions.minimum_versions(tomllib.loads(text)['project'])
 
 
 def test_minimum_versions_missing():

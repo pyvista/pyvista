@@ -1433,6 +1433,7 @@ class CasesPlot:
 
     # region raises cases
 
+    @needs_cyclopts_5
     @case(tags='raises')
     def case_anti_aliasing_raises(self):
         return '--anti-aliasing=foo', [
@@ -1440,6 +1441,7 @@ class CasesPlot:
             '"fxaa", "msaa".',
         ]
 
+    @needs_cyclopts_5
     @case(tags='raises')
     @parametrize(window_size=['100', '100 200 300', '[100,200,300]'])
     def case_window_size_wrong_length(self, window_size: str):
@@ -1457,6 +1459,7 @@ class CasesPlot:
 
         return f' --window-size {window_size}', errors
 
+    @needs_cyclopts_5
     @case(tags='raises')
     @parametrize(window_size=['100 a', 'b a'])
     def case_window_size_wrong_type(self, window_size: str):
@@ -1532,7 +1535,6 @@ def test_plot_called_kwargs(
     mock.assert_called_once_with(pv.read(file), **expected_kwargs)
 
 
-@needs_cyclopts_5
 @parametrize_with_cases('tokens, errors', cases=CasesPlot, has_tag='raises')
 @pytest.mark.usefixtures('patch_app_console')
 def test_plot_called_raises(
@@ -1600,6 +1602,7 @@ class CasesPlotFiles:
         """Test when the file does not exists as keyword."""
         return f'{(tmp_path / "file.vtp").as_posix()}', ['1 file not found']
 
+    @needs_cyclopts_5
     @case(tags='raises')
     def case_empty(self):
         """Test when no files are passed"""
@@ -1635,7 +1638,6 @@ def test_plot_called_files(
     mock_plot.assert_called_once_with(**expected_kwargs)
 
 
-@needs_cyclopts_5
 @parametrize_with_cases('tokens, errors', cases=CasesPlotFiles, filter=filters.has_tag('raises'))
 @pytest.mark.usefixtures('patch_app_console')
 def test_plot_files_raises(
