@@ -71,6 +71,7 @@ def test_cache_report_info(monkeypatch, mocker):
     assert all(value for _, value in GPUInfo().get_info())
     assert _get_render_window_class().startswith('vtk')
     assert pv.check_math_text_support() is math_text_support
+    _cache_report_info()
     run.assert_called_once()
 
 

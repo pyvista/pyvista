@@ -596,18 +596,28 @@ print('OpenGL renderer string:  Acme GPU')
 print('OpenGL version string:  1.2.3')
 print('vtkRenderWindow class name:  vtkAcmeRenderWindow')
 """
-_MATH_TEXT_CMD = "\nprint('True')\n"
+_MATH_TEXT_CMD = "\nprint('True', flush=True)\n"
 _CRASH_CMD = '\nimport os; os._exit(1)\n'
+_CRASH_AT_EXIT_CMD = '\nimport atexit, os; atexit.register(os._exit, 1)\n'
+_PRINT_AT_EXIT_CMD = "\nimport atexit; atexit.register(print, 'late output')\n"
 
 
 @pytest.mark.parametrize(
     ('render_cmd', 'math_text_cmd', 'vendor', 'math_text', 'shared'),
     [
         (_RENDER_CMD, _MATH_TEXT_CMD, 'GPU Vendor : Acme', True, True),
-        (_RENDER_CMD, _CRASH_CMD, 'GPU Vendor : Acme', False, True),
+        (_RENDER_CMD, _CRASH_CMD, 'GPU Vendor : Acme', False, False),
+        (_RENDER_CMD + _CRASH_AT_EXIT_CMD, _MATH_TEXT_CMD, 'GPU Vendor : Acme', True, False),
+        (_RENDER_CMD + _PRINT_AT_EXIT_CMD, _MATH_TEXT_CMD, 'GPU Vendor : Acme', True, False),
         (_CRASH_CMD, _MATH_TEXT_CMD, 'GPU Details : error', True, False),
     ],
-    ids=['both_succeed', 'math_text_crashes', 'render_crashes'],
+    ids=[
+        'both_succeed',
+        'math_text_crashes',
+        'render_crashes_at_exit',
+        'render_prints_at_exit',
+        'render_crashes',
+    ],
 )
 def test_report_shares_subprocess(
     monkeypatch, mocker, render_cmd, math_text_cmd, vendor, math_text, shared

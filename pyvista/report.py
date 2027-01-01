@@ -143,7 +143,9 @@ def _cache_report_info() -> None:
     # The separator is only reached when the render window query succeeds.
     if separator:
         _get_cached_render_window_info.info = info  # type: ignore[attr-defined, ty:missing-attribute]
-        _cache_math_text_support('' if proc.returncode else math_text)
+        # Any other result is left for ``check_math_text_support`` to query on its own.
+        if not proc.returncode and math_text.strip() == 'True':
+            _cache_math_text_support(math_text)
 
 
 class GPUInfo:
