@@ -509,13 +509,14 @@ class ResetPyVista:
             self._raise_for_vtk_output(fname)
         _filter_warnings()
         import matplotlib as mpl  # must import before pyvista
+        import matplotlib.pyplot as plt
 
         # clear all mpl figures, force non-interactive backend, and reset defaults
         mpl.use('Agg', force=True)
-        mpl.pyplot.close('all')
+        plt.close('all')
         mpl.rcdefaults()
-        mpl.pyplot.figure().clear()
-        mpl.pyplot.close()
+        plt.figure().clear()
+        plt.close()
 
         import pyvista as pv
 
