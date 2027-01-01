@@ -52,6 +52,12 @@ def test_get_cmap_safe(cmap):
     assert isinstance(get_cmap_safe(cmap), mpl.colors.Colormap)
 
 
+def test_get_cmap_safe_list_items_raises():
+    match = "All items of cmap must be an instance of <class 'str'>. Got <class 'int'> instead."
+    with pytest.raises(TypeError, match=re.escape(match)):
+        get_cmap_safe(['red', 1])
+
+
 # Regression test for https://github.com/pyvista/pyvista/issues/8553
 # These names exist in both matplotlib and third-party colormap packages.
 # ``get_cmap_safe`` must return matplotlib's version so that rendering is

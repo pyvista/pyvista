@@ -222,7 +222,8 @@ def test_nan_opacity(lut):
 def test_ramp(lut):
     lut.ramp = 'linear'
     assert lut.ramp == 'linear'
-    with pytest.raises(ValueError, match='must be one of the following'):
+    match = "ramp 'foo' is not valid. ramp must be one of: \n\t['linear', 's-curve', 'sqrt']"
+    with pytest.raises(ValueError, match=re.escape(match)):
         lut.ramp = 'foo'
 
 

@@ -1058,15 +1058,13 @@ class WidgetComponent(_NoNewAttrMixin):
             The VTK plane widget depending on the value of ``implicit``.
 
         """
+        _validation.check_instance(
+            volume,
+            (pv.ImageData, pv.RectilinearGrid, pv.plotting.volume.Volume),
+            name='volume',
+        )
         if isinstance(volume, (pv.ImageData, pv.RectilinearGrid)):
             volume_actor = self._plotter.add_volume(volume, **kwargs)
-        elif not isinstance(volume, pv.plotting.volume.Volume):
-            msg = (  # type: ignore[unreachable]
-                'The `volume` parameter type must be either pyvista.ImageData, '
-                'pyvista.RectilinearGrid, or a pyvista.plotting.volume.Volume '
-                'from `Plotter.add_volume`.'
-            )
-            raise TypeError(msg)
         else:
             assert_empty_kwargs(**kwargs)
             volume_actor = volume
@@ -2237,9 +2235,10 @@ class WidgetComponent(_NoNewAttrMixin):
         colors (white, black, yellow).
 
         """
-        if initial_points is not None and len(initial_points) != n_handles:
-            msg = '`initial_points` must be length `n_handles`.'
-            raise ValueError(msg)
+        if initial_points is not None:
+            initial_points = _validation.validate_arrayNx3(
+                initial_points, must_have_length=n_handles, name='initial_points'
+            )
 
         spline_color = Color(color, default_color=pv.global_theme.color)
 
@@ -3231,13 +3230,9 @@ class WidgetComponent(_NoNewAttrMixin):
 
             logo = examples.logofile
 
+        _validation.check_instance(logo, (str, Path, pv.ImageData), name='logo')
         if isinstance(logo, (str, Path)):
             logo = pv.read(logo, cls=pv.ImageData)
-        elif not isinstance(logo, pv.ImageData):
-            # Defensive runtime check: Python does not enforce type hints,
-            # so a caller may still pass something unexpected.
-            msg = 'Logo must be a pyvista.ImageData or a file path to an image.'  # type: ignore[unreachable]
-            raise TypeError(msg)
 
         representation = _vtk.vtkLogoRepresentation()
         representation.SetImage(logo)

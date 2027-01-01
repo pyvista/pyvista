@@ -2335,17 +2335,20 @@ def test_vector_array_fail_with_incorrect_component(multicomp_poly):
     pl = pv.Plotter()
 
     # Non-Integer
-    with pytest.raises(TypeError):
+    match = 'component must have integer-like values.'
+    with pytest.raises(ValueError, match=re.escape(match)):
         pl.add_mesh(multicomp_poly, scalars='vector_values_points', component=1.5)
 
     # Component doesn't exist
     pl = pv.Plotter()
-    with pytest.raises(ValueError):  # noqa: PT011
+    match = 'component values must all be less than 3.'
+    with pytest.raises(ValueError, match=re.escape(match)):
         pl.add_mesh(multicomp_poly, scalars='vector_values_points', component=3)
 
     # Component doesn't exist
     pl = pv.Plotter()
-    with pytest.raises(ValueError):  # noqa: PT011
+    match = 'component values must all be greater than or equal to 0.'
+    with pytest.raises(ValueError, match=re.escape(match)):
         pl.add_mesh(multicomp_poly, scalars='vector_values_points', component=-1)
 
 
@@ -3850,15 +3853,15 @@ def test_plot_compare_raises(no_images_to_verify):  # noqa: ARG001
     with pytest.raises(ValueError, match=re.escape(match)):
         pv.plot_compare([mesh, mesh], shape='not a shape')
 
-    match = '"shape" must be an instance of any type'
-    with pytest.raises(TypeError, match=re.escape(match)):
+    match = 'shape has shape () which is not allowed. Shape must be 2.'
+    with pytest.raises(ValueError, match=re.escape(match)):
         pv.plot_compare([mesh, mesh], shape=2)
 
-    match = '"shape" must have length 2.'
+    match = 'shape has shape (3,) which is not allowed. Shape must be 2.'
     with pytest.raises(ValueError, match=re.escape(match)):
         pv.plot_compare([mesh, mesh], shape=(1, 2, 3))
 
-    match = '"shape" must contain only positive integers.'
+    match = 'shape values must all be greater than or equal to 1.0.'
     with pytest.raises(ValueError, match=re.escape(match)):
         pv.plot_compare([mesh, mesh], shape=(0, 2))
 
@@ -5342,7 +5345,8 @@ def test_plot_composite_raise(sphere, multiblock_poly):
     )
     with pytest.raises(TypeError, match=re.escape(match)):
         pl.add_composite(sphere)
-    with pytest.raises(TypeError, match='must be a string for'):
+    match = "scalars must be an instance of <class 'str'>. Got <class 'range'> instead."
+    with pytest.raises(TypeError, match=re.escape(match)):
         pl.add_composite(multiblock_poly, scalars=range(10))
 
 
@@ -5438,9 +5442,11 @@ def test_plot_composite_poly_component_single(multiblock_poly, verify_image_cach
         block['data'] = data
 
     pl = pv.Plotter()
-    with pytest.raises(ValueError, match='must be nonnegative'):
+    match = 'component values must all be greater than or equal to 0.'
+    with pytest.raises(ValueError, match=re.escape(match)):
         pl.add_composite(multiblock_poly, scalars='data', component=-1)
-    with pytest.raises(TypeError, match='None or an integer'):
+    match = 'component must have real numbers.'
+    with pytest.raises(TypeError, match=re.escape(match)):
         pl.add_composite(multiblock_poly, scalars='data', component='apple')
 
     pl.add_composite(multiblock_poly, scalars='data', component=1)
@@ -5766,7 +5772,11 @@ def test_tight_multiple_objects():
 def test_backface_params():
     mesh = pv.ParametricCatalanMinimal()
 
-    with pytest.raises(TypeError, match=r'pyvista.Property or a dict'):
+    match = (
+        f'backface_params must be an instance of any type ({pv.Property}, {dict}). '
+        f'Got {str} instead.'
+    )
+    with pytest.raises(TypeError, match=re.escape(match)):
         mesh.plot(backface_params='invalid')
 
     params = dict(color='blue', smooth_shading=True)

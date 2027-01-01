@@ -683,12 +683,11 @@ def test_normals_set():
     plane.point_data.active_normals = new_normals
     assert np.array_equal(plane.point_data.active_normals, new_normals)
 
-    with pytest.raises(ValueError, match='must be a 2-dim'):
-        plane.point_data.active_normals = [1]
-    with pytest.raises(ValueError, match='must match number of points'):
-        plane.point_data.active_normals = [[1, 1, 1], [0, 0, 0]]
-    with pytest.raises(ValueError, match='Normals must have exactly 3 components'):
-        plane.point_data.active_normals = [[1, 1], [0, 0], [0, 0], [0, 0]]
+    for normals in ([1], [[1, 1, 1], [0, 0, 0]], [[1, 1], [0, 0], [0, 0], [0, 0]]):
+        shape = np.shape(normals)
+        match = f'normals has shape {shape} which is not allowed. Shape must be (4, 3).'
+        with pytest.raises(ValueError, match=re.escape(match)):
+            plane.point_data.active_normals = normals
 
 
 def test_normals_name(plane):

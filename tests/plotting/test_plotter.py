@@ -431,10 +431,10 @@ def test_plotter_add_volume_mapper_raises():
     im = pv.ImageData(dimensions=(10, 10, 10))
     im.point_data['foo'] = np.ones(im.n_points)
     match = re.escape(
-        'Mapper (foo) unknown. Available volume mappers include: '
-        'fixed_point, gpu, open_gl, smart, ugrid'
+        "mapper 'foo' is not valid. mapper must be one of: \n"
+        "\t['fixed_point', 'gpu', 'open_gl', 'smart', 'ugrid']"
     )
-    with pytest.raises(TypeError, match=match):
+    with pytest.raises(ValueError, match=match):
         pl.add_volume(im, mapper='foo')
 
 
@@ -769,7 +769,10 @@ def test_pickable_actors():
     assert sphere not in pickable
     assert cube not in pickable
 
-    with pytest.raises(TypeError, match='Expected a vtkActor instance or '):
+    match = (
+        f'All items of pickable_actors must be an instance of {_vtk.vtkActor}. Got {int} instead.'
+    )
+    with pytest.raises(TypeError, match=re.escape(match)):
         pl.pickable_actors = [0, 10]
 
 

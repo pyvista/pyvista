@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from types import SimpleNamespace
 
 import numpy as np
@@ -130,7 +131,11 @@ def test_invalid_native_shape_preserves_the_previous_shape():
     """Invalid input cannot silently clear the selected shape."""
     prop = pv.Property()
     prop.point_shape = 'circle'
-    with pytest.raises(ValueError, match='Invalid point sprite shape'):
+    match = (
+        "point_shape 'pentagon' is not valid. point_shape must be one of: \n"
+        "\t['square', 'circle', 'triangle', 'hexagon', 'diamond', 'asterisk', 'star']"
+    )
+    with pytest.raises(ValueError, match=re.escape(match)):
         prop.point_shape = 'pentagon'
     assert prop.point_shape == 'circle'
 
@@ -153,6 +158,10 @@ def test_property_shape_without_native_support(monkeypatch):
     assert prop.point_shape == 'square'
     with pytest.raises(pv.VTKVersionError, match='does not support native point shapes'):
         prop.point_shape = 'circle'
-    with pytest.raises(ValueError, match='Invalid point sprite shape'):
+    match = (
+        "point_shape 'pentagon' is not valid. point_shape must be one of: \n"
+        "\t['square', 'circle', 'triangle', 'hexagon', 'diamond', 'asterisk', 'star']"
+    )
+    with pytest.raises(ValueError, match=re.escape(match)):
         prop.point_shape = 'pentagon'
     assert prop.point_shape == 'square'

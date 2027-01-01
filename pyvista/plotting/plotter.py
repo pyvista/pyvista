@@ -2886,12 +2886,7 @@ class BasePlotter(_BoundsSizeMixin):
         if isinstance(actors, _vtk.vtkActor):
             actors = [actors]
 
-        if not all(isinstance(actor, _vtk.vtkActor) for actor in actors):
-            msg = (
-                f'Expected a vtkActor instance or a list of vtkActors, got '
-                f'{[type(actor) for actor in actors]} instead.'
-            )
-            raise TypeError(msg)
+        _validation.check_iterable_items(actors, _vtk.vtkActor, name='pickable_actors')
 
         for renderer in self.renderers:
             for actor in renderer.actors.values():
@@ -3705,10 +3700,8 @@ class BasePlotter(_BoundsSizeMixin):
                     scalars = point_name if preference == 'point' else cell_name
                 else:
                     scalars = point_name if point_name is not None else cell_name
-
-            elif not isinstance(scalars, str):
-                msg = f'`scalars` must be a string for `add_composite`, not ({type(scalars)})'  # type: ignore[unreachable]
-                raise TypeError(msg)
+            else:
+                _validation.check_instance(scalars, str, name='scalars')
 
             if scalars is not None:
                 # enable rgb if the scalars name ends with rgb or rgba
@@ -4876,19 +4869,14 @@ class BasePlotter(_BoundsSizeMixin):
             actor.set_point_sprite_shape(point_shape)
 
         if backface_params is not None:
+            _validation.check_instance(backface_params, (Property, dict), name='backface_params')
             if isinstance(backface_params, Property):
                 backface_prop = backface_params
-            elif isinstance(backface_params, dict):
+            else:
                 # preserve omitted kwargs from frontface
                 backface_kwargs = copy.deepcopy(prop_kwargs)
                 backface_kwargs.update(backface_params)
                 backface_prop = Property(**backface_kwargs)
-            else:
-                msg = (  # type: ignore[unreachable]
-                    'Backface params must be a pyvista.Property or a dict, '
-                    f'not {type(backface_params).__name__}.'
-                )
-                raise TypeError(msg)
             actor.backface_prop = backface_prop
 
         # legend label
@@ -5498,12 +5486,7 @@ class BasePlotter(_BoundsSizeMixin):
             'smart': SmartVolumeMapper,
             'ugrid': UnstructuredGridVolumeRayCastMapper,
         }
-        if not isinstance(mapper, str) or mapper not in mappers_lookup.keys():  # type: ignore[redundant-expr]
-            msg = (
-                f'Mapper ({mapper}) unknown. Available volume mappers include: '
-                f'{", ".join(mappers_lookup.keys())}'
-            )
-            raise TypeError(msg)
+        _validation.check_contains(list(mappers_lookup), must_contain=mapper, name='mapper')
         self.mapper = mappers_lookup[mapper](theme=self._theme)
 
         category_values = None
@@ -6326,10 +6309,9 @@ class BasePlotter(_BoundsSizeMixin):
 
         if isinstance(position, str):
             named = True
-            if position not in _TEXT_POSITIONS:
-                positions = ', '.join(repr(name) for name in _TEXT_POSITIONS)
-                msg = f'Position {position!r} is not a coordinate or one of {positions}.'
-                raise ValueError(msg)
+            _validation.check_contains(
+                list(_TEXT_POSITIONS), must_contain=position, name='position'
+            )
             x, y, horizontal, vertical = _TEXT_POSITIONS[position]  # type: ignore[ty:invalid-argument-type]
             coordinate: Sequence[float] = (x, y)
             # Anchor the text to the part of the viewport it is placed in, so that it

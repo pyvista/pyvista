@@ -1186,10 +1186,7 @@ class Actor(_TextReprHTMLMixin, Prop3D, _vtk.vtkActor):  # type: ignore[ty:incom
         >>> actor.set_point_sprite_shape('circle')
 
         """
-        if shape not in _POINT_SPRITE_SHADERS:
-            valid = ', '.join(sorted(_POINT_SPRITE_SHADERS))
-            msg = f'Invalid point sprite shape {shape!r}. Must be one of: {valid}'
-            raise ValueError(msg)
+        _validation.check_contains(sorted(_POINT_SPRITE_SHADERS), must_contain=shape, name='shape')
 
         if _HAS_NATIVE_POINT_SHAPES:
             self.prop.point_shape = shape

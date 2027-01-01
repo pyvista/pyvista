@@ -711,17 +711,22 @@ def test_set_active_array_preference_field_association(
 
 
 def test_set_texture_coordinates(hexbeam):
-    with pytest.raises(TypeError):
-        hexbeam.active_texture_coordinates = [1, 2, 3]
+    n_points = hexbeam.n_points
+    for coordinates in ([1, 2, 3], np.empty(10), np.empty((3, 3)), np.empty((n_points, 1))):
+        match = (
+            f'texture_coordinates has shape {np.shape(coordinates)} which is not allowed. '
+            f'Shape must be ({n_points}, 2).'
+        )
+        with pytest.raises(ValueError, match=re.escape(match)):
+            hexbeam.active_texture_coordinates = coordinates
 
-    with pytest.raises(ValueError):  # noqa: PT011
-        hexbeam.active_texture_coordinates = np.empty(10)
+    match = 'texture_coordinates must have real numbers.'
+    with pytest.raises(TypeError, match=re.escape(match)):
+        hexbeam.active_texture_coordinates = 'abc'
 
-    with pytest.raises(ValueError):  # noqa: PT011
-        hexbeam.active_texture_coordinates = np.empty((3, 3))
-
-    with pytest.raises(ValueError):  # noqa: PT011
-        hexbeam.active_texture_coordinates = np.empty((hexbeam.n_points, 1))
+    coordinates = np.zeros((n_points, 2)).tolist()
+    hexbeam.active_texture_coordinates = coordinates
+    assert np.array_equal(hexbeam.active_texture_coordinates, coordinates)
 
 
 @pytest.mark.expect_vtk_output(

@@ -33,31 +33,30 @@ class _PropCollection(MutableSequence[_vtk.vtkProp]):
         self._prop_collection = prop_collection
 
     def __getitem__(self, key: int | np.integer[Any] | str) -> _vtk.vtkProp:  # type: ignore[override, ty:incompatible-method-override]
+        _validation.check_instance(key, (int, np.integer, str), name='key')
         if isinstance(key, (int, np.integer)):
             # lookup from index number
             key = self._validate_index(key)
             return cast('_vtk.vtkProp', self._prop_collection.GetItemAsObject(int(key)))  # type: ignore[ty:missing-union-attribute]
-        elif isinstance(key, str):
-            # lookup from actor name
-            names = self.keys()
-            try:
-                index = names.index(key)
-                return cast('_vtk.vtkProp', self._prop_collection.GetItemAsObject(index))  # type: ignore[ty:missing-union-attribute]
-            except ValueError:
-                msg = f"No item found with name '{key}'."
-                raise KeyError(msg)
-        msg = f'Key must be an index or a string, got {type(key).__name__}.'  # type: ignore[unreachable]
-        raise TypeError(msg)
+        # lookup from actor name
+        names = self.keys()
+        try:
+            index = names.index(key)
+            return cast('_vtk.vtkProp', self._prop_collection.GetItemAsObject(index))  # type: ignore[ty:missing-union-attribute]
+        except ValueError:
+            msg = f"No item found with name '{key}'."
+            raise KeyError(msg)
 
     def __len__(self) -> int:
         return self._prop_collection.GetNumberOfItems()  # type: ignore[ty:missing-union-attribute]
 
     def __delitem__(self, key: int | np.integer[Any] | str) -> None:  # type: ignore[override, ty:incompatible-method-override]
+        _validation.check_instance(key, (int, np.integer, str), name='key')
         if isinstance(key, (int, np.integer)):
             # remove by index
             key = self._validate_index(key)
             self._prop_collection.RemoveItem(key)  # type: ignore[ty:missing-union-attribute]
-        elif isinstance(key, str):
+        else:
             # remove by name
             names = self.keys()
             try:
@@ -66,28 +65,23 @@ class _PropCollection(MutableSequence[_vtk.vtkProp]):
                 msg = f"No item found with name '{key}'."
                 raise KeyError(msg)
             del self[index]
-        else:
-            msg = f'Key must be an index or a string, got {type(key).__name__}.'  # type: ignore[unreachable]
-            raise TypeError(msg)
 
     def __setitem__(  # type: ignore[override, ty:incompatible-method-override]
         self, key: int | np.integer[Any] | str, value: _vtk.vtkProp
     ) -> None:
         _validation.check_instance(value, _vtk.vtkProp)
+        _validation.check_instance(key, (int, np.integer, str), name='key')
         if isinstance(key, (int, np.integer)):
             # set by index
             key = self._validate_index(key)
             self._prop_collection.ReplaceItem(key, value)  # type: ignore[ty:missing-union-attribute]
-        elif isinstance(key, str):
+        else:
             if hasattr(value, 'name') and value.name != key:
                 msg = f"Name of the new actor '{value.name}' must match the key name '{key}'."
                 raise ValueError(msg)
             # set by name
             index = self.keys().index(key)
             self[index] = value
-        else:
-            msg = f'Key must be an index or a string, got {type(key).__name__}.'  # type: ignore[unreachable]
-            raise TypeError(msg)
 
     def insert(self, index: int, value: _vtk.vtkProp) -> None:
         """Insert a prop at the given index.

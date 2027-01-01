@@ -242,7 +242,8 @@ def test_axis_range(axis):
     axis.behavior = 'auto'
     assert axis.behavior == 'auto'
     assert axis.GetBehavior() == charts.Axis.BEHAVIORS['auto']
-    with pytest.raises(ValueError):  # noqa: PT011
+    match = "behavior 'invalid' is not valid. behavior must be one of: \n\t['auto', 'fixed']"
+    with pytest.raises(ValueError, match=re.escape(match)):
         axis.behavior = 'invalid'
 
 
@@ -684,7 +685,11 @@ def test_scatterplot2d(chart_2d, scatter_plot_2d):
     scatter_plot_2d.marker_style = st
     assert scatter_plot_2d.marker_style == st
     assert scatter_plot_2d.GetMarkerStyle() == scatter_plot_2d.MARKER_STYLES[st]['id']
-    with pytest.raises(ValueError):  # noqa: PT011
+    match = (
+        f"marker_style '{st_inv}' is not valid. marker_style must be one of: \n"
+        f'\t{list(scatter_plot_2d.MARKER_STYLES)}'
+    )
+    with pytest.raises(ValueError, match=re.escape(match)):
         scatter_plot_2d.marker_style = st_inv
 
 
@@ -762,7 +767,8 @@ def test_barplot(chart_2d, bar_plot):
     bar_plot.orientation = ori
     assert bar_plot.orientation == ori
     assert bar_plot.GetOrientation() == bar_plot.ORIENTATIONS[ori]
-    with pytest.raises(ValueError):  # noqa: PT011
+    match = f"orientation '{ori_inv}' is not valid. orientation must be one of: \n\t['H', 'V']"
+    with pytest.raises(ValueError, match=re.escape(match)):
         bar_plot.orientation = ori_inv
 
 

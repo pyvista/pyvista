@@ -1020,18 +1020,18 @@ def test_pad_image_raises(zero_dimensionality_image, uniform, beach):
         beach.pad_image('foo')
 
     match = (
-        "Invalid pad value [[2]]. Must be 'mirror' or 'wrap', or a number/component vector "
-        'for constant padding.'
+        'pad_value has shape (1, 1) which is not allowed. Shape must be one of [(), (1,), (3,)].'
     )
     with pytest.raises(ValueError, match=re.escape(match)):
         beach.pad_image([[2]])
 
-    match = (
-        'Number of components (2) in pad value (0, 0) must match the number components (3) '
-        "in array 'ImageFile'."
-    )
+    match = 'pad_value has shape (2,) which is not allowed. Shape must be one of [(), (1,), (3,)].'
     with pytest.raises(ValueError, match=re.escape(match)):
         beach.pad_image((0, 0))
+
+    match = 'pad_value must have real numbers.'
+    with pytest.raises(TypeError, match=re.escape(match)):
+        beach.pad_image(pad_value=True)
 
     beach['single'] = range(beach.n_points)  # Create data with varying num array components
     match = (

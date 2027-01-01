@@ -1954,10 +1954,9 @@ class ImageDataFilters(DataSetFilters):
         else:
             field = self.get_array_association(scalars, preference=preference)
 
-        threshold_val = np.atleast_1d(threshold)
-        if (size := threshold_val.size) not in (1, 2):
-            msg = f'Threshold must have one or two values, got {size}.'
-            raise ValueError(msg)
+        threshold_val = _validation.validate_arrayN(
+            threshold, must_have_length=[1, 2], dtype_out=float, name='threshold'
+        )
 
         # The VTK filters only see point scalars and type the output after the
         # active scalars, so re-mesh cell data and make the array active
@@ -3811,20 +3810,13 @@ class ImageDataFilters(DataSetFilters):
             else:
                 raise ValueError(error_msg)
         else:
-            val = np.atleast_1d(pad_value)
             num_input_components = _get_num_components(self.point_data[scalars])
-            if not (
-                val.ndim == 1
-                and (np.issubdtype(val.dtype, np.floating) or np.issubdtype(val.dtype, np.integer))
-            ):
-                raise ValueError(error_msg)
-            if (num_value_components := len(val)) not in [1, num_input_components]:
-                msg = (
-                    f'Number of components ({num_value_components}) in pad value {pad_value} must '
-                    f"match the number components ({num_input_components}) in array '{scalars}'."
-                )
-                raise ValueError(msg)
-            val = np.broadcast_to(val, (num_input_components,))
+            val = _validation.validate_array(
+                pad_value,
+                must_have_shape=list(dict.fromkeys([(), (1,), (num_input_components,)])),
+                broadcast_to=(num_input_components,),
+                name='pad_value',
+            )
             if num_input_components > 1:
                 pad_multi_component = True
                 data = self.point_data
@@ -3841,7 +3833,7 @@ class ImageDataFilters(DataSetFilters):
                         msg = (
                             f"Cannot pad array '{array_name}' with value {pad_value}. "
                             f"Number of components ({n_comp}) in '{array_name}' must match "
-                            f'the number of components ({num_value_components}) in value.'
+                            f'the number of components ({np.size(pad_value)}) in value.'
                             f'\nTry setting `pad_all_scalars=False` or update the array.'
                         )
                         raise ValueError(msg)

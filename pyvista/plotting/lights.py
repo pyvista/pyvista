@@ -173,26 +173,16 @@ class Light(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkLight):
 
         if isinstance(light_type, str):
             # be forgiving: ignore spaces and case
-            light_type_orig = light_type
             type_normalized = light_type.replace(' ', '').lower()
             mapping = {
                 'headlight': LightType.HEADLIGHT,
                 'cameralight': LightType.CAMERA_LIGHT,
                 'scenelight': LightType.SCENE_LIGHT,
             }
-            try:
-                light_type = mapping[type_normalized]
-            except KeyError:
-                light_keys = ', '.join(mapping)
-                msg = (
-                    f'Invalid light_type "{light_type_orig}"\n'
-                    f'Choose from one of the following: {light_keys}'
-                )
-                raise ValueError(msg) from None
-        elif not isinstance(light_type, int):
-            msg = f'Parameter light_type must be int or str, not {type(light_type).__name__}.'  # type: ignore[unreachable]
-            raise TypeError(msg)
-        # LightType is an int subclass
+            _validation.check_contains(
+                list(mapping), must_contain=type_normalized, name='light_type'
+            )
+            light_type = mapping[type_normalized]
 
         self.light_type = light_type
 
@@ -856,10 +846,7 @@ class Light(_NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkLight):
 
     @light_type.setter
     def light_type(self, ltype: int) -> None:
-        if not isinstance(ltype, int):
-            # note that LightType is an int subclass
-            msg = f'Light type must be an integer subclass instance, got {ltype} instead.'  # type: ignore[unreachable]
-            raise TypeError(msg)
+        _validation.check_instance(ltype, int, name='light_type')
         self.SetLightType(ltype)
 
     @property

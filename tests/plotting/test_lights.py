@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+
 import numpy as np
 import pytest
 
@@ -290,14 +292,19 @@ def test_type_setters():
 
 
 def test_type_invalid():
-    with pytest.raises(TypeError):
+    match = "light_type must be an instance of <class 'int'>. Got <class 'list'> instead."
+    with pytest.raises(TypeError, match=re.escape(match)):
         light = pv.Light(light_type=['invalid'])
-    with pytest.raises(ValueError):  # noqa: PT011
+    match_invalid = (
+        "light_type 'invalid' is not valid. light_type must be one of: \n"
+        "\t['headlight', 'cameralight', 'scenelight']"
+    )
+    with pytest.raises(ValueError, match=re.escape(match_invalid)):
         light = pv.Light(light_type='invalid')
 
     light = pv.Light()
 
-    with pytest.raises(TypeError):
+    with pytest.raises(TypeError, match=re.escape(match)):
         light.light_type = ['invalid']
 
 

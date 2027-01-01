@@ -10,6 +10,7 @@ import sys
 from typing import TYPE_CHECKING
 
 import numpy as np
+import pyvista_validation as _validation
 
 import pyvista as pv
 from pyvista import _vtk
@@ -782,14 +783,9 @@ class DataObject(
                 field_data.Modified()
             user_dict._replace(None)
             return
+        _validation.check_instance(dict_, (dict, UserDict), name='user_dict')
         if isinstance(dict_, UserDict):
             dict_ = dict_.data
-        if not isinstance(dict_, dict):
-            msg = (  # type: ignore[unreachable]
-                f'User dict can only be set with type {dict} or {UserDict}.\n'
-                f'Got {type(dict_)} instead.'
-            )
-            raise TypeError(msg)
         user_dict.data = dict_
 
     def _config_user_dict(self: Self) -> _SerializedDictArray:

@@ -950,23 +950,52 @@ def test_unstructured_grid_setter_rejects_polyhedron():
     assert grid.n_cells == 1
 
 
+_INTEGER_SUBDTYPE = f'The dtype must be a subtype of {np.integer}.'
+_ASCENDING = 'must be sorted in ascending order'
+
+
 @pytest.mark.parametrize('name', OFFSETS_MESH_NAMES)
 @pytest.mark.parametrize(
     ('array_name', 'value', 'error', 'match'),
     [
-        ('offsets', [[0, 3], [3, 6]], ValueError, 'must be a 1D array'),
-        ('connectivity', [[0, 1], [2, 3]], ValueError, 'must be a 1D array'),
-        ('offsets', [0.0, 3.0, 6.0], TypeError, 'integer dtype'),
-        ('connectivity', [0.0, 1.0], TypeError, 'integer dtype'),
+        (
+            'offsets',
+            [[0, 3], [3, 6]],
+            ValueError,
+            'offsets has the incorrect number of dimensions. Got 2, expected 1.',
+        ),
+        (
+            'connectivity',
+            [[0, 1], [2, 3]],
+            ValueError,
+            'connectivity has the incorrect number of dimensions. Got 2, expected 1.',
+        ),
+        (
+            'offsets',
+            [0.0, 3.0, 6.0],
+            TypeError,
+            f"offsets has incorrect dtype of 'float64'. {_INTEGER_SUBDTYPE}",
+        ),
+        (
+            'connectivity',
+            [0.0, 1.0],
+            TypeError,
+            f"connectivity has incorrect dtype of 'float64'. {_INTEGER_SUBDTYPE}",
+        ),
         ('offsets', [], ValueError, 'at least one value'),
         ('offsets', [1, 4, 6], ValueError, 'first offset must be 0'),
-        ('offsets', [0, 6, 3], ValueError, 'monotonically non-decreasing'),
+        (
+            'offsets',
+            [0, 6, 3],
+            ValueError,
+            f'offsets with 3 elements {_ASCENDING}. Got:\n    array([0, 6, 3])',
+        ),
         ('offsets', [0, 3], ValueError, 'must equal the size of the connectivity'),
         ('connectivity', [0, 1, 2], ValueError, 'must equal the size of the connectivity'),
     ],
 )
 def test_offsets_connectivity_validation(offsets_meshes, name, array_name, value, error, match):
-    with pytest.raises(error, match=match):
+    with pytest.raises(error, match=re.escape(match)):
         setattr(offsets_meshes[name], _offsets_attr(name, array_name), value)
 
 

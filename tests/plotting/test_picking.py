@@ -860,9 +860,7 @@ def test_picker_raises(picker, mocker: MockerFixture):
     m.return_value = None
 
     types = [typ.POINT, typ.CELL, typ.HARDWARE, typ.VOLUME]
-    match = re.escape(
-        f'Invalid picker choice for surface picking. Use one of: {types}',
-    )
+    match = re.escape(f"picker 'None' is not valid. picker must be one of: \n\t{types}")
     with pytest.raises(ValueError, match=match):
         pl.enable_surface_point_picking(picker=picker)
 

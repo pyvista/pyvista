@@ -15,6 +15,7 @@ from typing import cast
 import weakref
 
 import numpy as np
+import pyvista_validation as _validation
 
 import pyvista as pv
 from pyvista import _vtk
@@ -763,20 +764,19 @@ class RenderWindowInteractor(_NoNewAttrMixin):
             'dolly': style.EndDolly,
         }
 
-        for p in [
-            left,
-            shift_left,
-            control_left,
-            middle,
-            shift_middle,
-            control_middle,
-            right,
-            shift_right,
-            control_right,
-        ]:
-            if p not in start_action_map:
-                msg = f"Action '{p}' not in the allowed {list(start_action_map.keys())}"
-                raise ValueError(msg)
+        actions = {
+            'left': left,
+            'shift_left': shift_left,
+            'control_left': control_left,
+            'middle': middle,
+            'shift_middle': shift_middle,
+            'control_middle': control_middle,
+            'right': right,
+            'shift_right': shift_right,
+            'control_right': control_right,
+        }
+        for name, action in actions.items():
+            _validation.check_contains(list(start_action_map), must_contain=action, name=name)
 
         button_press_map = {
             'left': style.OnLeftButtonDown,
@@ -1316,9 +1316,7 @@ class RenderWindowInteractor(_NoNewAttrMixin):
 
     def _simulate_keypress(self, key: str) -> None:
         """Simulate a keypress."""
-        if len(key) > 1:
-            msg = 'Only accepts a single key'
-            raise ValueError(msg)
+        _validation.check_length(key, max_length=1, name='key')
         self.interactor.SetKeyCode(key)
         self.interactor.SetKeySym(key)
         self.interactor.CharEvent()

@@ -2370,15 +2370,11 @@ class Theme(_ConfigBase):
 
     @camera.setter
     def camera(self, camera: _CameraConfig | dict[str, Any]) -> None:
+        _validation.check_instance(camera, (dict, _CameraConfig), name='camera')
         if isinstance(camera, dict):
             self._camera = _CameraConfig._from_dict(camera, strict=True)
-        elif isinstance(camera, _CameraConfig):
-            self._camera = camera
         else:
-            msg = (  # type: ignore[unreachable]
-                f'camera value must either be a `dict` or a `_CameraConfig`, got {type(camera)}'
-            )
-            raise TypeError(msg)
+            self._camera = camera
 
     @property
     def notebook(self) -> bool | None:  # numpydoc ignore=RT01
@@ -3051,13 +3047,11 @@ class Theme(_ConfigBase):
 
     @anti_aliasing.setter
     def anti_aliasing(self, anti_aliasing: _AntiAliasingOptions | None) -> None:
-        if isinstance(anti_aliasing, str):
+        if anti_aliasing is not None:
+            _validation.check_instance(anti_aliasing, str, name='anti_aliasing')
             _validation.check_contains(
                 get_args(_AntiAliasingOptions), must_contain=anti_aliasing, name='anti_aliasing'
             )
-        elif anti_aliasing is not None:
-            msg = 'anti_aliasing must be either "ssaa", "msaa", "fxaa", or None'  # type: ignore[unreachable]
-            raise TypeError(msg)
 
         self._anti_aliasing = anti_aliasing
 

@@ -113,10 +113,13 @@ def test_texture_color_mode(n_components):
 
 def test_from_array():
     texture = pv.Texture()
-    with pytest.raises(ValueError, match='Third dimension'):
+    allowed = '[(-1, -1), (-1, -1, 1), (-1, -1, 3), (-1, -1, 4)]'
+    match = f'uinput has shape (10, 10, 2) which is not allowed. Shape must be one of {allowed}.'
+    with pytest.raises(ValueError, match=re.escape(match)):
         texture._from_array(np.zeros((10, 10, 2)))
 
-    with pytest.raises(ValueError, match='must be nn by nm'):
+    match = f'uinput has shape (10,) which is not allowed. Shape must be one of {allowed}.'
+    with pytest.raises(ValueError, match=re.escape(match)):
         texture._from_array(np.zeros(10))
 
 

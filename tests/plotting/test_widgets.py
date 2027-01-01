@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from pathlib import Path
 import re
 from typing import TYPE_CHECKING
 from typing import Literal
@@ -349,7 +350,8 @@ def test_widget_spline(uniform):
     pl = pv.Plotter()
     pl.add_mesh(uniform)
     pts = np.array([[1, 5, 4], [2, 4, 9], [3, 6, 2]])
-    with pytest.raises(ValueError, match='`initial_points` must be length `n_handles`'):
+    match = 'initial_points must have a length equal to any of: 4. Got length 3 instead.'
+    with pytest.raises(ValueError, match=re.escape(match)):
         pl.add_spline_widget(callback=func, n_handles=4, initial_points=pts)
     pl.add_spline_widget(callback=func, n_handles=3, initial_points=pts)
     pl.close()
@@ -805,7 +807,11 @@ def test_plot_algorithm_widgets():
 
 def test_add_volume_clip_plane(uniform):
     pl = pv.Plotter()
-    with pytest.raises(TypeError, match='The `volume` parameter type must'):
+    match = (
+        f'volume must be an instance of any type ({pv.ImageData}, {pv.RectilinearGrid}, '
+        f'{pv.plotting.volume.Volume}). Got {pv.PolyData} instead.'
+    )
+    with pytest.raises(TypeError, match=re.escape(match)):
         pl.add_volume_clip_plane(pv.Sphere())
 
     widget = pl.add_volume_clip_plane(uniform)
@@ -1233,7 +1239,10 @@ def test_logo_widget():
     pl.show()
 
     pl = pv.Plotter()
-    with pytest.raises(TypeError, match=r'must be a pyvista.ImageData or a file path'):
+    match = (
+        f'logo must be an instance of any type ({str}, {Path}, {pv.ImageData}). Got {int} instead.'
+    )
+    with pytest.raises(TypeError, match=re.escape(match)):
         pl.add_logo_widget(logo=0)
 
 

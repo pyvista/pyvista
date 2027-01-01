@@ -45,7 +45,7 @@ def test_simulate_key_press_raises():
     pl = pv.Plotter()
     with pytest.raises(
         ValueError,
-        match=re.escape('Only accepts a single key'),
+        match=re.escape('key must have a maximum length of 1. Got length 2 instead.'),
     ):
         pl.iren._simulate_keypress(key=['f', 't'])
 
@@ -379,7 +379,11 @@ def test_enable_custom_trackball_style():
     pl.close()
 
     pl = pv.Plotter()
-    with pytest.raises(ValueError, match="Action 'not an option' not in the allowed"):
+    match = (
+        "left 'not an option' is not valid. left must be one of: \n"
+        "\t['environment_rotate', 'rotate', 'pan', 'spin', 'dolly']"
+    )
+    with pytest.raises(ValueError, match=re.escape(match)):
         pl.enable_custom_trackball_style(left='not an option')
 
 

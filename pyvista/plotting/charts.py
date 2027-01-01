@@ -721,13 +721,9 @@ class Axis(_vtkWrapper, _vtk.vtkAxis):
 
     @behavior.setter
     def behavior(self, val: _AxisBehaviorOptions) -> None:
-        try:
-            self.SetBehavior(self.BEHAVIORS[val])
-            self._behavior = val
-        except KeyError:
-            formatted_behaviors = '", "'.join(self.BEHAVIORS.keys())
-            msg = f'Invalid behavior. Allowed behaviors: "{formatted_behaviors}"'
-            raise ValueError(msg)
+        _validation.check_contains(list(self.BEHAVIORS), must_contain=val, name='behavior')
+        self.SetBehavior(self.BEHAVIORS[val])
+        self._behavior = val
 
     @property
     def margin(self) -> int:  # numpydoc ignore=RT01
@@ -2723,13 +2719,9 @@ class ScatterPlot2D(_NoNewAttrMixin, DisableVtkSnakeCase, _Plot, _vtk.vtkPlotPoi
     def marker_style(self, val: _MarkerStyleOptions | None) -> None:
         if val is None:
             val = ''
-        try:
-            self.SetMarkerStyle(self.MARKER_STYLES[val]['id'])  # type: ignore[arg-type, ty:invalid-argument-type]
-            self._marker_style = val
-        except KeyError:
-            formatted_styles = '", "'.join(self.MARKER_STYLES.keys())
-            msg = f'Invalid marker style. Allowed marker styles: "{formatted_styles}"'
-            raise ValueError(msg)
+        _validation.check_contains(list(self.MARKER_STYLES), must_contain=val, name='marker_style')
+        self.SetMarkerStyle(self.MARKER_STYLES[val]['id'])  # type: ignore[arg-type, ty:invalid-argument-type]
+        self._marker_style = val
 
 
 class AreaPlot(_NoNewAttrMixin, DisableVtkSnakeCase, _Plot, _vtk.vtkPlotArea):  # type: ignore[ty:incompatible-property-override]
@@ -3151,13 +3143,9 @@ class BarPlot(_NoNewAttrMixin, DisableVtkSnakeCase, _MultiCompPlot, _vtk.vtkPlot
 
     @orientation.setter
     def orientation(self, val: _OrientationOptions) -> None:
-        try:
-            self.SetOrientation(self.ORIENTATIONS[val])
-            self._orientation = val
-        except KeyError:
-            formatted_orientations = '", "'.join(self.ORIENTATIONS.keys())
-            msg = f'Invalid orientation. Allowed orientations: "{formatted_orientations}"'
-            raise ValueError(msg)
+        _validation.check_contains(list(self.ORIENTATIONS), must_contain=val, name='orientation')
+        self.SetOrientation(self.ORIENTATIONS[val])
+        self._orientation = val
 
 
 class StackPlot(_NoNewAttrMixin, DisableVtkSnakeCase, _MultiCompPlot, _vtk.vtkPlotStacked):  # type: ignore[ty:incompatible-property-override]

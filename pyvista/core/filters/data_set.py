@@ -1414,34 +1414,16 @@ class DataSetFilters(DataObjectFilters):
         tscalars = _default_active_scalars_info(self).name if scalars is None else scalars
         dmin, dmax = self.get_data_range(arr_var=tscalars, preference=preference)
 
-        def _check_percent(percent: float) -> float:
-            """Make sure percent is between 0 and 1 or fix if between 0 and 100."""
-            if percent >= 1:
-                percent = float(percent) / 100.0
-                if percent > 1:
-                    msg = f'Percentage ({percent}) is out of range (0, 1).'
-                    raise ValueError(msg)
-            if percent < 1e-10:
-                msg = f'Percentage ({percent}) is too close to zero or negative.'
-                raise ValueError(msg)
-            return percent
-
-        def _get_val(percent: float, dmin: float, dmax: float) -> float:
-            """Get the value from a percentage of a range."""
-            percent = _check_percent(percent)
-            return dmin + float(percent) * (dmax - dmin)
-
-        # Compute the values
-        value: float | list[float]
-        if isinstance(percent, (np.ndarray, Sequence)):
-            # Get two values
-            value = [_get_val(percent[0], dmin, dmax), _get_val(percent[1], dmin, dmax)]
-        elif isinstance(percent, Iterable):
-            msg = 'Percent must either be a single scalar or a sequence.'
-            raise TypeError(msg)
-        else:
-            # Compute one value to threshold
-            value = _get_val(percent, dmin, dmax)
+        percent_ = _validation.validate_array(
+            percent,
+            must_have_shape=[(), (2,)],
+            must_be_in_range=[1e-10, 100],
+            dtype_out=float,
+            name='percent',
+        )
+        # Values of 1 or more are percentages, smaller values are fractions
+        fraction = np.where(percent_ >= 1, percent_ / 100.0, percent_)
+        value: float | list[float] = (dmin + fraction * (dmax - dmin)).tolist()
         # Use the normal thresholding function on these values
         return DataSetFilters.threshold(
             self,
@@ -2393,19 +2375,11 @@ class DataSetFilters(DataObjectFilters):
         if indices is None:
             # use default "categorical" indices
             indices = np.arange(len(geoms))
-        elif not isinstance(indices, (np.ndarray, Sequence)):
-            msg = (  # type: ignore[unreachable]
-                'If "geom" is a sequence then "indices" must also be a '
-                'sequence of the same length.'
-            )
-            raise TypeError(msg)
-        if len(indices) != len(geoms) and len(geoms) != 1:
-            msg = 'The sequence "indices" must be the same length as "geom".'
-            raise ValueError(msg)
-
-        if any(not isinstance(subgeom, _vtk.vtkPolyData) for subgeom in geoms):
-            msg = 'Only PolyData objects can be used as glyphs.'
-            raise TypeError(msg)
+        else:
+            _validation.check_instance(indices, (np.ndarray, Sequence), name='indices')
+        if len(geoms) != 1:
+            _validation.check_length(indices, exact_length=len(geoms), name='indices')
+        _validation.check_iterable_items(geoms, _vtk.vtkPolyData, name='geom')
 
         # Run the algorithm
         alg = _vtk.vtkGlyph3D()
@@ -6186,13 +6160,9 @@ class DataSetFilters(DataObjectFilters):
                 isinstance(component_mode_, str) and component_mode_.isdigit()
             ):
                 component_mode_ = int(component_mode_)
-                if component_mode_ > num_components - 1 or component_mode_ < 0:
-                    msg = (
-                        f"Invalid component index '{component_mode_}' specified for "
-                        f'scalars with {num_components} component(s). '
-                        f'Value must be one of: {tuple(range(num_components))}.'
-                    )
-                    raise ValueError(msg)
+                _validation.check_range(
+                    component_mode_, [0, num_components - 1], name='component_mode'
+                )
                 array_ = array_[:, component_mode_] if num_components > 1 else array_
                 component_logic_function = None
             elif isinstance(component_mode_, str) and component_mode_ in get_args(
@@ -6256,55 +6226,32 @@ class DataSetFilters(DataObjectFilters):
             # Validate values
             if values_ is not None:
                 if is_multi_mode:
-                    values_ = np.atleast_2d(values_)
-                    if values_.ndim > 2:
-                        msg = (
-                            f'Component values cannot be more than 2 dimensions. '
-                            f'Got {values_.ndim}.'
-                        )
-                        raise ValueError(msg)
-                    if values_.shape[1] != num_components_:
-                        msg = (
-                            f'Num components in values array ({values_.shape[1]}) must match '
-                            f'num components in data array ({num_components_}).'
-                        )
-                        raise ValueError(msg)
+                    # A scalar is one value of a single-component array
+                    scalar_shape = [()] if num_components_ == 1 else []
+                    values_ = _validation.validate_array(
+                        values_,
+                        must_have_shape=[
+                            (num_components_,),
+                            (-1, num_components_),
+                            *scalar_shape,
+                        ],
+                        reshape_to=(-1, num_components_),
+                        name='values',
+                    )
                 else:
-                    values_ = np.atleast_1d(values_)
-                    if values_.ndim > 1:
-                        msg = f'Values must be one-dimensional. Got {values_.ndim}d values.'
-                        raise ValueError(msg)
-                if not (
-                    np.issubdtype(dtype := values_.dtype, np.floating)
-                    or np.issubdtype(dtype, np.integer)
-                ):
-                    msg = 'Values must be numeric.'
-                    raise TypeError(msg)
+                    values_ = _validation.validate_array(
+                        values_, must_have_shape=[(), -1], reshape_to=-1, name='values'
+                    )
 
             # Validate ranges
             if ranges_ is not None:
-                ranges_ = np.atleast_2d(ranges_)
-                if (ndim := ranges_.ndim) > 2:
-                    msg = f'Ranges must be 2 dimensional. Got {ndim}.'
-                    raise ValueError(msg)
-                if not (
-                    np.issubdtype(dtype := ranges_.dtype, np.floating)
-                    or np.issubdtype(dtype, np.integer)
-                ):
-                    msg = 'Ranges must be numeric.'
-                    raise TypeError(msg)
-                if ranges_.shape[1] != 2:
-                    msg = f'Ranges must have two values per range. Got shape {ranges_.shape}.'
-                    raise ValueError(msg)
-                is_valid_range = ranges_[:, 0] <= ranges_[:, 1]
-                not_valid = np.invert(is_valid_range)
-                if np.any(not_valid):
-                    invalid_ranges = ranges_[not_valid]
-                    msg = (
-                        f'Invalid range {invalid_ranges[0]} specified. '
-                        f'Lower value cannot be greater than upper value.'
-                    )
-                    raise ValueError(msg)
+                ranges_ = _validation.validate_array(
+                    ranges_,
+                    must_have_shape=[(2,), (-1, 2)],
+                    reshape_to=(-1, 2),
+                    must_be_sorted=True,
+                    name='ranges',
+                )
             return values_, ranges_
 
         if self.is_empty:
@@ -9815,9 +9762,7 @@ def _validate_extraction_ids(
     else:
         mask = np.zeros(n_items, dtype=bool)
         if ids.size:
-            if not np.issubdtype(ids.dtype, np.integer):
-                msg = f'{ids_name} must be either a mask or an integer array-like'
-                raise TypeError(msg)
+            _validation.check_subdtype(ids, (np.bool_, np.integer), name=ids_name)
             out_of_bounds = ids[(ids < 0) | (ids >= n_items)]
             if out_of_bounds.size:
                 msg = (

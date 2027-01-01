@@ -1581,21 +1581,10 @@ class DataSetAttributes(_NoNewAttrMixin, DisableVtkSnakeCase, VTKObjectWrapperCh
 
         """
         self._raise_no_normals()
-        normals = np.asarray(normals)
-        if normals.ndim != 2:
-            msg = 'Normals must be a 2-dimensional array'
-            raise ValueError(msg)
-        valid_length = self.valid_array_len
-        if normals.shape[0] != valid_length:
-            msg = (
-                f'Number of normals ({normals.shape[0]}) must match '
-                f'number of points ({valid_length})'
-            )
-            raise ValueError(msg)
-        if normals.shape[1] != 3:
-            msg = f'Normals must have exactly 3 components, not ({normals.shape[1]})'
-            raise ValueError(msg)
-
+        n_tuples = -1 if (length := self.valid_array_len) is None else length
+        normals = _validation.validate_array(
+            normals, must_have_shape=(n_tuples, 3), name='normals'
+        )
         vtkarr = _vtk.numpyTovtkDataArray(normals, name='Normals')
         self.SetNormals(vtkarr)
         self.Modified()
@@ -1690,34 +1679,22 @@ class DataSetAttributes(_NoNewAttrMixin, DisableVtkSnakeCase, VTKObjectWrapperCh
     @active_texture_coordinates.setter
     def active_texture_coordinates(
         self: Self,
-        texture_coordinates: NDArray[np.floating],
+        texture_coordinates: MatrixLikeFloat,
     ) -> None:
         """Set the active texture coordinates array.
 
         Parameters
         ----------
-        texture_coordinates : np.ndarray
+        texture_coordinates : MatrixLikeFloat
             Array of the active texture coordinates.
 
         """
         self._raise_no_texture_coordinates()
-        _validation.check_instance(texture_coordinates, np.ndarray, name='texture_coordinates')
-        if texture_coordinates.ndim != 2:
-            msg = 'Texture coordinates must be a 2-dimensional array'
-            raise ValueError(msg)
-        valid_length = self.valid_array_len
-        if texture_coordinates.shape[0] != valid_length:
-            msg = (
-                f'Number of texture coordinates ({texture_coordinates.shape[0]}) '
-                f'must match number of points ({valid_length})'
-            )
-            raise ValueError(msg)
-        if texture_coordinates.shape[1] != 2:
-            msg = (
-                f'Texture coordinates must only have 2 components, '
-                f'not ({texture_coordinates.shape[1]})'
-            )
-            raise ValueError(msg)
+        texture_coordinates = _validation.validate_array(
+            texture_coordinates,
+            must_have_shape=(-1 if (length := self.valid_array_len) is None else length, 2),
+            name='texture_coordinates',
+        )
         vtkarr = _vtk.numpyTovtkDataArray(texture_coordinates, name='Texture Coordinates')
         self.SetTCoords(vtkarr)
         self.Modified()

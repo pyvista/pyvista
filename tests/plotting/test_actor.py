@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+
 import numpy as np
 import pytest
 from pytest_cases import parametrize
@@ -673,7 +675,11 @@ def test_clear_point_sprite_shape(point_cloud_actor):
 
 
 def test_point_sprite_invalid_shape(point_cloud_actor):
-    with pytest.raises(ValueError, match='Invalid point sprite shape'):
+    match = (
+        "shape 'pentagon' is not valid. shape must be one of: \n"
+        "\t['asterisk', 'circle', 'diamond', 'hexagon', 'star', 'triangle']"
+    )
+    with pytest.raises(ValueError, match=re.escape(match)):
         point_cloud_actor.set_point_sprite_shape('pentagon')
 
 

@@ -1124,7 +1124,11 @@ def test_array_association():
     assoc = pv.get_array_association(mesh, 'missing', err=False)
     assert assoc == FieldAssociation.NONE
 
-    with pytest.raises(ValueError, match=r'not supported.'):
+    match = (
+        "preference 'FieldAssociation.ROW' is not valid. preference must be one of: \n"
+        '\t[<FieldAssociation.POINT: 0>, <FieldAssociation.CELL: 1>, <FieldAssociation.NONE: 2>]'
+    )
+    with pytest.raises(ValueError, match=re.escape(match)):
         mesh.get_array_association('name', preference='row')
 
 
