@@ -41,7 +41,7 @@ _SEPARATOR = '--- MathText ---'
 
 
 class _Cache:
-    """Results of the subprocess queries."""
+    """Results of the GPU and MathText queries."""
 
     render_window_info: str = ''
     math_text_support: bool | None = None
@@ -135,7 +135,7 @@ def check_math_text_support() -> bool:
 
 
 def _cache_report_info() -> None:
-    """Cache the render window info and MathText support using one subprocess."""
+    """Cache the render window info and MathText support using a single query."""
     if _Cache.render_window_info:
         return
     separate = f'print({_SEPARATOR!r}, flush=True)'
