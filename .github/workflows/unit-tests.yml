@@ -14,7 +14,7 @@ on: # zizmor: ignore[cache-poisoning]
         type: string
       rows:
         description: >-
-          JSON list of matrix rows, each with `python` and optionally the `vtk` and `numpy`
+          JSON list of matrix rows, each with `python` and optionally the `vtk`, `numpy` and `deps`
           tox factor versions. A `vtk` of `local` installs the VTK wheel built earlier in the run.
         required: true
         type: string
@@ -49,10 +49,11 @@ jobs:
   test:
     # The failure summary's `job-name` below repeats this expression and must match it.
     name: >-
-      ${{ format('{0}{1}{2}',
+      ${{ format('{0}{1}{2}{3}',
         matrix.python,
         matrix.vtk && format(', vtk {0}', matrix.vtk) || '',
-        matrix.numpy && format(', numpy {0}', matrix.numpy) || '') }}
+        matrix.numpy && format(', numpy {0}', matrix.numpy) || '',
+        matrix.deps && format(', deps {0}', matrix.deps) || '') }}
     runs-on: ${{ inputs.os }}
     timeout-minutes: 60
     strategy:
@@ -61,10 +62,11 @@ jobs:
         include: ${{ fromJSON(inputs.rows) }}
     env:
       TOX_ENV: >-
-        ${{ format('py{0}{1}{2}{3}',
+        ${{ format('py{0}{1}{2}{3}{4}',
           matrix.python,
           matrix.numpy && format('-numpy_{0}', matrix.numpy) || '',
           matrix.vtk && format('-vtk_{0}', matrix.vtk) || '',
+          matrix.deps && format('-deps_{0}', matrix.deps) || '',
           inputs.coverage && '-cov' || '') }}
     steps:
       - uses: actions/checkout@v7
