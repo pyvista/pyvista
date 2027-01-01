@@ -38,7 +38,7 @@ jobs:
           ls flag_package flag_tests
 
       - name: Upload pyvista coverage to CodeCov
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32
         with:
           directory: flag_package
           flags: package${{ inputs.flag-suffix }}
@@ -46,7 +46,7 @@ jobs:
           use_oidc: true
 
       - name: Upload test coverage to CodeCov
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32
         with:
           directory: flag_tests
           flags: tests${{ inputs.flag-suffix }}
