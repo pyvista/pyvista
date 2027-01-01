@@ -240,16 +240,14 @@ def test_global_config_validate_on_wrap_rejects_non_bool(value, monkeypatch):
     # Constrain the parameter space — silent ``bool(value)`` coercion would
     # let typos like ``validate_on_wrap = 'false'`` (truthy) silently misbehave.
     monkeypatch.setattr(pv.global_config, 'validate_on_wrap', True)
-    match = f"validate_on_wrap must be an instance of <class 'bool'>. Got {type(value)} instead."
-    with pytest.raises(TypeError, match=re.escape(match)):
+    with pytest.raises(TypeError, match='must be a bool'):
         pv.global_config.validate_on_wrap = value
 
 
 @pytest.mark.parametrize('value', [1, 'True', None, 0])
 def test_global_config_show_vtk_api_rejects_non_bool(value, monkeypatch):
     monkeypatch.setattr(pv.global_config, 'show_vtk_api', False)
-    match = f"show_vtk_api must be an instance of <class 'bool'>. Got {type(value)} instead."
-    with pytest.raises(TypeError, match=re.escape(match)):
+    with pytest.raises(TypeError, match='must be a bool'):
         pv.global_config.show_vtk_api = value
 
 
@@ -1124,8 +1122,7 @@ def test_array_association():
     assoc = pv.get_array_association(mesh, 'missing', err=False)
     assert assoc == FieldAssociation.NONE
 
-    match = 'Data field (row) not supported.'
-    with pytest.raises(ValueError, match=re.escape(match)):
+    with pytest.raises(ValueError, match=r'not supported.'):
         mesh.get_array_association('name', preference='row')
 
 

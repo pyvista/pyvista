@@ -10,7 +10,6 @@ from typing import TypeVar
 from typing import overload
 
 import numpy as np
-import pyvista_validation as _validation
 
 from pyvista import _vtk
 from pyvista.core._vtk_utilities import DisableVtkSnakeCase
@@ -321,7 +320,9 @@ class DataSetAttributes(_NoNewAttrMixin, DisableVtkSnakeCase, VTKObjectWrapperCh
 
         Accepts an array name.
         """
-        _validation.check_instance(key, str, name='key')
+        if not isinstance(key, str):
+            msg = 'Only strings are valid keys for DataSetAttributes.'  # type: ignore[unreachable]
+            raise TypeError(msg)
         return self.get_array(key)
 
     def _ipython_key_completions_(self: Self) -> list[str]:
@@ -332,7 +333,9 @@ class DataSetAttributes(_NoNewAttrMixin, DisableVtkSnakeCase, VTKObjectWrapperCh
         self: Self, key: str, value: _AnyArrayLike
     ) -> None:  # numpydoc ignore=PR01,RT01
         """Implement setting with the ``[]`` operator."""
-        _validation.check_instance(key, str, name='key')
+        if not isinstance(key, str):
+            msg = 'Only strings are valid keys for DataSetAttributes.'  # type: ignore[unreachable]
+            raise TypeError(msg)
 
         has_arr = key in self
         self.set_array(value, name=key)
@@ -355,7 +358,9 @@ class DataSetAttributes(_NoNewAttrMixin, DisableVtkSnakeCase, VTKObjectWrapperCh
 
     def __delitem__(self: Self, key: str) -> None:
         """Implement del with array name or index."""
-        _validation.check_instance(key, str, name='key')
+        if not isinstance(key, str):
+            msg = 'Only strings are valid keys for DataSetAttributes.'  # type: ignore[unreachable]
+            raise TypeError(msg)
 
         self.remove(key)
 
@@ -638,7 +643,9 @@ class DataSetAttributes(_NoNewAttrMixin, DisableVtkSnakeCase, VTKObjectWrapperCh
         pyvista_ndarray([0, 1, 2])
 
         """
-        _validation.check_instance(name, str, name='name')
+        if not isinstance(name, str):
+            msg = '`name` must be a string'  # type: ignore[unreachable]
+            raise TypeError(msg)
 
         vtk_arr = self._prepare_array(data=data, name=name, deep_copy=deep_copy)
         self.VTKObject.AddArray(vtk_arr)
@@ -939,7 +946,9 @@ class DataSetAttributes(_NoNewAttrMixin, DisableVtkSnakeCase, VTKObjectWrapperCh
         False
 
         """
-        _validation.check_instance(key, str, name='key')
+        if not isinstance(key, str):
+            msg = 'Only strings are valid keys for DataSetAttributes.'  # type: ignore[unreachable]
+            raise TypeError(msg)
 
         if key not in self:
             msg = f'{key} not present.'
@@ -985,7 +994,9 @@ class DataSetAttributes(_NoNewAttrMixin, DisableVtkSnakeCase, VTKObjectWrapperCh
         False
 
         """
-        _validation.check_instance(key, str, name='key')
+        if not isinstance(key, str):
+            msg = 'Only strings are valid keys for DataSetAttributes.'  # type: ignore[unreachable]
+            raise TypeError(msg)
 
         if key not in self:
             if default is _SENTINEL:
@@ -1581,10 +1592,21 @@ class DataSetAttributes(_NoNewAttrMixin, DisableVtkSnakeCase, VTKObjectWrapperCh
 
         """
         self._raise_no_normals()
-        n_tuples = -1 if (length := self.valid_array_len) is None else length
-        normals = _validation.validate_array(
-            normals, must_have_shape=(n_tuples, 3), name='normals'
-        )
+        normals = np.asarray(normals)
+        if normals.ndim != 2:
+            msg = 'Normals must be a 2-dimensional array'
+            raise ValueError(msg)
+        valid_length = self.valid_array_len
+        if normals.shape[0] != valid_length:
+            msg = (
+                f'Number of normals ({normals.shape[0]}) must match '
+                f'number of points ({valid_length})'
+            )
+            raise ValueError(msg)
+        if normals.shape[1] != 3:
+            msg = f'Normals must have exactly 3 components, not ({normals.shape[1]})'
+            raise ValueError(msg)
+
         vtkarr = _vtk.numpyTovtkDataArray(normals, name='Normals')
         self.SetNormals(vtkarr)
         self.Modified()
@@ -1679,21 +1701,36 @@ class DataSetAttributes(_NoNewAttrMixin, DisableVtkSnakeCase, VTKObjectWrapperCh
     @active_texture_coordinates.setter
     def active_texture_coordinates(
         self: Self,
-        texture_coordinates: MatrixLikeFloat,
+        texture_coordinates: NDArray[np.floating],
     ) -> None:
         """Set the active texture coordinates array.
 
         Parameters
         ----------
-        texture_coordinates : MatrixLikeFloat
+        texture_coordinates : np.ndarray
             Array of the active texture coordinates.
 
         """
         self._raise_no_texture_coordinates()
-        n_tuples = -1 if (length := self.valid_array_len) is None else length
-        texture_coordinates = _validation.validate_array(
-            texture_coordinates, must_have_shape=(n_tuples, 2), name='texture_coordinates'
-        )
+        if not isinstance(texture_coordinates, np.ndarray):
+            msg = 'Texture coordinates must be a numpy array'  # type: ignore[unreachable]
+            raise TypeError(msg)
+        if texture_coordinates.ndim != 2:
+            msg = 'Texture coordinates must be a 2-dimensional array'
+            raise ValueError(msg)
+        valid_length = self.valid_array_len
+        if texture_coordinates.shape[0] != valid_length:
+            msg = (
+                f'Number of texture coordinates ({texture_coordinates.shape[0]}) '
+                f'must match number of points ({valid_length})'
+            )
+            raise ValueError(msg)
+        if texture_coordinates.shape[1] != 2:
+            msg = (
+                f'Texture coordinates must only have 2 components, '
+                f'not ({texture_coordinates.shape[1]})'
+            )
+            raise ValueError(msg)
         vtkarr = _vtk.numpyTovtkDataArray(texture_coordinates, name='Texture Coordinates')
         self.SetTCoords(vtkarr)
         self.Modified()

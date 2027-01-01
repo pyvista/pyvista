@@ -1338,8 +1338,7 @@ def test_plot_list():
 @pytest.mark.usefixtures('no_images_to_verify')
 def test_add_lines_invalid():
     pl = pv.Plotter()
-    match = 'points has shape (10,) which is not allowed. Shape must be one of [3, (-1, 3)].'
-    with pytest.raises(ValueError, match=re.escape(match)):
+    with pytest.raises(TypeError):
         pl.add_lines(range(10))
 
 
@@ -5442,11 +5441,9 @@ def test_plot_composite_poly_component_single(multiblock_poly, verify_image_cach
         block['data'] = data
 
     pl = pv.Plotter()
-    match = 'component values must all be greater than or equal to 0.'
-    with pytest.raises(ValueError, match=re.escape(match)):
+    with pytest.raises(ValueError, match='must be nonnegative'):
         pl.add_composite(multiblock_poly, scalars='data', component=-1)
-    match = 'component must have real numbers.'
-    with pytest.raises(TypeError, match=re.escape(match)):
+    with pytest.raises(TypeError, match='None or an integer'):
         pl.add_composite(multiblock_poly, scalars='data', component='apple')
 
     pl.add_composite(multiblock_poly, scalars='data', component=1)

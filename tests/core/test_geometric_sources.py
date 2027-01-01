@@ -41,37 +41,15 @@ def test_cone_source():
     assert algo.radius == 0.0
 
 
-@given(bounds=lists(integers(-(2**63), 2**63 - 1)).filter(lambda x: len(x) != 6))
+@given(bounds=lists(integers()).filter(lambda x: len(x) != 6))
 def test_box_source_bounds_raises(bounds):
     b = pv.BoxSource()
     match = re.escape(
-        f'bounds must have a length equal to any of: 6. Got length {len(bounds)} instead.',
+        'Bounds must be given as length 6 tuple: (x_min, x_max, y_min, y_max, z_min, z_max)',
     )
 
-    with pytest.raises(ValueError, match=match):
+    with pytest.raises(TypeError, match=match):
         b.bounds = bounds
-
-
-@pytest.mark.parametrize('source', [pv.BoxSource, pv.CubeSource])
-def test_source_bounds_shape_raises(source):
-    match = re.escape(
-        'bounds has shape (2, 3) which is not allowed. Shape must be one of [(), -1, (1, -1)].'
-    )
-    with pytest.raises(ValueError, match=match):
-        source().bounds = np.zeros((2, 3))
-
-
-@pytest.mark.parametrize('source', [pv.BoxSource, pv.CubeSource])
-@pytest.mark.parametrize(
-    ('bounds', 'match'),
-    [
-        ([0, 2**70, 0, 1, 0, 1], 'Object arrays are not supported.'),
-        ([True] * 6, 'bounds must have real numbers.'),
-    ],
-)
-def test_source_bounds_type_raises(source, bounds, match):
-    with pytest.raises(TypeError, match=re.escape(match)):
-        source().bounds = bounds
 
 
 def test_cylinder_source():
@@ -400,8 +378,7 @@ def test_cube_source():
     bounds = (0.0, 1.0, 2.0, 3.0, 4.0, 5.0)
     algo = pv.CubeSource(bounds=bounds)
     assert np.array_equal(algo.bounds, bounds)
-    match = re.escape('bounds must have a length equal to any of: 6. Got length 1 instead.')
-    with pytest.raises(ValueError, match=match):
+    with pytest.raises(TypeError):
         algo = pv.CubeSource(bounds=0.0)
 
 

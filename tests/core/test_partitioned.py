@@ -114,11 +114,9 @@ def test_setitem_mismatched_data_raises(sphere):
         TypeError, match=re.escape('Setting a slice requires an iterable of datasets.')
     ):
         partitions[0:1] = sphere
-    match = f'data must be an instance of {_vtk.vtkDataSet}. Got {list} instead.'
-    with pytest.raises(TypeError, match=re.escape(match)):
+    with pytest.raises(TypeError, match=re.escape('Setting an index requires a dataset or None.')):
         partitions[0] = [sphere]
-    match = f'data must be an instance of {_vtk.vtkDataSet}. Got {_vtk.vtkTable} instead.'
-    with pytest.raises(TypeError, match=re.escape(match)):
+    with pytest.raises(TypeError, match=re.escape('Setting an index requires a dataset or None.')):
         partitions[0] = _vtk.vtkTable()
 
 

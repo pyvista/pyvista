@@ -553,7 +553,9 @@ class PolyDataFilters(DataSetFilters):
         >>> appended.plot()
 
         """
-        _validation.check_iterable_items(meshes, pv.PolyData, name='meshes')
+        if not all(isinstance(mesh, pv.PolyData) for mesh in meshes):
+            msg = 'All meshes need to be of PolyData type'
+            raise TypeError(msg)
 
         append_filter = _vtk.vtkAppendPolyData()
         append_filter.AddInputData(self)

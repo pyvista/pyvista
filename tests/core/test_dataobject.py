@@ -283,8 +283,11 @@ def test_user_dict(data_object_type):
     assert data_object.user_dict == new_dict
     assert data_object.field_data[USER_DICT_KEY].tolist() == [json.dumps(new_dict.data)]
 
-    match = f'user_dict must be an instance of any type ({dict}, {UserDict}). Got {int} instead.'
-    with pytest.raises(TypeError, match=re.escape(match)):
+    match = (
+        "User dict can only be set with type <class 'dict'> or <class 'collections.UserDict'>."
+        "\nGot <class 'int'> instead."
+    )
+    with pytest.raises(TypeError, match=match):
         data_object.user_dict = 42
 
 

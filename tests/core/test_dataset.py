@@ -711,22 +711,17 @@ def test_set_active_array_preference_field_association(
 
 
 def test_set_texture_coordinates(hexbeam):
-    n_points = hexbeam.n_points
-    for coordinates in ([1, 2, 3], np.empty(10), np.empty((3, 3)), np.empty((n_points, 1))):
-        match = (
-            f'texture_coordinates has shape {np.shape(coordinates)} which is not allowed. '
-            f'Shape must be ({n_points}, 2).'
-        )
-        with pytest.raises(ValueError, match=re.escape(match)):
-            hexbeam.active_texture_coordinates = coordinates
+    with pytest.raises(TypeError):
+        hexbeam.active_texture_coordinates = [1, 2, 3]
 
-    match = 'texture_coordinates must have real numbers.'
-    with pytest.raises(TypeError, match=re.escape(match)):
-        hexbeam.active_texture_coordinates = 'abc'
+    with pytest.raises(ValueError):  # noqa: PT011
+        hexbeam.active_texture_coordinates = np.empty(10)
 
-    coordinates = np.zeros((n_points, 2)).tolist()
-    hexbeam.active_texture_coordinates = coordinates
-    assert np.array_equal(hexbeam.active_texture_coordinates, coordinates)
+    with pytest.raises(ValueError):  # noqa: PT011
+        hexbeam.active_texture_coordinates = np.empty((3, 3))
+
+    with pytest.raises(ValueError):  # noqa: PT011
+        hexbeam.active_texture_coordinates = np.empty((hexbeam.n_points, 1))
 
 
 @pytest.mark.expect_vtk_output(
@@ -1504,26 +1499,14 @@ def test_point_is_inside_cell():
     assert grid.point_is_inside_cell(0, np.array([0.5, 0.5, 0.5]))
 
     # cell ind out of range
-    match = re.escape(f'ind values must all be less than {grid.n_cells}.')
-    with pytest.raises(ValueError, match=match):
+    with pytest.raises(ValueError):  # noqa: PT011
         grid.point_is_inside_cell(100000, [0.5, 0.5, 0.5])
-    match = re.escape('ind values must all be greater than or equal to 0.')
-    with pytest.raises(ValueError, match=match):
+    with pytest.raises(ValueError):  # noqa: PT011
         grid.point_is_inside_cell(-1, [0.5, 0.5, 0.5])
 
     # cell ind wrong type
-    with pytest.raises(ValueError, match='ind must have integer-like values'):
+    with pytest.raises(TypeError):
         grid.point_is_inside_cell(0.1, [0.5, 0.5, 0.5])
-    with pytest.raises(TypeError, match='ind must have real numbers'):
-        grid.point_is_inside_cell('0', [0.5, 0.5, 0.5])
-    with pytest.raises(TypeError, match='ind must have real numbers'):
-        grid.point_is_inside_cell(True, [0.5, 0.5, 0.5])
-    assert grid.point_is_inside_cell(np.int64(0), [0.5, 0.5, 0.5])
-    assert grid.point_is_inside_cell(0.0, [0.5, 0.5, 0.5])
-
-    match = re.escape('ind values must all be less than 0.')
-    with pytest.raises(ValueError, match=match):
-        pv.UnstructuredGrid().point_is_inside_cell(0, [0.5, 0.5, 0.5])
 
     # point not well formed
     match = re.escape(

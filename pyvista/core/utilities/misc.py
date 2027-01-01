@@ -126,9 +126,14 @@ def check_valid_vector(point: VectorLikeFloat, name: str = '') -> None:
         raise RuntimeError(msg)
     msg = '`check_valid_vector` is deprecated. Use `pyvista_validation.validate_array3` instead.'
     warn_external(msg, PyVistaDeprecationWarning)
-    name = name or 'Vector'
-    _validation.check_instance(point, (Sequence, np.ndarray), name=name)
-    _validation.check_length(point, exact_length=3, name=name)
+    if not isinstance(point, (Sequence, np.ndarray)):
+        msg = f'{name} must be a length three iterable of floats.'
+        raise TypeError(msg)
+    if len(point) != 3:
+        if name == '':
+            name = 'Vector'
+        msg = f'{name} must be a length three iterable of floats.'
+        raise ValueError(msg)
 
 
 _LINE_STYLE_PATTERNS: dict[LineStyle, int] = {
@@ -396,11 +401,16 @@ def enable_smp_tools(
     ...     _ = grid.contour(5, scalars='Equivalent Stress')
 
     """
-    _validation.check_instance(backend, str, name='backend')
+    if not isinstance(backend, str):
+        msg = '`backend` must be a string.'  # type: ignore[unreachable]
+        raise TypeError(msg)
 
     backend_key = backend.lower()
-    _validation.check_contains(list(_SMP_BACKEND_NAMES), must_contain=backend_key, name='backend')
-    vtk_backend = _SMP_BACKEND_NAMES[backend_key]
+    vtk_backend = _SMP_BACKEND_NAMES.get(backend_key)
+    if vtk_backend is None:
+        valid_backends = ', '.join(f'`{name}`' for name in _SMP_BACKEND_NAMES)
+        msg = f'Invalid SMP backend `{backend}`. Valid options are: {valid_backends}.'
+        raise ValueError(msg)
 
     if n_threads is not None:
         n_threads_ = _validation.validate_number(

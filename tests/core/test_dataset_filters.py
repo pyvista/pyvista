@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from collections.abc import Sequence
 import functools
 import itertools
 from pathlib import Path
@@ -836,23 +835,13 @@ def test_threshold_percent(datasets):
         assert isinstance(thresh, pv.UnstructuredGrid)
     dataset = examples.load_uniform()
     _ = dataset.threshold_percent(0.75, scalars='Spatial Cell Data', progress_bar=True)
-    match = 'percent values must all be less than or equal to 100.0.'
-    with pytest.raises(ValueError, match=re.escape(match)):
+    with pytest.raises(ValueError):  # noqa: PT011
         dataset.threshold_percent(20000)
-    match = 'percent values must all be greater than or equal to 1e-10.'
-    with pytest.raises(ValueError, match=re.escape(match)):
+    with pytest.raises(ValueError):  # noqa: PT011
         dataset.threshold_percent(0.0)
-    with pytest.raises(ValueError, match=re.escape(match)):
-        dataset.threshold_percent(np.nan)
     # allow Sequence but not Iterable
-    match = 'Object arrays are not supported. Got {18.0, 85.0} when casting to a NumPy array.'
-    with pytest.raises(TypeError, match=re.escape(match)):
+    with pytest.raises(TypeError):
         dataset.threshold_percent({18.0, 85.0})
-    for percent in ([10, 20, 30], [0.5]):
-        shape = np.shape(percent)
-        match = f'percent has shape {shape} which is not allowed. Shape must be one of [(), (2,)].'
-        with pytest.raises(ValueError, match=re.escape(match)):
-            dataset.threshold_percent(percent)
 
 
 @pytest.mark.parametrize('association', ['point', 'cell'])
@@ -1346,19 +1335,14 @@ def test_glyph(datasets, sphere):
     ):
         assert sphere_sans_arrays.glyph(geom=geoms, scale=False, progress_bar=True)
 
-    match = (
-        f'All items of geom must be an instance of {_vtk.vtkPolyData}. '
-        f'Got {pv.StructuredGrid} instead.'
-    )
-    with pytest.raises(TypeError, match=re.escape(match)):
+    with pytest.raises(TypeError):
+        # wrong type for the glyph
         sphere.glyph(geom=pv.StructuredGrid())
-    match = (
-        f'indices must be an instance of any type ({np.ndarray}, {Sequence}). Got {set} instead.'
-    )
-    with pytest.raises(TypeError, match=re.escape(match)):
+    with pytest.raises(TypeError):
+        # wrong type for the indices
         sphere.glyph(geom=geoms, indices=set(indices))
-    match = 'indices must have a length equal to any of: 3. Got length 2 instead.'
-    with pytest.raises(ValueError, match=re.escape(match)):
+    with pytest.raises(ValueError):  # noqa: PT011
+        # wrong length for the indices
         sphere.glyph(geom=geoms, indices=indices[:-1])
 
 
@@ -3357,11 +3341,8 @@ def test_extract_cells_extract_points_invalid_ind(sphere, dataset_filter):
     with pytest.raises(ValueError, match=re.escape(match)):
         dataset_filter([True, True])
 
-    match = (
-        "indices has incorrect dtype of 'float64'. The dtype must be a subtype of at least one "
-        f'of \n({np.bool_}, {np.integer}).'
-    )
-    with pytest.raises(TypeError, match=re.escape(match)):
+    match = 'indices must be either a mask or an integer array-like'
+    with pytest.raises(TypeError, match=match):
         dataset_filter([0.5])
 
     match = f'Index {n_items} is out of bounds for a mesh with {n_items} {name}.'
@@ -3997,32 +3978,31 @@ def test_extract_values_component_mode_digit_string(grid4x4):
 
 
 def test_extract_values_raises(grid4x4):
-    match = 'values must have real numbers.'
-    with pytest.raises(TypeError, match=re.escape(match)):
+    match = 'Values must be numeric.'
+    with pytest.raises(TypeError, match=match):
         grid4x4.extract_values('abc')
 
-    match = 'values has shape (1, 2) which is not allowed. Shape must be one of [(), -1].'
-    with pytest.raises(ValueError, match=re.escape(match)):
+    match = 'Values must be one-dimensional. Got 2d values.'
+    with pytest.raises(ValueError, match=match):
         grid4x4.extract_values([[2, 3]])
 
-    ranges_shapes = 'Shape must be one of [(2,), (-1, 2)].'
-    match = f'ranges has shape (1, 1, 2) which is not allowed. {ranges_shapes}'
-    with pytest.raises(ValueError, match=re.escape(match)):
+    match = 'Ranges must be 2 dimensional. Got 3.'
+    with pytest.raises(ValueError, match=match):
         grid4x4.extract_values(ranges=[[[0, 1]]])
 
-    match = 'ranges must have real numbers.'
-    with pytest.raises(TypeError, match=re.escape(match)):
+    match = 'Ranges must be numeric.'
+    with pytest.raises(TypeError, match=match):
         grid4x4.extract_values(ranges='abc')
 
-    match = 'ranges with 2 elements must be sorted in ascending order. Got:\n    array([[1, 0]])'
+    match = 'Invalid range [1 0] specified. Lower value cannot be greater than upper value.'
     with pytest.raises(ValueError, match=re.escape(match)):
         grid4x4.extract_values(ranges=[1, 0])
 
-    match = f'ranges has shape (0,) which is not allowed. {ranges_shapes}'
+    match = 'Ranges must have two values per range. Got shape (1, 0).'
     with pytest.raises(ValueError, match=re.escape(match)):
         grid4x4.extract_values(ranges=[])
 
-    match = f'ranges has shape (3,) which is not allowed. {ranges_shapes}'
+    match = 'Ranges must have two values per range. Got shape (1, 3).'
     with pytest.raises(ValueError, match=re.escape(match)):
         grid4x4.extract_values(ranges=[0, 1, 2])
 
@@ -4034,12 +4014,15 @@ def test_extract_values_raises(grid4x4):
     with pytest.raises(TypeError, match=match):
         grid4x4.extract_values({0: 1})
 
-    match = 'component_mode values must all be less than or equal to 0.'
+    match = (
+        "Invalid component index '1' specified for scalars with 1 component(s). "
+        'Value must be one of: (0,).'
+    )
     with pytest.raises(ValueError, match=re.escape(match)):
         grid4x4.extract_values(component_mode=1)
 
-    match = 'component_mode values must all be greater than or equal to 0.'
-    with pytest.raises(ValueError, match=re.escape(match)):
+    match = "Invalid component index '-1' specified"
+    with pytest.raises(ValueError, match=match):
         grid4x4.extract_values(component_mode=-1)
 
     match = "Invalid component 'foo'. Must be an integer, 'any', 'all', or 'multi'."
@@ -4050,16 +4033,18 @@ def test_extract_values_raises(grid4x4):
     with pytest.raises(TypeError, match=re.escape(match)):
         grid4x4.extract_values(ranges=[0, 1], component_mode='multi')
 
-    values_shapes = 'Shape must be one of [(1,), (-1, 1), ()].'
-    match = f'values has shape (1, 1, 1) which is not allowed. {values_shapes}'
-    with pytest.raises(ValueError, match=re.escape(match)):
+    match = 'Component values cannot be more than 2 dimensions. Got 3.'
+    with pytest.raises(ValueError, match=match):
         grid4x4.extract_values(values=[[[0]]], component_mode='multi')
 
-    match = 'component_mode values must all be less than or equal to 0.'
+    match = (
+        "Invalid component index '2' specified for scalars with 1 component(s). "
+        'Value must be one of: (0,).'
+    )
     with pytest.raises(ValueError, match=re.escape(match)):
         grid4x4.extract_values(component_mode=2)
 
-    match = f'values has shape (2,) which is not allowed. {values_shapes}'
+    match = 'Num components in values array (2) must match num components in data array (1).'
     with pytest.raises(ValueError, match=re.escape(match)):
         grid4x4.extract_values(values=[0, 1], component_mode='multi')
 
@@ -4692,13 +4677,9 @@ def test_image_threshold_output_type(uniform):
 
 
 def test_image_threshold_raises(uniform):
-    match = 'threshold must have a length equal to any of: [1, 2]. Got length 3 instead.'
-    with pytest.raises(ValueError, match=re.escape(match)):
+    match = 'Threshold must have one or two values, got 3.'
+    with pytest.raises(ValueError, match=match):
         uniform.image_threshold([1, 2, 3])
-
-
-def test_image_threshold_nested_range(uniform):
-    assert uniform.image_threshold([[100, 200]]) == uniform.image_threshold([100, 200])
 
 
 @pytest.mark.parametrize('value_dtype', [float, int])

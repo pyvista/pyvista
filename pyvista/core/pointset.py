@@ -2701,7 +2701,9 @@ class UnstructuredGrid(PointGrid, UnstructuredGridFilters, _vtk.vtkUnstructuredG
         *,
         deep: bool = True,
     ) -> None:
-        points = _validation.validate_arrayNx3(points, name='points')
+        if points.ndim != 2 or points.shape[-1] != 3:
+            msg = 'Points array must be a [M, 3] array'
+            raise ValueError(msg)
 
         nr_points = points.shape[0]
         regular_cells = _get_regular_cells_from_dict(cells_dict, nr_points)
@@ -3990,8 +3992,9 @@ class StructuredGrid(  # type: ignore[ty:incompatible-property-override]
             intermediate floats when transforming datasets.
 
         """
-        _validation.check_shape(y, x.shape, name='y')
-        _validation.check_shape(z, x.shape, name='z')
+        if not (x.shape == y.shape == z.shape):
+            msg = 'Input point array shapes must match exactly'
+            raise ValueError(msg)
 
         # make the output points the same precision as the input arrays
         points = np.empty((x.size, 3), x.dtype)
@@ -4425,10 +4428,9 @@ class ExplicitStructuredGrid(_StructuredDataMixin, PointGrid, _vtk.vtkExplicitSt
         if isinstance(cells, dict):
             celltypes = list(cells)
 
-            _validation.check_length(celltypes, exact_length=1, name='cells')
-            _validation.check_contains(
-                [CellType.HEXAHEDRON], must_contain=celltypes[0], name='cells key'
-            )
+            if not (len(celltypes) == 1 and celltypes[0] == CellType.HEXAHEDRON):
+                msg = f'Expected cells to be a single cell of type {CellType.HEXAHEDRON}.'
+                raise ValueError(msg)
 
             regular_cells = _validation.validate_array(
                 cells[CellType.HEXAHEDRON],
@@ -4438,8 +4440,10 @@ class ExplicitStructuredGrid(_StructuredDataMixin, PointGrid, _vtk.vtkExplicitSt
 
             cell_array = CellArray.from_regular_cells(regular_cells)
 
+        elif len(cells) != 9 * n_cells:
+            msg = f'Expected cells to be length {9 * n_cells}'
+            raise ValueError(msg)
         else:
-            _validation.check_length(cells, exact_length=9 * n_cells, name='cells')
             cell_array = CellArray(cells)
 
         self.SetDimensions(dims.tolist())

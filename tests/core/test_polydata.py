@@ -546,11 +546,7 @@ def test_append(
 
 
 def test_append_raises(sphere: pv.PolyData):
-    match = (
-        f'All items of meshes must be an instance of {pv.PolyData}. '
-        f'Got {pv.UnstructuredGrid} instead.'
-    )
-    with pytest.raises(TypeError, match=re.escape(match)):
+    with pytest.raises(TypeError, match='All meshes need to be of PolyData type'):
         sphere.append_polydata(sphere.cast_to_unstructured_grid())
 
 

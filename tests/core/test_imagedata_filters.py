@@ -978,26 +978,21 @@ def test_pad_image_multi_component_with_scalar(beach):
 
 
 def test_pad_image_raises(zero_dimensionality_image, uniform, beach):
-    match = 'pad_size values must all be greater than or equal to 0.'
-    with pytest.raises(ValueError, match=re.escape(match)):
+    match = 'Pad size cannot be negative. Got -1.'
+    with pytest.raises(ValueError, match=match):
         zero_dimensionality_image.pad_image(pad_size=-1)
 
     match = 'Pad size must have 1, 2, 3, 4, or 6 values, got 5 instead.'
     with pytest.raises(ValueError, match=match):
         zero_dimensionality_image.pad_image(pad_size=(1, 2, 3, 4, 5))
 
-    match = 'pad_size has the incorrect number of dimensions. Got 2, expected one of (0, 1).'
-    with pytest.raises(ValueError, match=re.escape(match)):
+    match = 'Pad size must be one dimensional. Got 2 dimensions.'
+    with pytest.raises(ValueError, match=match):
         zero_dimensionality_image.pad_image(pad_size=[[1]])
 
-    match = (
-        "pad_size has incorrect dtype of 'float64'. "
-        "The dtype must be a subtype of <class 'numpy.integer'>."
-    )
-    with pytest.raises(TypeError, match=re.escape(match)):
+    match = 'Pad size must be integers. Got dtype float64.'
+    with pytest.raises(TypeError, match=match):
         zero_dimensionality_image.pad_image(pad_size=1.0)
-    with pytest.raises(TypeError, match=re.escape(match)):
-        zero_dimensionality_image.pad_image(pad_size=float('inf'))
 
     match = (
         "Scalars 'Spatial Cell Data' must be associated with point data. Got cell data instead."
@@ -1020,18 +1015,18 @@ def test_pad_image_raises(zero_dimensionality_image, uniform, beach):
         beach.pad_image('foo')
 
     match = (
-        'pad_value has shape (1, 1) which is not allowed. Shape must be one of [(), (1,), (3,)].'
+        "Invalid pad value [[2]]. Must be 'mirror' or 'wrap', or a number/component vector "
+        'for constant padding.'
     )
     with pytest.raises(ValueError, match=re.escape(match)):
         beach.pad_image([[2]])
 
-    match = 'pad_value has shape (2,) which is not allowed. Shape must be one of [(), (1,), (3,)].'
+    match = (
+        'Number of components (2) in pad value (0, 0) must match the number components (3) '
+        "in array 'ImageFile'."
+    )
     with pytest.raises(ValueError, match=re.escape(match)):
         beach.pad_image((0, 0))
-
-    match = 'pad_value must have real numbers.'
-    with pytest.raises(TypeError, match=re.escape(match)):
-        beach.pad_image(pad_value=True)
 
     beach['single'] = range(beach.n_points)  # Create data with varying num array components
     match = (

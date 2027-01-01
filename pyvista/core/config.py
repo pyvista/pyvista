@@ -61,7 +61,6 @@ from typing import Literal
 from typing import cast
 
 import numpy as np
-import pyvista_validation as _validation
 
 from pyvista._warn_external import warn_external
 from pyvista.core.formatting_html import _TextReprHTMLMixin
@@ -296,7 +295,13 @@ class Config(_ConfigBase):
 
     @validate_on_wrap.setter
     def validate_on_wrap(self, value: bool) -> None:
-        _validation.check_instance(value, bool, name='validate_on_wrap')
+        # Defensive runtime check for dynamic call sites (e.g. JSON-driven
+        # configuration). Static callers are already constrained by the
+        # ``bool`` annotation above, so mypy treats the branch below as
+        # unreachable.
+        if not isinstance(value, bool):
+            msg = f'`validate_on_wrap` must be a bool, got {type(value).__name__}.'  # type: ignore[unreachable]
+            raise TypeError(msg)
         self._validate_on_wrap = value
 
     @property
@@ -503,7 +508,9 @@ class Config(_ConfigBase):
 
     @show_vtk_api.setter
     def show_vtk_api(self, value: bool) -> None:
-        _validation.check_instance(value, bool, name='show_vtk_api')
+        if not isinstance(value, bool):
+            msg = f'`show_vtk_api` must be a bool, got {type(value).__name__}.'  # type: ignore[unreachable]
+            raise TypeError(msg)
         self._show_vtk_api = value
 
 

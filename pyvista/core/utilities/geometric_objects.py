@@ -43,6 +43,7 @@ if TYPE_CHECKING:
     from pyvista.core._typing_core import MatrixLikeFloat
     from pyvista.core._typing_core import VectorLikeFloat
     from pyvista.core._typing_core import VectorLikeInt
+    from pyvista.core._typing_core import _NumericArray
     from pyvista.core.utilities.geometric_sources import _SourcePointsDtypeOptions
 
 
@@ -372,8 +373,11 @@ def Arrow(
 
     if scale == 'auto':
         scale = float(np.linalg.norm(direction))
-    if scale is not None:
-        surf.points *= _validation.validate_number(scale, name='scale')
+    if isinstance(scale, (float, int)):
+        surf.points *= scale
+    elif scale is not None:
+        msg = "Scale must be either float, int or 'auto'."  # type: ignore[unreachable]
+        raise TypeError(msg)
 
     _translate_and_orient(surf, start, direction, center_name='start')
     return surf
@@ -884,27 +888,6 @@ def SolidSphere(
     if end_phi is None:
         end_phi = np.pi if radians else 180.0
 
-    radius_resolution = _validation.validate_number(
-        radius_resolution,
-        must_be_integer=True,
-        must_be_in_range=[2, np.inf],
-        dtype_out=int,
-        name='radius_resolution',
-    )
-    theta_resolution = _validation.validate_number(
-        theta_resolution,
-        must_be_integer=True,
-        must_be_in_range=[1, np.inf],
-        dtype_out=int,
-        name='theta_resolution',
-    )
-    phi_resolution = _validation.validate_number(
-        phi_resolution,
-        must_be_integer=True,
-        must_be_in_range=[2, np.inf],
-        dtype_out=int,
-        name='phi_resolution',
-    )
     radius = np.linspace(inner_radius, outer_radius, radius_resolution)
     theta = np.linspace(start_theta, end_theta, theta_resolution + 1)
     phi = np.linspace(start_phi, end_phi, phi_resolution)
@@ -1027,12 +1010,7 @@ def SolidSphereGeneric(
     """
     if radius is None:
         radius = np.linspace(0, 0.5, 5)
-    radius = _validation.validate_arrayN(
-        radius,
-        must_have_min_length=2,
-        must_be_sorted={'ascending': True, 'strict': True},
-        name='radius',
-    )
+    radius = np.asanyarray(radius)
 
     # Default tolerance from user is set in degrees
     # But code is in radians.
@@ -1044,24 +1022,12 @@ def SolidSphereGeneric(
     if theta is None:
         theta = np.linspace(0, 2 * np.pi, 30)
     else:
-        theta = _validation.validate_arrayN(
-            theta,
-            must_have_min_length=2,
-            must_be_sorted={'ascending': True, 'strict': True},
-            name='theta',
-        )
-        theta = theta if radians else np.deg2rad(theta)
+        theta = np.asanyarray(theta) if radians else np.deg2rad(theta)
 
     if phi is None:
         phi = np.linspace(0, np.pi, 30)
     else:
-        phi = _validation.validate_arrayN(
-            phi,
-            must_have_min_length=2,
-            must_be_sorted={'ascending': True, 'strict': True},
-            name='phi',
-        )
-        phi = phi if radians else np.deg2rad(phi)
+        phi = np.asanyarray(phi) if radians else np.deg2rad(phi)
 
     # Hereafter all degrees are in radians
     # radius, phi, theta are now np.ndarrays
@@ -1069,6 +1035,29 @@ def SolidSphereGeneric(
     nr = len(radius)
     ntheta = len(theta)
     nphi = len(phi)
+
+    if nr < 2:
+        msg = 'radius resolution must be 2 or more'
+        raise ValueError(msg)
+    if ntheta < 2:
+        msg = 'theta resolution must be 2 or more'
+        raise ValueError(msg)
+    if nphi < 2:
+        msg = 'phi resolution must be 2 or more'
+        raise ValueError(msg)
+
+    def _is_sorted(a: _NumericArray) -> np.bool_:
+        return np.all(a[:-1] < a[1:])
+
+    if not _is_sorted(radius):
+        msg = 'radius is not monotonically increasing'
+        raise ValueError(msg)
+    if not _is_sorted(theta):
+        msg = 'theta is not monotonically increasing'
+        raise ValueError(msg)
+    if not _is_sorted(phi):
+        msg = 'phi is not monotonically increasing'
+        raise ValueError(msg)
 
     def _greater_than_equal_or_close(value1: float, value2: float, atol: float) -> bool | np.bool_:
         return value1 >= value2 or np.isclose(value1, value2, rtol=0.0, atol=atol)

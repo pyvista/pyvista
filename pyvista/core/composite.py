@@ -532,7 +532,9 @@ class MultiBlock(  # type: ignore[ty:incompatible-property-override]
                 msg = "Cannot set order when the node type is 'parent'."
                 raise TypeError(msg)
         _validation.check_instance(separator, str, name='separator')
-        _validation.check_length(separator, min_length=1, name='separator')
+        if not separator:
+            msg = 'String separator cannot be empty.'
+            raise ValueError(msg)
 
         return self._recursive_iterator(
             ids=[[i] for i in range(self.n_blocks)],
@@ -2813,15 +2815,16 @@ class MultiBlock(  # type: ignore[ty:incompatible-property-override]
                 dtype = np.bool_  # type: ignore[assignment]
         elif scalars.ndim > 1:
             # multi-component
+            if not isinstance(component, (int, type(None))):
+                msg = '`component` must be either None or an integer'  # type: ignore[unreachable]
+                raise TypeError(msg)
             if component is not None:
-                component = _validation.validate_number(
-                    component,
-                    must_be_integer=True,
-                    must_be_in_range=[0, scalars.shape[1]],
-                    strict_upper_bound=True,
-                    dtype_out=int,
-                    name='component',
-                )
+                if component >= scalars.shape[1] or component < 0:
+                    msg = (
+                        'Component must be nonnegative and less than the '
+                        f'dimensionality of the scalars array: {scalars.shape[1]}'
+                    )
+                    raise ValueError(msg)
             scalars_name = self._convert_to_single_component(data_attr, scalars_name, component)
 
         return field, scalars_name, dtype  # type: ignore[ty:invalid-explicit-return]
