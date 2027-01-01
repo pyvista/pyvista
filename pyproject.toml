@@ -18,7 +18,7 @@ classifiers = [
   'Topic :: Scientific/Engineering :: Information Analysis',
 ]
 dependencies = [
-  'cyclopts>=4.0.0',
+  'cyclopts>=4.4.0',
   'matplotlib>=3.0.1',
   'numpy>=1.22.0',
   'pillow',
