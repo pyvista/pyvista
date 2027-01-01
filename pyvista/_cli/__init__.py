@@ -62,7 +62,7 @@ _COMMANDS = (
     ),
 )
 
-# Registering by import path defers importing each subcommand's module until it runs.
+# Registering by import path defers importing a subcommand's module until cyclopts needs it.
 for _sort_key, _command in enumerate(_COMMANDS):
     CLI_APP.command(
         f'{__name__}.{_command.name}:_{_command.name}',

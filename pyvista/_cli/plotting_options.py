@@ -31,7 +31,7 @@ def _validator_window_size(type_: type, value: list[int] | None) -> None:  # noq
 
 # Arguments of `pyvista plot` and `pyvista compare` which mean the same thing in both,
 # declared once so the two commands cannot drift apart from each other. Named after the
-# parameter each stands in for, as `skip_unreadable` above already is, since a command
+# parameter each stands in for, as `skip_unreadable` in `utils` is, since a command
 # uses one as both the annotation and, shadowing it, the parameter's own name.
 off_screen = Annotated[bool | None, Parameter(group=Groups.PLOTTER)]
 full_screen = Annotated[bool | None, Parameter(group=Groups.RENDERING)]
