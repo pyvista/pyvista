@@ -124,6 +124,9 @@ def _translate_and_orient(
     surf: DataSet,
     center: VectorLikeFloat = (0.0, 0.0, 0.0),
     direction: VectorLikeFloat = (1.0, 0.0, 0.0),
+    *,
+    center_name: str = 'center',
+    direction_name: str = 'direction',
 ) -> None:
     """Translate and orient a mesh to a new center and direction.
 
@@ -138,10 +141,14 @@ def _translate_and_orient(
         Center point to which the mesh should be translated.
     direction : VectorLikeFloat, default: (1.0, 0.0, 0.0)
         Direction vector along which the mesh should be oriented.
+    center_name : str, default: 'center'
+        Name of the center argument in error messages.
+    direction_name : str, default: 'direction'
+        Name of the direction argument in error messages.
 
     """
-    center_ = _validation.validate_array3(center, dtype_out=float, name='center')
-    direction_ = _validation.validate_array3(direction, dtype_out=float, name='direction')
+    center_ = _validation.validate_array3(center, dtype_out=float, name=center_name)
+    direction_ = _validation.validate_array3(direction, dtype_out=float, name=direction_name)
     normx = direction_ / np.linalg.norm(direction_)
     normy_temp = [0.0, 1.0, 0.0]
 
@@ -1041,7 +1048,7 @@ class Text3DSource(_NoNewAttrMixin):
         if not np.array_equal(self.normal, (0, 0, 1)):
             out.rotate_x(90, inplace=True)
             out.rotate_z(90, inplace=True)
-            _translate_and_orient(out, center, self.normal)
+            _translate_and_orient(out, center, self.normal, direction_name='normal')
         else:
             out.points += center
 

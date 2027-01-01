@@ -379,8 +379,7 @@ def Arrow(
         msg = "Scale must be either float, int or 'auto'."  # type: ignore[unreachable]
         raise TypeError(msg)
 
-    start = _validation.validate_array3(start, name='start')
-    _translate_and_orient(surf, start, direction)
+    _translate_and_orient(surf, start, direction, center_name='start')
     return surf
 
 
@@ -1807,10 +1806,9 @@ def Disc(
 
     """
     algo = DiscSource(inner=inner, outer=outer, r_res=r_res, c_res=c_res)
-    normal = _validation.validate_array3(normal, name='normal')
     surf = algo.output
     surf.rotate_y(90, inplace=True)
-    _translate_and_orient(surf, center, normal)
+    _translate_and_orient(surf, center, normal, direction_name='normal')
     return surf
 
 
