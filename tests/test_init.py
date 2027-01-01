@@ -141,6 +141,19 @@ def test_large_dependencies_not_imported(module: str):
     assert not _module_is_loaded(module), error_msg
 
 
+@pytest.mark.parametrize(
+    ('module', 'module_to_import'),
+    [
+        ('pooch', 'pyvista'),
+        ('matplotlib.pyplot', 'pyvista.plotting'),
+        ('matplotlib.pyplot', 'pyvista.plotting.charts'),
+        ('matplotlib.backends.backend_agg', 'pyvista.plotting.charts'),
+    ],
+)
+def test_large_dependencies_imported_on_first_use(module: str, module_to_import: str):
+    assert not _module_is_loaded(module, module_to_import)
+
+
 def test_plotting_import_has_no_direct_pillow_imports():
     """Pillow must stay behind a local import in every plotting module.
 

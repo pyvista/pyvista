@@ -18,8 +18,6 @@ from typing import Union
 from typing import cast
 from typing import overload
 
-import pooch
-
 from pyvista._warn_external import warn_external
 from pyvista.core.utilities._optional_formats import _OPTIONAL_FORMATS
 from pyvista.core.utilities._optional_formats import _READ
@@ -259,6 +257,8 @@ def _download_uri(uri: str, ext: str) -> str:
                 f'Install it with: pip install fsspec'
             )
             raise ImportError(msg)
+        import pooch  # noqa: PLC0415
+
         # A fresh directory per call: pooch reuses an existing file of the same name
         # without checking it came from the same URL.
         download_dir = tempfile.mkdtemp(prefix='pyvista_download_')
