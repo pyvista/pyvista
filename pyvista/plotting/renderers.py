@@ -311,14 +311,15 @@ class Renderers(_NoNewAttrMixin):
             self._render_idxs = np.arange(n + m)
 
         else:
-            _validation.check_instance(shape, (np.ndarray, Sequence), name='"shape"')
-            if len(shape) != 2:
-                msg = '"shape" must have length 2.'
-                raise ValueError(msg)
-            shape = np.asarray(shape)
-            if not np.issubdtype(shape.dtype, np.integer) or (shape <= 0).any():
-                msg = '"shape" must contain only positive integers.'
-                raise ValueError(msg)
+            shape = _validation.validate_array(
+                shape,
+                must_have_shape=2,
+                must_be_integer=True,
+                must_be_finite=True,
+                must_be_in_range=[1, np.iinfo(int).max],
+                dtype_out=int,
+                name='shape',
+            )
             # always assign shape as a tuple of native ints
             self._shape = (int(shape[0]), int(shape[1]))
             self._render_idxs = np.empty(self._shape, dtype=int)
@@ -332,22 +333,16 @@ class Renderers(_NoNewAttrMixin):
                 col_weights = np.ones(shape[1])
 
             # also make flattening and abs explicit
-            row_weights = np.abs(np.asanyarray(row_weights).ravel())
-            col_weights = np.abs(np.asanyarray(col_weights).ravel())
-            if row_weights.size != shape[0]:
-                msg = (
-                    f'"row_weights" must have {shape[0]} items '
-                    f'for {shape[0]} rows of subplots, not '
-                    f'{row_weights.size}.'
+            row_weights = np.abs(
+                _validation.validate_array(
+                    row_weights, reshape_to=-1, must_have_length=shape[0], name='row_weights'
                 )
-                raise ValueError(msg)
-            if col_weights.size != shape[1]:
-                msg = (
-                    f'"col_weights" must have {shape[1]} items '
-                    f'for {shape[1]} columns of subplots, not '
-                    f'{col_weights.size}.'
+            )
+            col_weights = np.abs(
+                _validation.validate_array(
+                    col_weights, reshape_to=-1, must_have_length=shape[1], name='col_weights'
                 )
-                raise ValueError(msg)
+            )
             row_off = np.cumsum(row_weights) / np.sum(row_weights)
             row_off = 1 - np.concatenate(([0], row_off))
             col_off = np.cumsum(col_weights) / np.sum(col_weights)
@@ -361,9 +356,7 @@ class Renderers(_NoNewAttrMixin):
                 _validation.check_instance(groups, Sequence, name='"groups"')
                 for group in groups:
                     _validation.check_instance(group, Sequence, name='Each group entry')
-                    if len(group) != 2:
-                        msg = 'Each group entry must have length 2.'
-                        raise ValueError(msg)
+                    _validation.check_length(group, exact_length=2, name='Each group entry')
 
                     entry_rows, entry_cols = group[0], group[1]
                     rows = (

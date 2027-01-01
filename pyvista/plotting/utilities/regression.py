@@ -10,6 +10,7 @@ from typing import cast
 from typing import overload
 
 import numpy as np
+import pyvista_validation as _validation
 
 import pyvista as pv
 from pyvista import _vtk
@@ -60,9 +61,11 @@ def wrap_image_array(arr: NDArray[np.uint8]) -> ImageData:
     Raises
     ------
     ValueError
-        If the input array does not have 3 dimensions, the third dimension of
-        the input array is not 3 or 4, or the input array is not of type
-        ``np.uint8``.
+        If the input array does not have 3 dimensions or the third dimension of
+        the input array is not 3 or 4.
+
+    TypeError
+        If the input array is not of type ``np.uint8``.
 
     Returns
     -------
@@ -70,15 +73,12 @@ def wrap_image_array(arr: NDArray[np.uint8]) -> ImageData:
         A PyVista ImageData object with the wrapped array data.
 
     """
-    if arr.ndim != 3:
-        msg = 'Expecting a X by Y by (3 or 4) array'
-        raise ValueError(msg)
-    if arr.shape[2] not in [3, 4]:
-        msg = 'Expecting a X by Y by (3 or 4) array'
-        raise ValueError(msg)
-    if arr.dtype != np.uint8:
-        msg = 'Expecting a np.uint8 array'
-        raise ValueError(msg)
+    arr = _validation.validate_array(
+        arr,
+        must_have_shape=[(-1, -1, 3), (-1, -1, 4)],
+        must_have_dtype=np.uint8,
+        name='arr',
+    )
 
     img = _vtk.vtkImageData()
     img.SetDimensions(arr.shape[1], arr.shape[0], 1)
