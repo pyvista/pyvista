@@ -25,6 +25,7 @@ from pyvista.plotting.utilities.gl_checks import _process_uses_egl
 from pyvista.plotting.utilities.gl_checks import _qt_platform_name
 from pyvista.plotting.utilities.gl_checks import uses_egl
 from pyvista.report import GPUInfo
+from pyvista.report import _cache_report_info
 from pyvista.report import _get_render_window_class
 from tests.conftest import PILLOW_VERSION_INFO
 
@@ -57,6 +58,20 @@ def test_gpuinfo(monkeypatch):
     match = 'Unable to parse rendering information for the vtkRenderWindow class name.'
     with pytest.raises(RuntimeError, match=match):
         _get_render_window_class()
+
+
+@pytest.mark.skip_plotting
+def test_cache_report_info(monkeypatch, mocker):
+    math_text_support = pv.check_math_text_support()
+    monkeypatch.setattr('pyvista.report._get_cached_render_window_info.info', '', raising=False)
+    monkeypatch.setattr('pyvista.report.check_math_text_support.is_supported', None)
+    run = mocker.spy(pv.report, '_run')
+
+    _cache_report_info()
+    assert all(value for _, value in GPUInfo().get_info())
+    assert _get_render_window_class().startswith('vtk')
+    assert pv.check_math_text_support() is math_text_support
+    run.assert_called_once()
 
 
 @pytest.mark.skip_plotting

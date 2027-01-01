@@ -35,6 +35,9 @@ import {pkg}.vtkRenderingMatplotlib
 print({pkg}.vtkRenderingFreeType.vtkMathTextFreeTypeTextRenderer().MathTextIsSupported())
 """
 
+# Printed between the output of the two commands when they share a subprocess.
+_SEPARATOR = '--- MathText ---'
+
 
 def _run(cmd: str) -> subprocess.CompletedProcess[bytes]:
     """Run ``cmd`` with the interpreter that is running PyVista."""
@@ -116,11 +119,31 @@ def check_math_text_support() -> bool:
     # _vtk.vtkMathTextFreeTypeTextRenderer().MathTextIsSupported()
     if (is_supported := getattr(check_math_text_support, 'is_supported', None)) is None:
         proc = _run(_cmd_math_text)
-        math_text_support = False if proc.returncode else proc.stdout.decode().strip() == 'True'
-        is_supported = math_text_support and check_matplotlib_vtk_compatibility()
-        # Cache the value for the next call
-        check_math_text_support.is_supported = is_supported  # type: ignore[attr-defined, ty:missing-attribute]
+        is_supported = _cache_math_text_support('' if proc.returncode else proc.stdout.decode())
     return is_supported
+
+
+def _cache_math_text_support(output: str) -> bool:
+    """Cache and return the MathText support given the output of ``_cmd_math_text``."""
+    is_supported = output.strip() == 'True' and check_matplotlib_vtk_compatibility()
+    check_math_text_support.is_supported = is_supported  # type: ignore[attr-defined, ty:missing-attribute]
+    return is_supported
+
+
+def _cache_report_info() -> None:
+    """Cache the render window info and MathText support using one subprocess."""
+    if (
+        getattr(_get_cached_render_window_info, 'info', '')
+        or getattr(check_math_text_support, 'is_supported', None) is not None
+    ):
+        return
+    separate = f'print({_SEPARATOR!r}, flush=True)'
+    proc = _run(_cmd_render_window_info + separate + _cmd_math_text)
+    info, separator, math_text = proc.stdout.decode().partition(_SEPARATOR)
+    # The separator is only reached when the render window query succeeds.
+    if separator:
+        _get_cached_render_window_info.info = info  # type: ignore[attr-defined, ty:missing-attribute]
+        _cache_math_text_support('' if proc.returncode else math_text)
 
 
 class GPUInfo:
@@ -332,6 +355,7 @@ class Report(scooby.Report):
         # bug that the user is trying to report.
         if gpu:
             try:
+                _cache_report_info()
                 extra_meta = GPUInfo().get_info()
             except Exception:  # noqa: BLE001 - the report must not fail
                 extra_meta = [

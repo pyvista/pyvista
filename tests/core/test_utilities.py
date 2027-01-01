@@ -590,6 +590,40 @@ def test_report():
     assert 'User Data Path' not in report.__repr__()
 
 
+_RENDER_CMD = """
+print('OpenGL vendor string:  Acme')
+print('OpenGL renderer string:  Acme GPU')
+print('OpenGL version string:  1.2.3')
+print('vtkRenderWindow class name:  vtkAcmeRenderWindow')
+"""
+_MATH_TEXT_CMD = "\nprint('True')\n"
+_CRASH_CMD = '\nimport os; os._exit(1)\n'
+
+
+@pytest.mark.parametrize(
+    ('render_cmd', 'math_text_cmd', 'vendor', 'math_text', 'shared'),
+    [
+        (_RENDER_CMD, _MATH_TEXT_CMD, 'GPU Vendor : Acme', True, True),
+        (_RENDER_CMD, _CRASH_CMD, 'GPU Vendor : Acme', False, True),
+        (_CRASH_CMD, _MATH_TEXT_CMD, 'GPU Details : error', True, False),
+    ],
+    ids=['both_succeed', 'math_text_crashes', 'render_crashes'],
+)
+def test_report_shares_subprocess(
+    monkeypatch, mocker, render_cmd, math_text_cmd, vendor, math_text, shared
+):
+    monkeypatch.setattr('pyvista.report._cmd_render_window_info', render_cmd)
+    monkeypatch.setattr('pyvista.report._cmd_math_text', math_text_cmd)
+    monkeypatch.setattr('pyvista.report._get_cached_render_window_info.info', '', raising=False)
+    monkeypatch.setattr('pyvista.report.check_math_text_support.is_supported', None, raising=False)
+    run = mocker.spy(pv.report, '_run')
+
+    report = repr(pv.Report(gpu=True))
+    assert vendor in report
+    assert f'MathText Support : {math_text}' in report
+    assert (run.call_count == 1) is shared
+
+
 REPORT = str(pv.Report(gpu=False))
 
 
