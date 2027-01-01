@@ -2064,18 +2064,17 @@ def test_cli_entry_point(as_script: bool):
     assert 'Usage: pyvista COMMAND' in process.stdout
 
 
-@pytest.mark.parametrize(
-    'tokens', ['--version', 'report --help', 'convert --help', 'validate --help']
-)
-def test_plotting_not_imported(tokens: str):
+def test_plotting_not_imported():
+    # One interpreter runs every command, since each fresh start costs a full import.
     code = (
         'import sys\n'
         'from pyvista.__main__ import main\n'
-        'try:\n'
-        f'    main({tokens!r})\n'
-        'except SystemExit as exc:\n'
-        '    assert not exc.code\n'
-        "assert 'pyvista.plotting' not in sys.modules"
+        "for tokens in ['--version', 'report --help', 'convert --help', 'validate --help']:\n"
+        '    try:\n'
+        '        main(tokens)\n'
+        '    except SystemExit as exc:\n'
+        '        assert not exc.code, tokens\n'
+        "    assert 'pyvista.plotting' not in sys.modules, tokens"
     )
     process = subprocess.run([sys.executable, '-c', code], check=False, capture_output=True)
     assert process.returncode == 0, process.stderr.decode()

@@ -9,31 +9,31 @@ from cyclopts import Parameter
 
 import pyvista as pv
 
-from .plotting_options import anti_aliasing  # noqa: TC001
-from .plotting_options import cpos  # noqa: TC001
-from .plotting_options import theme  # noqa: TC001
+from .plotting_options import Groups
+from .plotting_options import anti_aliasing
+from .plotting_options import background
+from .plotting_options import border_color
+from .plotting_options import border_width
+from .plotting_options import cpos
+from .plotting_options import eye_dome_lighting
+from .plotting_options import full_screen
+from .plotting_options import interactive
+from .plotting_options import off_screen
+from .plotting_options import parallel_projection
+from .plotting_options import return_cpos
+from .plotting_options import screenshot
+from .plotting_options import show_axes
+from .plotting_options import show_bounds
+from .plotting_options import ssao
+from .plotting_options import theme
+from .plotting_options import volume
+from .plotting_options import window_size
+from .plotting_options import zoom
 from .utils import HELP_KWARGS
-from .utils import Groups
 from .utils import _kwargs_converter
-from .utils import background
-from .utils import border_color
-from .utils import border_width
 from .utils import call_or_exit
-from .utils import eye_dome_lighting
-from .utils import full_screen
-from .utils import interactive
-from .utils import off_screen
-from .utils import parallel_projection
 from .utils import read_meshes
-from .utils import return_cpos
-from .utils import screenshot
-from .utils import show_axes
-from .utils import show_bounds
 from .utils import skip_unreadable
-from .utils import ssao
-from .utils import volume
-from .utils import window_size
-from .utils import zoom
 
 
 def _plot(
