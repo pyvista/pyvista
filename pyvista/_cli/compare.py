@@ -18,10 +18,10 @@ import pyvista as pv
 from pyvista.plotting.plot_compare import _LabelSizeOptions  # noqa: TC001
 from pyvista.plotting.text import TextPositionOptions  # noqa: TC001
 
-from ._plotting_options import anti_aliasing  # noqa: TC001
-from ._plotting_options import cpos  # noqa: TC001
-from ._plotting_options import theme  # noqa: TC001
 from .app import CLI_APP
+from .plotting_options import anti_aliasing  # noqa: TC001
+from .plotting_options import cpos  # noqa: TC001
+from .plotting_options import theme  # noqa: TC001
 from .utils import HELP_KWARGS
 from .utils import Groups
 from .utils import _kwargs_converter

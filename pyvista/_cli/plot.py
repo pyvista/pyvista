@@ -9,9 +9,9 @@ from cyclopts import Parameter
 
 import pyvista as pv
 
-from ._plotting_options import anti_aliasing  # noqa: TC001
-from ._plotting_options import cpos  # noqa: TC001
-from ._plotting_options import theme  # noqa: TC001
+from .plotting_options import anti_aliasing  # noqa: TC001
+from .plotting_options import cpos  # noqa: TC001
+from .plotting_options import theme  # noqa: TC001
 from .utils import HELP_KWARGS
 from .utils import Groups
 from .utils import _kwargs_converter

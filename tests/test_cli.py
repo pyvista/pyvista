@@ -2069,14 +2069,23 @@ def test_cli_entry_point(as_script: bool):
 )
 def test_plotting_not_imported(tokens: str):
     code = (
-        'import contextlib, sys\n'
+        'import sys\n'
         'from pyvista.__main__ import main\n'
-        'with contextlib.suppress(SystemExit):\n'
+        'try:\n'
         f'    main({tokens!r})\n'
+        'except SystemExit as exc:\n'
+        '    assert not exc.code\n'
         "assert 'pyvista.plotting' not in sys.modules"
     )
     process = subprocess.run([sys.executable, '-c', code], check=False, capture_output=True)
     assert process.returncode == 0, process.stderr.decode()
+
+
+@pytest.mark.parametrize('name', ['plot', 'compare', 'convert', 'validate'])
+def test_registered_help_matches_docstring(name: str):
+    module = importlib.import_module(f'pyvista._cli.{name}')
+    docstring = getattr(module, f'_{name}').__doc__
+    assert pv._cli._COMMANDS[name][1].splitlines()[0] == docstring.splitlines()[0]
 
 
 @parametrize(func=['plot', 'report'])
