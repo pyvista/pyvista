@@ -9,17 +9,16 @@ from cyclopts import Parameter
 
 import pyvista as pv
 
-from .app import CLI_APP
-from .utils import HELP_FORMATTER
+from ._plotting_options import anti_aliasing  # noqa: TC001
+from ._plotting_options import cpos  # noqa: TC001
+from ._plotting_options import theme  # noqa: TC001
 from .utils import HELP_KWARGS
 from .utils import Groups
 from .utils import _kwargs_converter
-from .utils import anti_aliasing
 from .utils import background
 from .utils import border_color
 from .utils import border_width
 from .utils import call_or_exit
-from .utils import cpos
 from .utils import eye_dome_lighting
 from .utils import full_screen
 from .utils import interactive
@@ -32,17 +31,11 @@ from .utils import show_axes
 from .utils import show_bounds
 from .utils import skip_unreadable
 from .utils import ssao
-from .utils import theme
 from .utils import volume
 from .utils import window_size
 from .utils import zoom
 
 
-@CLI_APP.command(
-    usage=f'Usage: [bold]{pv.__name__} plot PATH... [OPTIONS]',
-    help_formatter=HELP_FORMATTER,
-    sort_key=0,
-)
 def _plot(
     paths: Annotated[
         list[str],

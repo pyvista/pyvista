@@ -18,17 +18,17 @@ import pyvista as pv
 from pyvista.plotting.plot_compare import _LabelSizeOptions  # noqa: TC001
 from pyvista.plotting.text import TextPositionOptions  # noqa: TC001
 
+from ._plotting_options import anti_aliasing  # noqa: TC001
+from ._plotting_options import cpos  # noqa: TC001
+from ._plotting_options import theme  # noqa: TC001
 from .app import CLI_APP
-from .utils import HELP_FORMATTER
 from .utils import HELP_KWARGS
 from .utils import Groups
 from .utils import _kwargs_converter
-from .utils import anti_aliasing
 from .utils import background
 from .utils import border_color
 from .utils import border_width
 from .utils import call_or_exit
-from .utils import cpos
 from .utils import eye_dome_lighting
 from .utils import full_screen
 from .utils import interactive
@@ -42,7 +42,6 @@ from .utils import show_axes
 from .utils import show_bounds
 from .utils import skip_unreadable
 from .utils import ssao
-from .utils import theme
 from .utils import validate_paths
 from .utils import volume
 from .utils import window_size
@@ -239,11 +238,6 @@ def _enclosing_outline(meshes: list[DataObject]) -> PolyData:
     return pv.MultiBlock(blocks).outline()
 
 
-@CLI_APP.command(
-    usage=f'Usage: [bold]{pv.__name__} compare PATH... [OPTIONS]',
-    help_formatter=HELP_FORMATTER,
-    sort_key=1,
-)
 def _compare(
     paths: Annotated[
         list[str],

@@ -184,7 +184,7 @@ def test_command_paths_required(capsys: pytest.CaptureFixture, command):
 
 @pytest.fixture
 def mock_report(mocker: MockerFixture):
-    return mocker.patch.object(pv._cli.report, 'Report')
+    return mocker.patch('pyvista._cli.report.Report')
 
 
 class CasesReport:
@@ -2062,6 +2062,21 @@ def test_cli_entry_point(as_script: bool):
 
     assert process.returncode == 0
     assert 'Usage: pyvista COMMAND' in process.stdout
+
+
+@pytest.mark.parametrize(
+    'tokens', ['--version', 'report --help', 'convert --help', 'validate --help']
+)
+def test_plotting_not_imported(tokens: str):
+    code = (
+        'import contextlib, sys\n'
+        'from pyvista.__main__ import main\n'
+        'with contextlib.suppress(SystemExit):\n'
+        f'    main({tokens!r})\n'
+        "assert 'pyvista.plotting' not in sys.modules"
+    )
+    process = subprocess.run([sys.executable, '-c', code], check=False, capture_output=True)
+    assert process.returncode == 0, process.stderr.decode()
 
 
 @parametrize(func=['plot', 'report'])
