@@ -7,6 +7,8 @@ from collections.abc import MutableSequence
 from typing import TYPE_CHECKING
 from typing import overload
 
+import pyvista_validation as _validation
+
 import pyvista as pv
 from pyvista import _vtk
 
@@ -136,9 +138,8 @@ class PartitionedDataSet(DataObject, MutableSequence, _vtk.vtkPartitionedDataSet
                 raise IndexError(msg)
             if index < 0:
                 index = self.n_partitions + index
-            if data is not None and not isinstance(data, _vtk.vtkDataSet):
-                msg = 'Setting an index requires a dataset or None.'
-                raise TypeError(msg)
+            if data is not None:
+                _validation.check_instance(data, _vtk.vtkDataSet, name='data')
             self.SetPartition(index, data)  # type: ignore[arg-type, ty:invalid-argument-type]  # VTK accepts None
 
     def __delitem__(self, index: int | slice) -> None:

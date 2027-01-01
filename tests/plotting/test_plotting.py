@@ -5433,9 +5433,11 @@ def test_plot_composite_poly_component_single(multiblock_poly, verify_image_cach
         block['data'] = data
 
     pl = pv.Plotter()
-    with pytest.raises(ValueError, match='must be nonnegative'):
+    match = 'component values must all be greater than or equal to 0.'
+    with pytest.raises(ValueError, match=re.escape(match)):
         pl.add_composite(multiblock_poly, scalars='data', component=-1)
-    with pytest.raises(TypeError, match='None or an integer'):
+    match = 'component must have real numbers.'
+    with pytest.raises(TypeError, match=re.escape(match)):
         pl.add_composite(multiblock_poly, scalars='data', component='apple')
 
     pl.add_composite(multiblock_poly, scalars='data', component=1)
