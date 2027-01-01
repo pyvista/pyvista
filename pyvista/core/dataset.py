@@ -3301,7 +3301,8 @@ class DataSet(_BoundsSizeMixin, DataSetFilters, DataObject, _VTKDataSetBase):  #
         ind = _validation.validate_number(
             ind,
             must_be_integer=True,
-            must_be_in_range=[0, self.n_cells - 1],
+            must_be_in_range=[0, self.n_cells],
+            strict_upper_bound=True,
             dtype_out=int,
             name='ind',
         )

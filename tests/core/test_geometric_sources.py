@@ -41,7 +41,7 @@ def test_cone_source():
     assert algo.radius == 0.0
 
 
-@given(bounds=lists(integers(-1000, 1000)).filter(lambda x: len(x) != 6))
+@given(bounds=lists(integers()).filter(lambda x: len(x) != 6))
 def test_box_source_bounds_raises(bounds):
     b = pv.BoxSource()
     match = re.escape(
@@ -50,6 +50,20 @@ def test_box_source_bounds_raises(bounds):
 
     with pytest.raises(ValueError, match=match):
         b.bounds = bounds
+
+
+@pytest.mark.parametrize('source', [pv.BoxSource, pv.CubeSource])
+def test_source_bounds_shape_raises(source):
+    match = re.escape('bounds has shape (2, 3) which is not allowed. Shape must be 6.')
+    with pytest.raises(ValueError, match=match):
+        source().bounds = np.zeros((2, 3))
+
+
+@pytest.mark.parametrize('source', [pv.BoxSource, pv.CubeSource])
+def test_source_bounds_large_integers(source):
+    algo = source()
+    algo.bounds = [0, 2**70, 0, 1, 0, 1]
+    assert algo.bounds == (0.0, float(2**70), 0.0, 1.0, 0.0, 1.0)
 
 
 def test_cylinder_source():

@@ -6480,7 +6480,7 @@ def _validate_padding(pad_size: int | VectorLikeInt) -> NDArray[np.signedinteger
         _validation.validate_array(
             pad_size,
             must_have_ndim=(0, 1),
-            must_be_integer=True,
+            must_have_dtype=np.integer,
             must_be_nonnegative=True,
             dtype_out=int,
             name='pad_size',

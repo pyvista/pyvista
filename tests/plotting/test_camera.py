@@ -223,6 +223,14 @@ def test_clipping_range(camera):
     match = re.escape('clipping_range has shape (3,) which is not allowed. Shape must be 2.')
     with pytest.raises(ValueError, match=match):
         camera.clipping_range = (1, 2, 3)
+    match = re.escape('clipping_range has shape (1,) which is not allowed. Shape must be 2.')
+    with pytest.raises(ValueError, match=match):
+        camera.clipping_range = (1,)
+    with pytest.raises(TypeError, match='clipping_range must have real numbers'):
+        camera.clipping_range = ('1', '2')
+    match = 'clipping_range with 2 elements must be sorted in ascending order'
+    with pytest.raises(ValueError, match=match):
+        camera.clipping_range = (np.nan, 1)
 
 
 def test_reset_clipping_range(camera):

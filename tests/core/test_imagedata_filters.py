@@ -990,9 +990,14 @@ def test_pad_image_raises(zero_dimensionality_image, uniform, beach):
     with pytest.raises(ValueError, match=re.escape(match)):
         zero_dimensionality_image.pad_image(pad_size=[[1]])
 
-    match = 'pad_size must have integer-like values.'
-    with pytest.raises(ValueError, match=match):
-        zero_dimensionality_image.pad_image(pad_size=1.5)
+    match = (
+        "pad_size has incorrect dtype of 'float64'. "
+        "The dtype must be a subtype of <class 'numpy.integer'>."
+    )
+    with pytest.raises(TypeError, match=re.escape(match)):
+        zero_dimensionality_image.pad_image(pad_size=1.0)
+    with pytest.raises(TypeError, match=re.escape(match)):
+        zero_dimensionality_image.pad_image(pad_size=float('inf'))
 
     match = (
         "Scalars 'Spatial Cell Data' must be associated with point data. Got cell data instead."

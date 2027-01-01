@@ -1499,10 +1499,10 @@ def test_point_is_inside_cell():
     assert grid.point_is_inside_cell(0, np.array([0.5, 0.5, 0.5]))
 
     # cell ind out of range
-    match = f'ind values must all be less than or equal to {grid.n_cells - 1}.'
+    match = re.escape(f'ind values must all be less than {grid.n_cells}.')
     with pytest.raises(ValueError, match=match):
         grid.point_is_inside_cell(100000, [0.5, 0.5, 0.5])
-    match = 'ind values must all be greater than or equal to 0.'
+    match = re.escape('ind values must all be greater than or equal to 0.')
     with pytest.raises(ValueError, match=match):
         grid.point_is_inside_cell(-1, [0.5, 0.5, 0.5])
 
@@ -1511,7 +1511,14 @@ def test_point_is_inside_cell():
         grid.point_is_inside_cell(0.1, [0.5, 0.5, 0.5])
     with pytest.raises(TypeError, match='ind must have real numbers'):
         grid.point_is_inside_cell('0', [0.5, 0.5, 0.5])
+    with pytest.raises(TypeError, match='ind must have real numbers'):
+        grid.point_is_inside_cell(True, [0.5, 0.5, 0.5])
     assert grid.point_is_inside_cell(np.int64(0), [0.5, 0.5, 0.5])
+    assert grid.point_is_inside_cell(0.0, [0.5, 0.5, 0.5])
+
+    match = re.escape('ind values must all be less than 0.')
+    with pytest.raises(ValueError, match=match):
+        pv.UnstructuredGrid().point_is_inside_cell(0, [0.5, 0.5, 0.5])
 
     # point not well formed
     match = re.escape(

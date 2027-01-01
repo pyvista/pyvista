@@ -296,6 +296,8 @@ def test_createvectorpolydata_error():
     with pytest.raises(ValueError, match=re.escape(match)):
         vector_poly_data(orig, [0, 1, 2])
 
+    assert vector_poly_data(np.arange(6.0), np.ones((2, 1, 3))).n_points == 2
+
     vec = np.random.default_rng().random((3, 1))
     match = 'vec has shape (3, 1) which is not allowed. Shape must be one of [3, (-1, 3)].'
     with pytest.raises(ValueError, match=re.escape(match)):
