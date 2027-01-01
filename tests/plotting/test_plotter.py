@@ -1731,3 +1731,21 @@ def test_close_propagates_keyboard_interrupt_from_movie_writer():
         pl.close()
     assert pl.mwriter is None
     pl.close()
+
+
+def test_generate_orbital_path_viewup_raises():
+    pl = pv.Plotter()
+    pl.add_mesh(pv.Sphere())
+    match = (
+        'viewup has shape (2,) which is not allowed. Shape must be one of [(3,), (1, 3), (3, 1)].'
+    )
+    with pytest.raises(ValueError, match=re.escape(match)):
+        pl.generate_orbital_path(viewup=[0, 1], shift=1.0)
+
+
+def test_generate_orbital_path_viewup_column():
+    pl = pv.Plotter()
+    pl.add_mesh(pv.Sphere())
+    path = pl.generate_orbital_path(viewup=np.array([[0.0], [0.0], [1.0]]), shift=1.0)
+    expected = pl.generate_orbital_path(viewup=(0.0, 0.0, 1.0), shift=1.0)
+    assert np.array_equal(path.points, expected.points)

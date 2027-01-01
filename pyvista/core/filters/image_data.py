@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from collections.abc import Iterable
 from collections.abc import Sequence
 import contextlib
 import operator
@@ -185,14 +184,16 @@ class ImageDataFilters(DataSetFilters):
             field.value,
             scalars,
         )  # args: (idx, port, connection, field, name)
-        if isinstance(radius_factor, Iterable):
-            alg.SetRadiusFactors(np.asarray(radius_factor, dtype=float).tolist())
-        else:
-            alg.SetRadiusFactors(radius_factor, radius_factor, radius_factor)
-        if isinstance(std_dev, Iterable):
-            alg.SetStandardDeviations(np.asarray(std_dev, dtype=float).tolist())
-        else:
-            alg.SetStandardDeviations(std_dev, std_dev, std_dev)
+        alg.SetRadiusFactors(
+            _validation.validate_array3(
+                radius_factor, broadcast=True, dtype_out=float, to_list=True, name='radius_factor'
+            )
+        )
+        alg.SetStandardDeviations(
+            _validation.validate_array3(
+                std_dev, broadcast=True, dtype_out=float, to_list=True, name='std_dev'
+            )
+        )
         _update_alg(alg, progress_bar=progress_bar, message='Performing Gaussian Smoothing')
         return _get_output(alg, output_type=pv.ImageData)
 
@@ -279,8 +280,11 @@ class ImageDataFilters(DataSetFilters):
             field.value,
             scalars,
         )  # args: (idx, port, connection, field, name)
-        kernel = np.asarray(kernel_size, dtype=int)
-        alg.SetKernelSize(kernel[0], kernel[1], kernel[2])
+        alg.SetKernelSize(
+            *_validation.validate_array3(
+                kernel_size, must_be_integer=True, dtype_out=int, to_list=True, name='kernel_size'
+            )
+        )
         _update_alg(alg, progress_bar=progress_bar, message='Performing Median Smoothing')
         return _get_output(alg, output_type=pv.ImageData)
 

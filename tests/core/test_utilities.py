@@ -171,6 +171,8 @@ def test_progress_monitor_raises(mocker: MockerFixture):
 def test_create_grid_raises():
     with pytest.raises(NotImplementedError, match=r'Please specify dimensions.'):
         create_grid(pv.Sphere(), dimensions=None)
+    with pytest.raises(ValueError, match='dimensions must have integer-like values'):
+        create_grid(pv.Sphere(), dimensions=(2.5, 3, 3))
 
 
 def test_parse_field_choice_raises():

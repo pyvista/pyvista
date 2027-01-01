@@ -6722,3 +6722,46 @@ def test_color_labels_int_colormap_named_colors():
     labels['labels'] = [0, 1]
     colored = labels.color_labels(ListedColormap(['red', 'blue']))
     assert np.array_equal(colored['labels_rgb'], [[255, 0, 0], [0, 0, 255]])
+
+
+def test_texture_map_to_plane_points_raise(airplane):
+    match = (
+        'point_u has shape (2,) which is not allowed. Shape must be one of [(3,), (1, 3), (3, 1)].'
+    )
+    with pytest.raises(ValueError, match=re.escape(match)):
+        airplane.texture_map_to_plane(origin=(0, 0, 0), point_u=(1, 0), point_v=(0, 1, 0))
+
+
+def test_texture_map_to_plane_arrays(airplane):
+    out = airplane.texture_map_to_plane(
+        origin=np.zeros(3), point_u=np.array([2, 0, 0]), point_v=[[0, 4, 0]]
+    )
+    expected = airplane.points[:, :2] / (2, 4)
+    assert np.allclose(out.active_texture_coordinates, expected)
+
+
+def test_gaussian_smooth_vector_and_scalar():
+    image = pv.ImageData(dimensions=(8, 8, 8))
+    image['data'] = np.arange(image.n_points, dtype=float)
+    scalar = image.gaussian_smooth(radius_factor=np.float32(2.5), std_dev=1)
+    vector = image.gaussian_smooth(radius_factor=[2.5, 2.5, 2.5], std_dev=np.array([1, 1, 1]))
+    assert np.array_equal(scalar['data'], vector['data'])
+    assert not np.array_equal(scalar['data'], image.gaussian_smooth()['data'])
+
+
+def test_gaussian_smooth_raises():
+    image = pv.ImageData(dimensions=(8, 8, 8))
+    image['data'] = np.arange(image.n_points, dtype=float)
+    with pytest.raises(ValueError, match=re.escape('radius_factor has shape (2,)')):
+        image.gaussian_smooth(radius_factor=[1, 2])
+    with pytest.raises(TypeError, match='std_dev must have real numbers'):
+        image.gaussian_smooth(std_dev='abc')
+
+
+def test_median_smooth_kernel_size_raises():
+    image = pv.ImageData(dimensions=(8, 8, 8))
+    image['data'] = np.arange(image.n_points, dtype=float)
+    with pytest.raises(ValueError, match='kernel_size must have integer-like values'):
+        image.median_smooth(kernel_size=(3.5, 3, 3))
+    with pytest.raises(ValueError, match=re.escape('kernel_size has shape (2,)')):
+        image.median_smooth(kernel_size=(3, 3))

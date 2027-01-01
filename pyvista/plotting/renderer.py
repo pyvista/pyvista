@@ -2254,7 +2254,9 @@ class Renderer(_NoNewAttrMixin, _BoundsSizeMixin, DisableVtkSnakeCase, _vtk.vtkO
 
         follow_scene = mesh is None and bounds is None
         if bounds is not None:
-            bounds_array = np.asanyarray(bounds, dtype=float)
+            bounds_array = _validation.validate_array(
+                bounds, must_have_shape=6, dtype_out=float, name='bounds'
+            )
         elif mesh is not None:
             # use the bounds of the mesh (if available)
             bounds_array = np.array(mesh.bounds)

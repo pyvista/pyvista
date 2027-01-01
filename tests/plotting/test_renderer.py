@@ -1385,3 +1385,10 @@ def test_background_image_height_scales_with_window(image_path, scale):
         assert image_height / viewport_height == pytest.approx(scale)
 
     pl.close()
+
+
+def test_show_bounds_bounds_raises():
+    pl = pv.Plotter()
+    match = 'bounds has shape (4,) which is not allowed. Shape must be 6.'
+    with pytest.raises(ValueError, match=re.escape(match)):
+        pl.show_bounds(bounds=[0, 1, 0, 1])

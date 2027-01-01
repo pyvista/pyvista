@@ -198,8 +198,9 @@ class AffineWidget3D(_NoNewAttrMixin):
         self._arrows: list[Actor] = []
         self._circles: list[Actor] = []
         self._pressing_down = False
-        origin = origin or actor.center
-        self._origin = np.array(origin)
+        self._origin = _validation.validate_array3(
+            actor.center if origin is None else origin, dtype_out=float, copy=True, name='origin'
+        )
         if axes_colors is None:
             axes_colors = (
                 pv.global_theme.axes.x_color,
@@ -504,7 +505,7 @@ class AffineWidget3D(_NoNewAttrMixin):
 
     @origin.setter
     def origin(self, value: VectorLikeFloat) -> None:
-        origin = np.array(value)
+        origin = _validation.validate_array3(value, dtype_out=float, copy=True, name='origin')
         diff = origin - self._origin
 
         for actor in self._circles + self._arrows:

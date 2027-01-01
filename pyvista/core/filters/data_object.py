@@ -4635,7 +4635,9 @@ class DataObjectFilters:
             bounds = self.bounds
         if center is None:
             center = self.center
-        bounds_ = np.asarray(bounds, dtype=float)
+        bounds_ = _validation.validate_array(
+            bounds, must_have_shape=6, dtype_out=float, name='bounds'
+        )
         if tolerance is None:
             tolerance = float(bounds_[ax_index * 2 + 1] - bounds_[ax_index * 2]) * 0.01
         rng = np.linspace(

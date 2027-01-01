@@ -7639,8 +7639,9 @@ class BasePlotter(_BoundsSizeMixin):
         radius = (bnds.x_max - bnds.x_min) * factor
         y = (bnds.y_max - bnds.y_min) * factor
         radius = max(y, radius)
-        center += np.array(viewup) * shift
-        return pv.Polygon(center=center, radius=radius, normal=viewup, n_sides=n_points)
+        normal = _validation.validate_array3(viewup, dtype_out=float, name='viewup')
+        center += normal * shift
+        return pv.Polygon(center=center, radius=radius, normal=normal, n_sides=n_points)
 
     def fly_to(self, point: Sequence[float]) -> None:
         """Move the current camera's focal point to a position point.
