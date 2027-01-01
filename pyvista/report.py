@@ -40,6 +40,13 @@ print({pkg}.vtkRenderingFreeType.vtkMathTextFreeTypeTextRenderer().MathTextIsSup
 _SEPARATOR = '--- MathText ---'
 
 
+class _Cache:
+    """Results of the subprocess queries."""
+
+    render_window_info: str = ''
+    math_text_support: bool | None = None
+
+
 def _run(cmd: str) -> subprocess.CompletedProcess[bytes]:
     """Run ``cmd`` with the interpreter that is running PyVista."""
     return subprocess.run(
@@ -49,12 +56,11 @@ def _run(cmd: str) -> subprocess.CompletedProcess[bytes]:
 
 def _get_cached_render_window_info(attr_name: str = '') -> str:
     """Return the render window report, or one attribute parsed out of it."""
-    if not (info := getattr(_get_cached_render_window_info, 'info', '')):
+    if not (info := _Cache.render_window_info):
         # an OpenGL context MUST be opened before trying to do this.
         proc = _run(_cmd_render_window_info)
         info = '' if proc.returncode else proc.stdout.decode()
-        # Cache the value for the next call
-        _get_cached_render_window_info.info = info  # type: ignore[attr-defined, ty:missing-attribute]
+        _Cache.render_window_info = info
     if attr_name:
         regex = re.compile(f'{attr_name}:(.+)\n')
         try:
@@ -118,35 +124,29 @@ def check_math_text_support() -> bool:
     # This is a hack to get around that by executing the code in a subprocess
     # and capturing the output:
     # _vtk.vtkMathTextFreeTypeTextRenderer().MathTextIsSupported()
-    if (is_supported := getattr(check_math_text_support, 'is_supported', None)) is None:
+    if _Cache.math_text_support is None:
         proc = _run(_cmd_math_text)
-        is_supported = _cache_math_text_support('' if proc.returncode else proc.stdout.decode())
-    return is_supported
-
-
-def _cache_math_text_support(output: str) -> bool:
-    """Cache and return the MathText support given the output of ``_cmd_math_text``."""
-    is_supported = output.strip() == 'True' and check_matplotlib_vtk_compatibility()
-    check_math_text_support.is_supported = is_supported  # type: ignore[attr-defined, ty:missing-attribute]
-    return is_supported
+        _Cache.math_text_support = (
+            not proc.returncode
+            and proc.stdout.decode().strip() == 'True'
+            and check_matplotlib_vtk_compatibility()
+        )
+    return _Cache.math_text_support
 
 
 def _cache_report_info() -> bool:
     """Cache the render window info and MathText support, and return if the former is available."""
-    if (
-        getattr(_get_cached_render_window_info, 'info', '')
-        or getattr(check_math_text_support, 'is_supported', None) is not None
-    ):
+    if _Cache.render_window_info or _Cache.math_text_support is not None:
         return bool(get_gpu_info())
     separate = f'print({_SEPARATOR!r}, flush=True)'
     proc = _run(_cmd_render_window_info + separate + _cmd_math_text)
     info, separator, math_text = proc.stdout.decode().partition(_SEPARATOR)
     # The separator is only reached when the render window query succeeds.
     if separator:
-        _get_cached_render_window_info.info = info  # type: ignore[attr-defined, ty:missing-attribute]
+        _Cache.render_window_info = info
         # Any other result is left for ``check_math_text_support`` to query on its own.
         if not proc.returncode and math_text.strip() == 'True':
-            _cache_math_text_support(math_text)
+            _Cache.math_text_support = check_matplotlib_vtk_compatibility()
     return bool(separator)
 
 

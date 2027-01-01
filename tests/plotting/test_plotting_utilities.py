@@ -46,11 +46,7 @@ def test_gpuinfo(monkeypatch):
     assert len(_repr_html) > 1
 
     # test corrupted internal infos
-    monkeypatch.setattr(
-        'pyvista.report._get_cached_render_window_info.info',
-        'foo',
-        raising=False,
-    )
+    monkeypatch.setattr('pyvista.report._Cache.render_window_info', 'foo')
     for func_name in ['renderer', 'version', 'vendor']:
         with pytest.raises(RuntimeError, match=func_name):
             getattr(gpuinfo, func_name)()
@@ -63,8 +59,8 @@ def test_gpuinfo(monkeypatch):
 @pytest.mark.skip_plotting
 def test_cache_report_info(monkeypatch, mocker):
     math_text_support = pv.check_math_text_support()
-    monkeypatch.setattr('pyvista.report._get_cached_render_window_info.info', '', raising=False)
-    monkeypatch.setattr('pyvista.report.check_math_text_support.is_supported', None)
+    monkeypatch.setattr('pyvista.report._Cache.render_window_info', '')
+    monkeypatch.setattr('pyvista.report._Cache.math_text_support', None)
     run = mocker.spy(pv.report, '_run')
 
     _cache_report_info()

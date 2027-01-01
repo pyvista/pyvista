@@ -605,8 +605,8 @@ _PRINT_AT_EXIT_CMD = "\nimport atexit; atexit.register(print, 'late output')\n"
 @pytest.fixture
 def spy_report_run(monkeypatch, mocker):
     """Clear the cached report info and spy on the report's subprocess calls."""
-    monkeypatch.setattr('pyvista.report._get_cached_render_window_info.info', '', raising=False)
-    monkeypatch.setattr('pyvista.report.check_math_text_support.is_supported', None, raising=False)
+    monkeypatch.setattr('pyvista.report._Cache.render_window_info', '')
+    monkeypatch.setattr('pyvista.report._Cache.math_text_support', None)
     return mocker.spy(pv.report, '_run')
 
 
