@@ -72,7 +72,7 @@ def _convert(
     ] = False,
     skip_unreadable: skip_unreadable = False,
 ) -> None:
-    """Convert one or more mesh files to another format."""
+    """Run ``pyvista convert``, whose help text is registered in ``pyvista._cli``."""
     if len(paths) < 2:
         msg = 'convert requires at least one input file and an output spec.'
         print_error_and_exit(msg)

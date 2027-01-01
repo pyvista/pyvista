@@ -21,7 +21,7 @@ to preserve the 1:1 input/output mapping.
 """
 
 # Each subcommand is registered by import path, so its module is imported when it first runs.
-# The usage and help live here since they are shown before that import happens.
+# cyclopts shows the help registered here in place of the command function's docstring.
 # The order sets each ``sort_key``, which orders the subcommands in the help and error messages.
 _COMMANDS = {
     'plot': ('PATH... [OPTIONS]', 'Plot one or more mesh files in an interactive window.'),

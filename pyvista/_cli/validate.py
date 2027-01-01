@@ -190,7 +190,7 @@ def _validate(
     ] = None,
     skip_unreadable: skip_unreadable = False,
 ) -> None:
-    """Validate data, points, and cells for one or more mesh files."""
+    """Run ``pyvista validate``, whose help text is registered in ``pyvista._cli``."""
     valid_paths = validate_paths(paths)
     report_body = report[0] if report else 'message'
     n_paths = len(valid_paths)

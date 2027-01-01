@@ -2080,13 +2080,6 @@ def test_plotting_not_imported():
     assert process.returncode == 0, process.stderr.decode()
 
 
-@pytest.mark.parametrize('name', ['plot', 'compare', 'convert', 'validate'])
-def test_registered_help_matches_docstring(name: str):
-    module = importlib.import_module(f'pyvista._cli.{name}')
-    docstring = getattr(module, f'_{name}').__doc__
-    assert pv._cli._COMMANDS[name][1].splitlines()[0] == docstring.splitlines()[0]
-
-
 @parametrize(func=['plot', 'report'])
 @parametrize(ret=['foo', None])
 def test_print(

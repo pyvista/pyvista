@@ -78,7 +78,7 @@ def _plot(
         Parameter(help=HELP_KWARGS, converter=_kwargs_converter, group=Groups.SUPP),
     ],
 ) -> None:
-    """Plot one or more mesh files in an interactive window."""
+    """Run ``pyvista plot``, whose help text is registered in ``pyvista._cli``."""
     meshes = read_meshes(paths, skip_unreadable=skip_unreadable)
     if static:
         kwargs['static'] = True

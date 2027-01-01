@@ -303,7 +303,7 @@ def _compare(
         Parameter(help=HELP_KWARGS, converter=_kwargs_converter, group=Groups.SUPP),
     ],
 ) -> None:
-    """Compare two or more mesh files side-by-side."""
+    """Run ``pyvista compare``, whose help text is registered in ``pyvista._cli``."""
     resolved_border = _resolve_border(border)
     meshes = read_meshes(paths, skip_unreadable=skip_unreadable)
     if len(meshes) < 2:
