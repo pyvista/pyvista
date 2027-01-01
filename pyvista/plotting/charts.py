@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-__lazy_modules__ = ['matplotlib.backends.backend_agg', 'matplotlib.pyplot']
-
 from collections.abc import Sequence
 import functools
 import inspect
@@ -20,8 +18,6 @@ from typing import cast
 from typing import overload
 import weakref
 
-from matplotlib.backends.backend_agg import FigureCanvasAgg
-import matplotlib.pyplot as plt
 import numpy as np
 import pyvista_validation as _validation
 
@@ -4918,6 +4914,9 @@ class ChartMPL(_NoNewAttrMixin, DisableVtkSnakeCase, _Chart, _vtk.vtkImageItem):
         redraw_on_render: bool = True,
     ) -> None:  # numpydoc ignore=PR01,RT01
         """Initialize chart."""
+        from matplotlib.backends.backend_agg import FigureCanvasAgg  # noqa: PLC0415
+        import matplotlib.pyplot as plt  # noqa: PLC0415
+
         super().__init__(size, loc)
         if figure is None:
             figure, _ = plt.subplots()
