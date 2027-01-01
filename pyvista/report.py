@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import os
 import re
 import subprocess
@@ -130,13 +131,13 @@ def _cache_math_text_support(output: str) -> bool:
     return is_supported
 
 
-def _cache_report_info() -> None:
-    """Cache the render window info and MathText support using one subprocess."""
+def _cache_report_info() -> bool:
+    """Cache the render window info and MathText support, and return if the former is available."""
     if (
         getattr(_get_cached_render_window_info, 'info', '')
         or getattr(check_math_text_support, 'is_supported', None) is not None
     ):
-        return
+        return bool(get_gpu_info())
     separate = f'print({_SEPARATOR!r}, flush=True)'
     proc = _run(_cmd_render_window_info + separate + _cmd_math_text)
     info, separator, math_text = proc.stdout.decode().partition(_SEPARATOR)
@@ -146,6 +147,7 @@ def _cache_report_info() -> None:
         # Any other result is left for ``check_math_text_support`` to query on its own.
         if not proc.returncode and math_text.strip() == 'True':
             _cache_math_text_support(math_text)
+    return bool(separator)
 
 
 class GPUInfo:
@@ -355,26 +357,17 @@ class Report(scooby.Report):
 
         # Information about the GPU - catch all Exception in case there is a rendering
         # bug that the user is trying to report.
+        render_window = 'error' if gpu else 'None'
+        extra_meta = [('GPU Details', render_window)]
+        has_gpu_info = False
         if gpu:
-            try:
-                _cache_report_info()
+            with contextlib.suppress(Exception):
+                has_gpu_info = _cache_report_info()
+        if has_gpu_info:
+            with contextlib.suppress(Exception):
                 extra_meta = GPUInfo().get_info()
-            except Exception:  # noqa: BLE001 - the report must not fail
-                extra_meta = [
-                    ('GPU Details', 'error'),
-                ]
-        else:
-            extra_meta = [
-                ('GPU Details', 'None'),
-            ]
-
-        if gpu:
-            try:
+            with contextlib.suppress(Exception):
                 render_window = _get_render_window_class()
-            except Exception:  # noqa: BLE001 - the report must not fail
-                render_window = 'error'
-        else:
-            render_window = 'None'
         extra_meta.append(('Render Window', render_window))
 
         extra_meta.append(('MathText Support', str(check_math_text_support())))

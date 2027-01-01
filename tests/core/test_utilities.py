@@ -602,14 +602,22 @@ _CRASH_AT_EXIT_CMD = '\nimport atexit, os; atexit.register(os._exit, 1)\n'
 _PRINT_AT_EXIT_CMD = "\nimport atexit; atexit.register(print, 'late output')\n"
 
 
+@pytest.fixture
+def spy_report_run(monkeypatch, mocker):
+    """Clear the cached report info and spy on the report's subprocess calls."""
+    monkeypatch.setattr('pyvista.report._get_cached_render_window_info.info', '', raising=False)
+    monkeypatch.setattr('pyvista.report.check_math_text_support.is_supported', None, raising=False)
+    return mocker.spy(pv.report, '_run')
+
+
 @pytest.mark.parametrize(
-    ('render_cmd', 'math_text_cmd', 'vendor', 'math_text', 'shared'),
+    ('render_cmd', 'math_text_cmd', 'gpu', 'math_text', 'n_processes'),
     [
-        (_RENDER_CMD, _MATH_TEXT_CMD, 'GPU Vendor : Acme', True, True),
-        (_RENDER_CMD, _CRASH_CMD, 'GPU Vendor : Acme', False, False),
-        (_RENDER_CMD + _CRASH_AT_EXIT_CMD, _MATH_TEXT_CMD, 'GPU Vendor : Acme', True, False),
-        (_RENDER_CMD + _PRINT_AT_EXIT_CMD, _MATH_TEXT_CMD, 'GPU Vendor : Acme', True, False),
-        (_CRASH_CMD, _MATH_TEXT_CMD, 'GPU Details : error', True, False),
+        (_RENDER_CMD, _MATH_TEXT_CMD, 'GPU Vendor : Acme', True, 1),
+        (_RENDER_CMD, _CRASH_CMD, 'GPU Vendor : Acme', False, 2),
+        (_RENDER_CMD + _CRASH_AT_EXIT_CMD, _MATH_TEXT_CMD, 'GPU Vendor : Acme', True, 2),
+        (_RENDER_CMD + _PRINT_AT_EXIT_CMD, _MATH_TEXT_CMD, 'GPU Vendor : Acme', True, 2),
+        (_CRASH_CMD, _MATH_TEXT_CMD, 'GPU Details : error', True, 2),
     ],
     ids=[
         'both_succeed',
@@ -619,19 +627,33 @@ _PRINT_AT_EXIT_CMD = "\nimport atexit; atexit.register(print, 'late output')\n"
         'render_crashes',
     ],
 )
-def test_report_shares_subprocess(
-    monkeypatch, mocker, render_cmd, math_text_cmd, vendor, math_text, shared
+def test_report_subprocesses(
+    monkeypatch, spy_report_run, render_cmd, math_text_cmd, gpu, math_text, n_processes
 ):
     monkeypatch.setattr('pyvista.report._cmd_render_window_info', render_cmd)
     monkeypatch.setattr('pyvista.report._cmd_math_text', math_text_cmd)
-    monkeypatch.setattr('pyvista.report._get_cached_render_window_info.info', '', raising=False)
-    monkeypatch.setattr('pyvista.report.check_math_text_support.is_supported', None, raising=False)
-    run = mocker.spy(pv.report, '_run')
 
     report = repr(pv.Report(gpu=True))
-    assert vendor in report
+    assert gpu in report
     assert f'MathText Support : {math_text}' in report
-    assert (run.call_count == 1) is shared
+    assert spy_report_run.call_count == n_processes
+
+
+def test_report_retries_gpu_in_next_report(monkeypatch, spy_report_run):
+    monkeypatch.setattr('pyvista.report._cmd_math_text', _MATH_TEXT_CMD)
+    monkeypatch.setattr('pyvista.report._cmd_render_window_info', _CRASH_CMD)
+    report = repr(pv.Report(gpu=True))
+    assert 'GPU Details : error' in report
+    assert 'Render Window : error' in report
+
+    spy_report_run.reset_mock()
+    assert 'GPU Details : error' in repr(pv.Report(gpu=True))
+    spy_report_run.assert_called_once()
+
+    monkeypatch.setattr('pyvista.report._cmd_render_window_info', _RENDER_CMD)
+    report = repr(pv.Report(gpu=True))
+    assert 'GPU Vendor : Acme' in report
+    assert 'Render Window : vtkAcmeRenderWindow' in report
 
 
 REPORT = str(pv.Report(gpu=False))
