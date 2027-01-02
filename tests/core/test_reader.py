@@ -4,7 +4,6 @@ from pathlib import Path
 import re
 import shutil
 from typing import TYPE_CHECKING
-from typing import get_args
 
 from hypothesis import HealthCheck
 from hypothesis import given
@@ -22,13 +21,10 @@ from pyvista.core.utilities.fileio import _declared_vtk_class
 from pyvista.core.utilities.fileio import _map_extensions
 from pyvista.core.utilities.fileio import _try_imageio_imread
 from pyvista.core.utilities.reader import _CLASS_READER_PATTERNS
-from pyvista.core.utilities.reader import _CLASS_READER_RETURN_TYPE
 from pyvista.core.utilities.reader import _CLASS_READERS
 from pyvista.core.utilities.reader import _REPLACED_READERS
-from pyvista.core.utilities.reader import _mesh_types
 from pyvista.core.utilities.reader import _PVDReader
 from pyvista.core.utilities.reader import _registered_readers
-from pyvista.core.utilities.writer import _writable_mesh_types
 from pyvista.examples.downloads import download_file
 
 if TYPE_CHECKING:
@@ -36,16 +32,18 @@ if TYPE_CHECKING:
 
 
 def assert_output_type(mesh: pv.DataObject, reader: pv.BaseReader):
-    mesh_type = _CLASS_READER_RETURN_TYPE[type(reader)]
-    allowed_types = (mesh_type,) if isinstance(mesh_type, str) else mesh_type
-    actual_type = type(mesh).__name__
-    assert actual_type in allowed_types
+    assert type(mesh) in type(reader).returned_mesh_types()
 
 
-def test_reader_output_type_defined():
-    expected = set(_CLASS_READERS.values()) | {reader for _, _, reader in _CLASS_READER_PATTERNS}
-    actual = set(_CLASS_READER_RETURN_TYPE.keys())
-    assert actual == expected, 'Return type must be defined for every reader'
+_READER_CLASSES = sorted(
+    {*_CLASS_READERS.values(), *(reader for _, _, reader in _CLASS_READER_PATTERNS)},
+    key=lambda cls: cls.__name__,
+)
+
+
+@pytest.mark.parametrize('reader_class', _READER_CLASSES)
+def test_reader_output_type_defined(reader_class):
+    assert reader_class.returned_mesh_types()
 
 
 # Every extension get_reader and read dispatch on, so dropping or moving one is deliberate
@@ -157,56 +155,33 @@ def test_class_readers_deprecated():
     assert class_readers is _CLASS_READERS
 
 
-def test_reader_output_type_derived_from_generic():
-    """Single-type reader outputs are derived from ``BaseReader[X]``.
-
-    This guards the automation in ``_derive_reader_output_types``: if a
-    new reader is added as ``class NewReader(BaseReader['PolyData'])``,
-    its entry in :data:`_CLASS_READER_RETURN_TYPE` should come from the
-    generic parameter with no manual dict edit.
-    """
-    assert _CLASS_READER_RETURN_TYPE[pv.XMLPolyDataReader] == 'PolyData'
-    assert _CLASS_READER_RETURN_TYPE[pv.STLReader] == 'PolyData'
-    assert _CLASS_READER_RETURN_TYPE[pv.DICOMReader] == 'ImageData'
-    assert _CLASS_READER_RETURN_TYPE[pv.XMLUnstructuredGridReader] == 'UnstructuredGrid'
-
-
-def test_reader_output_type_any_mesh_type():
-    series_types = _CLASS_READER_RETURN_TYPE[pv.SeriesReader]
-    assert series_types == get_args(_mesh_types)
-
-
 def test_reader_output_type_derived_from_union():
     """Readers that emit more than one concrete type declare each of them."""
-    assert _CLASS_READER_RETURN_TYPE[pv.HDFReader] == (
-        'ImageData',
-        'RectilinearGrid',
-        'StructuredGrid',
-        'PolyData',
-        'UnstructuredGrid',
-        'MultiBlock',
-        'PartitionedDataSet',
+    assert pv.HDFReader.returned_mesh_types() == (
+        pv.ImageData,
+        pv.RectilinearGrid,
+        pv.StructuredGrid,
+        pv.PolyData,
+        pv.UnstructuredGrid,
+        pv.MultiBlock,
+        pv.PartitionedDataSet,
     )
-    assert _CLASS_READER_RETURN_TYPE[pv.GaussianCubeReader] == ('ImageData', 'PolyData')
-    assert _CLASS_READER_RETURN_TYPE[pv.XdmfReader] == (
-        'MultiBlock',
-        'UnstructuredGrid',
-        'StructuredGrid',
-        'RectilinearGrid',
-        'ImageData',
+    assert pv.XdmfReader.returned_mesh_types() == (
+        pv.MultiBlock,
+        pv.UnstructuredGrid,
+        pv.StructuredGrid,
+        pv.RectilinearGrid,
+        pv.ImageData,
     )
 
 
-@pytest.mark.parametrize(
-    'reader_class', sorted(_CLASS_READER_RETURN_TYPE, key=lambda cls: cls.__name__)
-)
+@pytest.mark.parametrize('reader_class', _READER_CLASSES)
 def test_reader_output_type_matches_vtk_reader(reader_class):
     """The declared mesh types agree with the output type of the wrapped VTK reader."""
     vtk_class = _declared_vtk_class(reader_class)
     if vtk_class is None:
         pytest.skip('The reader does not wrap a VTK reader.')
-    declared = _CLASS_READER_RETURN_TYPE[reader_class]
-    declared = (declared,) if isinstance(declared, str) else declared
+    declared = reader_class.returned_mesh_types()
 
     information = vtk_class().GetOutputPortInformation(0)
     vtk_type_name = information.Get(_vtk.vtkDataObject.DATA_TYPE_NAME())
@@ -214,46 +189,16 @@ def test_reader_output_type_matches_vtk_reader(reader_class):
         # The VTK reader chooses its output type from the file
         assert len(declared) > 1
         return
-    mesh_type_name = type(pv.wrap(getattr(_vtk, vtk_type_name)())).__name__
+    mesh_type = type(pv.wrap(getattr(_vtk, vtk_type_name)()))
     if 'read' in vars(reader_class):
-        assert mesh_type_name in declared
+        assert mesh_type in declared
     else:
-        assert declared == (mesh_type_name,)
+        assert declared == (mesh_type,)
 
 
 @pytest.mark.needs_vtk_version(at_least=(9, 7, 0))
 def test_hdf_reader_output_types_match_writer():
-    writable = tuple(mesh_type.__name__ for mesh_type in _writable_mesh_types(pv.HDFWriter))
-    assert _CLASS_READER_RETURN_TYPE[pv.HDFReader] == writable
-
-
-def test_reader_output_type_without_block_types():
-    assert reader_module._declared_mesh_type_name(pv.ExodusIIReader, pv.BaseReader) == (
-        'MultiBlock[MultiBlock[UnstructuredGrid | None]]'
-    )
-    assert _CLASS_READER_RETURN_TYPE[pv.ExodusIIReader] == 'MultiBlock'
-    assert _CLASS_READER_RETURN_TYPE[pv.TecplotReader] == 'MultiBlock'
-
-
-def test_declared_mesh_type_name_returns_none_for_unparameterized():
-    """``_declared_mesh_type_name`` returns ``None`` when no ``BaseReader[X]``
-    is present in ``__orig_bases__``.
-    """
-    from pyvista.core.utilities.fileio import _declared_mesh_type_name
-
-    class _NotAReader:
-        pass
-
-    assert _declared_mesh_type_name(_NotAReader, pv.BaseReader) is None
-
-
-def test_declared_mesh_type_name_handles_real_class_parameterization():
-    """The helper resolves ``BaseReader[ActualClass]`` (not only forward refs)."""
-    from pyvista.core.utilities.fileio import _declared_mesh_type_name
-
-    class _RealPolyReader(pv.BaseReader[pv.PolyData]): ...
-
-    assert _declared_mesh_type_name(_RealPolyReader, pv.BaseReader) == 'PolyData'
+    assert pv.HDFReader.returned_mesh_types() == pv.HDFWriter.supported_mesh_types()
 
 
 class _ThirdPartyVTKReader(_vtk.vtkXMLPolyDataReader):
@@ -320,56 +265,6 @@ def test_reader_subclass_invalid_vtk_class(tmp_path):
     match = "CustomReader declares 'int', which is not a VTK algorithm class."
     with pytest.raises(TypeError, match=re.escape(match)):
         CustomReader(tmp_path / 'mesh.vtp')
-
-
-def test_derive_reader_output_types_raises_for_unparameterized():
-    """``_derive_reader_output_types`` raises on classes it cannot classify."""
-    from pyvista.core.utilities.reader import _derive_reader_output_types
-
-    class _UnparameterizedReader:
-        pass
-
-    with pytest.raises(TypeError, match='Cannot derive output type'):
-        _derive_reader_output_types(_UnparameterizedReader)  # type: ignore[arg-type]
-
-
-def test_declared_mesh_type_name_forward_ref_path():
-    """The helper resolves the ForwardRef branch used by real reader subclasses."""
-    from pyvista.core.utilities.fileio import _declared_mesh_type_name
-
-    # Every real *Reader subclass uses ``BaseReader['PolyData']`` (string),
-    # which stores a ForwardRef; the helper returns its text.
-    assert _declared_mesh_type_name(pv.XMLPolyDataReader, pv.BaseReader) == 'PolyData'
-    assert _declared_mesh_type_name(pv.DICOMReader, pv.BaseReader) == 'ImageData'
-    assert _declared_mesh_type_name(pv.XMLMultiBlockDataReader, pv.BaseReader) == 'MultiBlock'
-
-
-def test_declared_mesh_type_name_skips_non_base_reader_generics():
-    """Generic bases that are not ``BaseReader`` subclasses are skipped."""
-    from typing import Generic
-    from typing import TypeVar
-
-    from pyvista.core.utilities.fileio import _declared_mesh_type_name
-
-    _T = TypeVar('_T')
-
-    class _UnrelatedGeneric(Generic[_T]):
-        pass
-
-    class _MixedClass(_UnrelatedGeneric[int]):  # Generic, but not a BaseReader
-        pass
-
-    assert _declared_mesh_type_name(_MixedClass, pv.BaseReader) is None
-
-
-def test_derive_reader_output_types_uses_generic_arg_for_single_output():
-    """``_derive_reader_output_types`` returns the generic parameter for single-output readers."""
-    from pyvista.core.utilities.reader import _derive_reader_output_types
-
-    assert _derive_reader_output_types(pv.XMLPolyDataReader) == 'PolyData'
-    assert _derive_reader_output_types(pv.STLReader) == 'PolyData'
-    assert _derive_reader_output_types(pv.XMLUnstructuredGridReader) == 'UnstructuredGrid'
-    assert _derive_reader_output_types(pv.DICOMReader) == 'ImageData'
 
 
 def test_read_raises():
@@ -2552,3 +2447,65 @@ def test_threeds_reader():
     )
 
     assert np.allclose(mesh.bounds, expected_bounds)
+
+
+def test_returned_mesh_types():
+    assert pv.STLReader.returned_mesh_types() == (pv.PolyData,)
+    assert pv.GaussianCubeReader.returned_mesh_types() == (pv.ImageData, pv.PolyData)
+    assert pv.ExodusIIReader.returned_mesh_types() == (pv.MultiBlock,)
+    assert pv.CGNSReader.returned_mesh_types() == (pv.MultiBlock,)
+    assert pv.SeriesReader.returned_mesh_types() == (pv.DataObject,)
+
+
+class _ThirdPartyMesh(pv.PolyData): ...
+
+
+def test_returned_mesh_types_third_party_mesh():
+    class ClassReader(pv.BaseReader[_ThirdPartyMesh]): ...
+
+    class NameReader(pv.BaseReader['_ThirdPartyMesh']): ...
+
+    class BlockTypeReader(pv.BaseReader[pv.MultiBlock[_ThirdPartyMesh]]): ...
+
+    class NotAMeshReader(pv.BaseReader['Path']): ...  # type: ignore[type-var]
+
+    class UnknownNameReader(pv.BaseReader['pv.PolyData']): ...
+
+    assert ClassReader.returned_mesh_types() == (_ThirdPartyMesh,)
+    assert NameReader.returned_mesh_types() == (_ThirdPartyMesh,)
+    assert BlockTypeReader.returned_mesh_types() == (pv.MultiBlock,)
+    match = (
+        "NotAMeshReader declares <class 'pathlib.Path'>, which is not a mesh type. Declare "
+        'DataObject subclasses, such as BaseReader[pv.PolyData].'
+    )
+    with pytest.raises(TypeError, match=re.escape(match)):
+        NotAMeshReader.returned_mesh_types()
+    match = (
+        f"UnknownNameReader declares 'pv.PolyData', which is not defined in {__name__} or "
+        f'pyvista. Declare the name of a class defined there, or the class itself.'
+    )
+    with pytest.raises(TypeError, match=re.escape(match)):
+        UnknownNameReader.returned_mesh_types()
+
+
+def test_returned_mesh_types_warns_none_declared():
+    match = (
+        'BaseReader declares no mesh types, so the type it returns is unknown. '
+        'Declare them as BaseReader[pv.PolyData].'
+    )
+    with pytest.warns(UserWarning, match=re.escape(match)):
+        assert pv.BaseReader.returned_mesh_types() == ()
+
+
+def test_can_read():
+    assert pv.STLReader.can_read('mesh.stl')
+    assert pv.STLReader.can_read(Path('dir') / 'MESH.STL')
+    assert not pv.STLReader.can_read('mesh.vtp')
+    assert not pv.STLReader.can_read('mesh')
+    assert not pv.BaseReader.can_read('mesh.stl')
+    assert pv.PExodusIIReader.can_read('mesh.e.4.0')
+    assert not pv.ExodusIIReader.can_read('mesh.e.4.0')
+    for _, reader_cls in pv.BaseReader._get_extension_pattern_mappings():
+        assert not reader_cls.can_read('mesh.stl')
+    for ext, reader_cls in pv.core.utilities.reader._CLASS_READERS.items():
+        assert reader_cls.can_read(f'mesh{ext}')

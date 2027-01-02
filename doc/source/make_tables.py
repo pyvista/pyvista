@@ -51,7 +51,6 @@ from pyvista.core.filters.data_object import _get_cell_quality_measures
 from pyvista.core.utilities.cell_quality import _CELL_QUALITY_LOOKUP
 from pyvista.core.utilities.cell_quality import _CellTypesLiteral
 from pyvista.core.utilities.reader import _CLASS_READER_PATTERNS
-from pyvista.core.utilities.reader import _CLASS_READER_RETURN_TYPE
 from pyvista.core.utilities.reader import _CLASS_READERS
 from pyvista.core.utilities.reader import _mesh_types
 from pyvista.examples import cells
@@ -254,8 +253,9 @@ def _reader_info_dict() -> dict[pv.BaseReader, tuple[set[str], set[str]]]:
     for reader in {*_CLASS_READERS.values(), *(reader for *_, reader in _CLASS_READER_PATTERNS)}:
         fmt = reader._format
         extensions = {*fmt.extensions, *(display for display, _ in fmt.patterns)}
-        types = _CLASS_READER_RETURN_TYPE[reader]
-        output_types = set(types) if isinstance(types, tuple) else {types}
+        output_types = {mesh_type.__name__ for mesh_type in reader.returned_mesh_types()}
+        if output_types == {'DataObject'}:
+            output_types = set(get_args(_mesh_types))
         reader_info[reader] = (extensions, output_types)
 
     # Sort by the class name of the reader

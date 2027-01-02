@@ -15,7 +15,6 @@ from typing import Generic
 from typing import Literal
 from typing import Never
 from typing import cast
-from typing import get_args
 import warnings
 import weakref
 from xml.etree import ElementTree as ET
@@ -34,7 +33,7 @@ from pyvista.core.errors import PyVistaDeprecationWarning
 from pyvista.core.filters import _update_alg
 
 from . import _file_formats as _formats
-from .fileio import _declared_mesh_type_name
+from .fileio import _declared_mesh_types
 from .fileio import _declared_vtk_class
 from .fileio import _FileIOBase
 from .fileio import _get_ext_force
@@ -415,6 +414,72 @@ class BaseReader(_FileIOBase, Generic[_T_Output_co, _T_Reader_co]):
 
         """
         self._progress_bar = False
+
+    @classmethod
+    def returned_mesh_types(cls) -> tuple[type[DataObject], ...]:
+        """Return the mesh types this reader can return from :meth:`read`.
+
+        .. versionadded:: 0.50
+
+        Returns
+        -------
+        tuple[type[DataObject], ...]
+            Mesh types the reader returns. An abstract type, such as
+            :class:`~pyvista.DataObject`, means any of its subclasses. Empty, with a
+            warning, if the reader declares none.
+
+        Examples
+        --------
+        >>> import pyvista as pv
+        >>> pv.STLReader.returned_mesh_types()
+        (<class 'pyvista.core.pointset.PolyData'>,)
+
+        """
+        mesh_types = _declared_mesh_types(cls, BaseReader)
+        if not mesh_types:
+            msg = (
+                f'{cls.__name__} declares no mesh types, so the type it returns is unknown. '
+                f'Declare them as BaseReader[pv.PolyData].'
+            )
+            warn_external(msg)
+        return mesh_types
+
+    @classmethod
+    def can_read(cls, path: str | Path) -> bool:
+        """Return whether this reader is associated with the extension of a file.
+
+        Only the file name is checked, against :attr:`extensions` and
+        :attr:`extension_patterns`, which is how :func:`~pyvista.get_reader` selects a
+        reader. A reader created directly may still read a file for which this
+        returns ``False``.
+
+        .. versionadded:: 0.50
+
+        Parameters
+        ----------
+        path : str | Path
+            Path of the file to check. The file does not need to exist.
+
+        Returns
+        -------
+        bool
+            ``True`` if the file extension is one of this reader's
+            :attr:`extensions` or matches one of its :attr:`extension_patterns`.
+
+        Examples
+        --------
+        >>> import pyvista as pv
+        >>> pv.STLReader.can_read('mesh.stl')
+        True
+        >>> pv.STLReader.can_read('mesh.vtp')
+        False
+
+        """
+        ext = get_ext(path)
+        patterns = cls._get_extension_pattern_mappings()
+        return ext in cls.extensions or any(
+            reader is cls and pattern.fullmatch(ext) for pattern, reader in patterns
+        )
 
     @property
     def reader(self) -> _T_Reader_co:
@@ -4845,42 +4910,3 @@ def __getattr__(name: str) -> Any:
         return _CLASS_READERS
     msg = f'module {__name__!r} has no attribute {name!r}'
     raise AttributeError(msg)
-
-
-def _without_block_types(declared: str) -> str:
-    """Remove the block types of each ``MultiBlock[...]`` from declared mesh types."""
-    depth = 0
-    kept = []
-    for character in declared:
-        depth += character == '['
-        if depth == 0:
-            kept.append(character)
-        depth -= character == ']'
-    return ''.join(kept)
-
-
-def _derive_reader_output_types(
-    cls: type[BaseReader[Any]],
-) -> _mesh_types | tuple[_mesh_types, ...]:
-    """Return the mesh types a reader class declares as the first argument of its base."""
-    declared = _declared_mesh_type_name(cls, BaseReader)
-    if declared is None:
-        msg = (
-            f'Cannot derive output type for reader {cls.__name__!r}: '
-            f'it does not parameterize BaseReader[X].'
-        )
-        raise TypeError(msg)
-    if declared == 'DataObject':
-        return get_args(_mesh_types)
-    names = tuple(name.strip() for name in _without_block_types(declared).split('|'))
-    return cast('_mesh_types | tuple[_mesh_types, ...]', names[0] if len(names) == 1 else names)
-
-
-# Define reader output types. Primarily used for testing and documentation.
-# The mapping is derived from each reader's ``BaseReader[X]`` parameterization, so
-# adding a new reader automatically produces the right entry here. We seed the
-# iteration from :data:`_CLASS_READERS` and :data:`_CLASS_READER_PATTERNS`.
-_CLASS_READER_RETURN_TYPE: dict[type[BaseReader[Any]], _mesh_types | tuple[_mesh_types, ...]] = {
-    cls: _derive_reader_output_types(cls)
-    for cls in {*_CLASS_READERS.values(), *(reader for *_, reader in _CLASS_READER_PATTERNS)}
-}

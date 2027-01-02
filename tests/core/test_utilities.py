@@ -83,7 +83,6 @@ from pyvista.core.utilities.docs import pv_html_page_context
 from pyvista.core.utilities.features import create_grid
 from pyvista.core.utilities.features import sample_function
 from pyvista.core.utilities.fileio import _CompressionOptions
-from pyvista.core.utilities.fileio import _declared_mesh_type_name
 from pyvista.core.utilities.fileio import _declared_vtk_class
 from pyvista.core.utilities.fileio import _map_extensions
 from pyvista.core.utilities.fileio import get_ext
@@ -99,7 +98,6 @@ from pyvista.core.utilities.observers import ProgressMonitor
 from pyvista.core.utilities.state_manager import _StateManager
 from pyvista.core.utilities.transform import Transform
 from pyvista.core.utilities.writer import _DataFormatMixin
-from pyvista.core.utilities.writer import _writable_mesh_types
 from pyvista.core.utilities.writer import _XMLWriter
 from pyvista.plotting.prop3d import _orientation_as_rotation_matrix
 from pyvista.plotting.widgets import _parse_interaction_event
@@ -3882,7 +3880,7 @@ def test_writer_data_mode_mixin(writer_cls):
         pytest.skip(f'{writer_cls.__name__} does not support ASCII mode, skipping')
 
     assert _DataFormatMixin in writer_cls.__mro__, f'{writer_cls.__name__} missing DataModeMixin'
-    mesh = _writable_mesh_types(writer_cls)[0]()
+    mesh = writer_cls.supported_mesh_types()[0]()
 
     obj = writer_cls('', mesh)
     assert obj.data_format == 'binary'
@@ -4095,7 +4093,7 @@ def _writes_file(writer_cls, mesh, directory):
 
 def _writable_mesh_type_names(writer_cls):
     """Return the names of the mesh types a writer declares."""
-    return [mesh_type.__name__ for mesh_type in _writable_mesh_types(writer_cls)]
+    return [mesh_type.__name__ for mesh_type in writer_cls.supported_mesh_types()]
 
 
 @pytest.mark.skip_vtk_output_check(reason='A writer logs an error for a mesh type it rejects.')
@@ -4166,9 +4164,9 @@ def test_writer_declared_with_classes(tmp_path):
         pv.BaseWriter[Union['PolyData', pv.ImageData], _vtk.vtkXMLPolyDataWriter]  # noqa: F821
     ): ...
 
-    assert _writable_mesh_types(ClassWriter) == (pv.PolyData,)
-    assert _writable_mesh_types(UnionWriter) == (CustomMesh, pv.ImageData)
-    assert _writable_mesh_types(TypingUnionWriter) == (pv.PolyData, pv.ImageData)
+    assert ClassWriter.supported_mesh_types() == (pv.PolyData,)
+    assert UnionWriter.supported_mesh_types() == (CustomMesh, pv.ImageData)
+    assert TypingUnionWriter.supported_mesh_types() == (pv.PolyData, pv.ImageData)
 
     path = tmp_path / 'mesh.vtp'
     UnionWriter(path, CustomMesh())
@@ -4187,7 +4185,7 @@ def test_writer_subclass_inherits_mesh_types(tmp_path):
     class MixinSubclass(pv.XMLPolyDataWriter, Mixin[int]): ...
 
     for writer_cls in (Subclass, MixinSubclass):
-        assert _writable_mesh_types(writer_cls) == (pv.PolyData,)
+        assert writer_cls.supported_mesh_types() == (pv.PolyData,)
         with pytest.raises(TypeError, match='cannot write ImageData'):
             writer_cls(tmp_path / 'mesh.vtp', pv.ImageData())
 
@@ -4195,15 +4193,15 @@ def test_writer_subclass_inherits_mesh_types(tmp_path):
 @pytest.mark.parametrize(
     ('declared', 'invalid'),
     [
-        ('PolyDat', "'PolyDat'"),
-        ('pv.PolyData', "'pv.PolyData'"),
-        (pv.PolyData | int, "<class 'int'>"),
+        ('PolyDat', "'PolyDat', which is not defined in"),
+        ('pv.PolyData', "'pv.PolyData', which is not defined in"),
+        (pv.PolyData | int, "<class 'int'>, which is not a mesh type."),
     ],
 )
 def test_writer_raises_invalid_mesh_type_declaration(declared, invalid, tmp_path):
     class InvalidWriter(pv.BaseWriter[declared, _vtk.vtkXMLPolyDataWriter]): ...
 
-    match = f'InvalidWriter declares {invalid}, which is not a mesh type.'
+    match = f'InvalidWriter declares {invalid}'
     with pytest.raises(TypeError, match=re.escape(match)):
         InvalidWriter(tmp_path / 'mesh.vtp', pv.PolyData())
 
@@ -4340,9 +4338,10 @@ def test_writers_declare_mesh_type():
             assert declared in _writable_mesh_type_names(writer_cls)
 
 
-def test_declared_mesh_type_name_unresolved_type_variable():
-    assert _declared_mesh_type_name(_XMLWriter, pv.BaseWriter) is None
-    assert _declared_mesh_type_name(pv.XMLPolyDataWriter, pv.BaseWriter) == 'PolyData'
+def test_supported_mesh_types_unresolved_type_variable():
+    with pytest.warns(UserWarning, match='_XMLWriter declares no mesh types'):
+        assert _XMLWriter.supported_mesh_types() == ()
+    assert pv.XMLPolyDataWriter.supported_mesh_types() == (pv.PolyData,)
 
 
 def test_map_extensions_rejects_shared_extension():
@@ -4430,3 +4429,54 @@ def test_write_path_of_ensight_writer(tmp_path, hexbeam):
 
     expected_path = path.with_name(path.stem + f'.{writer.writer.GetProcessNumber()}.case')
     assert writer.written_path == expected_path
+
+
+def test_supported_mesh_types():
+    assert pv.STLWriter.supported_mesh_types() == (pv.PolyData,)
+    assert pv.SimplePointsWriter.supported_mesh_types() == (
+        pv.PointSet,
+        pv.PolyData,
+        pv.StructuredGrid,
+        pv.UnstructuredGrid,
+        pv.ExplicitStructuredGrid,
+    )
+
+
+class _ThirdPartyMesh(pv.PolyData): ...
+
+
+def test_supported_mesh_types_third_party_mesh():
+    class ClassWriter(pv.BaseWriter[_ThirdPartyMesh]): ...
+
+    class NameWriter(pv.BaseWriter['_ThirdPartyMesh | ImageData']): ...
+
+    assert ClassWriter.supported_mesh_types() == (_ThirdPartyMesh,)
+    assert NameWriter.supported_mesh_types() == (_ThirdPartyMesh, pv.ImageData)
+
+
+def test_supported_mesh_types_warns_none_declared():
+    class AnyWriter(pv.BaseWriter[Any]): ...
+
+    match = (
+        'AnyWriter declares no mesh types, so it is assumed to write any mesh. '
+        'Declare them as BaseWriter[pv.PolyData].'
+    )
+    with pytest.warns(UserWarning, match=re.escape(match)):
+        assert AnyWriter.supported_mesh_types() == ()
+    assert AnyWriter.can_write(pv.ImageData)
+
+
+def test_can_write():
+    class AnyWriter(pv.BaseWriter[Any]):
+        _vtk_class_name = 'vtkXMLPolyDataWriter'
+
+    class CustomMesh(pv.PolyData): ...
+
+    assert pv.STLWriter.can_write(pv.PolyData())
+    assert pv.STLWriter.can_write(pv.PolyData)
+    assert pv.STLWriter.can_write(CustomMesh)
+    assert not pv.STLWriter.can_write(pv.ImageData())
+    assert not pv.STLWriter.can_write(_vtk.vtkPolyData())
+    assert not pv.STLWriter.can_write(int)
+    assert AnyWriter.can_write(pv.ImageData)
+    assert not AnyWriter.can_write(_vtk.vtkPolyData)

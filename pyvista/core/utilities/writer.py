@@ -5,16 +5,13 @@ from __future__ import annotations
 from abc import abstractmethod
 import contextlib
 from pathlib import Path
-from types import UnionType
 from typing import TYPE_CHECKING
 from typing import Any
 from typing import ClassVar
-from typing import ForwardRef
 from typing import Generic
 from typing import Literal
 from typing import Union
 from typing import get_args
-from typing import get_origin
 
 import numpy as np
 import pyvista_validation as _validation
@@ -28,10 +25,9 @@ from pyvista.core._vtk_utilities import vtk_version_info
 from pyvista.core.filters.composite import _format_nested_index
 from pyvista.core.utilities import _file_formats as _formats
 from pyvista.core.utilities.fileio import _CompressionOptions
+from pyvista.core.utilities.fileio import _declared_mesh_types
 from pyvista.core.utilities.fileio import _declared_vtk_class
 from pyvista.core.utilities.fileio import _FileIOBase
-from pyvista.core.utilities.fileio import _generic_arg
-from pyvista.core.utilities.fileio import _GenericArg
 from pyvista.core.utilities.fileio import _strip_appended_ext
 from pyvista.core.utilities.fileio import get_ext
 from pyvista.core.utilities.misc import abstract_class
@@ -202,6 +198,65 @@ class BaseWriter(_FileIOBase, Generic[_DataObjectType, _T_Writer_co]):
         )
         return [mesh_type._WRITERS for mesh_type in all_mesh_types]
 
+    @classmethod
+    def supported_mesh_types(cls) -> tuple[type[DataObject], ...]:
+        """Return the mesh types this writer can write.
+
+        .. versionadded:: 0.50
+
+        Returns
+        -------
+        tuple[type[DataObject], ...]
+            Mesh types the writer accepts. Empty, with a warning, if the writer
+            declares none, in which case it accepts any mesh.
+
+        Examples
+        --------
+        >>> import pyvista as pv
+        >>> pv.STLWriter.supported_mesh_types()
+        (<class 'pyvista.core.pointset.PolyData'>,)
+
+        """
+        mesh_types = _writable_mesh_types(cls)
+        if not mesh_types:
+            msg = (
+                f'{cls.__name__} declares no mesh types, so it is assumed to write any mesh. '
+                f'Declare them as BaseWriter[pv.PolyData].'
+            )
+            warn_external(msg)
+        return mesh_types
+
+    @classmethod
+    def can_write(cls, mesh: DataObject | type[DataObject]) -> bool:
+        """Return whether this writer accepts a mesh or a mesh type.
+
+        Only the mesh type is checked, not its contents.
+
+        .. versionadded:: 0.50
+
+        Parameters
+        ----------
+        mesh : DataObject | type[DataObject]
+            Mesh or mesh type to check.
+
+        Returns
+        -------
+        bool
+            ``True`` if the mesh type is one of :meth:`supported_mesh_types`, or if
+            the writer declares none.
+
+        Examples
+        --------
+        >>> import pyvista as pv
+        >>> pv.STLWriter.can_write(pv.Sphere())
+        True
+        >>> pv.STLWriter.can_write(pv.ImageData)
+        False
+
+        """
+        mesh_type = mesh if isinstance(mesh, type) else type(mesh)
+        return issubclass(mesh_type, _writable_mesh_types(cls) or pv.DataObject)
+
     @property
     def writer(self) -> _T_Writer_co:
         """Return the vtk writer object.
@@ -244,14 +299,14 @@ class BaseWriter(_FileIOBase, Generic[_DataObjectType, _T_Writer_co]):
 
     @data_object.setter
     def data_object(self, data_object: _DataObjectType) -> None:
-        mesh_types = _writable_mesh_types(type(self))
         if not isinstance(data_object, pv.DataObject):
             msg = (  # type: ignore[unreachable]
                 f'{type(self).__name__} cannot write {type(data_object).__name__}, which is not '
                 f'a PyVista mesh. Wrap a VTK object with pyvista.wrap() first.'
             )
             raise TypeError(msg)
-        if mesh_types and not isinstance(data_object, mesh_types):
+        if not self.can_write(data_object):
+            mesh_types = _writable_mesh_types(type(self))
             supported = ', '.join(mesh_type.__name__ for mesh_type in mesh_types)
             msg = (
                 f'{type(self).__name__} cannot write {type(data_object).__name__}. '
@@ -1060,21 +1115,4 @@ class XMLUnstructuredGridWriter(
 
 def _writable_mesh_types(cls: type[BaseWriter[Any, Any]]) -> tuple[type[DataObject], ...]:
     """Return the mesh types a writer declares, or nothing if it accepts any mesh type."""
-    arg = _generic_arg(cls, BaseWriter, _GenericArg.MESH_TYPE)
-    if arg is None or arg is Any or isinstance(arg, TypeVar):
-        return ()
-    mesh_types: list[Any] = []
-    for member in get_args(arg) if get_origin(arg) in (Union, UnionType) else (arg,):
-        if isinstance(member, ForwardRef):
-            names = member.__forward_arg__.split('|')
-            mesh_types.extend(vars(pv).get(name.strip(), name.strip()) for name in names)
-        else:
-            mesh_types.append(member)
-    for mesh_type in mesh_types:
-        if not (isinstance(mesh_type, type) and issubclass(mesh_type, pv.DataObject)):
-            msg = (
-                f'{cls.__name__} declares {mesh_type!r}, which is not a mesh type. Declare '
-                f'DataObject subclasses, such as BaseWriter[pv.PolyData].'
-            )
-            raise TypeError(msg)
-    return tuple(mesh_types)
+    return _declared_mesh_types(cls, BaseWriter)

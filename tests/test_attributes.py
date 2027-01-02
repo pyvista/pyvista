@@ -19,7 +19,6 @@ from pyvista.core._vtk_utilities import vtkPyVistaOverride
 from pyvista.core.errors import PyVistaAttributeError
 from pyvista.core.errors import VTKVersionError
 from pyvista.core.utilities.misc import _NoNewAttrMixin
-from pyvista.core.utilities.writer import _writable_mesh_types
 from pyvista.plotting.charts import _vtkWrapper
 from tests.vtk_backend_divergence import NO_SNAKE_CASE
 from tests.vtk_backend_divergence import TRIMMED_CLASS_SET
@@ -299,9 +298,10 @@ def get_default_class_init_kwargs(pyvista_class):
     elif issubclass(pyvista_class, pv.BaseReader):
         kwargs['path'] = __file__  # Dummy file to pass is_file() checks
     elif issubclass(pyvista_class, pv.BaseWriter):
-        mesh_types = _writable_mesh_types(pyvista_class)
         kwargs['path'] = ''
-        kwargs['data_object'] = mesh_types[0]() if mesh_types else pv.PolyData()
+        is_base = pyvista_class is pv.BaseWriter
+        mesh_type = pv.PolyData if is_base else pyvista_class.supported_mesh_types()[0]
+        kwargs['data_object'] = mesh_type()
     return kwargs
 
 

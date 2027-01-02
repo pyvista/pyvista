@@ -10,6 +10,7 @@ import itertools
 import json
 from pathlib import Path
 import sys
+from types import UnionType
 from typing import TYPE_CHECKING
 from typing import Any
 from typing import ClassVar
@@ -18,6 +19,7 @@ from typing import Literal
 from typing import Never
 from typing import TextIO
 from typing import TypeVar
+from typing import Union
 from typing import cast
 from typing import get_args
 from typing import get_origin
@@ -92,21 +94,52 @@ class _GenericArg(IntEnum):
     VTK_CLASS = 1
 
 
-def _generic_arg(cls: type, generic: type, index: _GenericArg) -> Any:
-    """Return an argument of the ``generic[X, Y]`` base of ``cls``, or ``None`` if it has none."""
-    if not issubclass(cls, generic):
-        return None
-    return _base_arg(cls, index)[0]
+def _declared_mesh_types(cls: type, generic: type) -> tuple[type[DataObject], ...]:
+    """Return the mesh types declared as the first argument of a ``generic`` base, as classes."""
+    arg, owner, explicit = _base_arg(cls, _GenericArg.MESH_TYPE)
+    return _resolve_mesh_types(arg, owner, generic) if explicit else ()
 
 
-def _declared_mesh_type_name(cls: type, generic: type) -> str | None:
-    """Return the name of the mesh type declared as the first argument of a ``generic`` base."""
-    arg = _generic_arg(cls, generic, _GenericArg.MESH_TYPE)
-    if isinstance(arg, ForwardRef):
-        return arg.__forward_arg__
-    if isinstance(arg, type):
-        return arg.__name__
-    return None
+def _without_block_types(declared: str) -> str:
+    """Remove the block types of each ``MultiBlock[...]`` from declared mesh types."""
+    depth = 0
+    kept = []
+    for character in declared:
+        depth += character == '['
+        if depth == 0:
+            kept.append(character)
+        depth -= character == ']'
+    return ''.join(kept)
+
+
+def _resolve_mesh_types(arg: Any, klass: type, generic: type) -> tuple[type[DataObject], ...]:
+    """Return the mesh types which ``klass`` declares with ``arg``, as classes."""
+    # A name is looked up where the class is defined, then in PyVista
+    namespace = {**vars(pv), **vars(sys.modules.get(klass.__module__, pv))}
+    mesh_types: list[Any] = []
+    for member in get_args(arg) if get_origin(arg) in (Union, UnionType) else (arg,):
+        if isinstance(member, ForwardRef):
+            declared = _without_block_types(member.__forward_arg__)
+            for name in (name.strip() for name in declared.split('|')):
+                if name not in namespace:
+                    msg = (
+                        f'{klass.__name__} declares {name!r}, which is not defined in '
+                        f'{klass.__module__} or pyvista. Declare the name of a class defined '
+                        f'there, or the class itself.'
+                    )
+                    raise TypeError(msg)
+                mesh_types.append(namespace[name])
+        else:
+            # A class with block types, such as MultiBlock[PolyData], is the class alone
+            mesh_types.append(get_origin(member) or member)
+    for mesh_type in mesh_types:
+        if not (isinstance(mesh_type, type) and issubclass(mesh_type, pv.DataObject)):
+            msg = (
+                f'{klass.__name__} declares {mesh_type!r}, which is not a mesh type. Declare '
+                f'DataObject subclasses, such as {generic.__name__}[pv.PolyData].'
+            )
+            raise TypeError(msg)
+    return tuple(mesh_types)
 
 
 def _declared_vtk_class(cls: Any) -> Any:
