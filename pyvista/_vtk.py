@@ -694,6 +694,7 @@ _PLOTTING_MODULES: dict[str, tuple[str, ...]] = {
     ),
     'vtkInteractionWidgets': (
         'vtkBoxWidget',
+        'vtkButtonRepresentation',
         'vtkButtonWidget',
         'vtkCamera3DRepresentation',
         'vtkCamera3DWidget',
@@ -754,6 +755,7 @@ _PLOTTING_MODULES: dict[str, tuple[str, ...]] = {
         'vtkFollower',
         'vtkHardwarePicker',
         'vtkImageActor',
+        'vtkInteractorObserver',
         'vtkInteractorStyle',
         'vtkLight',
         'vtkLightActor',
