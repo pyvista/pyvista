@@ -345,7 +345,11 @@ def test_add_text_actor_coordinate_position():
 
 def test_add_text_actor_raises():
     pl = pv.Plotter()
-    match = "Position 'middle' is not a coordinate or one of 'lower_left', "
+    match = (
+        "position 'middle' is not valid. position must be one of: \n"
+        "\t['lower_left', 'lower_right', 'upper_left', 'upper_right', 'lower_edge', "
+        "'upper_edge', 'left_edge', 'right_edge']"
+    )
     with pytest.raises(ValueError, match=re.escape(match)):
         pl._add_text_actor('text', position='middle')
     pl.close()

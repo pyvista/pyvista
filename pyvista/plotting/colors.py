@@ -2442,11 +2442,7 @@ def get_cmap_safe(cmap: ColormapOptions) -> colors.Colormap:
             cmap_obj = _get_matplotlib_cmap(name).copy()
 
     else:  # input is a list
-        for item in cmap:
-            if not isinstance(item, str):
-                msg = 'When inputting a list as a cmap, each item should be a string.'  # type: ignore[unreachable]
-                raise TypeError(msg)
-
+        _validation.check_iterable_items(cmap, str, name='cmap')
         cmap_obj = ListedColormap(cmap)
 
     return cmap_obj

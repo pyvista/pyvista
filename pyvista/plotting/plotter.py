@@ -2886,12 +2886,7 @@ class BasePlotter(_BoundsSizeMixin):
         if isinstance(actors, _vtk.vtkActor):
             actors = [actors]
 
-        if not all(isinstance(actor, _vtk.vtkActor) for actor in actors):
-            msg = (
-                f'Expected a vtkActor instance or a list of vtkActors, got '
-                f'{[type(actor) for actor in actors]} instead.'
-            )
-            raise TypeError(msg)
+        _validation.check_iterable_items(actors, _vtk.vtkActor, name='pickable_actors')
 
         for renderer in self.renderers:
             for actor in renderer.actors.values():
@@ -3596,9 +3591,7 @@ class BasePlotter(_BoundsSizeMixin):
         >>> pl.show()
 
         """
-        if not isinstance(dataset, _vtk.vtkCompositeDataSet):
-            msg = f'Invalid type ({type(dataset)}). Must be a composite dataset.'  # type: ignore[unreachable]
-            raise TypeError(msg)
+        _validation.check_instance(dataset, _vtk.vtkCompositeDataSet, name='dataset')
         # always convert
         dataset = dataset.as_polydata_blocks(copy=copy_mesh)
         self.mesh = dataset  # for legacy behavior
@@ -3707,10 +3700,8 @@ class BasePlotter(_BoundsSizeMixin):
                     scalars = point_name if preference == 'point' else cell_name
                 else:
                     scalars = point_name if point_name is not None else cell_name
-
-            elif not isinstance(scalars, str):
-                msg = f'`scalars` must be a string for `add_composite`, not ({type(scalars)})'  # type: ignore[unreachable]
-                raise TypeError(msg)
+            else:
+                _validation.check_instance(scalars, str, name='scalars')
 
             if scalars is not None:
                 # enable rgb if the scalars name ends with rgb or rgba
@@ -4770,9 +4761,9 @@ class BasePlotter(_BoundsSizeMixin):
         if texture is not None:
             if isinstance(texture, np.ndarray):
                 texture = numpy_to_texture(texture)
-            if not isinstance(texture, (_vtk.vtkTexture, _vtk.vtkOpenGLTexture)):
-                msg = f'Invalid texture type ({type(texture)})'  # type: ignore[unreachable]
-                raise TypeError(msg)
+            _validation.check_instance(
+                texture, (_vtk.vtkTexture, _vtk.vtkOpenGLTexture), name='texture'
+            )
             if mesh.GetPointData().GetTCoords() is None:
                 msg = 'Input mesh does not have texture coordinates to support the texture.'
                 raise ValueError(msg)
@@ -4878,19 +4869,14 @@ class BasePlotter(_BoundsSizeMixin):
             actor.set_point_sprite_shape(point_shape)
 
         if backface_params is not None:
+            _validation.check_instance(backface_params, (Property, dict), name='backface_params')
             if isinstance(backface_params, Property):
                 backface_prop = backface_params
-            elif isinstance(backface_params, dict):
+            else:
                 # preserve omitted kwargs from frontface
                 backface_kwargs = copy.deepcopy(prop_kwargs)
                 backface_kwargs.update(backface_params)
                 backface_prop = Property(**backface_kwargs)
-            else:
-                msg = (  # type: ignore[unreachable]
-                    'Backface params must be a pyvista.Property or a dict, '
-                    f'not {type(backface_params).__name__}.'
-                )
-                raise TypeError(msg)
             actor.backface_prop = backface_prop
 
         # legend label
@@ -4958,9 +4944,7 @@ class BasePlotter(_BoundsSizeMixin):
         color: Color,
     ) -> None:
         """Add a legend label based on an actor and its scalars."""
-        if not isinstance(label, str):
-            msg = 'Label must be a string'  # type: ignore[unreachable]
-            raise TypeError(msg)
+        _validation.check_instance(label, str, name='label')
 
         if isinstance(self.mesh, pv.DataSet) and self.mesh._glyph_geom is not None:
             # Using only the first geometry
@@ -6330,10 +6314,9 @@ class BasePlotter(_BoundsSizeMixin):
 
         if isinstance(position, str):
             named = True
-            if position not in _TEXT_POSITIONS:
-                positions = ', '.join(repr(name) for name in _TEXT_POSITIONS)
-                msg = f'Position {position!r} is not a coordinate or one of {positions}.'
-                raise ValueError(msg)
+            _validation.check_contains(
+                list(_TEXT_POSITIONS), must_contain=position, name='position'
+            )
             x, y, horizontal, vertical = _TEXT_POSITIONS[position]  # type: ignore[ty:invalid-argument-type]
             coordinate: Sequence[float] = (x, y)
             # Anchor the text to the part of the viewport it is placed in, so that it
@@ -6713,9 +6696,7 @@ class BasePlotter(_BoundsSizeMixin):
 
         # legend label
         if label:
-            if not isinstance(label, str):
-                msg = 'Label must be a string'  # type: ignore[unreachable]
-                raise TypeError(msg)
+            _validation.check_instance(label, str, name='label')
             addr = actor.GetAddressAsString('')
             self.renderer._labels[addr] = (lines_polydata, label, Color(color))
 

@@ -858,7 +858,5 @@ def parse_font_family(font_family: str) -> int:
     """
     font_family = font_family.lower()
     fonts = [font.name for font in FONTS]
-    if font_family not in fonts:
-        msg = f'Font must one of the following:\n{", ".join(fonts)}'
-        raise ValueError(msg)
+    _validation.check_contains(fonts, must_contain=font_family, name='font_family')
     return FONTS[font_family].value

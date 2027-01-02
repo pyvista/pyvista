@@ -3046,18 +3046,20 @@ def test_parse_interaction_event(
 
 
 def test_parse_interaction_event_raises_str():
-    with pytest.raises(
-        ValueError,
-        match=r'Expected.*start.*end.*always.*foo was given',
-    ):
+    match = (
+        "interaction_event 'foo' is not valid. interaction_event must be one of: \n"
+        "\t['start', 'end', 'always']"
+    )
+    with pytest.raises(ValueError, match=re.escape(match)):
         _parse_interaction_event('foo')
 
 
 def test_parse_interaction_event_raises_wrong_type():
-    with pytest.raises(
-        TypeError,
-        match=r'.*either a str or.*vtk.vtkCommand.EventIds.*int.* was given',
-    ):
+    match = (
+        f'interaction_event must be an instance of {_vtk.vtkCommand.EventIds}. '
+        "Got <class 'int'> instead."
+    )
+    with pytest.raises(TypeError, match=re.escape(match)):
         _parse_interaction_event(1)
 
 

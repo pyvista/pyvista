@@ -67,9 +67,7 @@ class Camera(_TextReprHTMLMixin, _NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vtkC
         self._focus: NDArray[np.float64] | None = None  # Used by BackgroundRenderer
 
         if renderer:
-            if not isinstance(renderer, pv.Renderer):
-                msg = 'Camera only accepts a pyvista.Renderer or None as the ``renderer`` argument'  # type: ignore[unreachable]
-                raise TypeError(msg)
+            _validation.check_instance(renderer, pv.Renderer, name='renderer')
             self._renderer = weakref.proxy(renderer)
         else:
             self._renderer = None

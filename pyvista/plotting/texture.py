@@ -287,18 +287,13 @@ class Texture(DataObject, _vtk.vtkTexture):  # type: ignore[misc, ty:incompatibl
 
     def _from_array(self, image: NDArray[_Scalar]) -> None:
         """Create a texture from a np.ndarray."""
-        if image.ndim not in [2, 3]:
-            # we support 2 [single component image] or 3 [e.g. rgb or rgba] dims
-            msg = 'Input image must be nn by nm by RGB[A]'
-            raise ValueError(msg)
-
-        if image.ndim == 3:
-            if image.shape[2] not in [1, 3, 4]:
-                msg = 'Third dimension of the array must be of size 3 (RGB) or 4 (RGBA)'
-                raise ValueError(msg)
-            n_components = image.shape[2]
-        elif image.ndim == 2:
-            n_components = 1
+        image = _validation.validate_array(
+            image,
+            must_have_shape=[(-1, -1), (-1, -1, 1), (-1, -1, 3), (-1, -1, 4)],
+            must_be_real=False,
+            name='uinput',
+        )
+        n_components = image.shape[2] if image.ndim == 3 else 1
 
         grid = pv.ImageData(dimensions=(image.shape[1], image.shape[0], 1))
         grid.point_data['Image'] = np.flip(image.swapaxes(0, 1), axis=1).reshape(

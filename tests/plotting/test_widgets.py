@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from pathlib import Path
 import re
 from typing import TYPE_CHECKING
 from typing import Literal
@@ -236,9 +237,11 @@ def test_widget_text_slider(uniform):
     pl = pv.Plotter()
     func = lambda value: value  # Does nothing
     pl.add_mesh(uniform)
-    with pytest.raises(TypeError, match='must be a list'):
+    match = "data must be an instance of <class 'list'>. Got <class 'str'> instead."
+    with pytest.raises(TypeError, match=re.escape(match)):
         pl.add_text_slider_widget(callback=func, data='foo')
-    with pytest.raises(ValueError, match='list of values is empty'):
+    match = 'data must have a minimum length of 1. Got length 0 instead.'
+    with pytest.raises(ValueError, match=re.escape(match)):
         pl.add_text_slider_widget(callback=func, data=[])
     for style in pv.global_theme.slider_styles:
         pl.add_text_slider_widget(callback=func, data=['foo', 'bar'], style=style)
@@ -255,13 +258,19 @@ def test_widget_slider(uniform):
     pl = pv.Plotter()
     for interaction_event in ['start', 'end', 'always']:
         pl.add_slider_widget(callback=func, rng=[0, 10], interaction_event=interaction_event)
-    with pytest.raises(TypeError, match='type for ``style``'):
+    match = "style must be an instance of <class 'str'>. Got <class 'int'> instead."
+    with pytest.raises(TypeError, match=re.escape(match)):
         pl.add_slider_widget(callback=func, rng=[0, 10], style=0)
     with pytest.raises(AttributeError):
         pl.add_slider_widget(callback=func, rng=[0, 10], style='foo')
-    with pytest.raises(TypeError, match='Expected type for `interaction_event`'):
+    match = (
+        f'interaction_event must be an instance of {_vtk.vtkCommand.EventIds}. '
+        "Got <class 'int'> instead."
+    )
+    with pytest.raises(TypeError, match=re.escape(match)):
         pl.add_slider_widget(callback=func, rng=[0, 10], interaction_event=0)
-    with pytest.raises(ValueError, match='Expected value for `interaction_event`'):
+    match = "interaction_event 'foo' is not valid. interaction_event must be one of: "
+    with pytest.raises(ValueError, match=re.escape(match)):
         pl.add_slider_widget(callback=func, rng=[0, 10], interaction_event='foo')
     pl.close()
 
@@ -797,7 +806,11 @@ def test_plot_algorithm_widgets():
 
 def test_add_volume_clip_plane(uniform):
     pl = pv.Plotter()
-    with pytest.raises(TypeError, match='The `volume` parameter type must'):
+    match = (
+        f'volume must be an instance of any type ({pv.ImageData}, {pv.RectilinearGrid}, '
+        f'{pv.plotting.volume.Volume}). Got {pv.PolyData} instead.'
+    )
+    with pytest.raises(TypeError, match=re.escape(match)):
         pl.add_volume_clip_plane(pv.Sphere())
 
     widget = pl.add_volume_clip_plane(uniform)
@@ -1225,7 +1238,10 @@ def test_logo_widget():
     pl.show()
 
     pl = pv.Plotter()
-    with pytest.raises(TypeError, match=r'must be a pyvista.ImageData or a file path'):
+    match = (
+        f'logo must be an instance of any type ({str}, {Path}, {pv.ImageData}). Got {int} instead.'
+    )
+    with pytest.raises(TypeError, match=re.escape(match)):
         pl.add_logo_widget(logo=0)
 
 

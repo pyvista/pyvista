@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import gc
+import re
 
 import pytest
 
@@ -15,7 +16,8 @@ def vol_prop():
 
 @pytest.mark.parametrize('lut', ['foo', None, True, object(), []])
 def test_apply_lookup_table_raises(vol_prop: VolumeProperty, lut):
-    with pytest.raises(TypeError, match=r'`lookup_table` must be a `pyvista.LookupTable`'):
+    match = f'lookup_table must be an instance of {pv.LookupTable}. Got {type(lut)} instead.'
+    with pytest.raises(TypeError, match=re.escape(match)):
         vol_prop.apply_lookup_table(lut)
 
 

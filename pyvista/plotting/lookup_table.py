@@ -655,11 +655,8 @@ class LookupTable(_TextReprHTMLMixin, _NoNewAttrMixin, DisableVtkSnakeCase, _vtk
 
     @ramp.setter
     def ramp(self, value: _RampOptions) -> None:
-        try:
-            self.SetRamp(RAMP_MAP_INV[value])
-        except KeyError:
-            msg = f'`ramp` must be one of the following:\n{list(RAMP_MAP_INV.keys())}'
-            raise ValueError(msg)
+        _validation.check_contains(list(RAMP_MAP_INV), must_contain=value, name='ramp')
+        self.SetRamp(RAMP_MAP_INV[value])
         self.rebuild()
 
     @property

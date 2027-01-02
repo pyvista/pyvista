@@ -344,9 +344,11 @@ class Property(_TextReprHTMLMixin, _NoNewAttrMixin, DisableVtkSnakeCase, _vtk.vt
 
     @point_shape.setter
     def point_shape(self, shape: PointSpriteShape | str) -> None:
-        if shape not in ('square', *PointSpriteShape):
-            msg = f'Invalid point sprite shape {shape!r}.'
-            raise ValueError(msg)
+        _validation.check_contains(
+            ['square', *(item.value for item in PointSpriteShape)],
+            must_contain=shape,
+            name='point_shape',
+        )
         if not _HAS_NATIVE_POINT_SHAPES:
             msg = 'This graphics backend does not support native point shapes.'
             raise VTKVersionError(msg)

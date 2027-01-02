@@ -95,30 +95,20 @@ def _parse_interaction_event(
         VTK Event type.
 
     """
-    if not isinstance(interaction_event, (_vtk.vtkCommand.EventIds, str)):
-        msg = (  # type: ignore[unreachable]
-            'Expected type for `interaction_event` is either a str '
-            'or an instance of `vtk.vtkCommand.EventIds`.'
-            f' ({type(interaction_event)}) was given.'
-        )
-        raise TypeError(msg)
-
-    if isinstance(interaction_event, _vtk.vtkCommand.EventIds):
-        return interaction_event
-
     event_map = {
         'start': _vtk.vtkCommand.StartInteractionEvent,
         'end': _vtk.vtkCommand.EndInteractionEvent,
         'always': _vtk.vtkCommand.InteractionEvent,
     }
-    if interaction_event not in event_map:
-        expected = ', '.join(f'`{e}`' for e in event_map)
-        msg = (
-            f'Expected value for `interaction_event` is {expected}. {interaction_event} was given.'
+    if isinstance(interaction_event, str):
+        _validation.check_contains(
+            list(event_map), must_contain=interaction_event, name='interaction_event'
         )
-        raise ValueError(msg)
-
-    return event_map[interaction_event]
+        return event_map[interaction_event]
+    _validation.check_instance(
+        interaction_event, _vtk.vtkCommand.EventIds, name='interaction_event'
+    )
+    return interaction_event
 
 
 class WidgetComponent(_NoNewAttrMixin):
@@ -1068,15 +1058,13 @@ class WidgetComponent(_NoNewAttrMixin):
             The VTK plane widget depending on the value of ``implicit``.
 
         """
+        _validation.check_instance(
+            volume,
+            (pv.ImageData, pv.RectilinearGrid, pv.plotting.volume.Volume),
+            name='volume',
+        )
         if isinstance(volume, (pv.ImageData, pv.RectilinearGrid)):
             volume_actor = self._plotter.add_volume(volume, **kwargs)
-        elif not isinstance(volume, pv.plotting.volume.Volume):
-            msg = (  # type: ignore[unreachable]
-                'The `volume` parameter type must be either pyvista.ImageData, '
-                'pyvista.RectilinearGrid, or a pyvista.plotting.volume.Volume '
-                'from `Plotter.add_volume`.'
-            )
-            raise TypeError(msg)
         else:
             assert_empty_kwargs(**kwargs)
             volume_actor = volume
@@ -1543,15 +1531,9 @@ class WidgetComponent(_NoNewAttrMixin):
             The VTK slider widget configured to display text.
 
         """
-        if not isinstance(data, list):
-            msg = (  # type: ignore[unreachable]
-                f'The `data` parameter must be a list but {type(data).__name__} was passed instead'
-            )
-            raise TypeError(msg)
+        _validation.check_instance(data, list, name='data')
+        _validation.check_length(data, min_length=1, name='data')
         n_states = len(data)
-        if n_states == 0:
-            msg = 'The input list of values is empty'
-            raise ValueError(msg)
         delta = (n_states - 1) / float(n_states)
         # avoid division by zero in case there is only one element
         delta = 1 if delta == 0 else delta
@@ -1753,9 +1735,7 @@ class WidgetComponent(_NoNewAttrMixin):
         slider_rep.SetEndCapLength(0.01)
 
         if style is not None:
-            if not isinstance(style, str):
-                msg = f'Expected type for ``style`` is str but {type(style).__name__} was given.'  # type: ignore[unreachable]
-                raise TypeError(msg)
+            _validation.check_instance(style, str, name='style')
             slider_style = getattr(pv.global_theme.slider_styles, style)
             slider_rep.SetSliderLength(slider_style.slider_length)
             slider_rep.SetSliderWidth(slider_style.slider_width)
@@ -3249,13 +3229,9 @@ class WidgetComponent(_NoNewAttrMixin):
 
             logo = examples.logofile
 
+        _validation.check_instance(logo, (str, Path, pv.ImageData), name='logo')
         if isinstance(logo, (str, Path)):
             logo = pv.read(logo, cls=pv.ImageData)
-        elif not isinstance(logo, pv.ImageData):
-            # Defensive runtime check: Python does not enforce type hints,
-            # so a caller may still pass something unexpected.
-            msg = 'Logo must be a pyvista.ImageData or a file path to an image.'  # type: ignore[unreachable]
-            raise TypeError(msg)
 
         representation = _vtk.vtkLogoRepresentation()
         representation.SetImage(logo)

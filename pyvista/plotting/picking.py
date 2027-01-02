@@ -19,6 +19,7 @@ from typing import cast
 import weakref
 
 import numpy as np
+import pyvista_validation as _validation
 
 import pyvista as pv
 from pyvista import _vtk
@@ -950,9 +951,7 @@ class PickingComponent(_NoNewAttrMixin):
             PickerType.HARDWARE,
             PickerType.VOLUME,
         ]
-        if picker not in valid_pickers:
-            msg = f'Invalid picker choice for surface picking. Use one of: {valid_pickers}'
-            raise ValueError(msg)
+        _validation.check_contains(valid_pickers, must_contain=picker, name='picker')
 
         self_ = weakref.ref(self)
 

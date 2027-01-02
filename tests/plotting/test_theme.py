@@ -127,7 +127,8 @@ def test_theme_own_range_is_documented(default_theme, path, rng):
 
 @pytest.mark.parametrize('trame', [1, None, object(), True, pv.Sphere()])
 def test_theme_trame_raises(default_theme: pv.themes.Theme, trame):
-    with pytest.raises(TypeError, match=r'Configuration type must be `_TrameConfig`.'):
+    match = f'trame must be an instance of {pv.themes._TrameConfig}. Got {type(trame)} instead.'
+    with pytest.raises(TypeError, match=re.escape(match)):
         default_theme.trame = trame
 
 
@@ -142,7 +143,11 @@ def test_theme_image_scale_raises(default_theme: pv.themes.Theme, image_scale):
 
 @pytest.mark.parametrize('lighting_params', [1, None, object(), True, pv.Sphere()])
 def test_theme_lightning_params_raises(default_theme: pv.themes.Theme, lighting_params):
-    with pytest.raises(TypeError, match=r'Configuration type must be `_LightingConfig`.'):
+    match = (
+        f'lighting_params must be an instance of {pv.themes._LightingConfig}. '
+        f'Got {type(lighting_params)} instead.'
+    )
+    with pytest.raises(TypeError, match=re.escape(match)):
         default_theme.lighting_params = lighting_params
 
 
@@ -251,7 +256,11 @@ def test_color_str():
 def test_font():
     font = pv.parse_font_family('times')
     assert font == _vtk.VTK_TIMES
-    with pytest.raises(ValueError):  # noqa: PT011
+    match = (
+        "font_family 'not a font' is not valid. font_family must be one of: \n"
+        "\t['arial', 'courier', 'times']"
+    )
+    with pytest.raises(ValueError, match=re.escape(match)):
         pv.parse_font_family('not a font')
 
 
@@ -463,7 +472,11 @@ def test_window_size(default_theme):
 
 
 def test_camera(default_theme):
-    with pytest.raises(TypeError, match='camera value must either be a'):
+    match = (
+        f'camera must be an instance of any type ({dict}, {pv.plotting.themes._CameraConfig}). '
+        f'Got {list} instead.'
+    )
+    with pytest.raises(TypeError, match=re.escape(match)):
         default_theme.camera = [1, 0, 0]
     with pytest.raises(ValueError, match='Camera up vector cannot be zero'):
         default_theme.camera = {'viewup': [0, 0, 0]}
@@ -843,7 +856,8 @@ def test_anti_aliasing(default_theme):
     with pytest.raises(ValueError, match="anti_aliasing 'invalid value' is not valid"):
         default_theme.anti_aliasing = 'invalid value'
 
-    with pytest.raises(TypeError, match='must be either'):
+    match = "anti_aliasing must be an instance of <class 'str'>. Got <class 'int'> instead."
+    with pytest.raises(TypeError, match=re.escape(match)):
         default_theme.anti_aliasing = 42
 
 
