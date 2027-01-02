@@ -1,5 +1,15 @@
 """Write and check the minimum versions that `pyproject.toml` declares.
 
+A `deps_min` env installs two kinds of packages:
+
+- each core dependency, and each one in the `all` extra, at exactly its minimum version
+- everything else, such as test tools and indirect dependencies, at the newest version allowed
+
+A new release of the second kind can therefore break the env without any change to PyVista.
+If the release declares that it needs a newer version of the first kind, an older release is
+installed instead. If it does not declare it, the tests fail and it needs an entry in
+`UPPER_BOUNDS`.
+
 `write` runs from toxfile.py before a `deps_min` env is installed, and `check` runs inside
 the env afterwards, so a minimum that was not installed fails the run.
 """
@@ -17,7 +27,10 @@ from packaging.version import Version
 
 PYPROJECT = Path(__file__).parent / 'pyproject.toml'
 
-# Minimum version -> the newest releases of a test-only or indirect dependency that work with it
+# Packages whose newest releases do not work with one of the minimum versions, but do not say so.
+# Each key is the minimum version that needs the bound, and each value is the bound to apply.
+# They only apply to `deps_min` envs. To add one, find the newest release that still works.
+# Once a minimum changes, its key must be updated, or removed if the bound is not needed.
 UPPER_BOUNDS = {
     'numpy==1.24.0': 'pyarrow<26',  # newer releases fail to import with NumPy 1
     'matplotlib==3.6.1': 'pyparsing<3.3',  # newer releases emit deprecation warnings
