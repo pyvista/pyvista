@@ -135,7 +135,7 @@ def test_minimum_versions():
 
 
 def test_minimum_versions_declared():
-    """Every dependency in ``pyproject.toml`` declares a minimum."""
+    """Every core and optional dependency in ``pyproject.toml`` declares a minimum."""
     text = check_min_versions.PYPROJECT.read_text(encoding='utf-8')
     assert check_min_versions.minimum_versions(tomllib.loads(text)['project'])
 

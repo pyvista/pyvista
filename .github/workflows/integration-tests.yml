@@ -128,7 +128,8 @@ jobs:
       runs-on: "ubuntu-22.04"
 
   # PyVista's own suite against the cvista backend, the nightly numpy and matplotlib wheels,
-  # and the minimum version of each dependency. Run `deps: min` on the oldest supported Python.
+  # and the minimum version of each core and optional dependency. Run `deps: min` on the oldest
+  # supported Python.
   Linux:
     needs: cache-github-hosted
     uses: $/.github/workflows/unit-tests.yml
