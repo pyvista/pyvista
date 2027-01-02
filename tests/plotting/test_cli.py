@@ -4,15 +4,11 @@ from pathlib import Path
 import shlex
 import subprocess
 import sys
-from typing import TYPE_CHECKING
 
-from pytest_cases import parametrize
+import pytest
 
 import pyvista as pv
 from pyvista.__main__ import main
-
-if TYPE_CHECKING:
-    import pytest
 
 TOKENS_KWARGS = [
     ('--color=red', dict(color='red')),
@@ -40,7 +36,7 @@ def _plotter_difference(outfile: str, kwargs: dict) -> float:
     return pv.compare_images(outfile, pl)
 
 
-@parametrize(tokens_kwargs=TOKENS_KWARGS, idgen=lambda **a: a['tokens_kwargs'][0])
+@pytest.mark.parametrize('tokens_kwargs', TOKENS_KWARGS, ids=lambda arg: arg[0])
 def test_plot(
     tmp_path: Path,
     tokens_kwargs: tuple[str, dict],
@@ -57,7 +53,7 @@ def test_plot(
     assert _plotter_difference(outfile, kwargs) < 200
 
 
-@parametrize(as_script=[True, False])
+@pytest.mark.parametrize('as_script', [True, False])
 def test_plot_entry_point(tmp_path: Path, as_script: bool, monkeypatch: pytest.MonkeyPatch):
     """Both `pyvista` and `python -m pyvista` render through the real entry point."""
     monkeypatch.setenv('PYVISTA_PLOT_THEME', 'testing')

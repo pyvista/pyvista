@@ -5,7 +5,6 @@ import re
 
 import numpy as np
 import pytest
-from pytest_cases import parametrize
 
 import pyvista as pv
 from pyvista import CellType
@@ -25,7 +24,7 @@ cell_example_functions = [
     (9, 7),
     reason='negative volume issues with older VTK https://discourse.vtk.org/t/vtk-wedge-cell-types-fix-point-ordering-triangulation-and-volume-correctness/16322',
 )
-@parametrize('cell_example', cell_example_functions)
+@pytest.mark.parametrize('cell_example', cell_example_functions)
 def test_area_and_volume(cell_example):
     mesh = cell_example()
     assert isinstance(mesh, pv.UnstructuredGrid)
@@ -50,7 +49,7 @@ def test_area_and_volume(cell_example):
     (9, 7),
     reason='negative volume issues with older VTK https://discourse.vtk.org/t/vtk-wedge-cell-types-fix-point-ordering-triangulation-and-volume-correctness/16322',
 )
-@parametrize('cell_example', cell_example_functions)
+@pytest.mark.parametrize('cell_example', cell_example_functions)
 def test_cell_is_valid(cell_example):
     mesh = cell_example()
     invalid_fields = mesh.validate_mesh().invalid_fields
@@ -67,7 +66,7 @@ def test_cell_is_valid(cell_example):
 
 
 @pytest.mark.needs_vtk_version(9, 6, 0, reason='vtkCellTypeUtilities requires 9.6')
-@parametrize('cell_example', cell_example_functions)
+@pytest.mark.parametrize('cell_example', cell_example_functions)
 def test_cell_name(cell_example):
     # Test that the function names of cell examples match the actual names provided by VTK
     cell_type = next(cell_example().cell).type
@@ -94,7 +93,7 @@ def test_cell_name(cell_example):
     assert actual == expected
 
 
-@parametrize('cell_example', cell_example_functions)
+@pytest.mark.parametrize('cell_example', cell_example_functions)
 def test_celltype_matches_cell(cell_example):
     """The enum member reports what a concrete cell of that type reports."""
     mesh = cell_example()
@@ -135,8 +134,8 @@ NEEDS_AN_INSTANCE = {
 }
 
 
-@parametrize('cell_example', cell_example_functions)
-@parametrize('attribute', list(NEEDS_AN_INSTANCE))
+@pytest.mark.parametrize('cell_example', cell_example_functions)
+@pytest.mark.parametrize('attribute', list(NEEDS_AN_INSTANCE))
 def test_celltype_counts(cell_example, attribute):
     """The enum member counts points, edges or faces, or says it cannot."""
     cell = next(cell_example().cell)
