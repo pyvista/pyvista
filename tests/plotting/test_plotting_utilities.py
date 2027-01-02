@@ -25,6 +25,7 @@ from pyvista.plotting.utilities.gl_checks import _process_uses_egl
 from pyvista.plotting.utilities.gl_checks import _qt_platform_name
 from pyvista.plotting.utilities.gl_checks import uses_egl
 from pyvista.report import GPUInfo
+from pyvista.report import _cache_report_info
 from pyvista.report import _get_render_window_class
 from tests.conftest import PILLOW_VERSION_INFO
 
@@ -45,11 +46,7 @@ def test_gpuinfo(monkeypatch):
     assert len(_repr_html) > 1
 
     # test corrupted internal infos
-    monkeypatch.setattr(
-        'pyvista.report._get_cached_render_window_info.info',
-        'foo',
-        raising=False,
-    )
+    monkeypatch.setattr('pyvista.report._Cache.render_window_info', 'foo')
     for func_name in ['renderer', 'version', 'vendor']:
         with pytest.raises(RuntimeError, match=func_name):
             getattr(gpuinfo, func_name)()
@@ -57,6 +54,28 @@ def test_gpuinfo(monkeypatch):
     match = 'Unable to parse rendering information for the vtkRenderWindow class name.'
     with pytest.raises(RuntimeError, match=match):
         _get_render_window_class()
+
+
+def test_check_matplotlib_vtk_compatibility_deprecated():
+    match = '`check_matplotlib_vtk_compatibility` is deprecated'
+    with pytest.warns(pv.PyVistaDeprecationWarning, match=match):
+        assert pv.check_matplotlib_vtk_compatibility()
+
+
+@pytest.mark.skip_plotting
+def test_cache_report_info(monkeypatch, mocker):
+    math_text_support = pv.check_math_text_support()
+    monkeypatch.setattr('pyvista.report._Cache.render_window_info', '')
+    monkeypatch.setattr('pyvista.report._Cache.math_text_support', None)
+    run = mocker.spy(pv.report, '_run')
+
+    _cache_report_info()
+    assert all(value for _, value in GPUInfo().get_info())
+    assert _get_render_window_class().startswith('vtk')
+    assert pv.check_math_text_support() is math_text_support
+    _cache_report_info()
+    # A build without MathText can fail the shared query, which is then repeated on its own.
+    assert run.call_count == 1 or not math_text_support
 
 
 @pytest.mark.skip_plotting

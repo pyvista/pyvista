@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import os
 import re
 import subprocess
@@ -10,7 +11,10 @@ from types import ModuleType  # noqa: TC003
 
 import scooby
 
+from pyvista._version import _is_deprecation_due
 from pyvista._vtk import _VTK_ROOT
+from pyvista._warn_external import warn_external
+from pyvista.core.errors import PyVistaDeprecationWarning
 from pyvista.core.formatting_html import _key_value_section
 from pyvista.core.formatting_html import build_repr_html
 
@@ -35,6 +39,16 @@ import {pkg}.vtkRenderingMatplotlib
 print({pkg}.vtkRenderingFreeType.vtkMathTextFreeTypeTextRenderer().MathTextIsSupported())
 """
 
+# Printed between the output of the two commands when they share a subprocess.
+_SEPARATOR = '--- MathText ---'
+
+
+class _Cache:
+    """Results of the GPU and MathText queries."""
+
+    render_window_info: str = ''
+    math_text_support: bool | None = None
+
 
 def _run(cmd: str) -> subprocess.CompletedProcess[bytes]:
     """Run ``cmd`` with the interpreter that is running PyVista."""
@@ -45,12 +59,11 @@ def _run(cmd: str) -> subprocess.CompletedProcess[bytes]:
 
 def _get_cached_render_window_info(attr_name: str = '') -> str:
     """Return the render window report, or one attribute parsed out of it."""
-    if not (info := getattr(_get_cached_render_window_info, 'info', '')):
+    if not (info := _Cache.render_window_info):
         # an OpenGL context MUST be opened before trying to do this.
         proc = _run(_cmd_render_window_info)
         info = '' if proc.returncode else proc.stdout.decode()
-        # Cache the value for the next call
-        _get_cached_render_window_info.info = info  # type: ignore[attr-defined, ty:missing-attribute]
+        _Cache.render_window_info = info
     if attr_name:
         regex = re.compile(f'{attr_name}:(.+)\n')
         try:
@@ -75,23 +88,28 @@ def _get_render_window_class() -> str:  # numpydoc ignore=RT01
 def check_matplotlib_vtk_compatibility() -> bool:
     """Check if VTK and Matplotlib versions are compatible for MathText rendering.
 
-    MathText rendering is only supported with Matplotlib >= 3.6
-
-    Other versions of Matplotlib will work without errors, but some features
-    (like MathText/LaTeX rendering) may silently fail.
+    .. deprecated:: 0.50
+        PyVista requires a compatible version of Matplotlib, so this is always ``True``.
+        Use ``pyvista.check_math_text_support`` to check if MathText is supported.
 
     Returns
     -------
     bool
-        True if the versions of VTK and Matplotlib are compatible for MathText
-        rendering, False otherwise.
-
-    Raises
-    ------
-    RuntimeError
-        If the versions of VTK and Matplotlib cannot be checked.
+        ``True`` if the versions of VTK and Matplotlib are compatible for MathText rendering.
 
     """
+    # deprecated 0.50.0, convert to error in 0.53.0, remove 0.54.0
+    if _is_deprecation_due((0, 53)):  # pragma: no cover
+        msg = 'Convert this deprecation warning into an error.'
+        raise RuntimeError(msg)
+    if _is_deprecation_due((0, 54)):  # pragma: no cover
+        msg = 'Remove `check_matplotlib_vtk_compatibility`.'
+        raise RuntimeError(msg)
+    msg = (
+        '`check_matplotlib_vtk_compatibility` is deprecated. '
+        'Use `pyvista.check_math_text_support` instead.'
+    )
+    warn_external(msg, PyVistaDeprecationWarning)
     import matplotlib as mpl  # noqa: PLC0415
 
     mpl_vers = tuple(map(int, mpl.__version__.split('.')[:2]))
@@ -114,13 +132,25 @@ def check_math_text_support() -> bool:
     # This is a hack to get around that by executing the code in a subprocess
     # and capturing the output:
     # _vtk.vtkMathTextFreeTypeTextRenderer().MathTextIsSupported()
-    if (is_supported := getattr(check_math_text_support, 'is_supported', None)) is None:
+    if _Cache.math_text_support is None:
         proc = _run(_cmd_math_text)
-        math_text_support = False if proc.returncode else proc.stdout.decode().strip() == 'True'
-        is_supported = math_text_support and check_matplotlib_vtk_compatibility()
-        # Cache the value for the next call
-        check_math_text_support.is_supported = is_supported  # type: ignore[attr-defined, ty:missing-attribute]
-    return is_supported
+        _Cache.math_text_support = not proc.returncode and proc.stdout.decode().strip() == 'True'
+    return _Cache.math_text_support
+
+
+def _cache_report_info() -> None:
+    """Cache the render window info and MathText support using a single query."""
+    if _Cache.render_window_info:
+        return
+    separate = f'print({_SEPARATOR!r}, flush=True)'
+    proc = _run(_cmd_render_window_info + separate + _cmd_math_text)
+    info, separator, math_text = proc.stdout.decode().partition(_SEPARATOR)
+    # The separator is only reached when the render window query succeeds.
+    if separator:
+        _Cache.render_window_info = info
+        # Any other result is left for ``check_math_text_support`` to query on its own.
+        if not proc.returncode and (result := math_text.strip()) in ('True', 'False'):
+            _Cache.math_text_support = result == 'True'
 
 
 class GPUInfo:
@@ -330,25 +360,17 @@ class Report(scooby.Report):
 
         # Information about the GPU - catch all Exception in case there is a rendering
         # bug that the user is trying to report.
+        status = 'error' if gpu else 'None'
+        extra_meta = [('GPU Details', status)]
+        render_window = status
         if gpu:
-            try:
+            with contextlib.suppress(Exception):
+                _cache_report_info()
+        if gpu and _Cache.render_window_info:
+            with contextlib.suppress(Exception):
                 extra_meta = GPUInfo().get_info()
-            except Exception:  # noqa: BLE001 - the report must not fail
-                extra_meta = [
-                    ('GPU Details', 'error'),
-                ]
-        else:
-            extra_meta = [
-                ('GPU Details', 'None'),
-            ]
-
-        if gpu:
-            try:
+            with contextlib.suppress(Exception):
                 render_window = _get_render_window_class()
-            except Exception:  # noqa: BLE001 - the report must not fail
-                render_window = 'error'
-        else:
-            render_window = 'None'
         extra_meta.append(('Render Window', render_window))
 
         extra_meta.append(('MathText Support', str(check_math_text_support())))

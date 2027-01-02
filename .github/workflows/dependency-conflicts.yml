@@ -28,7 +28,15 @@ jobs:
           cache: "pip"
 
       - name: Install uv
-        run: pip install uv
+        run: pip install uv packaging
 
       - name: Run uv lock
         run: uv lock
+
+      # Resolves what the `deps_min` tox env installs, without installing it.
+      - name: Resolve the minimum versions
+        run: |
+          python check_min_versions.py write min-constraints.txt
+          min_python="$(python check_min_versions.py python)"
+          uv pip compile pyproject.toml --extra all --group test-base --constraints min-constraints.txt --python-version "$min_python" ||
+            { echo "::error::Cannot resolve the minimum versions. If a dependency in test-base needs a newer version than a minimum in pyproject.toml, loosen its own bound, move it to typing if only the type checks use it, or raise the minimum. If two minimums conflict, raise one of them. If a dependency conflicts with UPPER_BOUNDS in check_min_versions.py, loosen its own bound or update that entry."; exit 1; }

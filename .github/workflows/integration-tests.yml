@@ -127,7 +127,9 @@ jobs:
     with:
       runs-on: "ubuntu-22.04"
 
-  # PyVista's own suite against the cvista backend and the nightly numpy and matplotlib wheels.
+  # PyVista's own suite against the cvista backend, the nightly numpy and matplotlib wheels,
+  # and the minimum version of each core and optional dependency. Run `deps: min` on the oldest
+  # supported Python.
   Linux:
     needs: cache-github-hosted
     uses: $/.github/workflows/unit-tests.yml
@@ -138,7 +140,8 @@ jobs:
       rows: >-
         [
           {"python": "3.13", "vtk": "cvista"},
-          {"python": "3.14", "numpy": "nightly"}
+          {"python": "3.14", "numpy": "nightly"},
+          {"python": "3.11", "deps": "min"}
         ]
 
   alert-on-failure:
@@ -173,6 +176,7 @@ jobs:
             [playwright]="@user27182"
             [cvista]="@akaszynski"
             [numpy-nightly]="@user27182"
+            [deps-min]="@user27182"
           )
 
           # Integration job names are the project names; suite jobs read `Linux / 3.13, vtk cvista`
@@ -186,6 +190,7 @@ jobs:
             case "$project" in
               "Linux / "*cvista*) project=cvista ;;
               "Linux / "*nightly*) project=numpy-nightly ;;
+              "Linux / "*"deps min"*) project=deps-min ;;
             esac
             who="${maintainers[$project]:-}"
             projects+="- [\`${project}\`](${url})${who:+ — ${who}}"$'\n'
