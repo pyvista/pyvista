@@ -617,6 +617,7 @@ _RENDERING_MODULES = frozenset(
         'typing/cases/plotting/add_title.py',
         'typing/cases/plotting/add_volume.py',
         'typing/cases/plotting/add_volume_clip_plane.py',
+        'typing/cases/plotting/chart_vtk_base.py',
         'typing/cases/plotting/compute_bounds.py',
         'typing/cases/plotting/enable_depth_peeling.py',
         'typing/cases/plotting/get_default_cam_pos.py',
