@@ -38,4 +38,4 @@ jobs:
         run: |
           python check_min_versions.py write min-constraints.txt
           uv pip compile pyproject.toml --extra all --group test-base --constraints min-constraints.txt --python-version 3.11 ||
-            { echo "::error::Cannot resolve the minimum versions. If a dependency in test-base conflicts with a minimum in pyproject.toml, cap it, or move it to typing if only the type checks use it. If two minimums conflict, change one of them."; exit 1; }
+            { echo "::error::Cannot resolve the minimum versions. If a dependency in test-base needs a newer version than a minimum in pyproject.toml, loosen its own bound, move it to typing if only the type checks use it, or raise the minimum. If two minimums conflict, raise one of them."; exit 1; }

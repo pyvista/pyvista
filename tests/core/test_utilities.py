@@ -1699,7 +1699,7 @@ def test_fit_plane_to_points():
     center = (1, 2, 3)
     direction = np.array((4.0, 5.0, 6.0))
     direction /= np.linalg.norm(direction)
-    # Keep the i-axis longest: the j-axis has no y-component to fix the sign of the normal
+    # Keep the i-axis longest: it has no y-component to fix its sign as the second axis
     expected_plane = pv.Plane(center=center, direction=direction, i_size=3, j_size=2)
     fitted_plane, fitted_center, fitted_normal = fit_plane_to_points(
         expected_plane.points, return_meta=True

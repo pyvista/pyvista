@@ -14,9 +14,8 @@ on: # zizmor: ignore[cache-poisoning]
       - "maint/integration*"
 
 concurrency:
-  # Any other label gets its own group so that it cannot cancel a full run. `dependencies` shares the
-  # main group unless the PR also has `integration-testing`.
-  group: ${{ github.workflow }}-${{ github.ref }}${{ github.event.action == 'labeled' && github.event.label.name != 'integration-testing' && (github.event.label.name != 'dependencies' || contains(github.event.pull_request.labels.*.name, 'integration-testing')) && format('-{0}', github.event.label.name) || '' }}
+  # Any other label gets its own group so that it cannot cancel a full run.
+  group: ${{ github.workflow }}-${{ github.ref }}${{ github.event.action == 'labeled' && github.event.label.name != 'integration-testing' && format('-{0}', github.event.label.name) || '' }}
   # Runs started by the schedule or by hand never cancel an in-progress run, so a merge to
   # `main` always finishes; they queue behind it, and are dropped if another merge arrives.
   cancel-in-progress: ${{ github.event_name != 'schedule' && github.event_name != 'workflow_dispatch' }}
