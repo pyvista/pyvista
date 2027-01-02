@@ -343,7 +343,10 @@ def test_needs_vtk_version(
         ),
     ],
 )
-def test_needs_vtk_version_raises(tests: str, pytester: pytest.Pytester):
+def test_needs_vtk_version_raises(
+    tests: str, pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch
+):
+    _set_vtk_version(monkeypatch, (9, 0, 0))
     p = pytester.makepyfile(tests)
     results = pytester.runpytest(p)
 

@@ -1899,6 +1899,7 @@ def test_validate_unsupported_mesh_type(capsys: pytest.CaptureFixture):
         ('plot --help', 0),
         ('--help', 0),
     ],
+    ids=lambda arg: arg[0] or 'no_command',
 )
 def test_cli_exit_code(tokens_err_codes: tuple[str, int]):
     """An unknown command or option exits non-zero; help and a bare call exit clean."""
