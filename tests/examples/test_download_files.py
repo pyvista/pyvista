@@ -15,7 +15,6 @@ import warnings
 
 import numpy as np
 import pytest
-from pytest_cases import parametrize
 import requests
 
 import pyvista as pv
@@ -81,8 +80,8 @@ def requests_fixture(mocker: pytest_mock.MockerFixture):
     assert spy.call_count == 0, spy.mock_calls
 
 
-@parametrize(
-    var_name=[examples.downloads._DATA_VARNAME, examples.downloads._VTK_DATA_VARNAME],
+@pytest.mark.parametrize(
+    'var_name', [examples.downloads._DATA_VARNAME, examples.downloads._VTK_DATA_VARNAME]
 )
 def test_data_cache_populated(monkeypatch, tmp_path, var_name):
     monkeypatch.delenv(examples.downloads._DATA_VARNAME, raising=False)
@@ -572,7 +571,7 @@ def test_download_gif_simple():
     assert 'frame0' in dataset.point_data
 
 
-@parametrize(high_resolution=[True, False])
+@pytest.mark.parametrize('high_resolution', [True, False])
 def test_download_black_vase(high_resolution: bool):
     filename = examples.download_black_vase(load=False, high_resolution=high_resolution)
     assert Path(filename).is_file()
@@ -583,7 +582,7 @@ def test_download_black_vase(high_resolution: bool):
     assert dataset.n_points == 17_337 if not high_resolution else 1_611_789
 
 
-@parametrize(high_resolution=[True, False])
+@pytest.mark.parametrize('high_resolution', [True, False])
 def test_download_ivan_angel(high_resolution: bool):
     filename = examples.download_ivan_angel(load=False, high_resolution=high_resolution)
     assert Path(filename).is_file()
@@ -594,7 +593,7 @@ def test_download_ivan_angel(high_resolution: bool):
     assert dataset.n_points == 18_412 if not high_resolution else 1_811_531
 
 
-@parametrize(high_resolution=[True, False])
+@pytest.mark.parametrize('high_resolution', [True, False])
 def test_download_bird_bath(high_resolution: bool):
     filename = examples.download_bird_bath(load=False, high_resolution=high_resolution)
     assert Path(filename).is_file()
@@ -605,7 +604,7 @@ def test_download_bird_bath(high_resolution: bool):
     assert dataset.n_points == 18_796 if not high_resolution else 1_831_383
 
 
-@parametrize(high_resolution=[True, False])
+@pytest.mark.parametrize('high_resolution', [True, False])
 def test_download_owl(high_resolution: bool):
     filename = examples.download_owl(load=False, high_resolution=high_resolution)
     assert Path(filename).is_file()
@@ -616,7 +615,7 @@ def test_download_owl(high_resolution: bool):
     assert dataset.n_points == 12442 if not high_resolution else 1_221_756
 
 
-@parametrize(high_resolution=[True, False])
+@pytest.mark.parametrize('high_resolution', [True, False])
 def test_download_plastic_vase(high_resolution: bool):
     filename = examples.download_plastic_vase(load=False, high_resolution=high_resolution)
     assert Path(filename).is_file()
@@ -627,7 +626,7 @@ def test_download_plastic_vase(high_resolution: bool):
     assert dataset.n_points == 18238 if not high_resolution else 1_796_805
 
 
-@parametrize(high_resolution=[True, False])
+@pytest.mark.parametrize('high_resolution', [True, False])
 def test_download_sea_vase(high_resolution: bool):
     filename = examples.download_sea_vase(load=False, high_resolution=high_resolution)
     assert Path(filename).is_file()
@@ -797,7 +796,7 @@ def test_download_drill():
     assert isinstance(dataset, pv.PolyData)
 
 
-@parametrize(high_resolution=[True, False])
+@pytest.mark.parametrize('high_resolution', [True, False])
 def test_download_action_figure(high_resolution: bool):
     dataset = examples.download_action_figure(high_resolution=high_resolution)
     assert isinstance(dataset, pv.PolyData)
@@ -1057,7 +1056,7 @@ def test_download_reservoir():
     assert np.all(volume[visible] > 0)
 
 
-@parametrize(high_resolution=[True, False])
+@pytest.mark.parametrize('high_resolution', [True, False])
 def test_download_whole_body_ct_male(high_resolution: bool):
     filename = examples.download_whole_body_ct_male(load=False, high_resolution=high_resolution)
 
@@ -1073,7 +1072,7 @@ def test_download_whole_body_ct_male(high_resolution: bool):
     assert npoints == 6_988_800 if not high_resolution else 56_012_800
 
 
-@parametrize(high_resolution=[True, False])
+@pytest.mark.parametrize('high_resolution', [True, False])
 def test_download_whole_body_ct_female(high_resolution: bool):
     filename = examples.download_whole_body_ct_female(load=False, high_resolution=high_resolution)
 
