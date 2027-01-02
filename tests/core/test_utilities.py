@@ -3845,8 +3845,6 @@ def get_concrete_classes(module, abc):
 
 
 WRITER_CLASSES = get_concrete_classes(pv.core.utilities.writer, pv.BaseWriter)
-
-
 READER_CLASSES = get_concrete_classes(pv.core.utilities.reader, pv.BaseReader)
 
 
