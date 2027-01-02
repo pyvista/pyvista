@@ -147,11 +147,18 @@ def test_minimum_versions_missing():
 
 
 def test_write_minimum_versions(tmp_path, monkeypatch):
-    """The constraints file pins each dependency to its minimum and keeps the caps."""
-    monkeypatch.setattr(check_min_versions, 'CAPS', ('e<2',))
+    """The constraints file has each minimum version and the upper bounds."""
+    monkeypatch.setattr(check_min_versions, 'UPPER_BOUNDS', {'a==1.2': 'e<2'})
     path = tmp_path / 'env' / 'constraints.txt'
     check_min_versions.write({'a': '1.2', 'b': '4.0'}, path)
     assert path.read_text() == 'a==1.2\nb==4.0\ne<2\n'
+
+
+def test_write_outdated_upper_bound(tmp_path, monkeypatch):
+    """An upper bound for a minimum version that has changed is an error."""
+    monkeypatch.setattr(check_min_versions, 'UPPER_BOUNDS', {'a==1.2': 'e<2', 'b==4.0': 'f<3'})
+    with pytest.raises(SystemExit, match=r'old minimum versions: a==1\.2\. Update'):
+        check_min_versions.write({'a': '1.3', 'b': '4.0'}, tmp_path / 'constraints.txt')
 
 
 def test_check_minimum_versions_passes(monkeypatch):

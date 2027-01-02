@@ -17,8 +17,11 @@ from packaging.version import Version
 
 PYPROJECT = Path(__file__).parent / 'pyproject.toml'
 
-# Newer releases reject the lowest numpy or warn under the lowest matplotlib
-CAPS = ('pyarrow<26', 'pyparsing<3.3')
+# Minimum version -> the newest releases of a test-only or indirect dependency that work with it
+UPPER_BOUNDS = {
+    'numpy==1.24.0': 'pyarrow<26',  # newer releases fail to import with NumPy 1
+    'matplotlib==3.6.1': 'pyparsing<3.3',  # newer releases emit deprecation warnings
+}
 
 
 def declared_requirements(project: dict) -> list[Requirement]:
@@ -48,10 +51,16 @@ def minimum_versions(project: dict) -> dict[str, str]:
 
 
 def write(minimums: dict[str, str], path: Path) -> None:
-    """Write a constraints file that pins each dependency to its minimum and adds ``CAPS``."""
-    path.parent.mkdir(parents=True, exist_ok=True)
+    """Write a constraints file with each minimum version and the ``UPPER_BOUNDS``."""
     pins = [f'{name}=={version}' for name, version in minimums.items()]
-    path.write_text('\n'.join([*pins, *CAPS]) + '\n')
+    if outdated := [pin for pin in UPPER_BOUNDS if pin not in pins]:
+        msg = (
+            f'UPPER_BOUNDS in {Path(__file__).name} has entries for old minimum versions: '
+            f'{", ".join(outdated)}. Update each one, or remove it if the bound is not needed.'
+        )
+        raise SystemExit(msg)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text('\n'.join([*pins, *UPPER_BOUNDS.values()]) + '\n')
 
 
 def check(minimums: dict[str, str]) -> None:
