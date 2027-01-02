@@ -38,8 +38,6 @@ from hypothesis import strategies as st
 import numpy as np
 from packaging.requirements import Requirement
 import pytest
-from pytest_cases import parametrize
-from pytest_cases import parametrize_with_cases
 from scipy.spatial.transform import Rotation
 
 import pyvista as pv
@@ -2380,66 +2378,51 @@ def test_transform_invert(transform):
     assert transform.is_inverted is False
 
 
-class CasesTransformApply:
-    """Each case returns a *factory*, not an object.
-
-    ``pytest_cases`` caches a case's return value for the whole session, so a case that
-    returned a dataset directly would keep it alive to the end of the run (a leak the
-    ``check_gc`` fixture reports) and share one mutable object between the ``copy=True``
-    and ``copy=False`` runs.
-    """
-
-    def case_list_int(self):
-        return lambda: list(VECTOR), False, np.ndarray, float
-
-    def case_tuple_int(self):
-        return lambda: VECTOR, False, np.ndarray, float
-
-    def case_array1d_int(self):
-        return lambda: np.array(VECTOR), False, np.ndarray, float
-
-    def case_array2d_int(self):
-        return lambda: np.array([VECTOR]), False, np.ndarray, float
-
-    def case_array1d_float(self):
-        return lambda: np.array(VECTOR, dtype=float), True, np.ndarray, float
-
-    def case_array2d_float(self):
-        return lambda: np.array([VECTOR], dtype=float), True, np.ndarray, float
-
-    @pytest.mark.filterwarnings('ignore:Points is not a float type.*:UserWarning')
-    def case_polydata_float32(self):
-        return lambda: pv.PolyData(np.atleast_2d(VECTOR)), True, pv.PolyData, np.float32
-
-    @pytest.mark.filterwarnings('ignore:Points is not a float type.*:UserWarning')
-    def case_polydata_int(self):
-        return (
+@pytest.mark.parametrize('copy', [True, False])
+@pytest.mark.parametrize(
+    ('make_obj', 'return_self', 'return_type', 'return_dtype'),
+    [  # Factories, so that no dataset outlives its test or is shared between runs
+        pytest.param(lambda: list(VECTOR), False, np.ndarray, float, id='list_int'),
+        pytest.param(lambda: VECTOR, False, np.ndarray, float, id='tuple_int'),
+        pytest.param(lambda: np.array(VECTOR), False, np.ndarray, float, id='array1d_int'),
+        pytest.param(lambda: np.array([VECTOR]), False, np.ndarray, float, id='array2d_int'),
+        pytest.param(
+            lambda: np.array(VECTOR, dtype=float), True, np.ndarray, float, id='array1d_float'
+        ),
+        pytest.param(
+            lambda: np.array([VECTOR], dtype=float), True, np.ndarray, float, id='array2d_float'
+        ),
+        pytest.param(
+            lambda: pv.PolyData(np.atleast_2d(VECTOR)),
+            True,
+            pv.PolyData,
+            np.float32,
+            id='polydata_float32',
+            marks=pytest.mark.filterwarnings('ignore:Points is not a float type.*:UserWarning'),
+        ),
+        pytest.param(
             lambda: pv.PolyData(np.atleast_2d(VECTOR).astype(int)),
             True,
             pv.PolyData,
             np.float32,
-        )
-
-    def case_polydata_float(self):
-        return (
+            id='polydata_int',
+            marks=pytest.mark.filterwarnings('ignore:Points is not a float type.*:UserWarning'),
+        ),
+        pytest.param(
             lambda: pv.PolyData(np.atleast_2d(VECTOR).astype(float)),
             True,
             pv.PolyData,
             float,
-        )
-
-    def case_multiblock_float(self):
-        return (
+            id='polydata_float',
+        ),
+        pytest.param(
             lambda: pv.MultiBlock([pv.PolyData(np.atleast_2d(VECTOR).astype(float))]),
             True,
             pv.MultiBlock,
             float,
-        )
-
-
-@parametrize(copy=[True, False])
-@parametrize_with_cases(
-    ('make_obj', 'return_self', 'return_type', 'return_dtype'), cases=CasesTransformApply
+            id='multiblock_float',
+        ),
+    ],
 )
 def test_transform_apply(transform, make_obj, return_self, return_type, return_dtype, copy):
     obj = make_obj()
@@ -3479,7 +3462,7 @@ def xfail_distortion_returns_one(info):
         )
 
 
-@parametrize('info', _CELL_QUALITY_INFO, ids=CELL_QUALITY_IDS)
+@pytest.mark.parametrize('info', _CELL_QUALITY_INFO, ids=CELL_QUALITY_IDS)
 def test_cell_quality_info_unit_cell_value(info):
     """Test that the measure is valid for the cell type and matches the reported value."""
     null_value = -1
@@ -3504,7 +3487,7 @@ def _replace_range_infinity(rng):
     return rng
 
 
-@parametrize('info', _CELL_QUALITY_INFO, ids=CELL_QUALITY_IDS)
+@pytest.mark.parametrize('info', _CELL_QUALITY_INFO, ids=CELL_QUALITY_IDS)
 def test_cell_quality_info_ranges(info):
     """Test that each range contains the next, and the unit cell value is acceptable."""
     acceptable_range = _replace_range_infinity(info.acceptable_range)
@@ -3520,7 +3503,7 @@ def test_cell_quality_info_ranges(info):
     assert info.unit_cell_value <= info.acceptable_range[1]
 
 
-@parametrize('info', _CELL_QUALITY_INFO, ids=CELL_QUALITY_IDS)
+@pytest.mark.parametrize('info', _CELL_QUALITY_INFO, ids=CELL_QUALITY_IDS)
 def test_cell_quality_info_degenerate_cell(info):
     # Some cells / measures have bugs and return invalid values and are expected to fail
     xfail_distortion_returns_one(info)
