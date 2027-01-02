@@ -1241,6 +1241,8 @@ _COLORMAP_INFO: list[_ColormapInfo] = [
     _ColormapInfo('cmcrameri', ColormapKind.DIVERGING, 'vik'),
     _ColormapInfo('cmcrameri', ColormapKind.DIVERGING, 'broc'),
     _ColormapInfo('cmcrameri', ColormapKind.DIVERGING, 'cork'),
+    _ColormapInfo('cmcrameri', ColormapKind.DIVERGING, 'delphi'),
+    _ColormapInfo('cmcrameri', ColormapKind.DIVERGING, 'ston'),
     # CYCLIC
     # The order of the cmaps here will be reflected in the docs.
     _ColormapInfo('cmocean', ColormapKind.CYCLIC, 'phase'),
@@ -1254,6 +1256,7 @@ _COLORMAP_INFO: list[_ColormapInfo] = [
     _ColormapInfo('cmcrameri', ColormapKind.CYCLIC, 'bamO'),
     _ColormapInfo('cmcrameri', ColormapKind.CYCLIC, 'brocO'),
     _ColormapInfo('cmcrameri', ColormapKind.CYCLIC, 'corkO'),
+    _ColormapInfo('cmcrameri', ColormapKind.CYCLIC, 'batlowO'),
     # CATEGORICAL
     # The order of the 'colorcet' and 'matplotlib' cmaps here
     # will be reflected in the docs. The 'cmcrameri' cmaps are auto-sorted.

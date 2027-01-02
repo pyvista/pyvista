@@ -87,7 +87,7 @@ typing = [
 test = [{ include-group = 'test-base' }, { include-group = 'typing' }]
 
 test-base = [ # New test dependencies go here, or in `typing` if only the type checks need them
-  'cmcrameri<1.11.0',
+  'cmcrameri<2.1.0',
   'cmocean<4.0.4',
   'colorcet<3.3.0',
   'embreex<4.4.1; python_version < "3.15"', # no cp315 wheel
@@ -136,7 +136,7 @@ test-base = [ # New test dependencies go here, or in `typing` if only the type c
 test-playwright = ['playwright<1.66.0', { include-group = 'test' }]
 
 docs = [
-  'cmcrameri==1.10',
+  'cmcrameri==2.0.2',
   'cmocean==4.0.3',
   'colorcet==3.2.1',
   'colour-science==0.4.6; python_version < "3.14"',
