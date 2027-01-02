@@ -1,12 +1,14 @@
-"""Test :mod:`check_vtk_version`, which tox runs before the tests."""
+"""Test the installed version checks that tox runs before the tests."""
 
 from __future__ import annotations
 
 import sys
+import tomllib
 
 from packaging.version import Version
 import pytest
 
+import check_min_versions
 import check_vtk_version
 
 
@@ -113,3 +115,78 @@ def test_check_dev_fails(run_check, installed):
     """The check fails when the installed VTK is not a development build."""
     with pytest.raises(SystemExit, match='Expected a VTK development wheel'):
         run_check('dev', installed)
+
+
+def _project(*dependencies, **extras):
+    """Return a `[project]` table whose `all` extra includes every given extra."""
+    included = f'self[{",".join(extras)}]' if extras else 'self'
+    return {
+        'dependencies': list(dependencies),
+        'optional-dependencies': {**extras, 'all': [included]},
+    }
+
+
+def test_minimum_versions():
+    """Core and `all` minimums are read, but not other extras or platform-specific ones."""
+    project = _project(
+        'a<3', 'a>=1.2', 'a!=1.5', 'b==4.0', 'c; sys_platform == "darwin"', x=['d[y]>=5']
+    )
+    project['optional-dependencies']['not-in-all'] = ['e>=6']
+    assert check_min_versions.minimum_versions(project) == {'a': '1.2', 'b': '4.0', 'd': '5'}
+
+
+def test_minimum_versions_declared():
+    """Every dependency that is tested at its minimum declares one in ``pyproject.toml``."""
+    text = check_min_versions.PYPROJECT.read_text(encoding='utf-8')
+    assert check_min_versions.minimum_versions(tomllib.loads(text)['project'])
+
+
+def test_minimum_versions_missing():
+    """A dependency that declares no minimum is an error."""
+    with pytest.raises(SystemExit, match=r'No minimum version declared .* for: b, d$'):
+        check_min_versions.minimum_versions(_project('a>=1', 'b', x=['d<2']))
+
+
+def test_minimum_python():
+    """The lower bound of ``requires-python`` is read, wherever it is in the specifier."""
+    assert check_min_versions.minimum_python({'requires-python': '<4,!=3.13.0,>=3.12'}) == '3.12'
+
+
+def test_minimum_python_missing():
+    """A ``requires-python`` with no lower bound is an error."""
+    with pytest.raises(SystemExit, match=r'No minimum version declared .* requires-python$'):
+        check_min_versions.minimum_python({'requires-python': '<4'})
+
+
+def test_write_minimum_versions(tmp_path, monkeypatch):
+    """The constraints file has each minimum version and the upper bounds."""
+    monkeypatch.setattr(check_min_versions, 'UPPER_BOUNDS', {'e<2': 'a==1.2'})
+    path = tmp_path / 'env' / 'constraints.txt'
+    check_min_versions.write({'a': '1.2', 'b': '4.0'}, path)
+    assert path.read_text() == 'a==1.2\nb==4.0\ne<2\n'
+
+
+def test_write_outdated_upper_bound(tmp_path, monkeypatch):
+    """An upper bound for a minimum version that has changed is an error."""
+    monkeypatch.setattr(check_min_versions, 'UPPER_BOUNDS', {'e<2': 'a==1.2', 'f<3': 'b==4.0'})
+    with pytest.raises(SystemExit, match=r'old minimum versions: a==1\.2\. Update'):
+        check_min_versions.write({'a': '1.3', 'b': '4.0'}, tmp_path / 'constraints.txt')
+
+
+def test_check_minimum_versions_passes(monkeypatch):
+    """The check accepts a minimum written with fewer digits than the installed version."""
+    monkeypatch.setattr(check_min_versions, 'installed_version', lambda _: '1.2.0')
+    check_min_versions.check({'a': '1.2'})
+
+
+def test_check_minimum_versions_fails(monkeypatch):
+    """The check names each dependency that is newer than its minimum or not installed."""
+
+    def installed_version(name):
+        if name == 'missing':
+            raise check_min_versions.PackageNotFoundError
+        return '1.2'
+
+    monkeypatch.setattr(check_min_versions, 'installed_version', installed_version)
+    with pytest.raises(SystemExit, match=r'minimum version: newer, missing$'):
+        check_min_versions.check({'a': '1.2', 'newer': '1.1', 'missing': '1.0'})

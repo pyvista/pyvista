@@ -21,7 +21,6 @@ from pyvista.core.filters.data_object import _MeshValidator
 from pyvista.core.filters.data_object import _ReportBodyOptions
 
 from .app import CLI_APP
-from .utils import HELP_FORMATTER
 from .utils import print_error_and_exit
 from .utils import read_mesh
 from .utils import skip_unreadable
@@ -122,11 +121,6 @@ def _converter_report(
     raise ValueError(msg)
 
 
-@CLI_APP.command(
-    sort_key=3,
-    usage=f'Usage: [bold]{pv.__name__} validate PATH... [--fields FIELD...] [--exclude FIELD...]',
-    help_formatter=HELP_FORMATTER,
-)
 def _validate(
     paths: Annotated[
         list[str],
@@ -196,7 +190,7 @@ def _validate(
     ] = None,
     skip_unreadable: skip_unreadable = False,
 ) -> None:
-    """Validate data, points, and cells for one or more mesh files."""
+    """Run ``pyvista validate``, whose help text is registered in ``pyvista._cli``."""
     valid_paths = validate_paths(paths)
     report_body = report[0] if report else 'message'
     n_paths = len(valid_paths)

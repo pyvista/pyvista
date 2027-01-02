@@ -5541,7 +5541,7 @@ def test_align_xyz_swap_axes():
 @pytest.mark.parametrize('x', [(1, 0, 0), (-1, 0, 0)])
 @pytest.mark.parametrize('y', [(0, 1, 0), (0, -1, 0)])
 @pytest.mark.parametrize('z', [(0, 0, 1), (0, 0, -1)])
-@pytest.mark.parametrize('order', itertools.permutations([0, 1, 2]))
+@pytest.mark.parametrize('order', list(itertools.permutations([0, 1, 2])))
 @pytest.mark.parametrize(
     ('test_case', 'values'),
     [

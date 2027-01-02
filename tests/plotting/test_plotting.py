@@ -21,7 +21,6 @@ import imageio
 import numpy as np
 from PIL import Image
 import pytest
-from pytest_cases import parametrize
 
 import pyvista as pv
 from pyvista import _vtk
@@ -63,6 +62,9 @@ if TYPE_CHECKING:
 pytestmark = pytest.mark.skip_plotting
 
 THIS_PATH = Path(__file__).parent.absolute()
+
+# NumPy 1.24 has no `exceptions` module
+ComplexWarning = getattr(np, 'exceptions', np).ComplexWarning
 
 
 def using_mesa():
@@ -3382,7 +3384,7 @@ def test_plot_compare_normalize_resizes_every_dataset(verify_image_cache):
     # Every dataset is resized to a length of one about the origin
     plot(normalize=True)
     assert lengths == pytest.approx([1.0, 1.0])
-    assert centers == pytest.approx([(0.0, 0.0, 0.0)] * 2)
+    assert np.array(centers) == pytest.approx(np.zeros((2, 3)))
 
     # The datasets which were given are left as they are
     assert airplane.length == pytest.approx(2011.5550932463605)
@@ -5135,11 +5137,11 @@ def test_plot_complex_value(plane, verify_image_cache):
     data = np.arange(plane.n_points, dtype=np.complex128)
     data += np.linspace(0, 1, plane.n_points) * -1j
 
-    with pytest.warns(np.exceptions.ComplexWarning, match='Casting complex'):
+    with pytest.warns(ComplexWarning, match='Casting complex'):
         plane.plot(scalars=data)
 
     pl = pv.Plotter()
-    with pytest.warns(np.exceptions.ComplexWarning, match='Casting complex'):
+    with pytest.warns(ComplexWarning, match='Casting complex'):
         pl.add_mesh(plane, scalars=data, show_scalar_bar=True)
     pl.show()
 
@@ -5471,7 +5473,7 @@ def test_plot_composite_poly_complex(multiblock_poly):
     multi_multi = pv.MultiBlock([multiblock_poly, multiblock_poly])
 
     pl = pv.Plotter()
-    with pytest.warns(np.exceptions.ComplexWarning, match='Casting complex'):
+    with pytest.warns(ComplexWarning, match='Casting complex'):
         pl.add_composite(multi_multi, scalars='data')
     pl.show()
 
@@ -8102,7 +8104,12 @@ def test_planes_assembly_label_size(bounds, label_size):
 
 @pytest.fixture
 def oblique_cone():
-    return pv.examples.download_oblique_cone()
+    mesh = pv.examples.download_oblique_cone()
+    # Two principal axes have equal spread, so stretch one to make the oriented box unique
+    axis = np.array((0.9062, 0.1270, -0.4032))
+    offsets = mesh.points - mesh.points.mean(axis=0)
+    mesh.points += 1e-3 * np.outer(offsets @ axis, axis)
+    return mesh
 
 
 @pytest.mark.skip_mac(
@@ -8308,7 +8315,9 @@ def test_connectivity_cmap():
     connected.plot(cmap=['red', 'green', 'blue'], show_edges=True)
 
 
-@parametrize(multi_block=[False, True], force_opaque=[False, True])
+# The ids name the baseline images
+@pytest.mark.parametrize('force_opaque', [False, True], ids='force_opaque={}'.format)
+@pytest.mark.parametrize('multi_block', [False, True], ids='multi_block={}'.format)
 def test_actor_force_opaque(
     force_opaque: bool,
     multi_block: bool,

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 import html
+from importlib.metadata import requires
 from importlib.metadata import version
 import importlib.util
 import inspect
@@ -35,11 +36,9 @@ import warnings
 from hypothesis import given
 from hypothesis import strategies as st
 import numpy as np
+from packaging.requirements import Requirement
 import pytest
-from pytest_cases import parametrize
-from pytest_cases import parametrize_with_cases
 from scipy.spatial.transform import Rotation
-from scooby.report import get_distribution_dependencies
 
 import pyvista as pv
 from pyvista import _version
@@ -590,10 +589,84 @@ def test_report():
     assert 'User Data Path' not in report.__repr__()
 
 
+_RENDER_CMD = """
+print('OpenGL vendor string:  Acme')
+print('OpenGL renderer string:  Acme GPU')
+print('OpenGL version string:  1.2.3')
+print('vtkRenderWindow class name:  vtkAcmeRenderWindow')
+"""
+_MATH_TEXT_CMD = "\nprint('True', flush=True)\n"
+_CRASH_CMD = "\nimport os; print('partial', flush=True); os._exit(1)\n"
+_UNDECODABLE_CMD = "\nimport sys; sys.stdout.buffer.write(b'\\xff')\n"
+_CRASH_AT_EXIT_CMD = '\nimport atexit, os; atexit.register(os._exit, 1)\n'
+_PRINT_AT_EXIT_CMD = "\nimport atexit; atexit.register(print, 'late output')\n"
+
+
+@pytest.fixture
+def spy_report_run(monkeypatch, mocker):
+    """Clear the cached report info and spy on the report's subprocess calls."""
+    monkeypatch.setattr('pyvista.report._Cache.render_window_info', '')
+    monkeypatch.setattr('pyvista.report._Cache.math_text_support', None)
+    return mocker.spy(pv.report, '_run')
+
+
+@pytest.mark.parametrize(
+    ('render_cmd', 'math_text_cmd', 'gpu', 'math_text', 'n_processes'),
+    [
+        (_RENDER_CMD, _MATH_TEXT_CMD, 'GPU Vendor : Acme', True, 1),
+        (_RENDER_CMD, "\nprint('False')\n", 'GPU Vendor : Acme', False, 1),
+        (_RENDER_CMD, _CRASH_CMD, 'GPU Vendor : Acme', False, 2),
+        (_RENDER_CMD + _CRASH_AT_EXIT_CMD, _MATH_TEXT_CMD, 'GPU Vendor : Acme', True, 2),
+        (_RENDER_CMD + _PRINT_AT_EXIT_CMD, _MATH_TEXT_CMD, 'GPU Vendor : Acme', True, 2),
+        (_CRASH_CMD, _MATH_TEXT_CMD, 'GPU Details : error', True, 2),
+        (_UNDECODABLE_CMD, _MATH_TEXT_CMD, 'GPU Details : error', True, 2),
+    ],
+    ids=[
+        'both_succeed',
+        'math_text_unsupported',
+        'math_text_crashes',
+        'render_crashes_at_exit',
+        'render_prints_at_exit',
+        'render_crashes',
+        'render_undecodable',
+    ],
+)
+def test_report_subprocesses(
+    monkeypatch, spy_report_run, render_cmd, math_text_cmd, gpu, math_text, n_processes
+):
+    monkeypatch.setattr('pyvista.report._cmd_render_window_info', render_cmd)
+    monkeypatch.setattr('pyvista.report._cmd_math_text', math_text_cmd)
+
+    report = repr(pv.Report(gpu=True))
+    assert gpu in report
+    assert f'MathText Support : {math_text}' in report
+    assert spy_report_run.call_count == n_processes
+
+
+def test_report_retries_gpu_in_next_report(monkeypatch, spy_report_run):
+    monkeypatch.setattr('pyvista.report._cmd_math_text', _MATH_TEXT_CMD)
+    monkeypatch.setattr('pyvista.report._cmd_render_window_info', _CRASH_CMD)
+    report = repr(pv.Report(gpu=True))
+    assert 'GPU Details : error' in report
+    assert 'Render Window : error' in report
+
+    spy_report_run.reset_mock()
+    assert 'GPU Details : error' in repr(pv.Report(gpu=True))
+    spy_report_run.assert_called_once()
+
+    monkeypatch.setattr('pyvista.report._cmd_render_window_info', _RENDER_CMD)
+    report = repr(pv.Report(gpu=True))
+    assert 'GPU Vendor : Acme' in report
+    assert 'Render Window : vtkAcmeRenderWindow' in report
+
+
 REPORT = str(pv.Report(gpu=False))
 
 
-@pytest.mark.parametrize('package', get_distribution_dependencies('pyvista'))
+DEPENDENCIES = sorted({Requirement(requirement).name for requirement in requires('pyvista')})
+
+
+@pytest.mark.parametrize('package', DEPENDENCIES)
 def test_report_dependencies(package):
     if package == 'pyobjc-framework-Cocoa' and sys.platform != 'darwin':
         pytest.xfail('package only available on macOS')
@@ -1695,7 +1768,8 @@ def test_fit_plane_to_points():
     center = (1, 2, 3)
     direction = np.array((4.0, 5.0, 6.0))
     direction /= np.linalg.norm(direction)
-    expected_plane = pv.Plane(center=center, direction=direction, i_size=2, j_size=3)
+    # Keep the i-axis longest: it has no y-component to fix its sign as the second axis
+    expected_plane = pv.Plane(center=center, direction=direction, i_size=3, j_size=2)
     fitted_plane, fitted_center, fitted_normal = fit_plane_to_points(
         expected_plane.points, return_meta=True
     )
@@ -2304,66 +2378,51 @@ def test_transform_invert(transform):
     assert transform.is_inverted is False
 
 
-class CasesTransformApply:
-    """Each case returns a *factory*, not an object.
-
-    ``pytest_cases`` caches a case's return value for the whole session, so a case that
-    returned a dataset directly would keep it alive to the end of the run (a leak the
-    ``check_gc`` fixture reports) and share one mutable object between the ``copy=True``
-    and ``copy=False`` runs.
-    """
-
-    def case_list_int(self):
-        return lambda: list(VECTOR), False, np.ndarray, float
-
-    def case_tuple_int(self):
-        return lambda: VECTOR, False, np.ndarray, float
-
-    def case_array1d_int(self):
-        return lambda: np.array(VECTOR), False, np.ndarray, float
-
-    def case_array2d_int(self):
-        return lambda: np.array([VECTOR]), False, np.ndarray, float
-
-    def case_array1d_float(self):
-        return lambda: np.array(VECTOR, dtype=float), True, np.ndarray, float
-
-    def case_array2d_float(self):
-        return lambda: np.array([VECTOR], dtype=float), True, np.ndarray, float
-
-    @pytest.mark.filterwarnings('ignore:Points is not a float type.*:UserWarning')
-    def case_polydata_float32(self):
-        return lambda: pv.PolyData(np.atleast_2d(VECTOR)), True, pv.PolyData, np.float32
-
-    @pytest.mark.filterwarnings('ignore:Points is not a float type.*:UserWarning')
-    def case_polydata_int(self):
-        return (
+@pytest.mark.parametrize('copy', [True, False])
+@pytest.mark.parametrize(
+    ('make_obj', 'return_self', 'return_type', 'return_dtype'),
+    [  # Factories, so that no dataset outlives its test or is shared between runs
+        pytest.param(lambda: list(VECTOR), False, np.ndarray, float, id='list_int'),
+        pytest.param(lambda: VECTOR, False, np.ndarray, float, id='tuple_int'),
+        pytest.param(lambda: np.array(VECTOR), False, np.ndarray, float, id='array1d_int'),
+        pytest.param(lambda: np.array([VECTOR]), False, np.ndarray, float, id='array2d_int'),
+        pytest.param(
+            lambda: np.array(VECTOR, dtype=float), True, np.ndarray, float, id='array1d_float'
+        ),
+        pytest.param(
+            lambda: np.array([VECTOR], dtype=float), True, np.ndarray, float, id='array2d_float'
+        ),
+        pytest.param(
+            lambda: pv.PolyData(np.atleast_2d(VECTOR)),
+            True,
+            pv.PolyData,
+            np.float32,
+            id='polydata_float32',
+            marks=pytest.mark.filterwarnings('ignore:Points is not a float type.*:UserWarning'),
+        ),
+        pytest.param(
             lambda: pv.PolyData(np.atleast_2d(VECTOR).astype(int)),
             True,
             pv.PolyData,
             np.float32,
-        )
-
-    def case_polydata_float(self):
-        return (
+            id='polydata_int',
+            marks=pytest.mark.filterwarnings('ignore:Points is not a float type.*:UserWarning'),
+        ),
+        pytest.param(
             lambda: pv.PolyData(np.atleast_2d(VECTOR).astype(float)),
             True,
             pv.PolyData,
             float,
-        )
-
-    def case_multiblock_float(self):
-        return (
+            id='polydata_float',
+        ),
+        pytest.param(
             lambda: pv.MultiBlock([pv.PolyData(np.atleast_2d(VECTOR).astype(float))]),
             True,
             pv.MultiBlock,
             float,
-        )
-
-
-@parametrize(copy=[True, False])
-@parametrize_with_cases(
-    ('make_obj', 'return_self', 'return_type', 'return_dtype'), cases=CasesTransformApply
+            id='multiblock_float',
+        ),
+    ],
 )
 def test_transform_apply(transform, make_obj, return_self, return_type, return_dtype, copy):
     obj = make_obj()
@@ -3403,7 +3462,7 @@ def xfail_distortion_returns_one(info):
         )
 
 
-@parametrize('info', _CELL_QUALITY_INFO, ids=CELL_QUALITY_IDS)
+@pytest.mark.parametrize('info', _CELL_QUALITY_INFO, ids=CELL_QUALITY_IDS)
 def test_cell_quality_info_unit_cell_value(info):
     """Test that the measure is valid for the cell type and matches the reported value."""
     null_value = -1
@@ -3428,7 +3487,7 @@ def _replace_range_infinity(rng):
     return rng
 
 
-@parametrize('info', _CELL_QUALITY_INFO, ids=CELL_QUALITY_IDS)
+@pytest.mark.parametrize('info', _CELL_QUALITY_INFO, ids=CELL_QUALITY_IDS)
 def test_cell_quality_info_ranges(info):
     """Test that each range contains the next, and the unit cell value is acceptable."""
     acceptable_range = _replace_range_infinity(info.acceptable_range)
@@ -3444,7 +3503,7 @@ def test_cell_quality_info_ranges(info):
     assert info.unit_cell_value <= info.acceptable_range[1]
 
 
-@parametrize('info', _CELL_QUALITY_INFO, ids=CELL_QUALITY_IDS)
+@pytest.mark.parametrize('info', _CELL_QUALITY_INFO, ids=CELL_QUALITY_IDS)
 def test_cell_quality_info_degenerate_cell(info):
     # Some cells / measures have bugs and return invalid values and are expected to fail
     xfail_distortion_returns_one(info)
@@ -3786,18 +3845,10 @@ def get_concrete_classes(module, abc):
 
 
 WRITER_CLASSES = get_concrete_classes(pv.core.utilities.writer, pv.BaseWriter)
-
-
-def _writer_params():
-    """Yield the writer classes."""
-    for cls in WRITER_CLASSES:
-        yield pytest.param(cls)
-
-
 READER_CLASSES = get_concrete_classes(pv.core.utilities.reader, pv.BaseReader)
 
 
-@pytest.mark.parametrize('writer_cls', _writer_params())
+@pytest.mark.parametrize('writer_cls', WRITER_CLASSES)
 def test_writer_data_mode_mixin(writer_cls):
     """Test that classes with an ascii setter have a data_mode property."""
     if writer_cls is pv.HDFWriter and pv.vtk_version_info < (9, 4, 0):
@@ -4023,7 +4074,7 @@ def _writable_mesh_type_names(writer_cls):
 
 
 @pytest.mark.skip_vtk_output_check(reason='A writer logs an error for a mesh type it rejects.')
-@pytest.mark.parametrize('writer_cls', _writer_params())
+@pytest.mark.parametrize('writer_cls', WRITER_CLASSES)
 def test_writer_writable_mesh_types(writer_cls, tmp_path, monkeypatch):
     """The mesh types a writer declares are the ones it writes and which read back."""
     if writer_cls is pv.HDFWriter and pv.vtk_version_info < (9, 4):
@@ -4036,7 +4087,7 @@ def test_writer_writable_mesh_types(writer_cls, tmp_path, monkeypatch):
     assert declared == written
 
 
-@pytest.mark.parametrize('writer_cls', _writer_params())
+@pytest.mark.parametrize('writer_cls', WRITER_CLASSES)
 def test_writer_raises_unsupported_mesh_type(writer_cls, tmp_path):
     if writer_cls is pv.HDFWriter and pv.vtk_version_info < (9, 4):
         pytest.skip('Needs vtk 9.4')

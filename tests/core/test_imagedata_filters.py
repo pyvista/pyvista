@@ -6,7 +6,6 @@ from typing import get_args
 
 import numpy as np
 import pytest
-from pytest_cases import parametrize_with_cases
 from pyvista_validation._cast_array import _cast_to_tuple
 
 import pyvista as pv
@@ -3451,59 +3450,29 @@ def test_concatenate_component_policy_raises(beach):
         im.concatenate(beach, mode='crop-off-axis', component_policy='promote_rgba')
 
 
-class CasesResampleOffAxis:
-    # 1D WITH 1D CASES
-    def case_1d_x_with_1d_x_along_x(self):
-        return (20, 1, 1), (30, 1, 1), 'x', (50, 1, 1)
-
-    def case_1d_x_with_1d_x_along_y(self):
-        return (20, 1, 1), (30, 1, 1), 'y', (20, 2, 1)
-
-    def case_1d_x_with_1d_x_along_z(self):
-        return (20, 1, 1), (30, 1, 1), 'z', (20, 1, 2)
-
-    # 2D WITH 2D CASES
-    def case_2d_xy_with_2d_xy_along_x(self):
-        return (20, 40, 1), (30, 50, 1), 'x', (50, 40, 1)
-
-    def case_2d_xy_with_2d_xy_along_y(self):
-        return (20, 40, 1), (30, 50, 1), 'y', (20, 90, 1)
-
-    def case_2d_xy_with_2d_xy_along_z(self):
-        return (20, 40, 1), (30, 50, 1), 'z', (20, 40, 2)
-
-    def case_2d_yz_with_2d_xy_along_x(self):
-        return (1, 20, 40), (30, 50, 1), 'x', (31, 20, 40)
-
-    def case_2d_yz_with_2d_xy_along_y(self):
-        return (1, 20, 40), (30, 50, 1), 'y', (1, 70, 40)
-
-    def case_2d_yz_with_2d_xy_along_z(self):
-        return (1, 20, 40), (30, 50, 1), 'z', (1, 20, 41)
-
-    # 3D WITH 3D CASES
-    def case_3d_with_3d_along_x(self):
-        return (10, 20, 30), (40, 50, 60), 'x', (50, 20, 30)
-
-    def case_3d_with_3d_along_y(self):
-        return (10, 20, 30), (40, 50, 60), 'y', (10, 70, 30)
-
-    def case_3d_with_3d_along_z(self):
-        return (10, 20, 30), (40, 50, 60), 'z', (10, 20, 90)
-
-    # MIXED DIMENSIONALITY CASES
-    def case_1d_x_with_2d_yz_along_x(self):
-        return (10, 1, 1), (1, 20, 30), 'x', (11, 1, 1)
-
-    def case_1d_x_with_3d_along_x(self):
-        return (10, 1, 1), (20, 30, 40), 'x', (30, 1, 1)
-
-    def case_2d_xy_with_3d_along_x(self):
-        return (10, 20, 1), (30, 40, 50), 'x', (40, 20, 1)
-
-
-@parametrize_with_cases(
-    'dimensions_a, dimensions_b, axis, dimensions_out', cases=CasesResampleOffAxis
+@pytest.mark.parametrize(
+    ('dimensions_a', 'dimensions_b', 'axis', 'dimensions_out'),
+    [
+        # 1D WITH 1D CASES
+        pytest.param((20, 1, 1), (30, 1, 1), 'x', (50, 1, 1), id='1d_x_with_1d_x_along_x'),
+        pytest.param((20, 1, 1), (30, 1, 1), 'y', (20, 2, 1), id='1d_x_with_1d_x_along_y'),
+        pytest.param((20, 1, 1), (30, 1, 1), 'z', (20, 1, 2), id='1d_x_with_1d_x_along_z'),
+        # 2D WITH 2D CASES
+        pytest.param((20, 40, 1), (30, 50, 1), 'x', (50, 40, 1), id='2d_xy_with_2d_xy_along_x'),
+        pytest.param((20, 40, 1), (30, 50, 1), 'y', (20, 90, 1), id='2d_xy_with_2d_xy_along_y'),
+        pytest.param((20, 40, 1), (30, 50, 1), 'z', (20, 40, 2), id='2d_xy_with_2d_xy_along_z'),
+        pytest.param((1, 20, 40), (30, 50, 1), 'x', (31, 20, 40), id='2d_yz_with_2d_xy_along_x'),
+        pytest.param((1, 20, 40), (30, 50, 1), 'y', (1, 70, 40), id='2d_yz_with_2d_xy_along_y'),
+        pytest.param((1, 20, 40), (30, 50, 1), 'z', (1, 20, 41), id='2d_yz_with_2d_xy_along_z'),
+        # 3D WITH 3D CASES
+        pytest.param((10, 20, 30), (40, 50, 60), 'x', (50, 20, 30), id='3d_with_3d_along_x'),
+        pytest.param((10, 20, 30), (40, 50, 60), 'y', (10, 70, 30), id='3d_with_3d_along_y'),
+        pytest.param((10, 20, 30), (40, 50, 60), 'z', (10, 20, 90), id='3d_with_3d_along_z'),
+        # MIXED DIMENSIONALITY CASES
+        pytest.param((10, 1, 1), (1, 20, 30), 'x', (11, 1, 1), id='1d_x_with_2d_yz_along_x'),
+        pytest.param((10, 1, 1), (20, 30, 40), 'x', (30, 1, 1), id='1d_x_with_3d_along_x'),
+        pytest.param((10, 20, 1), (30, 40, 50), 'x', (40, 20, 1), id='2d_xy_with_3d_along_x'),
+    ],
 )
 def test_concatenate_resample_off_axis(dimensions_a, dimensions_b, axis, dimensions_out):
     image_a = pv.ImageData(dimensions=dimensions_a)
@@ -3515,28 +3484,28 @@ def test_concatenate_resample_off_axis(dimensions_a, dimensions_b, axis, dimensi
     assert concatenated_image.dimensions == dimensions_out
 
 
-class CasesResampleProportional:
-    def case_2d_xy_along_x(self):
-        return (20, 40, 1), (30, 50, 1), 'x', (44, 40, 1)
-
-    def case_2d_xy_along_y(self):
-        return (20, 40, 1), (30, 50, 1), 'y', (20, 73, 1)
-
-    def case_2d_yz_along_y(self):
-        return (1, 20, 40), (1, 30, 50), 'y', (1, 44, 40)
-
-    def case_2d_yz_along_z(self):
-        return (1, 20, 40), (1, 30, 50), 'z', (1, 20, 73)
-
-    def case_3d_proportional_along_z_same_proportion(self):
-        return (256, 256, 2), (128, 128, 50), 'z', (256, 256, 102)
-
-    def case_3d_proportional_along_z_different_proportion(self):
-        return (256, 256, 2), (128, 127, 50), 'z', (256, 256, 102)
-
-
-@parametrize_with_cases(
-    'dimensions_a, dimensions_b, axis, dimensions_out', cases=CasesResampleProportional
+@pytest.mark.parametrize(
+    ('dimensions_a', 'dimensions_b', 'axis', 'dimensions_out'),
+    [
+        pytest.param((20, 40, 1), (30, 50, 1), 'x', (44, 40, 1), id='2d_xy_along_x'),
+        pytest.param((20, 40, 1), (30, 50, 1), 'y', (20, 73, 1), id='2d_xy_along_y'),
+        pytest.param((1, 20, 40), (1, 30, 50), 'y', (1, 44, 40), id='2d_yz_along_y'),
+        pytest.param((1, 20, 40), (1, 30, 50), 'z', (1, 20, 73), id='2d_yz_along_z'),
+        pytest.param(
+            (256, 256, 2),
+            (128, 128, 50),
+            'z',
+            (256, 256, 102),
+            id='3d_proportional_along_z_same_proportion',
+        ),
+        pytest.param(
+            (256, 256, 2),
+            (128, 127, 50),
+            'z',
+            (256, 256, 102),
+            id='3d_proportional_along_z_different_proportion',
+        ),
+    ],
 )
 def test_concatenate_resample_proportional_match(dimensions_a, dimensions_b, axis, dimensions_out):
     image_a = pv.ImageData(dimensions=dimensions_a)
