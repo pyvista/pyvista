@@ -104,12 +104,12 @@ test-base = [ # New test dependencies go here, or in `typing` if only the type c
   'pandas<=3.1.2',
   'polars<=2.2.0',
   'pyarrow<28.0.0',
-  'pytest-codspeed<5.1.0',
+  'pytest-codspeed<5.2.0',
   'pytest-cov<7.2.0',
   'pytest-mock<3.18.0',
   'pytest-pyvista==0.3.3',
   'pytest-timeout<2.5.0',
-  'pytest-xdist<3.9.0',
+  'pytest-xdist<3.10.0',
   'pytest<9.3.0',
   'pyvista-frd-reader>=0.2.1,<0.4.0',
   'pyvista-miniply>=0.5.2,<0.6.0',
@@ -190,7 +190,7 @@ docs = [
 
 docs-test = [
   'pytest-pyvista[vtksz]==0.3.3',
-  'pytest-xdist<3.9.0',
+  'pytest-xdist<3.10.0',
   'refleak>=0.2.2,<0.3.0', # tests/conftest.py imports it for the leak check
   'trame-pyvista==0.3.8',
   { include-group = 'pinned' },
