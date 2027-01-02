@@ -3384,7 +3384,7 @@ def test_plot_compare_normalize_resizes_every_dataset(verify_image_cache):
     # Every dataset is resized to a length of one about the origin
     plot(normalize=True)
     assert lengths == pytest.approx([1.0, 1.0])
-    assert centers == pytest.approx([(0.0, 0.0, 0.0)] * 2)
+    assert np.array(centers) == pytest.approx(np.zeros((2, 3)))
 
     # The datasets which were given are left as they are
     assert airplane.length == pytest.approx(2011.5550932463605)

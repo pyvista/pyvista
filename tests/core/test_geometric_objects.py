@@ -1153,13 +1153,13 @@ def test_ellipse():
 
 @pytest.mark.parametrize(
     ('kind_str', 'kind_int', 'n_vertices', 'n_faces'),
-    zip(
-        ['tetrahedron', 'cube', 'octahedron', 'icosahedron', 'dodecahedron'],
-        range(5),
-        [4, 8, 6, 12, 20],
-        [4, 6, 8, 20, 12],
-        strict=True,
-    ),
+    [
+        ('tetrahedron', 0, 4, 4),
+        ('cube', 1, 8, 6),
+        ('octahedron', 2, 6, 8),
+        ('icosahedron', 3, 12, 20),
+        ('dodecahedron', 4, 20, 12),
+    ],
 )
 def test_platonic_solids(kind_str, kind_int, n_vertices, n_faces):
     # verify integer mapping

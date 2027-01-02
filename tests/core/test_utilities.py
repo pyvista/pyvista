@@ -3845,18 +3845,10 @@ def get_concrete_classes(module, abc):
 
 
 WRITER_CLASSES = get_concrete_classes(pv.core.utilities.writer, pv.BaseWriter)
-
-
-def _writer_params():
-    """Yield the writer classes."""
-    for cls in WRITER_CLASSES:
-        yield pytest.param(cls)
-
-
 READER_CLASSES = get_concrete_classes(pv.core.utilities.reader, pv.BaseReader)
 
 
-@pytest.mark.parametrize('writer_cls', _writer_params())
+@pytest.mark.parametrize('writer_cls', WRITER_CLASSES)
 def test_writer_data_mode_mixin(writer_cls):
     """Test that classes with an ascii setter have a data_mode property."""
     if writer_cls is pv.HDFWriter and pv.vtk_version_info < (9, 4, 0):
@@ -4082,7 +4074,7 @@ def _writable_mesh_type_names(writer_cls):
 
 
 @pytest.mark.skip_vtk_output_check(reason='A writer logs an error for a mesh type it rejects.')
-@pytest.mark.parametrize('writer_cls', _writer_params())
+@pytest.mark.parametrize('writer_cls', WRITER_CLASSES)
 def test_writer_writable_mesh_types(writer_cls, tmp_path, monkeypatch):
     """The mesh types a writer declares are the ones it writes and which read back."""
     if writer_cls is pv.HDFWriter and pv.vtk_version_info < (9, 4):
@@ -4095,7 +4087,7 @@ def test_writer_writable_mesh_types(writer_cls, tmp_path, monkeypatch):
     assert declared == written
 
 
-@pytest.mark.parametrize('writer_cls', _writer_params())
+@pytest.mark.parametrize('writer_cls', WRITER_CLASSES)
 def test_writer_raises_unsupported_mesh_type(writer_cls, tmp_path):
     if writer_cls is pv.HDFWriter and pv.vtk_version_info < (9, 4):
         pytest.skip('Needs vtk 9.4')

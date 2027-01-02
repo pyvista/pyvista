@@ -2480,7 +2480,7 @@ _GRID_IDS = ['ImageData', 'RectilinearGrid', 'StructuredGrid']
 
 @pytest.mark.parametrize(
     ('grid', 'extension'),
-    zip(_grids_with_offset(), ['.vti', '.vtr', '.vts'], strict=True),
+    list(zip(_grids_with_offset(), ['.vti', '.vtr', '.vts'], strict=True)),
     ids=_GRID_IDS,
 )
 def test_save_legacy_warns_offset(grid, extension, tmp_path):
