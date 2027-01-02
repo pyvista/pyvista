@@ -3819,6 +3819,43 @@ def test_slice_index_indexing_range():
     assert sliced_dimensions == sliced_extent
 
 
+@pytest.mark.parametrize('offset', [(2, 2, 2), (10, 10, 10), (-2, -3, -4)])
+def test_slice_index_extent_mode_with_offset(offset):
+    mesh = pv.ImageData(dimensions=(5, 5, 5), offset=offset)
+    mesh['data'] = np.arange(mesh.n_points)
+    k_idx = offset[2] + 2
+
+    sliced = mesh.slice_index(k=k_idx, index_mode='extent')
+    expected = mesh.slice_index(k=2, index_mode='dimensions')
+    assert sliced == expected
+    assert sliced.dimensions == (5, 5, 1)
+
+    sliced_open = mesh.slice_index(
+        i=slice(None), j=[None, None], k=[offset[2] + 1, offset[2] + 4], index_mode='extent'
+    )
+    assert sliced_open == mesh.slice_index(k=[1, 4], index_mode='dimensions')
+
+
+@pytest.mark.parametrize(
+    ('k_extent', 'k_dimensions'),
+    [
+        (-2, 0),
+        (-1, 1),
+        ([-2, 1], [0, 3]),
+        (slice(None, 0), slice(None, 2)),
+        ([None, 0], [None, 2]),
+    ],
+)
+def test_slice_index_extent_mode_negative_offset(k_extent, k_dimensions):
+    mesh = pv.ImageData(dimensions=(4, 4, 4))
+    mesh['data'] = np.arange(mesh.n_points)
+    padded = mesh.pad_image(pad_size=2)  # extent (-2, 5, -2, 5, -2, 5)
+
+    assert padded.slice_index(k=k_extent, index_mode='extent') == padded.slice_index(
+        k=k_dimensions, index_mode='dimensions'
+    )
+
+
 def test_imagedata_getitem_raises(uniform):
     match = 'Exactly 3 slices must be specified, one for each IJK-coordinate axis.'
     with pytest.raises(IndexError, match=re.escape(match)):
@@ -3846,7 +3883,8 @@ def test_imagedata_getitem_raises(uniform):
         uniform[uniform.dimensions[0], 0, 0]
 
     uniform.offset = [1, 1, 1]
-    _ = uniform.slice_index(uniform.dimensions[0], index_mode='extent')
+    sliced = uniform.slice_index(uniform.dimensions[0], index_mode='extent')
+    assert sliced.dimensions == (1, *uniform.dimensions[1:])
     match = (
         'index 11 is out of bounds for axis 0 with size 10.\n'
         'Valid range of valid index values (inclusive) is [-9, 10].'

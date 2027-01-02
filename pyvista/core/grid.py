@@ -831,6 +831,9 @@ class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):  # type: ignore[ty:i
 
             offset = extent[axis * 2]
             index_offset = 0 if index_mode == 'extent' else offset
+            default_start = offset if index_mode == 'extent' else 0
+            default_stop = default_start + dims[axis]
+            wrap_below = 0 if index_mode == 'dimensions' else min(0, offset)
 
             if isinstance(slicer, (list, tuple)):
                 rng = _validation.validate_array(
@@ -843,17 +846,17 @@ class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):  # type: ignore[ty:i
                 slicer = slice(*rng)  # noqa: PLW2901
 
             if isinstance(slicer, slice):
-                start = slicer.start if slicer.start is not None else 0
-                stop = slicer.stop if slicer.stop is not None else dims[axis]
+                start = slicer.start if slicer.start is not None else default_start
+                stop = slicer.stop if slicer.stop is not None else default_stop
                 step = slicer.step
                 if step not in (None, 1):
                     msg = 'Only contiguous slices with step=1 are supported.'
                     raise ValueError(msg)
 
-                # Handle negative indices
-                if start < 0:
+                # Handle negative indices without shifting literal negative extent coordinates
+                if start < wrap_below:
                     start += dims[axis]
-                if stop < 0:
+                if stop < wrap_below:
                     stop += dims[axis]
 
             else:  # isinstance(slicer, int)
@@ -866,7 +869,7 @@ class ImageData(Grid, ImageDataFilters, _vtk.vtkImageData):  # type: ignore[ty:i
                         f'[{min_allowed}, {max_allowed}].'
                     )
                     raise IndexError(msg)
-                if slicer < 0:
+                if slicer < wrap_below:
                     slicer += dims[axis]  # noqa: PLW2901
                 start = slicer
                 stop = start + 1

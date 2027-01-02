@@ -452,9 +452,9 @@ class ImageDataFilters(DataSetFilters):
         lower = (0, 0, 0) if index_mode == 'dimensions' else self.offset
         dims = self.dimensions
         indices = (
-            _set_default_start_and_stop(i, lower[0], dims[0]),
-            _set_default_start_and_stop(j, lower[1], dims[1]),
-            _set_default_start_and_stop(k, lower[2], dims[2]),
+            _set_default_start_and_stop(i, lower[0], lower[0] + dims[0]),
+            _set_default_start_and_stop(j, lower[1], lower[1] + dims[1]),
+            _set_default_start_and_stop(k, lower[2], lower[2] + dims[2]),
         )
         voi = self._compute_voi_from_index(
             indices, index_mode=index_mode, strict_index=strict_index
