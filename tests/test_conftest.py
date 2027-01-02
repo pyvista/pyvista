@@ -290,7 +290,7 @@ def test_needs_vtk_version(
 
 
 @pytest.mark.parametrize(
-    'tests',
+    ('tests', 'match'),
     [
         pytest.param(
             """
@@ -303,6 +303,10 @@ def test_needs_vtk_version(
             def test_2(): ...
 
             """,
+            [
+                'E *ValueError: Need to specify either*',
+                'E *ValueError: Marker*called with incorrect arguments.',
+            ],
             id='raises_signature',
         ),
         pytest.param(
@@ -315,6 +319,7 @@ def test_needs_vtk_version(
             @pytest.mark.needs_vtk_version((9, 2), at_least=(9, 1))
             def test_2(): ...
             """,
+            ['E *ValueError: Cannot specify both*'] * 2,
             id='raises_both_args_min_kwargs',
         ),
         pytest.param(
@@ -327,6 +332,7 @@ def test_needs_vtk_version(
             @pytest.mark.needs_vtk_version((9, 2, 1), less_than=(8, 1))
             def test_2(): ...
             """,
+            ['E *ValueError: Cannot specify a minimum version greater than the maximum one.'] * 2,
             id='min_greater_max',
         ),
         pytest.param(
@@ -339,18 +345,20 @@ def test_needs_vtk_version(
             @pytest.mark.needs_vtk_version(less_than=(8, 1, 0, 1))
             def test_2(): ...
             """,
+            ['E *ValueError: Version tuple incorrect length*'] * 2,
             id='version_tuple_wrong',
         ),
     ],
 )
 def test_needs_vtk_version_raises(
-    tests: str, pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch
+    tests: str, match: list[str], pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch
 ):
     _set_vtk_version(monkeypatch, (9, 0, 0))
     p = pytester.makepyfile(tests)
     results = pytester.runpytest(p)
 
     results.assert_outcomes(errors=2)
+    results.stdout.fnmatch_lines(match)
 
 
 @pytest.mark.parametrize(

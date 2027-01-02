@@ -8315,6 +8315,7 @@ def test_connectivity_cmap():
     connected.plot(cmap=['red', 'green', 'blue'], show_edges=True)
 
 
+# The ids name the baseline images
 @pytest.mark.parametrize('force_opaque', [False, True], ids='force_opaque={}'.format)
 @pytest.mark.parametrize('multi_block', [False, True], ids='multi_block={}'.format)
 def test_actor_force_opaque(

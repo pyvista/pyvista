@@ -213,6 +213,7 @@ def mock_report(mocker: MockerFixture):
         ('--additional "foo"', call(['foo'])),
         ('--additional "foo" --additional "bar"', call(['foo', 'bar'])),
         ('"foo" "bar"', call(['foo', 'bar'])),
+        # `additional` is positional since inspect.BoundArguments enforces it
         ('"foo" --ncol 2', call(['foo'], ncol=2)),
         ('"foo" --text-width 100', call(['foo'], text_width=100)),
     ],
@@ -1348,8 +1349,7 @@ def test_plot_called_kwargs(
     tokens: str,
     expected_kwargs: dict,
     method: str,
-    mock_add_mesh: MagicMock,
-    mock_add_volume: MagicMock,
+    mock_plotter: MagicMock,
 ):
     """
     Test that the pl.add_mesh or pl.add_volume function is called with the expected arguments
@@ -1359,11 +1359,13 @@ def test_plot_called_kwargs(
     file = Path(examples.antfile).as_posix()
     main(f'plot {file} {tokens}')
 
-    mock = mock_add_mesh if method == 'add_mesh' else mock_add_volume
+    mock = getattr(mock_plotter(), method)
     mock.assert_called_once_with(pv.read(file), **expected_kwargs)
 
 
-def assert_plot_fails(tokens: str, errors: list[str], exit_code: int, capsys):
+def assert_plot_fails(
+    tokens: str, errors: list[str], exit_code: int, capsys: pytest.CaptureFixture
+):
     """Check the exit code and the error output of a failing ``plot`` command."""
     with pytest.raises(SystemExit) as e:
         main(f'plot {tokens}')
@@ -1454,8 +1456,7 @@ def test_plot_called_raises(tokens: str, errors: list[str], capsys: pytest.Captu
 @pytest.mark.parametrize('n_files', [1, 2])
 @pytest.mark.usefixtures('mock_pv_read')
 def test_plot_called_files(n_files: int, default_plot_kwargs: dict, mock_plot: MagicMock):
-    """Test that the pv.plot function is called with the expected arguments
-    for the --files argument"""
+    """Test that every file given is read and passed to pv.plot."""
     files = [Path(examples.antfile).as_posix()] * n_files
     main(f'plot {" ".join(files)}')
     mock_plot.assert_called_once_with(var_item=[pv.read(f) for f in files], **default_plot_kwargs)
