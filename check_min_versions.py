@@ -37,6 +37,7 @@ PYPROJECT = Path(__file__).parent / 'pyproject.toml'
 UPPER_BOUNDS = {
     'pyarrow<26': 'numpy==1.24.0',  # newer releases fail to import with NumPy 1
     'pyparsing<3.3': 'matplotlib==3.6.1',  # newer releases emit deprecation warnings
+    'pytest<9.2': 'typing-extensions==4.11',  # newer releases need anyio>=4.15 to load its plugin
 }
 
 

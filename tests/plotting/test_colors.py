@@ -301,28 +301,28 @@ def pytest_generate_tests(metafunc):
         color_names = list(CSS4_COLORS.keys())
         color_values = list(CSS4_COLORS.values())
 
-        test_cases = zip(color_names, color_values, strict=True)
+        test_cases = list(zip(color_names, color_values, strict=True))
         metafunc.parametrize('css4_color', test_cases, ids=color_names)
 
     if 'tab_color' in metafunc.fixturenames:
         color_names = list(TABLEAU_COLORS.keys())
         color_values = list(TABLEAU_COLORS.values())
 
-        test_cases = zip(color_names, color_values, strict=True)
+        test_cases = list(zip(color_names, color_values, strict=True))
         metafunc.parametrize('tab_color', test_cases, ids=color_names)
 
     if 'vtk_color' in metafunc.fixturenames:
         color_names = list(pv.plotting.colors._VTK_COLORS.keys())
         color_values = list(pv.plotting.colors._VTK_COLORS.values())
 
-        test_cases = zip(color_names, color_values, strict=True)
+        test_cases = list(zip(color_names, color_values, strict=True))
         metafunc.parametrize('vtk_color', test_cases, ids=color_names)
 
     if 'paraview_color' in metafunc.fixturenames:
         color_names = list(pv.plotting.colors._PARAVIEW_COLORS.keys())
         color_values = list(pv.plotting.colors._PARAVIEW_COLORS.values())
 
-        test_cases = zip(color_names, color_values, strict=True)
+        test_cases = list(zip(color_names, color_values, strict=True))
         metafunc.parametrize('paraview_color', test_cases, ids=color_names)
 
     if 'color_synonym' in metafunc.fixturenames:
