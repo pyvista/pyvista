@@ -2610,7 +2610,7 @@ def test_cell_quality_return_type(multiblock_all_no_pointset_with_nested_and_non
 
 @pytest.mark.parametrize(
     ('num_cell_arrays', 'num_point_data'),
-    itertools.product([0, 1, 2], [0, 1, 2]),
+    list(itertools.product([0, 1, 2], [0, 1, 2])),
 )
 def test_transform_mesh(datasets, num_cell_arrays, num_point_data):
     dx, dy, dz = -1.0, 2.0, 3.0
@@ -2670,7 +2670,7 @@ def _matching_orders(actual_points, expected_points):
 
 @pytest.mark.parametrize(
     ('num_cell_arrays', 'num_point_data'),
-    itertools.product([0, 1, 2], [0, 1, 2]),
+    list(itertools.product([0, 1, 2], [0, 1, 2])),
 )
 def test_transform_mesh_and_vectors(datasets, num_cell_arrays, num_point_data):
     sx, sy, sz = -1.1, 2.2, 3.3
@@ -2778,7 +2778,7 @@ def test_transform_active_attributes(datasets, inplace):
 
 @pytest.mark.parametrize(
     ('num_cell_arrays', 'num_point_data'),
-    itertools.product([0, 1, 2], [0, 1, 2]),
+    list(itertools.product([0, 1, 2], [0, 1, 2])),
 )
 def test_transform_int_vectors_warning(datasets_no_pointset, num_cell_arrays, num_point_data):
     tf = pv.Transform().scale((1, 2, 3))

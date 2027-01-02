@@ -4,7 +4,6 @@ import functools
 from importlib.metadata import version
 import importlib.util
 import inspect
-import itertools
 import os
 from pathlib import Path
 import shlex
@@ -1011,7 +1010,7 @@ def test_validate_pyvista_error(tmp_ant_file: Path, capsys: pytest.CaptureFixtur
 @pytest.mark.skip_windows  # file path issues
 @pytest.mark.parametrize(
     'field',
-    itertools.chain.from_iterable(get_args(arg) for arg in get_args(_LiteralMeshValidationFields)),
+    [field for arg in get_args(_LiteralMeshValidationFields) for field in get_args(arg)],
 )
 def test_validate_fields(tmp_ant_file, field, capsys: pytest.CaptureFixture):
     # Test that all fields specified in the annotations work
