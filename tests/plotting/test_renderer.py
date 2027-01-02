@@ -1295,11 +1295,59 @@ def test_init_renderers_groups_item_raises(group):
 
 @given(groups=st.lists(st.integers()).filter(lambda x: len(x) != 2))
 def test_init_renderers_groups_item_len_raises(groups):
-    with pytest.raises(
-        ValueError,
-        match=re.escape('Each group entry must have length 2.'),
-    ):
+    match = (
+        'Each group entry must have a length equal to any of: 2. '
+        f'Got length {len(groups)} instead.'
+    )
+    with pytest.raises(ValueError, match=re.escape(match)):
         pv.Plotter(groups=[groups])
+
+
+@pytest.mark.parametrize(
+    ('shape', 'error', 'match'),
+    [
+        ((1, 2, 3), ValueError, 'shape has shape (3,) which is not allowed. Shape must be 2.'),
+        (2, ValueError, 'shape has shape () which is not allowed. Shape must be 2.'),
+        ((0, 2), ValueError, 'shape values must all be greater than or equal to 1.'),
+        ((1.5, 2), ValueError, 'shape must have integer-like values.'),
+        ((True, True), TypeError, 'shape must have real numbers.'),
+    ],
+)
+def test_init_renderers_shape_raises(shape, error, match):
+    with pytest.raises(error, match=re.escape(match)):
+        pv.Plotter(shape=shape)
+
+
+def test_init_renderers_shape_integer_like():
+    pl = pv.Plotter(shape=(2.0, 1.0))
+    assert pl.renderers.shape == (2, 1)
+    assert all(isinstance(n, int) for n in pl.renderers.shape)
+
+
+@pytest.mark.parametrize(
+    ('kwargs', 'error', 'match'),
+    [
+        (
+            {'row_weights': [1, 2, 3]},
+            ValueError,
+            'row_weights must have a length equal to any of: 2. Got length 3 instead.',
+        ),
+        (
+            {'col_weights': [1]},
+            ValueError,
+            'col_weights must have a length equal to any of: 3. Got length 1 instead.',
+        ),
+        ({'row_weights': [True, False]}, TypeError, 'row_weights must have real numbers.'),
+    ],
+)
+def test_init_renderers_weights_raises(kwargs, error, match):
+    with pytest.raises(error, match=re.escape(match)):
+        pv.Plotter(shape=(2, 3), **kwargs)
+
+
+def test_init_renderers_weights_are_flattened():
+    pl = pv.Plotter(shape=(2, 1), row_weights=[[1], [3]], col_weights=2)
+    assert pl.renderers[0].viewport == (0.0, 0.75, 1.0, 1.0)
 
 
 @pytest.mark.parametrize(('shape', 'n_renderers'), [('3|1', 4), ('4/2', 6), ('1|1', 2)])

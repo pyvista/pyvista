@@ -2255,9 +2255,10 @@ class WidgetComponent(_NoNewAttrMixin):
         colors (white, black, yellow).
 
         """
-        if initial_points is not None and len(initial_points) != n_handles:
-            msg = '`initial_points` must be length `n_handles`.'
-            raise ValueError(msg)
+        if initial_points is not None:
+            initial_points = _validation.validate_arrayNx3(
+                initial_points, must_have_length=n_handles, name='initial_points'
+            )
 
         spline_color = Color(color, default_color=pv.global_theme.color)
 

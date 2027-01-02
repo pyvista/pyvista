@@ -430,10 +430,10 @@ def test_plotter_add_volume_mapper_raises():
     im = pv.ImageData(dimensions=(10, 10, 10))
     im.point_data['foo'] = np.ones(im.n_points)
     match = re.escape(
-        'Mapper (foo) unknown. Available volume mappers include: '
-        'fixed_point, gpu, open_gl, smart, ugrid'
+        "mapper 'foo' is not valid. mapper must be one of: \n"
+        "\t['fixed_point', 'gpu', 'open_gl', 'smart', 'ugrid']"
     )
-    with pytest.raises(TypeError, match=match):
+    with pytest.raises(ValueError, match=match):
         pl.add_volume(im, mapper='foo')
 
 
