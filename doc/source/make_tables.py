@@ -1241,6 +1241,8 @@ _COLORMAP_INFO: list[_ColormapInfo] = [
     _ColormapInfo('cmcrameri', ColormapKind.DIVERGING, 'vik'),
     _ColormapInfo('cmcrameri', ColormapKind.DIVERGING, 'broc'),
     _ColormapInfo('cmcrameri', ColormapKind.DIVERGING, 'cork'),
+    _ColormapInfo('cmcrameri', ColormapKind.DIVERGING, 'delphi'),
+    _ColormapInfo('cmcrameri', ColormapKind.DIVERGING, 'ston'),
     # CYCLIC
     # The order of the cmaps here will be reflected in the docs.
     _ColormapInfo('cmocean', ColormapKind.CYCLIC, 'phase'),
@@ -1254,6 +1256,7 @@ _COLORMAP_INFO: list[_ColormapInfo] = [
     _ColormapInfo('cmcrameri', ColormapKind.CYCLIC, 'bamO'),
     _ColormapInfo('cmcrameri', ColormapKind.CYCLIC, 'brocO'),
     _ColormapInfo('cmcrameri', ColormapKind.CYCLIC, 'corkO'),
+    _ColormapInfo('cmcrameri', ColormapKind.CYCLIC, 'batlowO'),
     # CATEGORICAL
     # The order of the 'colorcet' and 'matplotlib' cmaps here
     # will be reflected in the docs. The 'cmcrameri' cmaps are auto-sorted.
@@ -2006,11 +2009,11 @@ class DatasetCard:
         |.. card::
         |   :class-card: {}
         |
-        |   {}
+        |   .. card-header::
         |
-        |   {}
+        |      {}
         |
-        |   ^^^
+        |      {}
         |
         |   .. grid:: 1 2 2 2
         |      :margin: 1
@@ -2029,22 +2032,20 @@ class DatasetCard:
         |
         |         .. card::
         |            :shadow: none
+        |            :header: :octicon:`info` Dataset Info
         |            :class-header: sd-text-center sd-font-weight-bold sd-px-0 sd-border-right-0 sd-border-left-0 sd-border-top-0
         |            :class-body: sd-border-0
         |
-        |            :octicon:`info` Dataset Info
-        |            ^^^
         |            {}
         |
         |      .. grid-item::
         |
         |         .. card::
         |            :shadow: none
+        |            :header: :octicon:`file` File Info
         |            :class-header: sd-text-center sd-font-weight-bold sd-px-0 sd-border-right-0 sd-border-left-0 sd-border-top-0
         |            :class-body: sd-border-0
         |
-        |            :octicon:`file` File Info
-        |            ^^^
         |            {}
         |
         |   {}
@@ -2055,7 +2056,8 @@ class DatasetCard:
         """,  # noqa: E501
     )
 
-    HEADER_FOOTER_INDENT_LEVEL = 1
+    CARD_INDENT_LEVEL = 1
+    HEADER_INDENT_LEVEL = 2
     GRID_ITEM_INDENT_LEVEL = 3
     GRID_ITEM_FIELDS_INDENT_LEVEL = 4
     REF_ANCHOR_INDENT_LEVEL = 2
@@ -2125,11 +2127,12 @@ class DatasetCard:
 
     footer_template = _aligned_dedent(
         """
-        |+++
-        |.. dropdown:: Data Source
-        |   :icon: mark-github
+        |.. card-footer::
         |
-        |   {}
+        |   .. dropdown:: Data Source
+        |      :icon: mark-github
+        |
+        |      {}
         """,
     )[1:-1]
 
@@ -2504,7 +2507,7 @@ class DatasetCard:
             header_name_with_ref,
             module_badge,
             template=cls.header_template,
-            indent_level=cls.HEADER_FOOTER_INDENT_LEVEL,
+            indent_level=cls.HEADER_INDENT_LEVEL,
         )
 
     @classmethod
@@ -2523,7 +2526,7 @@ class DatasetCard:
         return cls._format_and_indent_from_template(
             search_text,
             template=cls.search_text_template,
-            indent_level=cls.HEADER_FOOTER_INDENT_LEVEL,
+            indent_level=cls.HEADER_INDENT_LEVEL,
         )
 
     @staticmethod
@@ -2642,7 +2645,7 @@ class DatasetCard:
             return cls._format_and_indent_from_template(
                 cross_references,
                 template=cls.seealso_template,
-                indent_level=cls.HEADER_FOOTER_INDENT_LEVEL,
+                indent_level=cls.CARD_INDENT_LEVEL,
             )
         # Return empty content
         return ''
@@ -2650,12 +2653,12 @@ class DatasetCard:
     @classmethod
     def _create_footer_block(cls, datasource_links):
         if datasource_links:
-            # indent links one level from the dropdown directive in template
-            datasource_links = _indent_multi_line_string(datasource_links, indent_level=1)
+            # indent links to match the dropdown content in the template
+            datasource_links = _indent_multi_line_string(datasource_links, indent_level=2)
             return cls._format_and_indent_from_template(
                 datasource_links,
                 template=cls.footer_template,
-                indent_level=cls.HEADER_FOOTER_INDENT_LEVEL,
+                indent_level=cls.CARD_INDENT_LEVEL,
             )
         # Return empty footer content
         return ''

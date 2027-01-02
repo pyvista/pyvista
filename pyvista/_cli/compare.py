@@ -19,34 +19,33 @@ from pyvista.plotting.plot_compare import _LabelSizeOptions  # noqa: TC001
 from pyvista.plotting.text import TextPositionOptions  # noqa: TC001
 
 from .app import CLI_APP
-from .utils import HELP_FORMATTER
+from .plotting_options import Groups
+from .plotting_options import anti_aliasing
+from .plotting_options import background
+from .plotting_options import border_color
+from .plotting_options import border_width
+from .plotting_options import cpos
+from .plotting_options import eye_dome_lighting
+from .plotting_options import full_screen
+from .plotting_options import interactive
+from .plotting_options import off_screen
+from .plotting_options import parallel_projection
+from .plotting_options import return_cpos
+from .plotting_options import screenshot
+from .plotting_options import show_axes
+from .plotting_options import show_bounds
+from .plotting_options import ssao
+from .plotting_options import theme
+from .plotting_options import volume
+from .plotting_options import window_size
+from .plotting_options import zoom
 from .utils import HELP_KWARGS
-from .utils import Groups
 from .utils import _kwargs_converter
-from .utils import anti_aliasing
-from .utils import background
-from .utils import border_color
-from .utils import border_width
 from .utils import call_or_exit
-from .utils import cpos
-from .utils import eye_dome_lighting
-from .utils import full_screen
-from .utils import interactive
-from .utils import off_screen
-from .utils import parallel_projection
 from .utils import print_error_and_exit
 from .utils import read_meshes
-from .utils import return_cpos
-from .utils import screenshot
-from .utils import show_axes
-from .utils import show_bounds
 from .utils import skip_unreadable
-from .utils import ssao
-from .utils import theme
 from .utils import validate_paths
-from .utils import volume
-from .utils import window_size
-from .utils import zoom
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -239,11 +238,6 @@ def _enclosing_outline(meshes: list[DataObject]) -> PolyData:
     return pv.MultiBlock(blocks).outline()
 
 
-@CLI_APP.command(
-    usage=f'Usage: [bold]{pv.__name__} compare PATH... [OPTIONS]',
-    help_formatter=HELP_FORMATTER,
-    sort_key=1,
-)
 def _compare(
     paths: Annotated[
         list[str],
@@ -309,7 +303,7 @@ def _compare(
         Parameter(help=HELP_KWARGS, converter=_kwargs_converter, group=Groups.SUPP),
     ],
 ) -> None:
-    """Compare two or more mesh files side-by-side."""
+    """Run ``pyvista compare``, whose help text is registered in ``pyvista._cli``."""
     resolved_border = _resolve_border(border)
     meshes = read_meshes(paths, skip_unreadable=skip_unreadable)
     if len(meshes) < 2:

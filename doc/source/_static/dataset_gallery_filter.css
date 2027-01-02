@@ -126,6 +126,11 @@
   display: none !important;
 }
 
+/* Keeps the grid rows compact by dropping the theme's paragraph spacing. */
+.gallery-card p:last-child {
+  margin-bottom: 0;
+}
+
 /* Right-aligns a value that's wrapped onto its own line (space-between has nothing to push against there). */
 .gallery-card .field-value-primary {
   margin-left: auto;

@@ -64,6 +64,9 @@ pytestmark = pytest.mark.skip_plotting
 
 THIS_PATH = Path(__file__).parent.absolute()
 
+# NumPy 1.24 has no `exceptions` module
+ComplexWarning = getattr(np, 'exceptions', np).ComplexWarning
+
 
 def using_mesa():
     """Determine if using mesa."""
@@ -5135,11 +5138,11 @@ def test_plot_complex_value(plane, verify_image_cache):
     data = np.arange(plane.n_points, dtype=np.complex128)
     data += np.linspace(0, 1, plane.n_points) * -1j
 
-    with pytest.warns(np.exceptions.ComplexWarning, match='Casting complex'):
+    with pytest.warns(ComplexWarning, match='Casting complex'):
         plane.plot(scalars=data)
 
     pl = pv.Plotter()
-    with pytest.warns(np.exceptions.ComplexWarning, match='Casting complex'):
+    with pytest.warns(ComplexWarning, match='Casting complex'):
         pl.add_mesh(plane, scalars=data, show_scalar_bar=True)
     pl.show()
 
@@ -5471,7 +5474,7 @@ def test_plot_composite_poly_complex(multiblock_poly):
     multi_multi = pv.MultiBlock([multiblock_poly, multiblock_poly])
 
     pl = pv.Plotter()
-    with pytest.warns(np.exceptions.ComplexWarning, match='Casting complex'):
+    with pytest.warns(ComplexWarning, match='Casting complex'):
         pl.add_composite(multi_multi, scalars='data')
     pl.show()
 
@@ -8102,7 +8105,12 @@ def test_planes_assembly_label_size(bounds, label_size):
 
 @pytest.fixture
 def oblique_cone():
-    return pv.examples.download_oblique_cone()
+    mesh = pv.examples.download_oblique_cone()
+    # Two principal axes have equal spread, so stretch one to make the oriented box unique
+    axis = np.array((0.9062, 0.1270, -0.4032))
+    offsets = mesh.points - mesh.points.mean(axis=0)
+    mesh.points += 1e-3 * np.outer(offsets @ axis, axis)
+    return mesh
 
 
 @pytest.mark.skip_mac(

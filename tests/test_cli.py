@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import functools
+from importlib.metadata import version
 import importlib.util
 import inspect
 import itertools
@@ -17,6 +18,7 @@ from typing import get_args
 import warnings
 
 import numpy as np
+from packaging.version import Version
 import pytest
 from pytest_cases import case
 from pytest_cases import filters
@@ -45,6 +47,12 @@ if TYPE_CHECKING:
 needs_pyvista_zstd = pytest.mark.skipif(
     importlib.util.find_spec('pyvista_zstd') is None,
     reason='pyvista-zstd is not installed (registers the .pv extension)',
+)
+
+CYCLOPTS_5 = Version(version('cyclopts')) >= Version('5.0.0')
+USAGE_ERROR_CODE = 2 if CYCLOPTS_5 else 1
+needs_cyclopts_5 = pytest.mark.skipif(
+    not CYCLOPTS_5, reason='cyclopts 4 words and wraps its messages differently'
 )
 
 COMMANDS_WITH_PATHS = [  # Commands that accept positional-only path or paths
@@ -144,12 +152,13 @@ def test_invalid_command(capsys: pytest.CaptureFixture):
     )
     with pytest.raises(SystemExit) as e:
         main('foo')
-    assert e.value.code == 2
+    assert e.value.code == USAGE_ERROR_CODE
     out, err = capture_out_err(capsys)
     assert out == ''
     assert err == expected
 
 
+@needs_cyclopts_5
 @pytest.mark.usefixtures('patch_app_console')
 @pytest.mark.parametrize('command', COMMANDS_WITHOUT_KWARGS)
 def test_command_bad_kwarg(capsys: pytest.CaptureFixture, command: str):
@@ -169,6 +178,7 @@ def test_command_bad_kwarg(capsys: pytest.CaptureFixture, command: str):
     assert actual == expected
 
 
+@needs_cyclopts_5
 @pytest.mark.usefixtures('patch_app_console')
 @pytest.mark.parametrize('command', COMMANDS_WITH_PATHS)
 def test_command_paths_required(capsys: pytest.CaptureFixture, command):
@@ -184,7 +194,7 @@ def test_command_paths_required(capsys: pytest.CaptureFixture, command):
 
 @pytest.fixture
 def mock_report(mocker: MockerFixture):
-    return mocker.patch.object(pv._cli.report, 'Report')
+    return mocker.patch('pyvista._cli.report.Report')
 
 
 class CasesReport:
@@ -940,7 +950,7 @@ def test_validate_invalid_args(tmp_ant_file: Path, capsys: pytest.CaptureFixture
         '╰────────────────────────────────────────────────────────────────────╯\n'
     )
     assert message in err
-    assert e.value.code == 2
+    assert e.value.code == USAGE_ERROR_CODE
 
     with pytest.raises(SystemExit) as e:
         main(command + ' bar')
@@ -952,9 +962,10 @@ def test_validate_invalid_args(tmp_ant_file: Path, capsys: pytest.CaptureFixture
         '╰────────────────────────────────────────────────────────────────────╯\n'
     )
     assert message in err
-    assert e.value.code == 2
+    assert e.value.code == USAGE_ERROR_CODE
 
 
+@needs_cyclopts_5
 @pytest.mark.usefixtures('patch_app_console')
 def test_validate_help(capsys: pytest.CaptureFixture):
     main('validate --help')
@@ -990,6 +1001,7 @@ def test_validate_help(capsys: pytest.CaptureFixture):
     assert 'Show report.' in out, out
 
 
+@needs_cyclopts_5
 @pytest.mark.usefixtures('patch_app_console')
 def test_validate_invalid_field(tmp_ant_file: Path, capsys: pytest.CaptureFixture):
     with pytest.raises(SystemExit) as e:
@@ -1421,6 +1433,7 @@ class CasesPlot:
 
     # region raises cases
 
+    @needs_cyclopts_5
     @case(tags='raises')
     def case_anti_aliasing_raises(self):
         return '--anti-aliasing=foo', [
@@ -1428,6 +1441,7 @@ class CasesPlot:
             '"fxaa", "msaa".',
         ]
 
+    @needs_cyclopts_5
     @case(tags='raises')
     @parametrize(window_size=['100', '100 200 300', '[100,200,300]'])
     def case_window_size_wrong_length(self, window_size: str):
@@ -1445,6 +1459,7 @@ class CasesPlot:
 
         return f' --window-size {window_size}', errors
 
+    @needs_cyclopts_5
     @case(tags='raises')
     @parametrize(window_size=['100 a', 'b a'])
     def case_window_size_wrong_type(self, window_size: str):
@@ -1587,6 +1602,7 @@ class CasesPlotFiles:
         """Test when the file does not exists as keyword."""
         return f'{(tmp_path / "file.vtp").as_posix()}', ['1 file not found']
 
+    @needs_cyclopts_5
     @case(tags='raises')
     def case_empty(self):
         """Test when no files are passed"""
@@ -2027,9 +2043,9 @@ def test_validate_unsupported_mesh_type(capsys: pytest.CaptureFixture):
 
 @parametrize(
     tokens_err_codes=[
-        ('--foo', 2),
-        ('report --foo', 2),
-        ('plot --foo', 2),
+        ('--foo', USAGE_ERROR_CODE),
+        ('report --foo', USAGE_ERROR_CODE),
+        ('plot --foo', USAGE_ERROR_CODE),
         ('', 0),
         ('report --help', 0),
         ('plot --help', 0),
@@ -2062,6 +2078,32 @@ def test_cli_entry_point(as_script: bool):
 
     assert process.returncode == 0
     assert 'Usage: pyvista COMMAND' in process.stdout
+
+
+def test_plotting_not_imported(tmp_path: Path):
+    mesh_in, mesh_out = str(tmp_path / 'in.vtp'), str(tmp_path / 'out.ply')
+    pv.Sphere().save(mesh_in)
+    commands = [
+        ['--help'],
+        ['--version'],
+        ['report', '--help'],
+        ['convert', mesh_in, mesh_out],
+        ['validate', mesh_in],
+    ]
+    # One interpreter runs every command, since each fresh start costs a full import.
+    code = (
+        'import sys\n'
+        'from pyvista.__main__ import main\n'
+        f'for tokens in {commands!r}:\n'
+        '    try:\n'
+        '        main(tokens)\n'
+        '    except SystemExit as exc:\n'
+        '        assert not exc.code, tokens\n'
+        "    assert 'pyvista.plotting' not in sys.modules, tokens"
+    )
+    process = subprocess.run([sys.executable, '-c', code], check=False, capture_output=True)
+    assert process.returncode == 0, process.stderr.decode()
+    assert Path(mesh_out).is_file()
 
 
 @parametrize(func=['plot', 'report'])
@@ -2216,7 +2258,7 @@ def test_compare_border_invalid_args(tmp_compare_files: list[Path], capsys: pyte
         '╰────────────────────────────────────────────────────────────────────╯\n'
     )
     assert message in err
-    assert e.value.code == 2
+    assert e.value.code == USAGE_ERROR_CODE
 
     with pytest.raises(SystemExit) as e:
         main(command + ' bar')
@@ -2228,7 +2270,7 @@ def test_compare_border_invalid_args(tmp_compare_files: list[Path], capsys: pyte
         '╰────────────────────────────────────────────────────────────────────╯\n'
     )
     assert message in err
-    assert e.value.code == 2
+    assert e.value.code == USAGE_ERROR_CODE
 
 
 @pytest.mark.parametrize(

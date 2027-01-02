@@ -894,6 +894,7 @@ The top-level ``Makefile`` also wraps the most common invocations—see
 
                 tox run -e py3.11-vtk_9.4 # run tests for the newest vtk 9.4 release
                 tox run -e py3.11-vtk_9.4-numpy_nightly # run tests for the newest vtk 9.4 release with nightly numpy
+                tox run -e py3.11-deps_min # run tests for the minimum version of each core and optional dependency
 
             If you need to tests dependencies that are not predefined in the configuration, you can always override them such
             that:

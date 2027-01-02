@@ -14,11 +14,9 @@ from rich.progress import TextColumn
 from rich.progress import TimeElapsedColumn
 from rich.progress import TimeRemainingColumn
 
-import pyvista as pv
 from pyvista.core.utilities.fileio import get_ext
 
 from .app import CLI_APP
-from .utils import HELP_FORMATTER
 from .utils import print_error_and_exit
 from .utils import read_mesh
 from .utils import skip_unreadable
@@ -48,11 +46,6 @@ _resolve_collisions_help = (
 )
 
 
-@CLI_APP.command(
-    sort_key=2,
-    usage=f'Usage: [bold]{pv.__name__} convert PATH-IN [PATH-IN...] PATH-OUT',
-    help_formatter=HELP_FORMATTER,
-)
 def _convert(
     paths: Annotated[
         list[str],
@@ -79,21 +72,7 @@ def _convert(
     ] = False,
     skip_unreadable: skip_unreadable = False,
 ) -> None:
-    """Convert one or more mesh files to another format.
-
-    One or more inputs may be supplied, and glob patterns are expanded. When multiple
-    inputs are given, the output must be an extension-only spec (``.xyz`` or
-    ``dir/.xyz``) so each input's stem is reused. A bare ``.xyz`` writes the output
-    adjacent to each input; ``dir/.xyz`` writes into the given ``dir``.
-
-    MultiBlock files (``.vtm``/``.vtmb``) are paired on disk with a sibling sidecar
-    directory (for example, ``parent.vtm`` -> ``parent/parent_0.vtp``). Pass the parent
-    ``.vtm`` directly to convert a MultiBlock as a single output; a recursive glob
-    like ``**/*`` may also pick up the sidecar children. When both a parent and its
-    sidecar children appear in the input list the children are dropped automatically
-    to preserve the 1:1 input/output mapping.
-
-    """
+    """Run ``pyvista convert``, whose help text is registered in ``pyvista._cli``."""
     if len(paths) < 2:
         msg = 'convert requires at least one input file and an output spec.'
         print_error_and_exit(msg)

@@ -6,7 +6,7 @@ import os
 from typing import TYPE_CHECKING
 
 import matplotlib as mpl
-import pytest  # type: ignore[ty:import-not-found]
+import pytest
 
 import pyvista as pv
 from pyvista import _vtk

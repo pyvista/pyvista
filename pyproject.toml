@@ -18,15 +18,15 @@ classifiers = [
   'Topic :: Scientific/Engineering :: Information Analysis',
 ]
 dependencies = [
-  'cyclopts>=4.0.0',
-  'matplotlib>=3.0.1',
-  'numpy>=1.22.0',
-  'pillow',
-  'pooch',
+  'cyclopts>=4.8.0',
+  'matplotlib>=3.6.1',
+  'numpy>=1.24.0',
+  'pillow>=9.2.0',
+  'pooch>=1.3.0',
   'pyobjc-framework-Cocoa; sys_platform == "darwin"', # see pyvista/pulls/7828, 8423, and 8832
   'pyvista-validation==0.7.0', # Exact pin: the validation API is still unstable
-  'scooby>=0.5.1',
-  'typing-extensions>=4.10',
+  'scooby>=0.8.0',
+  'typing-extensions>=4.11',
   'vtk!=9.4.0',
   'vtk!=9.4.1',
   'vtk<9.8.0',
@@ -42,17 +42,17 @@ requires-python = '>=3.11'
 
 [project.optional-dependencies]
 all = ['pyvista[colormaps,io,io-override,jupyter]']
-colormaps = ['cmcrameri', 'cmocean', 'colorcet']
+colormaps = ['cmcrameri>=1.5', 'cmocean>=3.0.3', 'colorcet>=3.0.1']
 cvista = ['cvista[all]>=9.7.0.2,<9.8.0']
 io = [
-  'fsspec',
-  'imageio',
-  'meshio>=5.2',
+  'fsspec>=2022.1.0',
+  'imageio>=2.19.5',
+  'meshio>=5.2.5',
   'pyvista-frd-reader>=0.2.1',
   'pyvista-zstd>=0.3.1',
 ]
 io-override = ['pyvista-miniply>=0.5.2', 'pyvista-stl>=0.5.3']
-jupyter = ['trame-pyvista[jupyter]']
+jupyter = ['trame-pyvista[jupyter]>=0.1.0']
 
 [dependency-groups]
 pinned = [ # Pinned versions of core dependencies
@@ -79,15 +79,19 @@ typing = [
   'sphinx<9.2.0',
   'trimesh<5.3.0',
   'ty==1.5.0',
+  'type-assert==0.8.1',
   'types-docutils<0.24.0',
   { include-group = 'pinned' },
 ]
 
-test = [
+test = [{ include-group = 'test-base' }, { include-group = 'typing' }]
+
+test-base = [ # New test dependencies go here, or in `typing` if only the type checks need them
   'cmcrameri<2.1.0',
   'cmocean<4.0.4',
   'colorcet<3.3.0',
   'embreex<4.4.1; python_version < "3.15"', # no cp315 wheel
+  'filelock<4.8.0',
   'fsspec<2026.10.0',
   'h5py<3.17.0; python_version < "3.15"', # no cp315 wheel
   'hypothesis<6.179.1',
@@ -117,7 +121,7 @@ test = [
   'sphinx-autocodelink[gallery]==0.12.0',
   'sphinx-autoopengraph<0.3',
   'sphinx-book-theme<1.5.0',
-  'sphinx-design<0.8.0',
+  'sphinx-design<0.9.0',
   'sphinx-examples-as-code[gallery]==0.14.1',
   'sphinx-gallery<0.23.0',
   'sphinx<9.2.0',
@@ -126,9 +130,7 @@ test = [
   'tqdm<4.71.0',
   'trame-pyvista[jupyter]<0.4.0',
   'trimesh<5.3.0',
-  'type-assert==0.8.1',
   'typing-extensions<4.17.0',
-  { include-group = 'typing' },
 ]
 
 test-playwright = ['playwright<1.67.0', { include-group = 'test' }]
@@ -167,7 +169,7 @@ docs = [
   'sphinx-autoopengraph==0.2.1',
   'sphinx-book-theme==1.4.0; python_version >= "3.11"',
   'sphinx-copybutton==0.5.2',
-  'sphinx-design==0.7.0; python_version >= "3.11"',
+  'sphinx-design==0.8.0; python_version >= "3.11"',
   'sphinx-examples-as-code[gallery]==0.14.1',
   'sphinx-gallery==0.22.1',
   'sphinx-notfound-page==1.1.0',
@@ -182,7 +184,7 @@ docs = [
   'sphinxcontrib-websupport==2.0.0',
   'sphinxext-opengraph==0.13.0',
   'sympy==1.14.0',
-  'trame-pyvista[jupyter]==0.3.7',
+  'trame-pyvista[jupyter]==0.3.8',
   'trimesh==5.2.6',
   { include-group = 'pinned' },
 ]
@@ -191,7 +193,7 @@ docs-test = [
   'pytest-pyvista[vtksz]==0.3.3',
   'pytest-xdist<3.9.0',
   'refleak>=0.2.2,<0.3.0', # tests/conftest.py imports it for the leak check
-  'trame-pyvista==0.3.7',
+  'trame-pyvista==0.3.8',
   { include-group = 'pinned' },
 ]
 
