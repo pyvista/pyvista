@@ -11,7 +11,10 @@ from types import ModuleType  # noqa: TC003
 
 import scooby
 
+from pyvista._version import _is_deprecation_due
 from pyvista._vtk import _VTK_ROOT
+from pyvista._warn_external import warn_external
+from pyvista.core.errors import PyVistaDeprecationWarning
 from pyvista.core.formatting_html import _key_value_section
 from pyvista.core.formatting_html import build_repr_html
 
@@ -85,6 +88,10 @@ def _get_render_window_class() -> str:  # numpydoc ignore=RT01
 def check_matplotlib_vtk_compatibility() -> bool:
     """Check if VTK and Matplotlib versions are compatible for MathText rendering.
 
+    .. deprecated:: 0.50
+        PyVista requires a compatible version of Matplotlib, so this is always ``True``.
+        Use ``pyvista.check_math_text_support`` to check if MathText is supported.
+
     MathText rendering is only supported with Matplotlib >= 3.6
 
     Other versions of Matplotlib will work without errors, but some features
@@ -102,6 +109,18 @@ def check_matplotlib_vtk_compatibility() -> bool:
         If the versions of VTK and Matplotlib cannot be checked.
 
     """
+    # deprecated 0.50.0, convert to error in 0.53.0, remove 0.54.0
+    if _is_deprecation_due((0, 53)):  # pragma: no cover
+        msg = 'Convert this deprecation warning into an error.'
+        raise RuntimeError(msg)
+    if _is_deprecation_due((0, 54)):  # pragma: no cover
+        msg = 'Remove `check_matplotlib_vtk_compatibility`.'
+        raise RuntimeError(msg)
+    msg = (
+        '`check_matplotlib_vtk_compatibility` is deprecated. '
+        'Use `pyvista.check_math_text_support` instead.'
+    )
+    warn_external(msg, PyVistaDeprecationWarning)
     import matplotlib as mpl  # noqa: PLC0415
 
     mpl_vers = tuple(map(int, mpl.__version__.split('.')[:2]))
@@ -126,11 +145,7 @@ def check_math_text_support() -> bool:
     # _vtk.vtkMathTextFreeTypeTextRenderer().MathTextIsSupported()
     if _Cache.math_text_support is None:
         proc = _run(_cmd_math_text)
-        _Cache.math_text_support = (
-            not proc.returncode
-            and proc.stdout.decode().strip() == 'True'
-            and check_matplotlib_vtk_compatibility()
-        )
+        _Cache.math_text_support = not proc.returncode and proc.stdout.decode().strip() == 'True'
     return _Cache.math_text_support
 
 
@@ -146,7 +161,7 @@ def _cache_report_info() -> None:
         _Cache.render_window_info = info
         # Any other result is left for ``check_math_text_support`` to query on its own.
         if not proc.returncode and (result := math_text.strip()) in ('True', 'False'):
-            _Cache.math_text_support = result == 'True' and check_matplotlib_vtk_compatibility()
+            _Cache.math_text_support = result == 'True'
 
 
 class GPUInfo:

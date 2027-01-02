@@ -56,6 +56,12 @@ def test_gpuinfo(monkeypatch):
         _get_render_window_class()
 
 
+def test_check_matplotlib_vtk_compatibility_deprecated():
+    match = '`check_matplotlib_vtk_compatibility` is deprecated'
+    with pytest.warns(pv.PyVistaDeprecationWarning, match=match):
+        assert pv.check_matplotlib_vtk_compatibility()
+
+
 @pytest.mark.skip_plotting
 def test_cache_report_info(monkeypatch, mocker):
     math_text_support = pv.check_math_text_support()
