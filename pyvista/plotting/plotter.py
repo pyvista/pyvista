@@ -65,6 +65,7 @@ from ._plotting import _common_arg_parser
 from ._plotting import _reduce_multicomponent_scalars_on_mesh
 from ._plotting import _remap_scalars_through_topology_change
 from ._plotting import _stamp_raw_numpy_scalars
+from ._plotting import _validate_clim
 from ._plotting import process_opacity
 from ._property import Property
 from ._typing import LightingOptions
@@ -3211,7 +3212,7 @@ class BasePlotter(_BoundsSizeMixin):
         color: ColorLike | None = None,
         style: StyleOptions | None = None,
         scalars: str | None = None,
-        clim: Sequence[float] | None = None,
+        clim: float | VectorLikeFloat | None = None,
         show_edges: bool | None = None,
         edge_color: ColorLike | None = None,
         point_size: float | None = None,
@@ -3286,11 +3287,12 @@ class BasePlotter(_BoundsSizeMixin):
             Accepts only a string name of an array that is present on the
             composite dataset.
 
-        clim : sequence[float], optional
+        clim : float | VectorLikeFloat, optional
             Two item color bar range for scalars. Defaults to minimum and
             maximum of scalars array, or ``(max, max)`` when they differ only
             by floating-point rounding and ``below_color`` is not set.
-            Example: ``[-1, 2]``. ``rng`` is also an accepted alias for this.
+            Example: ``[-1, 2]``. A single value ``c`` is the range
+            ``(-c, c)``. ``rng`` is also an accepted alias for this.
 
         show_edges : bool, optional
             Shows the edges of a mesh. Does not apply to a wireframe
@@ -3784,7 +3786,7 @@ class BasePlotter(_BoundsSizeMixin):
         color: ColorLike | None = None,
         style: StyleOptions | None = None,
         scalars: str | NDArray[Any] | None = None,
-        clim: Sequence[float] | None = None,
+        clim: float | VectorLikeFloat | None = None,
         show_edges: bool | None = None,
         edge_color: ColorLike | None = None,
         point_size: float | None = None,
@@ -3901,11 +3903,12 @@ class BasePlotter(_BoundsSizeMixin):
             render. Mutation is scoped to raw-NumPy inputs only.
             Passing ``scalars=<str>`` never modifies the mesh.
 
-        clim : sequence[float], optional
+        clim : float | VectorLikeFloat, optional
             Two item color bar range for scalars. Defaults to minimum and
             maximum of scalars array, or ``(max, max)`` when they differ only
             by floating-point rounding and ``below_color`` is not set.
-            Example: ``[-1, 2]``. ``rng`` is also an accepted alias for this.
+            Example: ``[-1, 2]``. A single value ``c`` is the range
+            ``(-c, c)``. ``rng`` is also an accepted alias for this.
 
         show_edges : bool, optional
             Shows the edges of a mesh. Does not apply to a wireframe
@@ -4978,11 +4981,11 @@ class BasePlotter(_BoundsSizeMixin):
     # fmt: off
     # ruff: disable[E501]
     @overload
-    def add_volume(self, volume: MultiBlock[Any], *, scalars: str | NDArray[np.floating] | None = ..., clim: float | tuple[float, float] | None = ..., resolution: VectorLikeFloat | None = ..., opacity: float | OpacityOptions | VectorLikeFloat = ..., n_colors: int = ..., cmap: ColormapOptions | LookupTable | None = ..., flip_scalars: bool = ..., reset_camera: bool | None = ..., name: str | None = ..., ambient: float | None = ..., categories: bool | int = ..., culling: CullingOptions = ..., multi_colors: bool = ..., blending: _BlendModeInputOptions = ..., mapper: _AddVolumeMapperOptions | None = ..., scalar_bar_args: ScalarBarArgs | None = ..., show_scalar_bar: bool | None = ..., annotations: dict[float, str] | None = ..., pickable: bool = ..., preference: PointLiteral | CellLiteral = ..., opacity_unit_distance: float | None = ..., shade: bool = ..., diffuse: float = ..., specular: float = ..., specular_power: float = ..., render: bool | None = ..., user_matrix: TransformLike | None = ..., log_scale: bool = ..., **kwargs) -> list[Volume]: ...
+    def add_volume(self, volume: MultiBlock[Any], *, scalars: str | NDArray[np.floating] | None = ..., clim: float | VectorLikeFloat | None = ..., resolution: VectorLikeFloat | None = ..., opacity: float | OpacityOptions | VectorLikeFloat = ..., n_colors: int = ..., cmap: ColormapOptions | LookupTable | None = ..., flip_scalars: bool = ..., reset_camera: bool | None = ..., name: str | None = ..., ambient: float | None = ..., categories: bool | int = ..., culling: CullingOptions = ..., multi_colors: bool = ..., blending: _BlendModeInputOptions = ..., mapper: _AddVolumeMapperOptions | None = ..., scalar_bar_args: ScalarBarArgs | None = ..., show_scalar_bar: bool | None = ..., annotations: dict[float, str] | None = ..., pickable: bool = ..., preference: PointLiteral | CellLiteral = ..., opacity_unit_distance: float | None = ..., shade: bool = ..., diffuse: float = ..., specular: float = ..., specular_power: float = ..., render: bool | None = ..., user_matrix: TransformLike | None = ..., log_scale: bool = ..., **kwargs) -> list[Volume]: ...
     @overload
-    def add_volume(self, volume: DataSet | NDArray[_Real], *, scalars: str | NDArray[np.floating] | None = ..., clim: float | tuple[float, float] | None = ..., resolution: VectorLikeFloat | None = ..., opacity: float | OpacityOptions | VectorLikeFloat = ..., n_colors: int = ..., cmap: ColormapOptions | LookupTable | None = ..., flip_scalars: bool = ..., reset_camera: bool | None = ..., name: str | None = ..., ambient: float | None = ..., categories: bool | int = ..., culling: CullingOptions = ..., multi_colors: bool = ..., blending: _BlendModeInputOptions = ..., mapper: _AddVolumeMapperOptions | None = ..., scalar_bar_args: ScalarBarArgs | None = ..., show_scalar_bar: bool | None = ..., annotations: dict[float, str] | None = ..., pickable: bool = ..., preference: PointLiteral | CellLiteral = ..., opacity_unit_distance: float | None = ..., shade: bool = ..., diffuse: float = ..., specular: float = ..., specular_power: float = ..., render: bool | None = ..., user_matrix: TransformLike | None = ..., log_scale: bool = ..., **kwargs) -> Volume: ...
+    def add_volume(self, volume: DataSet | NDArray[_Real], *, scalars: str | NDArray[np.floating] | None = ..., clim: float | VectorLikeFloat | None = ..., resolution: VectorLikeFloat | None = ..., opacity: float | OpacityOptions | VectorLikeFloat = ..., n_colors: int = ..., cmap: ColormapOptions | LookupTable | None = ..., flip_scalars: bool = ..., reset_camera: bool | None = ..., name: str | None = ..., ambient: float | None = ..., categories: bool | int = ..., culling: CullingOptions = ..., multi_colors: bool = ..., blending: _BlendModeInputOptions = ..., mapper: _AddVolumeMapperOptions | None = ..., scalar_bar_args: ScalarBarArgs | None = ..., show_scalar_bar: bool | None = ..., annotations: dict[float, str] | None = ..., pickable: bool = ..., preference: PointLiteral | CellLiteral = ..., opacity_unit_distance: float | None = ..., shade: bool = ..., diffuse: float = ..., specular: float = ..., specular_power: float = ..., render: bool | None = ..., user_matrix: TransformLike | None = ..., log_scale: bool = ..., **kwargs) -> Volume: ...
     @overload
-    def add_volume(self, volume: DataSet | MultiBlock[Any] | NDArray[_Real], *, scalars: str | NDArray[np.floating] | None = ..., clim: float | tuple[float, float] | None = ..., resolution: VectorLikeFloat | None = ..., opacity: float | OpacityOptions | VectorLikeFloat = ..., n_colors: int = ..., cmap: ColormapOptions | LookupTable | None = ..., flip_scalars: bool = ..., reset_camera: bool | None = ..., name: str | None = ..., ambient: float | None = ..., categories: bool | int = ..., culling: CullingOptions = ..., multi_colors: bool = ..., blending: _BlendModeInputOptions = ..., mapper: _AddVolumeMapperOptions | None = ..., scalar_bar_args: ScalarBarArgs | None = ..., show_scalar_bar: bool | None = ..., annotations: dict[float, str] | None = ..., pickable: bool = ..., preference: PointLiteral | CellLiteral = ..., opacity_unit_distance: float | None = ..., shade: bool = ..., diffuse: float = ..., specular: float = ..., specular_power: float = ..., render: bool | None = ..., user_matrix: TransformLike | None = ..., log_scale: bool = ..., **kwargs) -> Volume | list[Volume]: ...
+    def add_volume(self, volume: DataSet | MultiBlock[Any] | NDArray[_Real], *, scalars: str | NDArray[np.floating] | None = ..., clim: float | VectorLikeFloat | None = ..., resolution: VectorLikeFloat | None = ..., opacity: float | OpacityOptions | VectorLikeFloat = ..., n_colors: int = ..., cmap: ColormapOptions | LookupTable | None = ..., flip_scalars: bool = ..., reset_camera: bool | None = ..., name: str | None = ..., ambient: float | None = ..., categories: bool | int = ..., culling: CullingOptions = ..., multi_colors: bool = ..., blending: _BlendModeInputOptions = ..., mapper: _AddVolumeMapperOptions | None = ..., scalar_bar_args: ScalarBarArgs | None = ..., show_scalar_bar: bool | None = ..., annotations: dict[float, str] | None = ..., pickable: bool = ..., preference: PointLiteral | CellLiteral = ..., opacity_unit_distance: float | None = ..., shade: bool = ..., diffuse: float = ..., specular: float = ..., specular_power: float = ..., render: bool | None = ..., user_matrix: TransformLike | None = ..., log_scale: bool = ..., **kwargs) -> Volume | list[Volume]: ...
     # ruff: enable[E501]
     # fmt: on
     def add_volume(
@@ -4990,7 +4993,7 @@ class BasePlotter(_BoundsSizeMixin):
         volume: DataSet | MultiBlock[Any] | NDArray[_Real],
         *,
         scalars: str | NDArray[np.floating] | None = None,
-        clim: float | tuple[float, float] | None = None,
+        clim: float | VectorLikeFloat | None = None,
         resolution: VectorLikeFloat | None = None,
         opacity: float | OpacityOptions | VectorLikeFloat = 'linear',
         n_colors: int = 256,
@@ -5047,7 +5050,7 @@ class BasePlotter(_BoundsSizeMixin):
             shaped ``(N, 4)`` where ``N`` is the number of points, and of
             datatype ``np.uint8``.
 
-        clim : sequence[float] | float, optional
+        clim : float | VectorLikeFloat, optional
             Color bar range for scalars. For example: ``[-1, 2]``. Defaults to
             minimum and maximum of scalars array if the scalars dtype is not
             ``np.uint8``. A range that spans only floating-point rounding
@@ -5510,6 +5513,8 @@ class BasePlotter(_BoundsSizeMixin):
             raise TypeError(msg)
         self.mapper = mappers_lookup[mapper](theme=self._theme)
 
+        clim = _validate_clim(clim)
+
         category_values = None
         if categories is True and scalars.ndim == 1 and not isinstance(cmap, pv.LookupTable):
             category_values = np.unique(scalars[~np.isnan(scalars)]).astype(float)
@@ -5523,8 +5528,6 @@ class BasePlotter(_BoundsSizeMixin):
         # Set scalars range
         if clim is None:
             clim = _default_scalar_range(np.nanmin(scalars), np.nanmax(scalars), scalars.dtype)
-        elif isinstance(clim, (float, int)):
-            clim = (-clim, clim)
 
         if log_scale and clim[0] <= 0:
             clim = (sys.float_info.min, clim[1])
@@ -5707,7 +5710,7 @@ class BasePlotter(_BoundsSizeMixin):
         return actor
 
     def update_scalar_bar_range(
-        self, clim: float | Sequence[float], name: str | None = None
+        self, clim: float | VectorLikeFloat, name: str | None = None
     ) -> None:
         """Update the value range of the active or named scalar bar.
 
@@ -5715,8 +5718,9 @@ class BasePlotter(_BoundsSizeMixin):
 
         Parameters
         ----------
-        clim : sequence[float]
-            The new range of scalar bar. For example ``[-1, 2]``.
+        clim : float | VectorLikeFloat
+            The new range of scalar bar. For example ``[-1, 2]``. A single
+            value ``c`` is the range ``(-c, c)``.
 
         name : str, optional
             The title of the scalar bar to update.
@@ -5739,11 +5743,7 @@ class BasePlotter(_BoundsSizeMixin):
         >>> pl.show()
 
         """
-        if isinstance(clim, (float, int)):
-            clim = (-clim, clim)
-        if len(clim) != 2:
-            msg = 'clim argument must be a length 2 iterable of values: (min, max).'
-            raise TypeError(msg)
+        clim = _validate_clim(clim, allow_none=False)
         if name is None:
             if self.mapper is None:
                 msg = 'This plotter does not have an active mapper.'

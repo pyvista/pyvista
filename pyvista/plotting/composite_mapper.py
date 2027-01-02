@@ -18,10 +18,10 @@ from pyvista.core.utilities.arrays import convert_array
 from pyvista.core.utilities.arrays import convert_string_array
 from pyvista.core.utilities.misc import _NoNewAttrMixin
 
+from ._plotting import _validate_clim
 from .colors import Color
 from .colors import get_cycler
 from .mapper import _BaseMapper
-from .mapper import _clim_has_no_bounds
 from .mapper import _default_scalar_range
 
 if TYPE_CHECKING:
@@ -730,7 +730,7 @@ class CompositePolyDataMapper(_BaseMapper, _vtk.vtkCompositePolyDataMapper):  # 
         nan_color: ColorLike | None,
         above_color: ColorLike | None,
         below_color: ColorLike | None,
-        clim: VectorLikeFloat | None,
+        clim: float | VectorLikeFloat | None,
         cmap: ColormapOptions | LookupTable | None,
         flip_scalars: bool,
         log_scale: bool,
@@ -786,11 +786,12 @@ class CompositePolyDataMapper(_BaseMapper, _vtk.vtkCompositePolyDataMapper):  # 
             (``clim``). This will automatically set the scalar bar
             ``below_label`` to ``'below'``.
 
-        clim : VectorLikeFloat
+        clim : float | VectorLikeFloat
             Color bar range for scalars. Defaults to minimum and
             maximum of scalars array, or ``(max, max)`` when they differ only
             by floating-point rounding and ``below_color`` is not set.
-            Example: ``[-1, 2]``. ``rng`` is also an accepted alias for this.
+            Example: ``[-1, 2]``. A single value ``c`` is the range ``(-c, c)``.
+            ``rng`` is also an accepted alias for this.
 
         cmap : str | list | pyvista.LookupTable
             Name of the Matplotlib colormap to use when mapping the
@@ -824,8 +825,7 @@ class CompositePolyDataMapper(_BaseMapper, _vtk.vtkCompositePolyDataMapper):  # 
             Dictionary of scalar bar arguments.
 
         """
-        if _clim_has_no_bounds(clim):
-            clim = None
+        clim = _validate_clim(clim)
 
         dataset = self._dataset
         if dataset is None:  # pragma: no cover

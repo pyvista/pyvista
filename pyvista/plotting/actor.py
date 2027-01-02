@@ -17,6 +17,7 @@ from pyvista.core.utilities.arrays import FieldAssociation
 from pyvista.core.utilities.misc import _resolve_line_style
 from pyvista.plotting.utilities.algorithms import set_algorithm_input
 
+from ._plotting import _validate_clim
 from ._property import _HAS_NATIVE_POINT_SHAPES
 from ._property import Property
 from .mapper import _PolyDataMapper
@@ -25,11 +26,11 @@ from .opts import ShaderType
 from .prop3d import Prop3D
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
     from typing import Self
 
     from pyvista import DataSet
     from pyvista.core._typing_core import LineStyle
+    from pyvista.core._typing_core import VectorLikeFloat
 
     from .mapper import _BaseMapper
 
@@ -969,7 +970,7 @@ class Actor(_TextReprHTMLMixin, Prop3D, _vtk.vtkActor):  # type: ignore[ty:incom
 
     def enable_maximum_intensity_projection(
         self,
-        clim: Sequence[float] | None = None,
+        clim: float | VectorLikeFloat | None = None,
     ) -> None:
         """Enable maximum intensity projection.
 
@@ -986,9 +987,10 @@ class Actor(_TextReprHTMLMixin, Prop3D, _vtk.vtkActor):  # type: ignore[ty:incom
 
         Parameters
         ----------
-        clim : sequence[float], optional
+        clim : float | VectorLikeFloat, optional
             Two-element sequence ``(min, max)`` specifying the scalar range
-            for normalization. If not provided, the range is computed from
+            for normalization. A single value ``c`` is the range ``(-c, c)``.
+            If not provided, the range is computed from
             the active scalars on the actor's dataset.
 
         Raises
@@ -1030,8 +1032,9 @@ class Actor(_TextReprHTMLMixin, Prop3D, _vtk.vtkActor):  # type: ignore[ty:incom
         >>> actor.enable_maximum_intensity_projection()
 
         """
-        if clim is not None:
-            min_val, max_val = float(clim[0]), float(clim[1])
+        rng = _validate_clim(clim)
+        if rng is not None:
+            min_val, max_val = rng
         else:
             # The mapper property is typed as _BaseMapper (never None) but can
             # be None at runtime when no mapper has been assigned.

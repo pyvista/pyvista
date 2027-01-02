@@ -560,12 +560,151 @@ def test_add_volume_scalar_raises(mocker: MockerFixture):
         pl.add_volume(pv.ImageData(), scalars='foo')
 
 
+@pytest.mark.parametrize(
+    ('clim', 'match'),
+    [
+        ([2, 1], 'clim with 2 elements must be sorted'),
+        ([1, 2, 3], 'clim has shape'),
+        ([np.nan, 1], 'clim must have finite values'),
+        ([0, np.inf], 'clim must have finite values'),
+        ([-np.inf, 0], 'clim must have finite values'),
+        (np.nan, 'clim values must all be greater than or equal to 0'),
+        (np.inf, 'clim must have finite values'),
+        (-1, 'clim values must all be greater than or equal to 0'),
+    ],
+)
+def test_clim_raises(clim, match):
+    mesh = pv.Sphere()
+    mesh['z'] = mesh.points[:, 2]
+    volume = pv.ImageData(dimensions=(3, 3, 3))
+    volume['values'] = np.arange(27.0)
+    pl = pv.Plotter()
+    with pytest.raises(ValueError, match=match):
+        pl.add_mesh(mesh, scalars='z', clim=clim)
+    with pytest.raises(ValueError, match=match):
+        pl.add_composite(pv.MultiBlock([mesh]), scalars='z', clim=clim)
+    with pytest.raises(ValueError, match=match):
+        pl.add_volume(volume, clim=clim)
+    with pytest.raises(ValueError, match=match):
+        pl.add_scalar_bar(cmap='viridis', clim=clim)
+    actor = pl.add_mesh(mesh, scalars='z', style='points')
+    with pytest.raises(ValueError, match=match):
+        actor.enable_maximum_intensity_projection(clim=clim)
+
+
+@pytest.mark.parametrize('clim', [2, np.float32(2), np.array(2)])
+def test_clim_single_value(clim):
+    mesh = pv.Sphere()
+    mesh['z'] = mesh.points[:, 2]
+    volume = pv.ImageData(dimensions=(3, 3, 3))
+    volume['values'] = np.arange(27.0)
+    pl = pv.Plotter()
+    assert pl.add_mesh(mesh, scalars='z', clim=clim).mapper.scalar_range == (-2.0, 2.0)
+    _, mapper = pl.add_composite(pv.MultiBlock([mesh]), scalars='z', clim=clim)
+    assert mapper.scalar_range == (-2.0, 2.0)
+    assert pl.add_volume(volume, clim=clim).mapper.scalar_range == (-2.0, 2.0)
+    actor = pl.add_mesh(mesh, scalars='z', style='points')
+    actor.enable_maximum_intensity_projection(clim=clim)
+    pl.update_scalar_bar_range(clim)
+    assert actor.mapper.scalar_range == (-2.0, 2.0)
+    bar = pv.Plotter().add_scalar_bar(cmap='viridis', clim=clim)
+    assert bar.GetLookupTable().GetRange() == (-2.0, 2.0)
+
+
+def test_clim_bool_raises():
+    mesh = pv.Sphere()
+    mesh['z'] = mesh.points[:, 2]
+    pl = pv.Plotter()
+    for clim in (True, [False, True]):
+        with pytest.raises(TypeError, match='clim must have real numbers'):
+            pl.add_mesh(mesh, scalars='z', clim=clim)
+
+
+_FLOAT_MAX = float(np.finfo(float).max)
+
+
+def _nonfinite_data(value, *, fill=False):
+    """Return 64 values that are all ``value`` or have ``value`` first."""
+    data = np.full(64, value) if fill else np.arange(64.0)
+    data[0] = value
+    return data
+
+
+@pytest.mark.filterwarnings('ignore::RuntimeWarning')
+@pytest.mark.parametrize(
+    'widget',
+    [
+        'add_mesh_clip_box',
+        'add_mesh_clip_plane',
+        'add_mesh_slice',
+        'add_mesh_threshold',
+        'add_mesh_isovalue',
+        'add_mesh_slice_spline',
+    ],
+)
+@pytest.mark.parametrize(
+    ('data', 'expected'),
+    [
+        (_nonfinite_data(np.inf), (1.0, _FLOAT_MAX)),
+        (_nonfinite_data(-np.inf), (-_FLOAT_MAX, 63.0)),
+        (_nonfinite_data(np.nan), (1.0, 63.0)),
+        (_nonfinite_data(np.nan, fill=True), (0.0, 1.0)),
+    ],
+    ids=['inf', '-inf', 'nan', 'all-nan'],
+)
+def test_widget_default_clim_with_nonfinite_data(widget, data, expected):
+    mesh = pv.ImageData(dimensions=(4, 4, 4))
+    mesh['data'] = data
+    kwargs = {'scalars': 'data'} if widget in ('add_mesh_threshold', 'add_mesh_isovalue') else {}
+    actor = getattr(pv.Plotter(), widget)(mesh, **kwargs)
+    assert actor.mapper.scalar_range == expected
+
+
+@pytest.mark.filterwarnings('ignore::RuntimeWarning')
+@pytest.mark.parametrize(
+    ('value', 'expected'),
+    [(np.inf, (0.5, np.inf)), (-np.inf, (-np.inf, 63.5)), (np.nan, (0.5, 63.5))],
+)
+def test_categories_default_clim_with_nonfinite_data(value, expected):
+    mesh = pv.ImageData(dimensions=(4, 4, 4))
+    mesh['data'] = _nonfinite_data(value)
+    pl = pv.Plotter()
+    assert pl.add_mesh(mesh, scalars='data', categories=True).mapper.scalar_range == expected
+    assert pl.add_volume(mesh, categories=True).mapper.scalar_range == expected
+
+
+def test_widget_default_clim():
+    mesh = pv.ImageData(dimensions=(4, 4, 4))
+    mesh['data'] = np.arange(64.0)
+    assert pv.Plotter().add_mesh_clip_plane(mesh).mapper.scalar_range == (0.0, 63.0)
+    actor = pv.Plotter().add_mesh_clip_plane(mesh, rng=[1, 2])
+    assert actor.mapper.scalar_range == (1.0, 2.0)
+    expected = pv.Plotter().add_mesh_clip_plane(mesh, clim=None).mapper.scalar_range
+    assert expected != (0.0, 63.0)
+    assert pv.Plotter().add_mesh_clip_plane(mesh, rng=None).mapper.scalar_range == expected
+
+    mesh['data'] = np.arange(64) > 31
+    for name in ('add_mesh_slice', 'add_mesh_threshold', 'add_mesh_isovalue'):
+        actor = getattr(pv.Plotter(), name)(mesh, scalars='data')
+        assert actor.mapper.scalar_range == (0.0, 1.0)
+
+
 def test_update_scalar_bar_range_raises():
     pl = pv.Plotter()
-    match = re.escape('clim argument must be a length 2 iterable of values: (min, max).')
+    for clim in (None, (None, None)):
+        with pytest.raises(TypeError, match='Object arrays are not supported'):
+            pl.update_scalar_bar_range(clim=clim)
 
-    with pytest.raises(TypeError, match=match):
-        pl.update_scalar_bar_range(clim=[1, 2, 3])
+    for clim in ([1, 2, 3], np.zeros((2, 2))):
+        with pytest.raises(ValueError, match='clim has shape'):
+            pl.update_scalar_bar_range(clim=clim)
+
+    with pytest.raises(ValueError, match='clim with 2 elements must be sorted'):
+        pl.update_scalar_bar_range(clim=[2, 1])
+
+    for clim in ([np.nan, 1], [0, np.inf], [-np.inf, 0]):
+        with pytest.raises(ValueError, match='clim must have finite values'):
+            pl.update_scalar_bar_range(clim=clim)
 
     with pytest.raises(AttributeError, match=r'This plotter does not have an active mapper.'):
         pl.update_scalar_bar_range(clim=[1, 2], name=None)

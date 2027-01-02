@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import numpy as np
 import pytest
 from pytest_cases import parametrize
@@ -15,6 +17,9 @@ from pyvista.plotting.prop3d import Prop3D
 from pyvista.plotting.prop3d import _orientation_as_rotation_matrix
 from pyvista.plotting.prop3d import _Prop3DMixin
 from pyvista.plotting.prop3d import _rotation_matrix_as_orientation
+
+if TYPE_CHECKING:
+    from pytest_mock import MockerFixture
 
 
 @pytest.fixture
@@ -604,10 +609,19 @@ def test_enable_disable_mip(point_cloud_actor):
     assert shader_prop.GetNumberOfShaderReplacements() == 0
 
 
-def test_mip_with_clim(point_cloud_actor):
+@pytest.mark.parametrize(
+    ('clim', 'expected'),
+    [
+        ((0.0, 4.0), '(colorTCoord[0] - 0.0) / 4.0;'),
+        (2, '(colorTCoord[0] - -2.0) / 4.0;'),
+    ],
+)
+def test_mip_with_clim(point_cloud_actor, mocker: MockerFixture, clim, expected):
     actor = point_cloud_actor
-    actor.enable_maximum_intensity_projection(clim=(0.0, 1.0))
+    spy = mocker.spy(pv.Actor, 'add_shader_replacement')
+    actor.enable_maximum_intensity_projection(clim=clim)
     assert 'mip' in actor._shader_replacements
+    assert expected in spy.call_args.args[3]
 
 
 def test_mip_no_scalars():
