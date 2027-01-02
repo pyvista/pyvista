@@ -2,7 +2,8 @@
 
 A `deps_min` env installs two kinds of packages:
 
-- each core dependency, and each one in the `all` extra, at exactly its minimum version
+- each core dependency, and each one in the `all` extra, at exactly its minimum version, except
+  those with an environment marker, such as the macOS-only `pyobjc-framework-Cocoa`
 - everything else, such as test tools and indirect dependencies, at the newest version allowed
 
 A new release of the second kind can therefore break the env without any change to PyVista.
@@ -28,12 +29,12 @@ from packaging.version import Version
 PYPROJECT = Path(__file__).parent / 'pyproject.toml'
 
 # Packages whose newest releases do not work with one of the minimum versions, but do not say so.
-# Each key is the minimum version that needs the bound, and each value is the bound to apply.
+# Each key is the bound to apply, and each value is the minimum version that needs it.
 # They only apply to `deps_min` envs. To add one, find the newest release that still works.
-# Once a minimum changes, its key must be updated, or removed if the bound is not needed.
+# Once a minimum changes, update its entries, or remove them if the bound is not needed.
 UPPER_BOUNDS = {
-    'numpy==1.24.0': 'pyarrow<26',  # newer releases fail to import with NumPy 1
-    'matplotlib==3.6.1': 'pyparsing<3.3',  # newer releases emit deprecation warnings
+    'pyarrow<26': 'numpy==1.24.0',  # newer releases fail to import with NumPy 1
+    'pyparsing<3.3': 'matplotlib==3.6.1',  # newer releases emit deprecation warnings
 }
 
 
@@ -66,14 +67,14 @@ def minimum_versions(project: dict) -> dict[str, str]:
 def write(minimums: dict[str, str], path: Path) -> None:
     """Write a constraints file with each minimum version and the ``UPPER_BOUNDS``."""
     pins = [f'{name}=={version}' for name, version in minimums.items()]
-    if outdated := [pin for pin in UPPER_BOUNDS if pin not in pins]:
+    if outdated := sorted(set(UPPER_BOUNDS.values()) - set(pins)):
         msg = (
             f'UPPER_BOUNDS in {Path(__file__).name} has entries for old minimum versions: '
             f'{", ".join(outdated)}. Update each one, or remove it if the bound is not needed.'
         )
         raise SystemExit(msg)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text('\n'.join([*pins, *UPPER_BOUNDS.values()]) + '\n')
+    path.write_text('\n'.join([*pins, *UPPER_BOUNDS]) + '\n')
 
 
 def check(minimums: dict[str, str]) -> None:

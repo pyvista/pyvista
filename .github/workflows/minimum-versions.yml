@@ -1,5 +1,5 @@
-# Integration Tests runs the same job nightly and on `main`. This runs it on pull requests that
-# change a dependency, since a new release can break the minimum versions without a conflict.
+# Integration Tests runs the same job nightly and on `main`. This runs it on pull requests that can
+# change the installed versions, since a new release can break the minimum versions without a conflict.
 name: Minimum Versions
 
 on:
