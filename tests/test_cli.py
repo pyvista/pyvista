@@ -15,6 +15,7 @@ import textwrap
 from typing import TYPE_CHECKING
 from typing import Any
 from typing import get_args
+from unittest.mock import call
 import warnings
 
 import numpy as np
@@ -58,6 +59,18 @@ COMMANDS_WITHOUT_KWARGS = [  # Commands which do not have generic **kwargs in si
     'convert',
     'validate',
 ]
+
+
+BOOL_TOKENS = {  # Accepted spellings of a boolean value
+    'True': True,
+    'true': True,
+    'yes': True,
+    'y': True,
+    'False': False,
+    'false': False,
+    'no': False,
+    'n': False,
+}
 
 
 def capture_out_err(capsys: pytest.CaptureFixture):
@@ -191,52 +204,31 @@ def mock_report(mocker: MockerFixture):
 
 
 @pytest.mark.parametrize(
-    ('tokens', 'expected_args', 'expected_kwargs'),
+    ('tokens', 'expected'),
     [
-        pytest.param('', (), {}, id='empty'),
-        *(
-            pytest.param(
-                f'--downloads={downloads} --sort={sort}',
-                (),
-                dict(downloads=expected, sort=expected),
-                id=f'kw_bool-downloads={downloads}-sort={sort}',
-            )
-            for expected, values in [
-                (True, ['True', 'yes', 'y', 'true']),
-                (False, ['False', 'no', 'n', 'false']),
-            ]
-            for downloads, sort in itertools.product(values, repeat=2)
-        ),
-        pytest.param('--downloads --sort', (), dict(downloads=True, sort=True), id='bool'),
-        pytest.param(
-            '--no-downloads --no-sort', (), dict(downloads=False, sort=False), id='no_bool'
-        ),
-        pytest.param('--env-vars', (), dict(env_vars=True), id='env_vars'),
-        pytest.param('--additional "foo"', (['foo'],), {}, id='additional'),
-        pytest.param(
-            '--additional "foo" --additional "bar"',
-            (['foo', 'bar'],),
-            {},
-            id='additional_multiple_kw',
-        ),
-        pytest.param('"foo" "bar"', (['foo', 'bar'],), {}, id='additional_multiple_args'),
-        pytest.param('"foo" --ncol 2', (['foo'],), dict(ncol=2), id='additional_ncol'),
-        # `text_width` is keyword whereas `additional` is positional since inspect.BoundArguments
-        # enforces it
-        pytest.param(
-            '"foo" --text-width 100', (['foo'],), dict(text_width=100), id='additional_textwidth'
-        ),
+        ('', call()),
+        ('--downloads --sort', call(downloads=True, sort=True)),
+        ('--no-downloads --no-sort', call(downloads=False, sort=False)),
+        ('--env-vars', call(env_vars=True)),
+        ('--additional "foo"', call(['foo'])),
+        ('--additional "foo" --additional "bar"', call(['foo', 'bar'])),
+        ('"foo" "bar"', call(['foo', 'bar'])),
+        ('"foo" --ncol 2', call(['foo'], ncol=2)),
+        ('"foo" --text-width 100', call(['foo'], text_width=100)),
     ],
 )
-def test_report_called(
-    tokens: str,
-    expected_args: tuple,
-    expected_kwargs: dict,
-    mock_report: MagicMock,
-):
+def test_report_called(tokens: str, expected: tuple, mock_report: MagicMock):
     """Test that the Report class is called with the expected arguments."""
     main(f'report {tokens}')
-    mock_report.assert_called_once_with(*expected_args, **expected_kwargs)
+    assert mock_report.call_args_list == [expected]
+
+
+@pytest.mark.parametrize('downloads', BOOL_TOKENS)
+@pytest.mark.parametrize('sort', BOOL_TOKENS)
+def test_report_called_bool_values(downloads: str, sort: str, mock_report: MagicMock):
+    """Test every accepted spelling of a boolean value."""
+    main(f'report --downloads={downloads} --sort={sort}')
+    mock_report.assert_called_once_with(downloads=BOOL_TOKENS[downloads], sort=BOOL_TOKENS[sort])
 
 
 @pytest.fixture
@@ -1300,8 +1292,14 @@ def test_compare_cli_synced(missing_compare_arguments: set[str]):
     [
         ('--cpos=xy', dict(cpos='xy')),
         ('--cpos=iso', dict(cpos='iso')),
-        *((f'--off-screen={v}', dict(off_screen=True)) for v in ['True', 'yes', 'y', 'true']),
-        *((f'--off-screen={v}', dict(off_screen=False)) for v in ['False', 'no', 'n', 'false']),
+        ('--off-screen=True', dict(off_screen=True)),
+        ('--off-screen=true', dict(off_screen=True)),
+        ('--off-screen=yes', dict(off_screen=True)),
+        ('--off-screen=y', dict(off_screen=True)),
+        ('--off-screen=False', dict(off_screen=False)),
+        ('--off-screen=false', dict(off_screen=False)),
+        ('--off-screen=no', dict(off_screen=False)),
+        ('--off-screen=n', dict(off_screen=False)),
         ('--off-screen', dict(off_screen=True)),
         ('--no-off-screen', dict(off_screen=False)),
         ('--window-size=[100,100]', dict(window_size=[100, 100])),
@@ -1365,50 +1363,69 @@ def test_plot_called_kwargs(
     mock.assert_called_once_with(pv.read(file), **expected_kwargs)
 
 
-# Cyclopts exits with 2 (usage error) for invalid option values that fail
-# during parsing; exceptions raised while calling the command exit with 1.
+def assert_plot_fails(tokens: str, errors: list[str], exit_code: int, capsys):
+    """Check the exit code and the error output of a failing ``plot`` command."""
+    with pytest.raises(SystemExit) as e:
+        main(f'plot {tokens}')
+    assert e.value.code == exit_code
+
+    out, err = capture_out_err(capsys)
+    assert out == ''
+    for error in errors:
+        assert error in err, err
+
+
+@needs_cyclopts_5
 @pytest.mark.parametrize(
-    ('tokens', 'errors', 'exit_code'),
+    ('tokens', 'errors'),
     [
-        pytest.param(
+        (
             '--anti-aliasing=foo',
             [
                 'Invalid value "foo" for --anti-aliasing. Choose from: "ssaa",',
                 '"fxaa", "msaa".',
             ],
-            2,
-            marks=needs_cyclopts_5,
         ),
-        pytest.param(
+        (
             '--window-size 100',
             [
                 'Invalid value "[100]" for --window-size. Window size must be a',
                 'list of two integers.',
             ],
-            2,
-            marks=needs_cyclopts_5,
         ),
-        *(
-            pytest.param(
-                f'--window-size {window_size}',
-                [
-                    'Invalid value "[100, 200, 300]" for --window-size. Window size ',
-                    'must be a list of two integers.',
-                ],
-                2,
-                marks=needs_cyclopts_5,
-            )
-            for window_size in ['100 200 300', '[100,200,300]']
+        (
+            '--window-size 100 200 300',
+            [
+                'Invalid value "[100, 200, 300]" for --window-size. Window size ',
+                'must be a list of two integers.',
+            ],
         ),
-        *(
-            pytest.param(
-                f'--window-size {window_size}',
-                [f'Invalid value for --window-size: unable to convert "{invalid}" into int.'],
-                2,
-                marks=needs_cyclopts_5,
-            )
-            for window_size, invalid in [('100 a', 'a'), ('b a', 'b')]
+        (
+            '--window-size [100,200,300]',
+            [
+                'Invalid value "[100, 200, 300]" for --window-size. Window size ',
+                'must be a list of two integers.',
+            ],
         ),
+        (
+            '--window-size 100 a',
+            ['Invalid value for --window-size: unable to convert "a" into int.'],
+        ),
+        (
+            '--window-size b a',
+            ['Invalid value for --window-size: unable to convert "b" into int.'],
+        ),
+    ],
+)
+@pytest.mark.usefixtures('patch_app_console')
+def test_plot_usage_error(tokens: str, errors: list[str], capsys: pytest.CaptureFixture):
+    """Test that an option value which cannot be parsed is a usage error."""
+    assert_plot_fails(f'{Path(examples.antfile).as_posix()} {tokens}', errors, 2, capsys)
+
+
+@pytest.mark.parametrize(
+    ('tokens', 'errors'),
+    [
         (
             '--foo_bar bar',
             [
@@ -1417,7 +1434,6 @@ def test_plot_called_kwargs(
                 '`_common_arg_parser`  ',
                 'Please check the provided arguments.',
             ],
-            1,
         ),
         (
             '--opacity=foo',
@@ -1426,25 +1442,13 @@ def test_plot_called_kwargs(
                 'Opacity transfer function (foo) unknown. Valid options:',
                 "'sigmoid_10', 'sigmoid_15', 'sigmoid_20', 'foreground',",
             ],
-            1,
         ),
     ],
 )
 @pytest.mark.usefixtures('patch_app_console')
-def test_plot_called_raises(
-    tokens: str, errors: list[str], exit_code: int, capsys: pytest.CaptureFixture
-):
-    """Test that the plot CLI is raising expected exit errors."""
-
-    file = Path(examples.antfile).as_posix()
-    with pytest.raises(SystemExit) as e:
-        main(f'plot {file} {tokens}')
-    assert e.value.code == exit_code
-
-    out, err = capture_out_err(capsys)
-    assert out == ''
-    for error in errors:
-        assert error in err, err
+def test_plot_called_raises(tokens: str, errors: list[str], capsys: pytest.CaptureFixture):
+    """Test that an error raised by ``pv.plot`` is reported."""
+    assert_plot_fails(f'{Path(examples.antfile).as_posix()} {tokens}', errors, 1, capsys)
 
 
 @pytest.mark.parametrize('n_files', [1, 2])
@@ -1457,36 +1461,28 @@ def test_plot_called_files(n_files: int, default_plot_kwargs: dict, mock_plot: M
     mock_plot.assert_called_once_with(var_item=[pv.read(f) for f in files], **default_plot_kwargs)
 
 
-# Cyclopts exits with 2 (usage error) for missing required arguments;
-# exceptions raised while reading files exit with 1.
 @pytest.mark.parametrize(
-    ('tokens', 'error', 'exit_code'),
+    ('tokens', 'error'),
     [
-        pytest.param('missing.vtp', '1 file not found', 1, id='not_exists'),
-        pytest.param('a.vtp b.vtp c.vtp d.vtp', '4 files not found', 1, id='multiple_not_exist'),
-        pytest.param('exists.vtp missing.vtp', '1 file not found', 1, id='one_exists'),
-        pytest.param(
-            '',
-            'Command "plot" parameter PATHS requires an argument.',
-            2,
-            id='empty',
-            marks=needs_cyclopts_5,
-        ),
+        ('missing.vtp', '1 file not found'),
+        ('a.vtp b.vtp c.vtp d.vtp', '4 files not found'),
+        ('exists.vtp missing.vtp', '1 file not found'),
     ],
 )
 @pytest.mark.usefixtures('patch_app_console')
-def test_plot_files_raises(
-    tokens: str, error: str, exit_code: int, tmp_example_dir: Path, capsys: pytest.CaptureFixture
+def test_plot_file_not_found(
+    tokens: str, error: str, tmp_example_dir: Path, capsys: pytest.CaptureFixture
 ):
-    """Test that errors are correctly raised for the paths argument"""
+    """Test that missing files are counted in the error."""
     (tmp_example_dir / 'exists.vtp').touch()
-    with pytest.raises(SystemExit) as e:
-        main(f'plot {tokens}')
-    assert e.value.code == exit_code
+    assert_plot_fails(tokens, [error], 1, capsys)
 
-    out, err = capture_out_err(capsys)
-    assert out == ''
-    assert error in err, err
+
+@needs_cyclopts_5
+@pytest.mark.usefixtures('patch_app_console')
+def test_plot_no_files(capsys: pytest.CaptureFixture):
+    """Test that giving no files is a usage error."""
+    assert_plot_fails('', ['Command "plot" parameter PATHS requires an argument.'], 2, capsys)
 
 
 @pytest.mark.usefixtures('patch_app_console')
@@ -1496,13 +1492,7 @@ def test_plot_file_not_readable(
     """Test when a file is not readable by pyvista."""
     (file := tmp_path / 'file.vtp').touch()
     mocker.patch.object(pv, 'read', side_effect=Exception('Not readable'))
-    with pytest.raises(SystemExit) as e:
-        main(f'plot {file.as_posix()}')
-    assert e.value.code == 1
-
-    out, err = capture_out_err(capsys)
-    assert out == ''
-    assert 'Path is not readable by PyVista:' in err, err
+    assert_plot_fails(file.as_posix(), ['Path is not readable by PyVista:'], 1, capsys)
 
 
 @pytest.mark.skip_vtk_output_check(
