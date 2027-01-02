@@ -1,0 +1,36 @@
+# Integration Tests runs the same job nightly and on `main`. This runs it on pull requests that
+# change a dependency, since a new release can break the minimum versions without a conflict.
+name: Minimum Versions
+
+on:
+  pull_request:
+    paths:
+      - "pyproject.toml"
+      - "check_min_versions.py"
+      - "tox.ini"
+      - "toxfile.py"
+      - ".github/workflows/minimum-versions.yml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  id-token: none
+
+jobs:
+  cache-github-hosted:
+    name: Cache pyvista/data
+    uses: $/.github/workflows/cache-pyvista-data.yml
+    with:
+      runs-on: "ubuntu-22.04"
+
+  # Run on the oldest supported Python.
+  Linux:
+    needs: cache-github-hosted
+    uses: $/.github/workflows/unit-tests.yml
+    with:
+      label: Linux
+      os: ubuntu-22.04
+      data-key: ${{ needs.cache-github-hosted.outputs.key }}
+      rows: '[{"python": "3.11", "deps": "min"}]'
