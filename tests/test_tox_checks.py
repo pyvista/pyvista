@@ -147,6 +147,17 @@ def test_minimum_versions_missing():
         check_min_versions.minimum_versions(_project('a>=1', 'b', x=['d<2']))
 
 
+def test_minimum_python():
+    """The lower bound of ``requires-python`` is read, wherever it is in the specifier."""
+    assert check_min_versions.minimum_python({'requires-python': '<4,!=3.13.0,>=3.12'}) == '3.12'
+
+
+def test_minimum_python_missing():
+    """A ``requires-python`` with no lower bound is an error."""
+    with pytest.raises(SystemExit, match=r'No minimum version declared .* requires-python$'):
+        check_min_versions.minimum_python({'requires-python': '<4'})
+
+
 def test_write_minimum_versions(tmp_path, monkeypatch):
     """The constraints file has each minimum version and the upper bounds."""
     monkeypatch.setattr(check_min_versions, 'UPPER_BOUNDS', {'e<2': 'a==1.2'})

@@ -12,7 +12,8 @@ installed instead. If it does not declare it, the tests fail and it needs an ent
 `UPPER_BOUNDS`.
 
 `write` runs from toxfile.py before a `deps_min` env is installed, and `check` runs inside
-the env afterwards, so a minimum that was not installed fails the run.
+the env afterwards, so a minimum that was not installed fails the run. `python` prints the
+minimum Python version.
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ import sys
 import tomllib
 
 from packaging.requirements import Requirement
+from packaging.specifiers import SpecifierSet
 from packaging.version import Version
 
 PYPROJECT = Path(__file__).parent / 'pyproject.toml'
@@ -64,6 +66,15 @@ def minimum_versions(project: dict) -> dict[str, str]:
     return {name: version for name, version in minimums.items() if version is not None}
 
 
+def minimum_python(project: dict) -> str:
+    """Return the minimum Python version that ``requires-python`` declares."""
+    for specifier in SpecifierSet(project['requires-python']):
+        if specifier.operator == '>=':
+            return specifier.version
+    msg = 'No minimum version declared in pyproject.toml for: requires-python'
+    raise SystemExit(msg)
+
+
 def write(minimums: dict[str, str], path: Path) -> None:
     """Write a constraints file with each minimum version and the ``UPPER_BOUNDS``."""
     pins = [f'{name}=={version}' for name, version in minimums.items()]
@@ -95,11 +106,13 @@ def check(minimums: dict[str, str]) -> None:
 
 def main() -> None:
     """Run the mode named by the first argument."""
-    minimums = minimum_versions(tomllib.loads(PYPROJECT.read_text(encoding='utf-8'))['project'])
-    if sys.argv[1] == 'write':
-        write(minimums, Path(sys.argv[2]))
+    project = tomllib.loads(PYPROJECT.read_text(encoding='utf-8'))['project']
+    if sys.argv[1] == 'python':
+        sys.stdout.write(f'{minimum_python(project)}\n')
+    elif sys.argv[1] == 'write':
+        write(minimum_versions(project), Path(sys.argv[2]))
     else:
-        check(minimums)
+        check(minimum_versions(project))
 
 
 if __name__ == '__main__':
