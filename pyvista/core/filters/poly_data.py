@@ -999,12 +999,78 @@ class PolyDataFilters(DataSetFilters):
 
         """
         trifilter = _vtk.vtkTriangleFilter()
-        trifilter.SetInputData(self)
         trifilter.SetPassVerts(pass_verts)
         trifilter.SetPassLines(pass_lines)
-        _update_alg(trifilter, progress_bar=progress_bar, message='Computing Triangle Mesh')
+        counts = (self.n_verts, self.n_lines, self.n_faces, self.n_strips)
+        if pv.vtk_version_info >= (9, 7, 3) or np.count_nonzero(counts) <= 1:
+            trifilter.SetInputData(self)
+            _update_alg(trifilter, progress_bar=progress_bar, message='Computing Triangle Mesh')
+            mesh = _get_output(trifilter, output_type=pv.PolyData)
+        else:
+            # In vtk<9.7.3 (VTK MR 13873), vtkTriangleFilter shifts cell data and
+            # ignores PassLines when multiple cell kinds are present together.
+            out_cells: dict[str, _vtk.vtkCellArray | None] = {
+                'verts': None,
+                'lines': None,
+                'faces': None,
+            }
+            out_ids: dict[str, list[NDArray[np.signedinteger]]] = {
+                'verts': [],
+                'lines': [],
+                'faces': [],
+            }
+            start = 0
+            for setter, cell_array, keep in (
+                ('SetVerts', self.GetVerts(), pass_verts),
+                ('SetLines', self.GetLines(), pass_lines),
+                ('SetPolys', self.GetPolys(), True),
+                ('SetStrips', self.GetStrips(), True),
+            ):
+                count = cell_array.GetNumberOfCells()
+                if keep and count:
+                    part = pv.PolyData()
+                    part.SetPoints(self.GetPoints())
+                    getattr(part, setter)(cell_array)
+                    part.cell_data['ids'] = np.arange(start, start + count)
+                    trifilter.SetInputData(part)
+                    _update_alg(
+                        trifilter, progress_bar=progress_bar, message='Computing Triangle Mesh'
+                    )
+                    tri = _get_output(trifilter, output_type=pv.PolyData)
+                    tri_ids = tri.cell_data['ids']
+                    offset = 0
+                    for out_kind, tri_cells in (
+                        ('verts', tri.GetVerts()),
+                        ('lines', tri.GetLines()),
+                        ('faces', tri.GetPolys()),
+                    ):
+                        n_out = tri_cells.GetNumberOfCells()
+                        if n_out:
+                            existing = out_cells[out_kind]
+                            if existing is None:
+                                out_cells[out_kind] = tri_cells
+                            else:
+                                combined = _vtk.vtkCellArray()
+                                combined.DeepCopy(existing)
+                                combined.Append(tri_cells)
+                                out_cells[out_kind] = combined
+                            out_ids[out_kind].append(tri_ids[offset : offset + n_out])
+                            offset += n_out
+                start += count
 
-        mesh = _get_output(trifilter, output_type=pv.PolyData)
+            mesh = self.copy(deep=False)
+            mesh.SetVerts(out_cells['verts'] or _vtk.vtkCellArray())
+            mesh.SetLines(out_cells['lines'] or _vtk.vtkCellArray())
+            mesh.SetPolys(out_cells['faces'] or _vtk.vtkCellArray())
+            mesh.SetStrips(_vtk.vtkCellArray())
+            mesh.cell_data.clear()
+            cell_ids = np.concatenate(
+                [np.empty(0, dtype=int), *out_ids['verts'], *out_ids['lines'], *out_ids['faces']]
+            )
+            mesh.cell_data.update(
+                {name: array[cell_ids] for name, array in self.cell_data.items()}, copy=False
+            )
+            _copy_active_attributes(self, mesh)
         if inplace:
             self.copy_from(mesh, deep=False)
             return self
