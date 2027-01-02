@@ -59,7 +59,7 @@ _ALLOWED_UNDOCUMENTED = frozenset(
         'abstract_class',  # decorator, internal
         'assert_empty_kwargs',  # internal kwargs guard
         'check_depth_peeling',  # internal helper
-        'check_math_text_support',  # internal matplotlib/vtk compatibility check
+        'check_math_text_support',  # MathText support check
         'check_matplotlib_vtk_compatibility',  # deprecated in favor of check_math_text_support
         'check_valid_vector',  # deprecated in favor of pyvista_validation.validate_array3
         'conditional_decorator',  # internal decorator factory

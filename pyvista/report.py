@@ -92,21 +92,10 @@ def check_matplotlib_vtk_compatibility() -> bool:
         PyVista requires a compatible version of Matplotlib, so this is always ``True``.
         Use ``pyvista.check_math_text_support`` to check if MathText is supported.
 
-    MathText rendering is only supported with Matplotlib >= 3.6
-
-    Other versions of Matplotlib will work without errors, but some features
-    (like MathText/LaTeX rendering) may silently fail.
-
     Returns
     -------
     bool
-        True if the versions of VTK and Matplotlib are compatible for MathText
-        rendering, False otherwise.
-
-    Raises
-    ------
-    RuntimeError
-        If the versions of VTK and Matplotlib cannot be checked.
+        ``True`` if the versions of VTK and Matplotlib are compatible for MathText rendering.
 
     """
     # deprecated 0.50.0, convert to error in 0.53.0, remove 0.54.0
