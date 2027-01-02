@@ -234,9 +234,7 @@ takes effect on the next push to the pull request.
 The ``vtk-dev-testing``, ``vtk-master-testing``, ``integration-testing`` and
 ``docker`` labels each start a job a pull request does not otherwise run, as
 soon as the label is added. Apply one only when the change touches what it
-covers; `Testing Against VTK Master`_ describes the two VTK labels. The
-``dependencies`` label starts only the minimum version job from the integration
-tests.
+covers; `Testing Against VTK Master`_ describes the two VTK labels.
 
 Before you push:
 

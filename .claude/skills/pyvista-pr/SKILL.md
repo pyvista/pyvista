@@ -115,7 +115,7 @@ than only in a commit trailer, because the description is what a reviewer reads 
 
 ## Labels that start extra CI
 
-Five labels each start a job a pull request does not otherwise get. They cost real runner
+Four labels each start a job a pull request does not otherwise get. They cost real runner
 time, so ask for one because the change touches what it covers, not by default:
 
 | Label                 | Starts                                      | Ask for it when                                                                         |
@@ -124,9 +124,8 @@ time, so ask for one because the change touches what it covers, not by default:
 | `vtk-master-testing`  | a VTK build from master, then the suite     | the change depends on unreleased VTK, or the dev wheels are not recent enough           |
 | `integration-testing` | mne, trame, pyvistaqt, geovista, playwright | public API behavior, object lifetimes, plotting defaults -- what downstream sits on     |
 | `docker`              | the Docker image build                      | packaging, or a dependency the image installs                                           |
-| `dependencies`        | the suite at minimum dependency versions    | a dependency minimum, or code that has to hold on the oldest supported versions         |
 
-A sixth label, `blacksmith`, starts nothing extra: it moves the documentation cache,
+A fifth label, `blacksmith`, starts nothing extra: it moves the documentation cache,
 build and test jobs onto the paid Blacksmith runners the merge queue uses, which finish
 sooner. Ask for it when the documentation build is what the pull request is waiting on.
 
